@@ -44,6 +44,10 @@ struct GuitarCoreChecks {
         checkProgramPlan(curriculum)
         checkFretMapperTab()
         checkTabStaffFinderAndAssembler()
+        ContentChecks.run(curriculum)
+        WarmupChecks.run(curriculum)
+        ReviewModelChecks.run()
+        TutorChecks.run()
         print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix")
     }
 

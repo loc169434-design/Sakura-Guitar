@@ -140,6 +140,18 @@ struct TabEvent: Codable, Identifiable {
     }
 }
 
+struct LessonCredit: Codable, Equatable, Hashable {
+    let title: String?
+    let composer: String
+    let arranger: String
+    let license: String
+    let source: String?
+
+    var displayLine: String {
+        "\(composer) · Soạn: \(arranger) · \(license == "public-domain" ? "Phạm vi công cộng" : license)"
+    }
+}
+
 struct GuitarLesson: Codable, Identifiable, Hashable {
     enum Track: String, Codable, CaseIterable {
         case basics = "Cơ bản", fingers = "Luyện ngón", chords = "Hợp âm", fingerstyle = "Fingerstyle"
@@ -168,6 +180,8 @@ struct GuitarLesson: Codable, Identifiable, Hashable {
     let unit: String?
     let skills: [String]?
     let stage: Int?
+    let style: String?
+    let credit: LessonCredit?
 
     init(
         schemaVersion: Int,
@@ -183,7 +197,9 @@ struct GuitarLesson: Codable, Identifiable, Hashable {
         events: [TabEvent],
         unit: String? = nil,
         skills: [String]? = nil,
-        stage: Int? = nil
+        stage: Int? = nil,
+        style: String? = nil,
+        credit: LessonCredit? = nil
     ) {
         self.schemaVersion = schemaVersion
         self.id = id
@@ -199,6 +215,8 @@ struct GuitarLesson: Codable, Identifiable, Hashable {
         self.unit = unit
         self.skills = skills
         self.stage = stage
+        self.style = style
+        self.credit = credit
     }
 
     var ticksPerBar: Int { ticksPerBeat * meter[0] * 4 / meter[1] }
