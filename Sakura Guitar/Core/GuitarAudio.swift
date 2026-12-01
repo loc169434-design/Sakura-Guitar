@@ -1,0 +1,264 @@
+import AVFoundation
+import Foundation
+import Observation
+import OSLog
+import QuartzCore
+
+private final class PitchCapture: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "com.sakuraguitar.pitch", qos: .userInitiated)
+    private let slots = DispatchSemaphore(value: 2)
+    private var samples: [Float] = []
+    private var framesSinceAnalysis = 0
+    private let model: CoachAudioModel?
+    private let receive: @Sendable (PitchReading?, Bool, Float) -> Void
+
+    init(checkOverlap: Bool, receive: @escaping @Sendable (PitchReading?, Bool, Float) -> Void) {
+        model = checkOverlap ? Bundle.main.url(forResource: "coach-model", withExtension: "json")
+            .flatMap(CoachAudioModel.init(url:)) : nil
+        self.receive = receive
+    }
+
+    func consume(_ buffer: AVAudioPCMBuffer) {
+        guard let channel = buffer.floatChannelData?[0], slots.wait(timeout: .now()) == .success else { return }
+        let frames = Array(UnsafeBufferPointer(start: channel, count: Int(buffer.frameLength)))
+        let rate = buffer.format.sampleRate
+        queue.async {
+            defer { self.slots.signal() }
+            let stride = max(1, Int((rate / 12_000).rounded(.down)))
+            let effectiveRate = rate / Double(stride)
+            let window = Int(effectiveRate * 0.070)
+            // Use an average across each decimation group to attenuate upper partials.
+            for index in Swift.stride(from: 0, to: frames.count - stride + 1, by: stride) {
+                self.samples.append(frames[index..<(index + stride)].reduce(0, +) / Float(stride))
+                self.framesSinceAnalysis += 1
+            }
+            if self.samples.count > window { self.samples.removeFirst(self.samples.count - window) }
+            guard self.samples.count == window, self.framesSinceAnalysis >= Int(effectiveRate * 0.045) else { return }
+            self.framesSinceAnalysis = 0
+            let meanSq = self.samples.reduce(Float(0)) { $0 + $1 * $1 } / Float(self.samples.count)
+            let rms = sqrt(meanSq)
+            let overlap = self.model?.hearsOverlap(self.samples) ?? false
+            let reading = overlap ? nil : PitchDetector.estimate(self.samples, sampleRate: effectiveRate)
+            self.receive(reading, overlap, rms)
+        }
+    }
+}
+
+@MainActor
+@Observable
+final class GuitarAudio {
+    enum Mode { case idle, requesting, listening, preparing, playing }
+    private(set) var mode: Mode = .idle
+    private(set) var reading: PitchReading?
+    private(set) var hearsOverlap = false
+    private(set) var level: Float = 0
+    private(set) var onsets = 0
+    private(set) var lastOnsetTime: TimeInterval?
+    private(set) var tick: Int?
+    private(set) var error: String?
+    private(set) var permissionDenied = false
+
+    private static let logger = Logger(subsystem: "com.locnguyen.Sakura-Guitar", category: "Audio")
+
+    @ObservationIgnored private var engine: AVAudioEngine?
+    @ObservationIgnored private var hasTap = false
+    @ObservationIgnored private var generation = UUID()
+    @ObservationIgnored private var analysisHistory: [PitchReading] = []
+    @ObservationIgnored private var work: Task<Void, Never>?
+    @ObservationIgnored private var resumeAfterPlayback = false
+    @ObservationIgnored private var noiseFloor: Float = 0.005
+    @ObservationIgnored private var previousRms: Float = 0
+    @ObservationIgnored private var lastOnsetTimestamp: TimeInterval = 0
+
+    func listen(checkOverlap: Bool = false) {
+        stop()
+        let token = generation
+        mode = .requesting
+        work = Task {
+            let allowed = await AVAudioApplication.requestRecordPermission()
+            guard generation == token else { return }
+            guard allowed else {
+                fail("Hãy bật micro trong Cài đặt để đo cao độ.", permissionDenied: true)
+                return
+            }
+            do {
+                let session = AVAudioSession.sharedInstance()
+                guard session.availableCategories.contains(.record) else { throw AudioError.noInput }
+                try session.setCategory(.record, mode: .measurement)
+                try session.setActive(true)
+                guard session.isInputAvailable else { throw AudioError.noInput }
+                let engine = AVAudioEngine()
+                let input = engine.inputNode
+                let format = input.outputFormat(forBus: 0)
+                guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.noInput }
+                let capture = PitchCapture(checkOverlap: checkOverlap) { [weak self] result, overlap, rms in
+                    guard let self else { return }
+                    Task { @MainActor in
+                        guard self.generation == token else { return }
+                        self.processLevel(rms)
+                        self.hearsOverlap = overlap
+                        self.accept(result)
+                    }
+                }
+                self.engine = engine
+                input.installTap(onBus: 0, bufferSize: 2_048, format: format) { buffer, _ in
+                    capture.consume(buffer)
+                }
+                hasTap = true
+                engine.prepare()
+                try engine.start()
+                mode = .listening
+            } catch AudioError.noInput {
+                fail("Thiết bị chưa có đầu vào micro. Bạn vẫn có thể nghe âm mẫu.")
+            } catch {
+                Self.logger.error("Starting microphone failed: \(error.localizedDescription, privacy: .public)")
+                fail("Không mở được micro. Thử lại hoặc dùng âm mẫu.")
+            }
+        }
+    }
+
+    private func processLevel(_ rms: Float) {
+        level = rms
+        let threshold = max(0.015, noiseFloor * 3)
+        if rms < threshold {
+            noiseFloor = noiseFloor * 0.95 + rms * 0.05
+        }
+        let now = CACurrentMediaTime()
+        if rms > threshold && previousRms < 0.6 * threshold && (now - lastOnsetTimestamp) > 0.12 {
+            lastOnsetTimestamp = now
+            lastOnsetTime = now
+            onsets += 1
+        }
+        previousRms = rms
+    }
+
+    private func accept(_ result: PitchReading?) {
+        guard let result else {
+            analysisHistory.removeAll(keepingCapacity: true)
+            reading = nil
+            return
+        }
+        if let last = analysisHistory.last, abs(Pitch.cents(result.frequency, from: last.frequency)) > 40 {
+            analysisHistory.removeAll(keepingCapacity: true)
+            reading = nil
+        }
+        analysisHistory.append(result)
+        if analysisHistory.count > 3 { analysisHistory.removeFirst() }
+        guard analysisHistory.count >= 2 else { return }
+        let average = analysisHistory.reduce(0) { $0 + $1.frequency } / Double(analysisHistory.count)
+        reading = PitchReading(frequency: average, confidence: result.confidence)
+    }
+
+    func reference(midi: Int, a4: Int, instrument: GuitarInstrument = .acoustic, resumeListening: Bool = false) {
+        prepare(loop: false, hasTimeline: false) {
+            PracticeSound(samples: PracticeSound.guitar(midi: midi, reference: a4, length: 1.35, instrument: instrument),
+                          window: 0..<1, ticksPerSecond: 1)
+        }
+        resumeAfterPlayback = resumeListening
+    }
+
+    func play(_ lesson: GuitarLesson, tempo: Int, window: Range<Int>, loop: Bool, metronome: Bool, instrument: GuitarInstrument = .acoustic) {
+        prepare(loop: loop, hasTimeline: true) {
+            PracticeSound.render(lesson: lesson, tempo: tempo, window: window, metronome: metronome, instrument: instrument)
+        }
+    }
+
+    private func prepare(loop: Bool, hasTimeline: Bool, render: @escaping @Sendable () -> PracticeSound) {
+        stop()
+        let token = generation
+        mode = .preparing
+        work = Task {
+            let worker = Task.detached(priority: .userInitiated, operation: render)
+            let sound = await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: {
+                worker.cancel()
+            }
+            guard generation == token else { return }
+            do {
+                try start(sound, loop: loop, hasTimeline: hasTimeline, token: token)
+            } catch {
+                Self.logger.error("Starting playback failed: \(error.localizedDescription, privacy: .public)")
+                fail("Không phát được âm thanh. Hãy thử lại.")
+            }
+        }
+    }
+
+    private func start(_ sound: PracticeSound, loop: Bool, hasTimeline: Bool, token: UUID) throws {
+        guard let format = AVAudioFormat(standardFormatWithSampleRate: PracticeSound.rate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(sound.samples.count)),
+              let channel = buffer.floatChannelData?[0] else { throw AudioError.unavailable }
+        buffer.frameLength = AVAudioFrameCount(sound.samples.count)
+        sound.samples.withUnsafeBufferPointer { source in
+            if let base = source.baseAddress { channel.update(from: base, count: source.count) }
+        }
+        let session = AVAudioSession.sharedInstance()
+        try session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+        try session.setActive(true)
+        let engine = AVAudioEngine()
+        let player = AVAudioPlayerNode()
+        self.engine = engine
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: format)
+        try engine.start()
+        player.scheduleBuffer(buffer, at: nil, options: loop ? .loops : [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
+            guard !loop, let self else { return }
+            Task { @MainActor in
+                if self.generation == token {
+                    let resume = self.resumeAfterPlayback
+                    self.stop()
+                    if resume { self.listen() }
+                }
+            }
+        }
+        player.play()
+        mode = .playing
+        guard hasTimeline else { return }
+        tick = sound.window.lowerBound
+        work = Task {
+            while generation == token && !Task.isCancelled {
+                if let renderTime = player.lastRenderTime,
+                   let time = player.playerTime(forNodeTime: renderTime), time.sampleTime >= 0 {
+                    let frame = Int(time.sampleTime)
+                    let position = loop ? frame % sound.samples.count : frame
+                    let offset = Int(Double(position) / time.sampleRate * sound.ticksPerSecond)
+                    tick = min(sound.window.upperBound - 1, sound.window.lowerBound + offset)
+                }
+                try? await Task.sleep(for: .milliseconds(30))
+            }
+        }
+    }
+
+    func stop() {
+        generation = UUID()
+        resumeAfterPlayback = false
+        work?.cancel()
+        work = nil
+        if hasTap { engine?.inputNode.removeTap(onBus: 0) }
+        hasTap = false
+        engine?.stop()
+        engine = nil
+        if mode != .idle { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
+        mode = .idle
+        error = nil
+        permissionDenied = false
+        tick = nil
+        reading = nil
+        hearsOverlap = false
+        level = 0
+        onsets = 0
+        lastOnsetTime = nil
+        noiseFloor = 0.005
+        previousRms = 0
+        lastOnsetTimestamp = 0
+        analysisHistory.removeAll(keepingCapacity: true)
+    }
+
+    private func fail(_ message: String, permissionDenied: Bool = false) {
+        stop()
+        self.permissionDenied = permissionDenied
+        error = message
+    }
+
+    private enum AudioError: Error { case noInput, unavailable }
+}

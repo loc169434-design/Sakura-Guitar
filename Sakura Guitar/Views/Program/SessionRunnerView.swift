@@ -1,0 +1,147 @@
+import SwiftUI
+
+struct SessionRunnerView: View {
+    let session: ProgramPlan.Session
+    let curriculum: Curriculum
+    let audio: GuitarAudio
+    let onFinish: ([String: Double]) -> Void
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var itemIndex = 0
+    @State private var scores: [String: Double] = [:]
+    @State private var completedSession = false
+
+    private var currentItem: CurriculumItem? {
+        guard session.items.indices.contains(itemIndex) else { return nil }
+        return curriculum.item(session.items[itemIndex])
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !completedSession {
+                HStack(spacing: 6) {
+                    ForEach(0..<max(1, session.items.count), id: \.self) { idx in
+                        Capsule()
+                            .fill(idx < itemIndex ? GuitarTheme.mint : (idx == itemIndex ? GuitarTheme.primary : GuitarTheme.raised))
+                            .frame(height: 6)
+                    }
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 6)
+                .padding(.bottom, 4)
+            }
+
+            if completedSession {
+                celebrationView
+            } else if let item = currentItem {
+                ZStack(alignment: .bottomTrailing) {
+                    switch item {
+                    case .theory(let card):
+                        TheoryCardsView(
+                            card: card,
+                            chords: curriculum.chords,
+                            onComplete: { scores[card.id] = 1.0 },
+                            onClose: { handleItemClose(id: card.id) }
+                        )
+                        .id(card.id)
+
+                    case .drill(let drill):
+                        QuizView(
+                            drill: drill,
+                            chords: curriculum.chords,
+                            onDone: { correct, total in
+                                scores[drill.id] = Double(correct) / Double(max(1, total))
+                            },
+                            onClose: { handleItemClose(id: drill.id) }
+                        )
+                        .id(drill.id)
+
+                    case .lesson(let lesson):
+                        PlayAlongView(
+                            lesson: lesson,
+                            audio: audio,
+                            chords: curriculum.chords,
+                            onFinish: { result in
+                                scores[lesson.id] = result.accuracy
+                            },
+                            onClose: { handleItemClose(id: lesson.id) }
+                        )
+                        .id(lesson.id)
+                    }
+
+                    if case .lesson(let lesson) = item, scores[lesson.id] == nil {
+                        Button("Tự đánh dấu") {
+                            audio.stop()
+                            scores[lesson.id] = 0.7
+                            advanceToNext()
+                        }
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 44)
+                        .background(GuitarTheme.surface.opacity(0.92), in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                        .padding(.trailing, 16)
+                        .padding(.bottom, 16)
+                    }
+                }
+            } else {
+                celebrationView
+            }
+        }
+        .foregroundStyle(GuitarTheme.ink)
+        .background(GuitarTheme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func handleItemClose(id: String) {
+        if scores[id] != nil {
+            advanceToNext()
+        } else {
+            audio.stop()
+            dismiss()
+        }
+    }
+
+    private func advanceToNext() {
+        audio.stop()
+        if itemIndex + 1 < session.items.count {
+            itemIndex += 1
+        } else {
+            completedSession = true
+        }
+    }
+
+    private var celebrationView: some View {
+        let count = scores.count
+        let meanAcc = count > 0 ? scores.values.reduce(0, +) / Double(count) : 1.0
+
+        return VStack(spacing: 22) {
+            Spacer()
+            ZStack {
+                Circle()
+                    .fill(GuitarTheme.mint.opacity(0.18))
+                    .frame(width: 140, height: 140)
+                Image(systemName: "sparkles")
+                    .font(.system(size: 56, weight: .bold))
+                    .foregroundStyle(GuitarTheme.mint)
+            }
+
+            Text("Xong buổi!")
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+
+            Text("\(count) bài · \(Int((meanAcc * 100).rounded()))%")
+                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(GuitarTheme.mint)
+
+            Spacer()
+
+            Button("Hoàn thành") {
+                onFinish(scores)
+                dismiss()
+            }
+            .buttonStyle(GuitarButtonStyle(primary: true))
+        }
+        .guitarPage()
+    }
+}

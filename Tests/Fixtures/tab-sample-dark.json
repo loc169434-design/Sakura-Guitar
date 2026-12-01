@@ -1,0 +1,322 @@
+[
+  {
+    "darkTheme" : true,
+    "events" : [
+      {
+        "duration" : 0.25,
+        "notes" : [
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 2
+          },
+          {
+            "fret" : 9,
+            "isMuted" : false,
+            "string" : 3
+          },
+          {
+            "fret" : 2,
+            "isMuted" : false,
+            "string" : 5
+          }
+        ],
+        "x" : 81.3424893030735
+      },
+      {
+        "duration" : 1,
+        "notes" : [
+          {
+            "fret" : 19,
+            "isMuted" : false,
+            "string" : 2
+          },
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 4
+          },
+          {
+            "fret" : 5,
+            "isMuted" : false,
+            "string" : 5
+          }
+        ],
+        "x" : 113.23947245558679
+      },
+      {
+        "duration" : 0.5,
+        "notes" : [
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 2
+          }
+        ],
+        "x" : 165.35846509883294
+      },
+      {
+        "duration" : 0.5,
+        "notes" : [
+          {
+            "fret" : -1,
+            "isMuted" : true,
+            "string" : 2
+          }
+        ],
+        "x" : 200.28157938906685
+      },
+      {
+        "duration" : 1.5,
+        "notes" : [
+          {
+            "fret" : 6,
+            "isMuted" : false,
+            "string" : 4
+          }
+        ],
+        "x" : 235.54758773109614
+      },
+      {
+        "duration" : 0.25,
+        "notes" : [
+          {
+            "fret" : 4,
+            "isMuted" : false,
+            "string" : 3
+          }
+        ],
+        "x" : 289.6893904540179
+      },
+      {
+        "duration" : 1.5,
+        "notes" : [
+          {
+            "fret" : 3,
+            "isMuted" : false,
+            "string" : 3
+          }
+        ],
+        "x" : 336.6323527865812
+      },
+      {
+        "duration" : 1,
+        "notes" : [
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 2
+          }
+        ],
+        "x" : 397.40542811303584
+      },
+      {
+        "duration" : 1,
+        "notes" : [
+          {
+            "fret" : 3,
+            "isMuted" : false,
+            "string" : 2
+          },
+          {
+            "fret" : 6,
+            "isMuted" : false,
+            "string" : 3
+          },
+          {
+            "fret" : 2,
+            "isMuted" : false,
+            "string" : 4
+          },
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 5
+          }
+        ],
+        "x" : 451.24283306690756
+      },
+      {
+        "duration" : 0.5,
+        "notes" : [
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 2
+          },
+          {
+            "fret" : 10,
+            "isMuted" : false,
+            "string" : 3
+          },
+          {
+            "fret" : 5,
+            "isMuted" : false,
+            "string" : 4
+          },
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 6
+          }
+        ],
+        "x" : 502.1464117574598
+      },
+      {
+        "duration" : 1.5,
+        "notes" : [
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 1
+          },
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 2
+          }
+        ],
+        "x" : 555.3080503449819
+      },
+      {
+        "duration" : 1.5,
+        "notes" : [
+          {
+            "fret" : 19,
+            "isMuted" : false,
+            "string" : 1
+          },
+          {
+            "fret" : 2,
+            "isMuted" : false,
+            "string" : 3
+          },
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 5
+          }
+        ],
+        "x" : 610.9509447180886
+      },
+      {
+        "duration" : 1,
+        "notes" : [
+          {
+            "fret" : 1,
+            "isMuted" : false,
+            "string" : 6
+          }
+        ],
+        "x" : 666.640060675544
+      },
+      {
+        "duration" : 0.25,
+        "notes" : [
+          {
+            "fret" : 6,
+            "isMuted" : false,
+            "string" : 1
+          },
+          {
+            "fret" : 5,
+            "isMuted" : false,
+            "string" : 2
+          },
+          {
+            "fret" : 2,
+            "isMuted" : false,
+            "string" : 3
+          },
+          {
+            "fret" : 4,
+            "isMuted" : false,
+            "string" : 4
+          }
+        ],
+        "x" : 731.0029073353475
+      },
+      {
+        "duration" : 0.5,
+        "notes" : [
+          {
+            "fret" : 15,
+            "isMuted" : false,
+            "string" : 2
+          }
+        ],
+        "x" : 762.8998904878607
+      },
+      {
+        "duration" : 1,
+        "notes" : [
+          {
+            "fret" : 0,
+            "isMuted" : false,
+            "string" : 2
+          }
+        ],
+        "x" : 803.4960508637868
+      },
+      {
+        "duration" : 0.25,
+        "notes" : [
+          {
+            "fret" : 17,
+            "isMuted" : false,
+            "string" : 2
+          },
+          {
+            "fret" : -1,
+            "isMuted" : true,
+            "string" : 3
+          },
+          {
+            "fret" : 2,
+            "isMuted" : false,
+            "string" : 4
+          }
+        ],
+        "x" : 857.677442767101
+      },
+      {
+        "duration" : 2,
+        "notes" : [
+          {
+            "fret" : 6,
+            "isMuted" : false,
+            "string" : 2
+          },
+          {
+            "fret" : 18,
+            "isMuted" : false,
+            "string" : 3
+          },
+          {
+            "fret" : 4,
+            "isMuted" : false,
+            "string" : 4
+          },
+          {
+            "fret" : 17,
+            "isMuted" : false,
+            "string" : 5
+          }
+        ],
+        "x" : 898.2736031430269
+      }
+    ],
+    "height" : 213,
+    "image" : "test_0000.png",
+    "lineYsTopDown" : [
+      58.170568730940545,
+      77.50234123856433,
+      96.83411374618811,
+      116.16588625381189,
+      135.49765876143567,
+      154.82943126905946
+    ],
+    "spacing" : 19.33177250762378,
+    "width" : 1018
+  }
+]

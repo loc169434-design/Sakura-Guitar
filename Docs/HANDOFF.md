@@ -1,0 +1,133 @@
+# Sakura Guitar — Ghi chú bàn giao
+
+## Phase 1 — Giáo trình v2, Schema v2 & Engine lõi (01/12/2026)
+
+### Đã hoàn tất
+- **Runner kiểm tra & Git**:
+  - Tạo [Tools/run_checks.sh](Tools/run_checks.sh) biên dịch toàn bộ `Sakura Guitar/Core/*.swift` (trừ `GuitarAudio.swift`) cùng [Tests/GuitarCoreChecks.swift](Tests/GuitarCoreChecks.swift).
+  - Thêm `.gitignore` loại trừ `Tools/.venv/`, `.build/`, `Tools/**/.build/`, `*.xcuserstate`, `xcuserdata/`, `**/__pycache__/`.
+- **Schema v2 ([GuitarMusic.swift](Sakura%20Guitar/Core/GuitarMusic.swift), [PracticeSound.swift](Sakura%20Guitar/Core/PracticeSound.swift))**:
+  - Mở rộng `TabEvent` thêm `stroke` (`"d"`/`"u"`) và `GuitarLesson` thêm `unit`, `skills`, `stage`.
+  - `isValid` chấp nhận `schemaVersion` 1–2, tối đa 64 ô nhịp, 1.024 sự kiện, hỗ trợ thêm nhịp `3/4` và `6/8`.
+  - Xoá `PracticePlan` cũ (sẽ thay bằng `ProgramPlan` ở Phase 4).
+  - `PracticeSound.render` hỗ trợ quạt lên (`stroke == "u"`) với độ lệch dây từ dây 1 lên dây 6.
+- **Bộ sinh giáo trình ([Tools/curriculum/build_curriculum.py](Tools/curriculum/build_curriculum.py))**:
+  - Lưu 5 bài cũ tại [Tools/curriculum/legacy-lessons.json](Tools/curriculum/legacy-lessons.json) và xoá `guitar-lessons.json` khỏi `Resources/`.
+  - Sinh [Sakura Guitar/Resources/guitar-curriculum.json](Sakura%20Guitar/Resources/guitar-curriculum.json): **22 bài học**, **8 thẻ lý thuyết**, **13 bài trắc nghiệm**, **15 hợp âm**, **5 chuyên đề**, **12 chặng lộ trình** và ngân hàng kiểm tra đầu vào (15 câu hỏi + 4 bài thu âm).
+- **Engine thuần Foundation trong `Core/`**:
+  - [Curriculum.swift](Sakura%20Guitar/Core/Curriculum.swift) (+ [CurriculumBundle.swift](Sakura%20Guitar/Views/CurriculumBundle.swift) trong `Views/`).
+  - [FretMapper.swift](Sakura%20Guitar/Core/FretMapper.swift): ánh xạ cao độ sang thế bấm ưu tiên phím 0–4.
+  - [QuizEngine.swift](Sakura%20Guitar/Core/QuizEngine.swift): sinh câu hỏi xác định theo `SplitMix64` cho toàn bộ 9 dạng quiz và 15 câu kiểm tra đầu vào.
+  - [SkillTracker.swift](Sakura%20Guitar/Core/SkillTracker.swift): cập nhật thành thạo kỹ năng theo BKT (tối đa 10 lượt mỗi lần quan sát).
+- **Kết nối app tạm thời**:
+  - [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift) đọc `Curriculum.bundled()`.
+  - [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift) biên dịch không cần `PracticePlan`, hiển thị đủ 22 bài mới.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, coach, model integration, score timing, audio mix`
+- Build Simulator (`iPhone 17`):
+  - `xcodebuild -project "Sakura Guitar.xcodeproj" -scheme "Sakura Guitar" -destination 'platform=iOS Simulator,name=iPhone 17' -derivedDataPath /tmp/sakura-dd build` → `** BUILD SUCCEEDED **`, không có cảnh báo Swift.
+- Ảnh chụp màn hình Simulator:
+  - `p1_learn.png`, `p1_practice.png`, `p1_lesson.png` trong thư mục scratch.
+
+## Phase 2 — Hub Học, Chuyên đề, Trắc nghiệm, Lý thuyết & Thư viện hợp âm (01/12/2026)
+
+### Đã hoàn tất
+- **Điều hướng `GuitarRoute` ([SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift), [SkillStore.swift](Sakura%20Guitar/Views/SkillStore.swift))**:
+  - Chuyển `NavigationStack` sang `GuitarRoute` (`.lesson`, `.playAlong`, `.unit`, `.drill`, `.theory`, `.chordLibrary`, `.placement`, `.session`, `.imported`), ẩn thanh tab khi đang mở màn hình con.
+  - Hỗ trợ mở route trực tiếp trong Debug qua `-openRoute <kind>:<id>`.
+  - Lưu tiến độ bài tập/lý thuyết/trắc nghiệm vào `guitar.completed.v1` và thành thạo kỹ năng `SkillTracker` vào `guitar.skills.v1`.
+- **Bộ trực quan tái sử dụng (`Sakura Guitar/Views/Diagrams/`)**:
+  - [FretboardView.swift](Sakura%20Guitar/Views/Diagrams/FretboardView.swift): cần đàn ngang (dây 1 ở trên), chấm khảm phím 3/5/7/9/12, ô bấm ≥ 44pt.
+  - [ChordDiagramView.swift](Sakura%20Guitar/Views/Diagrams/ChordDiagramView.swift): sơ đồ thế bấm dọc 5 phím, `×`/`○`, số ngón, thanh chặn barre và nhãn phím gốc.
+  - [TabSnippetView.swift](Sakura%20Guitar/Views/Diagrams/TabSnippetView.swift), [StaffNoteView.swift](Sakura%20Guitar/Views/Diagrams/StaffNoteView.swift), [RhythmView.swift](Sakura%20Guitar/Views/Diagrams/RhythmView.swift), [TheoryVisual.swift](Sakura%20Guitar/Views/Diagrams/TheoryVisual.swift).
+- **Màn hình mới**:
+  - [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift): thẻ anh hùng **Tiếp tục**, lưới 2 cột gồm 5 chuyên đề (vòng tiến độ + biểu tượng nền) và thẻ **Thư viện hợp âm**.
+  - [UnitView.swift](Sakura%20Guitar/Views/UnitView.swift): `PathNodeRow` timeline cho bài học, trắc nghiệm và lý thuyết.
+  - [QuizView.swift](Sakura%20Guitar/Views/QuizView.swift): câu hỏi 2×2 và chạm cần đàn cho `noteToFret`, hiệu ứng đúng/sai, tổng kết sao và cập nhật `SkillTracker`.
+  - [TheoryCardsView.swift](Sakura%20Guitar/Views/TheoryCardsView.swift): thẻ lý thuyết vuốt trang.
+  - [ChordLibraryView.swift](Sakura%20Guitar/Views/ChordLibraryView.swift): lưới 15 hợp âm kèm sheet nghe mẫu quạt xuống.
+  - [LessonPracticeView.swift](Sakura%20Guitar/Views/LessonPracticeView.swift): thêm nút chính **Chơi theo** (placeholder cho Phase 3).
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`: PASS.
+- Build Simulator (`iPhone 17`): `** BUILD SUCCEEDED **`, không cảnh báo Swift.
+- Ảnh chụp màn hình Simulator trong thư mục scratch: `p2_learn.png`, `p2_unit_chords.png`, `p2_drill_notes.png`, `p2_drill_staff.png`, `p2_drill_chords.png`, `p2_theory_tab.png`, `p2_chord_library.png`.
+
+## Phase 3 — Chế độ Chơi theo (Note Highway) & Chấm điểm micro (01/12/2026)
+
+### Đã hoàn tất
+- **Chỉnh gọn Learn hub ([LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift))**:
+  - Khi số chuyên đề lẻ, thẻ cuối (**Bài hát**) tự mở rộng hết chiều ngang dưới lưới 2 cột.
+- **Độ lớn & phát hiện gảy ([GuitarAudio.swift](Sakura%20Guitar/Core/GuitarAudio.swift))**:
+  - `PitchCapture` tính RMS của cửa sổ phân tích và truyền về `@MainActor`.
+  - `GuitarAudio` theo dõi `level`, `onsets` và `lastOnsetTime` dựa trên ngưỡng thích ứng (`max(0.015, noiseFloor * 3)` với trễ 120 ms) và reset sạch trong `stop()`.
+- **Bộ chấm điểm thuần Foundation ([PlayAlongScorer.swift](Sakura%20Guitar/Core/PlayAlongScorer.swift))**:
+  - `PlayTrack(lesson:)` chuyển ticks sang beats, nhóm hợp âm nhiều nốt theo `chordID` và giữ thông tin ngón bấm/chiều quạt.
+  - `PlayAlongScorer` chấm `perfect` (< 80 ms) / `good` (trong `[−150 ms, +250 ms]`) cho nốt đơn theo MIDI và nhóm hợp âm theo onset, hỗ trợ chế độ **Chờ** (không đánh lỡ khi chờ) và tính combo/độ chính xác/sao.
+  - Đã thêm test `checkPlayAlongScorer` trong [Tests/GuitarCoreChecks.swift](Tests/GuitarCoreChecks.swift).
+- **Giao diện Chơi theo ([PlayAlongView.swift](Sakura%20Guitar/Views/PlayAlong/PlayAlongView.swift), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift))**:
+  - Đường chạy 6 làn ngang trong `TimelineView` + `Canvas` duy nhất (dây 1 ở trên cùng), vạch chạm phát sáng mint, viên nốt hiển thị số phím và đuôi ngân, badge hợp âm + mũi tên quạt `↓`/`↑`, hiệu ứng hạt và chữ phản hồi (`Perfect`/`Tốt`), combo lửa khi ≥ 5.
+  - Đếm ngược `3-2-1`, `PlayClock` hỗ trợ tốc độ `50%/75%/100%` và chế độ **Chờ / Nhịp**, tự chuyển sang chế độ **Xem** khi bị từ chối quyền micro, bảng cần đàn + hợp âm thu nhỏ bên dưới và bố cục ngang (`width > height`).
+  - Kết nối `.playAlong(id)` trong `GuitarRoot` cập nhật `SkillTracker` và đánh dấu hoàn thành khi đạt ≥ 70%. Hỗ trợ `-demoHits YES` trong Debug.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, coach, model integration, score timing, audio mix`
+- Build Simulator (`iPhone 17`): `** BUILD SUCCEEDED **`, không cảnh báo Swift.
+- Ảnh chụp màn hình Simulator trong thư mục scratch: `p3_learn.png`, `p3_ode_1.png`, `p3_ode_2.png`, `p3_strum.png`. (Bỏ qua ảnh ngang vì `xcrun simctl` không hỗ trợ xoay Simulator qua CLI.)
+
+## Phase 4 — Model ước tính trình độ, Kiểm tra đầu vào & Lộ trình 60/90 ngày (01/12/2026)
+
+### Đã hoàn tất
+- **Chỉnh sửa hiển thị Phase 3 ([FretboardView.swift](Sakura%20Guitar/Views/Diagrams/FretboardView.swift), [PlayAlongView.swift](Sakura%20Guitar/Views/PlayAlong/PlayAlongView.swift))**:
+  - Thêm `rowHeight` cho `FretboardView` (`26pt` ở PlayAlong) để phần thanh tiến độ và `%` nằm gọn trong safe area; thêm dải header `26pt` và lọc nhãn hợp âm trùng liên tiếp + nền tối dưới chữ phản hồi trên đường chạy.
+- **Huấn luyện model trình độ ([Tools/placement/train_placement.py](Tools/placement/train_placement.py), [Docs/PLACEMENT_MODEL.md](Docs/PLACEMENT_MODEL.md))**:
+  - Tạo venv `Tools/.venv` (`numpy 2.5.5`, `scikit-learn 1.9.1`) và huấn luyện `LogisticRegression` đa lớp (4 mức) trên 40.000 người học giả lập theo IRT (`seed=2026`), xuất [Sakura Guitar/Resources/placement-model.json](Sakura%20Guitar/Resources/placement-model.json).
+  - Chỉ số trên tập kiểm thử (8.000 mẫu): **accuracy = `0.8385`**, **macro-F1 = `0.8193`**, **within-one = `0.9999`**.
+- **Model & Lộ trình thuần Foundation (`Core/`)**:
+  - [PlacementModel.swift](Sakura%20Guitar/Core/PlacementModel.swift): chuẩn hoá `StandardScaler`, softmax dự đoán 4 mức và `initialMastery` khởi tạo `SkillTracker`.
+  - [ProgramPlan.swift](Sakura%20Guitar/Core/ProgramPlan.swift): lộ trình 60/90 ngày, ngày tập trong tuần, `todaySession` (bài mới + ôn kỹ năng yếu + bài củng cố khi độ thành thạo chặng trước < 0.5), `behindCount`, `checkinDue` và `shortfall`.
+  - Bổ sung `checkPlacementModel` (khớp 5 vector kiểm tra trong `1e-6`) và `checkProgramPlan` (kiểm tra lịch T2/T4/T6 = 39 buổi, bài củng cố, +1 bài cho 60 ngày) trong [Tests/GuitarCoreChecks.swift](Tests/GuitarCoreChecks.swift).
+- **Giao diện Kiểm tra đầu vào & Lộ trình 60/90 ngày**:
+  - [PlacementStore.swift](Sakura%20Guitar/Views/Placement/PlacementStore.swift), [PlacementTestView.swift](Sakura%20Guitar/Views/Placement/PlacementTestView.swift): 5 bước (giới thiệu, 3 câu hỏi tự khai báo, 15 câu quiz, 4 bài thu âm micro có đếm ngược/bỏ qua, kết quả ước tính trình độ + 6 thanh kỹ năng), lưu JSONL cục bộ và hỗ trợ xuất từ [SettingsSheet.swift](Sakura%20Guitar/Views/SettingsSheet.swift).
+  - [ProgramReminders.swift](Sakura%20Guitar/Views/Program/ProgramReminders.swift), [ProgramSetupView.swift](Sakura%20Guitar/Views/Program/ProgramSetupView.swift), [ProgramView.swift](Sakura%20Guitar/Views/Program/ProgramView.swift), [SessionRunnerView.swift](Sakura%20Guitar/Views/Program/SessionRunnerView.swift), [WeeklyCheckinView.swift](Sakura%20Guitar/Views/Program/WeeklyCheckinView.swift).
+  - Đổi tab giữa thành **Lộ trình** (`map.fill`) trong [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift), xoá `SelfPracticeView` cũ trong [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), thêm `onClose` cho `QuizView`, `TheoryCardsView`, `PlayAlongView` để chạy nối tiếp trong `SessionRunnerView`.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, coach, model integration, score timing, audio mix`
+- Build Simulator (`iPhone 17`): `** BUILD SUCCEEDED **`, không cảnh báo Swift.
+- Ảnh chụp màn hình Simulator trong thư mục scratch: `p3_ode_2.png`, `p3_strum.png`, `p4_program_empty.png`, `p4_program_demo.png`, `p4_program_setup.png`, `p4_placement_intro.png`, `p4_placement_result.png`.
+
+## Phase 5 — Đọc Tab / Sheet từ ảnh & PDF, Model Tab OMR & Thư viện Bài hát (01/12/2026)
+
+### Đã hoàn tất
+- **Chỉnh sửa nhãn kỹ năng ([ProgramView.swift](Sakura%20Guitar/Views/Program/ProgramView.swift))**:
+  - Đổi nhãn `"strumming"` thành `"Quạt dây"`.
+- **Sinh dữ liệu & huấn luyện `TabSymbols.mlmodel` ([Tools/TabOMRDataGen](Tools/TabOMRDataGen), [Tools/TabOMRTrain](Tools/TabOMRTrain), [Docs/TAB_OMR_TRAINING.md](Docs/TAB_OMR_TRAINING.md))**:
+  - Tạo 3.000 dải tab tổng hợp (`seed = 501`, `--validation 0.12`, 26 lớp `f0`…`f24` và `x`, chiều cao `H = 11 * s`, bước cửa sổ `0.6H`) → 18.629 ô train / 2.525 ô validation, không rò rỉ dải nguồn (`validate_dataset.py`).
+  - Train Create ML 2.000 vòng (3.191 s, `train mAP50 = 0.9876`, `validation mAP50 = 0.9873`). Chọn bản Final vòng 2000 (chỉ số đánh giá tổng hợp cao nhất trong 3 ứng viên 1500/1750/2000) đặt tại [Sakura Guitar/MLModels/TabSymbols.mlmodel](Sakura%20Guitar/MLModels/TabSymbols.mlmodel) (**SHA256**: `074ee4f4257ed4ee65afa49cc8666ea83ebb8f68b385296549baa4f7d1ed03c5`).
+  - Đánh giá trên 200 dải test tổng hợp (`seed = 777`, `evaluate.swift`): tìm khuông **200/200 (100%)**, **Precision = 0.9870**, **Recall = 0.9953**, **F1 = 0.9911** (Light F1 = `0.9919`, Dark F1 = `0.9887`).
+- **Pipeline Tab OMR thuần Foundation/CoreML (`Core/`, `TabOMR/`)**:
+  - [TabStaffFinder.swift](Sakura%20Guitar/Core/TabStaffFinder.swift): tự đảo màu ảnh nền tối (`meanLum < 110`), bộ lọc thung lũng hai phía + quét đa góc nghiêng tìm 6 dòng tab (loại 5 dòng khuông nhạc).
+  - [TabAssembler.swift](Sakura%20Guitar/Core/TabAssembler.swift): gắn dây theo dòng gần nhất (có bù độ nghiêng), gom cụm X trong `0.85 * s`, khử trùng IoU NMS `0.5`, ước lượng nhịp từ `medianGap` về `[1, 2, 4, 6, 8, 12, 16]` ticks, giữ `x` trên annotation cảnh báo mà không đưa vào sự kiện phát.
+  - [TabSymbolDetector.swift](Sakura%20Guitar/TabOMR/TabSymbolDetector.swift): bộ chạy `VNCoreMLRequest` theo cửa sổ trượt (không phụ thuộc UIKit để dùng chung với `evaluate.swift`).
+- **Port Sheet OMR & chuyển đổi Sheet → Tab ([OMR/](Sakura%20Guitar/OMR), [FretMapper.swift](Sakura%20Guitar/Core/FretMapper.swift), [SheetToTabConverter.swift](Sakura%20Guitar/TabOMR/SheetToTabConverter.swift))**:
+  - Port bộ đọc sheet & [MusicSymbols.mlmodel](Sakura%20Guitar/MLModels/MusicSymbols.mlmodel) từ dự án Piano (gỡ `playbackEvents()`/`song()` khỏi `ScannedScore.swift`).
+  - Bổ sung `FretMapper.tab(notes:tuning:preferOpen:)` tối ưu thế bấm qua quy hoạch động Viterbi và [SheetToTabConverter.swift](Sakura%20Guitar/TabOMR/SheetToTabConverter.swift) hỗ trợ dịch quãng 8 guitar (`-12` bán âm).
+- **Tab Bài hát, Nhập ảnh/PDF & Màn hình kiểm tra ([Views/Library/](Sakura%20Guitar/Views/Library), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift))**:
+  - [ImportedTabStore.swift](Sakura%20Guitar/Views/Library/ImportedTabStore.swift), [ImportPipeline.swift](Sakura%20Guitar/Views/Library/ImportPipeline.swift), [LibraryView.swift](Sakura%20Guitar/Views/Library/LibraryView.swift), [TabImportView.swift](Sakura%20Guitar/Views/Library/TabImportView.swift), [ImportReviewView.swift](Sakura%20Guitar/Views/Library/ImportReviewView.swift).
+  - Mở rộng `GuitarTab` thành 4 tab (`learn`, `program`, `library`, `tune`), hỗ trợ chọn tới 4 ảnh hoặc PDF 4 trang, lớp phủ khung tin cậy mint/vàng có phóng to, sửa từng nốt và chuyển thẳng sang **Luyện** hoặc **Chơi theo**.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`: `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix`.
+- Build Simulator (`iPhone 17`): `** BUILD SUCCEEDED **`.
+- Kích thước gói `.app` (`Sakura Guitar.app`): tăng từ **`9.1M`** (trước model) lên **`74M`** (đã gồm `TabSymbols.mlmodelc` và `MusicSymbols.mlmodelc`).
+- Cờ Debug mới: `-startTab library`, `-importFixture <đường dẫn tuyệt đối tới ảnh>`.
+- Kiểm thử trên 2 ảnh mẫu [Tests/Fixtures/tab-sample-light.png](Tests/Fixtures/tab-sample-light.png) (`28/28` nốt khớp, 1 nhận nhầm chữ `"A"` ở nhãn `TAB`, `F1 = 0.9825`) và [Tests/Fixtures/tab-sample-dark.png](Tests/Fixtures/tab-sample-dark.png) (`39/39` nốt khớp, `F1 = 1.0000`). Ảnh chụp Simulator trong scratch: `p5_library_empty.png`, `p5_import_light.png`, `p5_import_dark.png`, `p5_library_list.png`.
+- **Giới hạn đã biết**: dữ liệu train/test là tổng hợp từ font hệ thống (chưa có ảnh chụp tay hoặc ảnh ngoài đời thật), trường độ tab ước lượng từ khoảng cách ngang, và nốt chặn tiếng `x` chỉ hiển thị ở màn hình kiểm tra (không phát âm thanh).
+
+
+

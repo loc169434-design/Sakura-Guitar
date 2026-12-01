@@ -1,0 +1,258 @@
+import SwiftUI
+
+struct HeadstockView: View {
+    let instrument: GuitarInstrument
+    let tuning: Tuning
+    let selected: Int?
+    let tuned: Set<Int>
+    let onSelect: (Int) -> Void
+
+    private static let leftStrings = [4, 5, 6]
+    private static let rightStrings = [3, 2, 1]
+    private static let rowFractions: [CGFloat] = [0.22, 0.43, 0.64]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let size = proxy.size
+            let cx = size.width / 2
+
+            ZStack {
+                Canvas { context, canvasSize in
+                    drawHeadstock(&context, size: canvasSize)
+                }
+                .accessibilityHidden(true)
+
+                ForEach(0..<3, id: \.self) { row in
+                    let y = size.height * Self.rowFractions[row]
+                    pegButton(string: Self.leftStrings[row])
+                        .position(x: cx - size.width * 0.40, y: y)
+                    pegButton(string: Self.rightStrings[row])
+                        .position(x: cx + size.width * 0.40, y: y)
+                }
+            }
+        }
+        .frame(maxWidth: 340)
+        .aspectRatio(1.22, contentMode: .fit)
+    }
+
+    @ViewBuilder
+    private func pegButton(string: Int) -> some View {
+        let midi = tuning.midi(for: string)
+        let letter = Pitch.letter(midi)
+        let isSelected = selected == string
+        let isTuned = tuned.contains(string)
+
+        Button {
+            onSelect(string)
+        } label: {
+            ZStack(alignment: .topTrailing) {
+                Text(letter)
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .frame(width: 50, height: 50)
+                    .foregroundStyle(isSelected ? GuitarTheme.onMint : .white)
+                    .background(isSelected ? GuitarTheme.mint : GuitarTheme.raised, in: Circle())
+                    .overlay(
+                        Circle().stroke(
+                            isSelected ? GuitarTheme.mint : (isTuned ? GuitarTheme.mint : .white.opacity(0.12)),
+                            lineWidth: isTuned && !isSelected ? 2 : 1.5
+                        )
+                    )
+                    .shadow(color: isSelected ? GuitarTheme.mint.opacity(0.45) : .clear, radius: 10)
+                    .scaleEffect(isSelected ? 1.08 : 1)
+
+                if isTuned && !isSelected {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundStyle(GuitarTheme.mint)
+                        .background(GuitarTheme.background, in: Circle())
+                        .offset(x: 3, y: -3)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Dây \(string), \(Pitch.name(midi))")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+
+    private func drawHeadstock(_ context: inout GraphicsContext, size: CGSize) {
+        let w = size.width
+        let h = size.height
+        let cx = w / 2
+        let nutY = h * 0.84
+        let hw = instrument == .acoustic ? w * 0.33 : w * 0.37
+        let nw = instrument == .acoustic ? w * 0.21 : w * 0.25
+
+        // Machine-head shafts / classical tuner keys behind the headstock wood
+        for row in 0..<3 {
+            let y = h * Self.rowFractions[row]
+            let leftPegX = cx - w * 0.40
+            let rightPegX = cx + w * 0.40
+            if instrument == .acoustic {
+                drawShaft(&context, from: CGPoint(x: cx - hw * 0.28, y: y), to: CGPoint(x: leftPegX, y: y))
+                drawShaft(&context, from: CGPoint(x: cx + hw * 0.28, y: y), to: CGPoint(x: rightPegX, y: y))
+            } else {
+                drawClassicalKey(&context, centerX: cx - hw * 0.56, innerX: cx - hw * 0.32, y: y)
+                drawClassicalKey(&context, centerX: cx + hw * 0.56, innerX: cx + hw * 0.32, y: y)
+            }
+        }
+
+        // Neck fretboard below nut
+        let neckRect = CGRect(x: cx - nw / 2, y: nutY, width: nw, height: h - nutY)
+        context.fill(Path(neckRect), with: .color(GuitarTheme.color(0x2B1A12)))
+        var fretLine = Path()
+        fretLine.move(to: CGPoint(x: cx - nw / 2, y: h * 0.93))
+        fretLine.addLine(to: CGPoint(x: cx + nw / 2, y: h * 0.93))
+        context.stroke(fretLine, with: .color(GuitarTheme.color(0xD8D4DC).opacity(0.65)), lineWidth: 2)
+
+        // Headstock wood body
+        let outline = headstockPath(cx: cx, h: h, nutY: nutY, hw: hw, nw: nw)
+        let woodTop = instrument == .acoustic ? GuitarTheme.color(0x5A2E1A) : GuitarTheme.color(0x7A4A2A)
+        let woodBottom = instrument == .acoustic ? GuitarTheme.color(0x3A1C10) : GuitarTheme.color(0x4E2C17)
+        context.fill(
+            outline,
+            with: .linearGradient(
+                Gradient(colors: [woodTop, woodBottom]),
+                startPoint: CGPoint(x: cx, y: 0),
+                endPoint: CGPoint(x: cx, y: nutY)
+            )
+        )
+        context.stroke(outline, with: .color(.white.opacity(0.10)), lineWidth: 1.5)
+
+        // Slots & rollers for classical, or posts for acoustic
+        let slotW = hw * 0.16
+        let slotTop = h * 0.14
+        let slotHeight = h * 0.57
+        if instrument == .classical {
+            for sign in [-1.0, 1.0] {
+                let slotX = cx + CGFloat(sign) * hw * 0.18
+                let slotRect = CGRect(x: slotX - slotW / 2, y: slotTop, width: slotW, height: slotHeight)
+                let slotPath = Path(roundedRect: slotRect, cornerRadius: slotW * 0.45)
+                context.fill(slotPath, with: .color(GuitarTheme.background))
+                context.stroke(slotPath, with: .color(.black.opacity(0.35)), lineWidth: 1)
+
+                for row in 0..<3 {
+                    let y = h * Self.rowFractions[row]
+                    let rollerRect = CGRect(x: slotX - slotW * 0.62, y: y - 4, width: slotW * 1.24, height: 8)
+                    context.fill(Path(roundedRect: rollerRect, cornerRadius: 4),
+                                 with: .color(GuitarTheme.color(0xEDE6D8)))
+                }
+            }
+        } else {
+            for row in 0..<3 {
+                let y = h * Self.rowFractions[row]
+                for sign in [-1.0, 1.0] {
+                    let px = cx + CGFloat(sign) * hw * 0.28
+                    context.fill(Path(ellipseIn: CGRect(x: px - 6, y: y - 6, width: 12, height: 12)),
+                                 with: .color(GuitarTheme.color(0x8C8E99)))
+                    context.fill(Path(ellipseIn: CGRect(x: px - 4, y: y - 4, width: 8, height: 8)),
+                                 with: .color(GuitarTheme.color(0xD8DAE3)))
+                }
+            }
+        }
+
+        // Nut
+        let nutRect = CGRect(x: cx - nw / 2, y: nutY - 3, width: nw, height: 6)
+        context.fill(Path(roundedRect: nutRect, cornerRadius: 2),
+                     with: .color(GuitarTheme.color(0xF5EFE2)))
+
+        // Logo
+        context.draw(
+            Text("SAKURA")
+                .font(.system(size: 7.5, weight: .heavy, design: .rounded))
+                .tracking(1.5)
+                .foregroundStyle(.white.opacity(0.60)),
+            at: CGPoint(x: cx, y: h * 0.77)
+        )
+        context.fill(
+            Path(ellipseIn: CGRect(x: cx - 2, y: h * 0.77 - 10, width: 4, height: 4)),
+            with: .color(GuitarTheme.pink)
+        )
+
+        // Strings from posts to nut and down neck
+        let widths: [CGFloat] = [2.6, 2.2, 1.8, 1.5, 1.1, 0.9]
+        for string in (1...6).reversed() {
+            let idxFromSix = 6 - string
+            let nutX = cx - nw * 0.4 + CGFloat(idxFromSix) * (nw * 0.8 / 5)
+            let post = postPosition(for: string, cx: cx, h: h, hw: hw)
+            var path = Path()
+            path.move(to: post)
+            path.addLine(to: CGPoint(x: nutX, y: nutY))
+            path.addLine(to: CGPoint(x: nutX, y: h))
+
+            let isSelected = selected == string
+            let color: Color = if isSelected {
+                GuitarTheme.mint
+            } else if instrument == .acoustic {
+                string >= 3 ? GuitarTheme.color(0xD9A55B) : GuitarTheme.color(0xE6E6EE)
+            } else {
+                string >= 4 ? GuitarTheme.color(0xC9C9D1) : GuitarTheme.color(0xF2EBDD)
+            }
+
+            if isSelected {
+                var glow = context
+                glow.addFilter(.blur(radius: 4))
+                glow.stroke(path, with: .color(GuitarTheme.mint.opacity(0.8)), lineWidth: widths[idxFromSix] + 3)
+            }
+            context.stroke(path, with: .color(color), lineWidth: widths[idxFromSix])
+
+            // String winding dot on post for classical
+            if instrument == .classical {
+                context.fill(Path(ellipseIn: CGRect(x: post.x - 3, y: post.y - 3, width: 6, height: 6)),
+                             with: .color(color))
+            }
+        }
+    }
+
+    private func headstockPath(cx: CGFloat, h: CGFloat, nutY: CGFloat, hw: CGFloat, nw: CGFloat) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: cx - nw / 2, y: nutY))
+        if instrument == .acoustic {
+            p.addLine(to: CGPoint(x: cx - hw / 2, y: h * 0.14))
+            p.addQuadCurve(to: CGPoint(x: cx - hw * 0.2, y: h * 0.06),
+                           control: CGPoint(x: cx - hw / 2, y: h * 0.05))
+            p.addQuadCurve(to: CGPoint(x: cx + hw * 0.2, y: h * 0.06),
+                           control: CGPoint(x: cx, y: h * 0.10))
+            p.addQuadCurve(to: CGPoint(x: cx + hw / 2, y: h * 0.14),
+                           control: CGPoint(x: cx + hw / 2, y: h * 0.05))
+            p.addLine(to: CGPoint(x: cx + nw / 2, y: nutY))
+        } else {
+            p.addLine(to: CGPoint(x: cx - hw / 2, y: h * 0.10))
+            p.addQuadCurve(to: CGPoint(x: cx, y: h * 0.07),
+                           control: CGPoint(x: cx - hw * 0.25, y: 0))
+            p.addQuadCurve(to: CGPoint(x: cx + hw / 2, y: h * 0.10),
+                           control: CGPoint(x: cx + hw * 0.25, y: 0))
+            p.addLine(to: CGPoint(x: cx + nw / 2, y: nutY))
+        }
+        p.closeSubpath()
+        return p
+    }
+
+    private func drawShaft(_ context: inout GraphicsContext, from start: CGPoint, to end: CGPoint) {
+        var shaft = Path()
+        shaft.move(to: start)
+        shaft.addLine(to: end)
+        context.stroke(shaft, with: .color(GuitarTheme.color(0xA4A6B3)), lineWidth: 5)
+        context.stroke(shaft, with: .color(.white.opacity(0.35)), lineWidth: 1.5)
+    }
+
+    private func drawClassicalKey(_ context: inout GraphicsContext, centerX: CGFloat, innerX: CGFloat, y: CGFloat) {
+        var stem = Path()
+        stem.move(to: CGPoint(x: innerX, y: y))
+        stem.addLine(to: CGPoint(x: centerX, y: y))
+        context.stroke(stem, with: .color(GuitarTheme.color(0xC5B89E)), lineWidth: 4)
+
+        let oval = CGRect(x: centerX - 11, y: y - 7, width: 22, height: 14)
+        let ovalPath = Path(ellipseIn: oval)
+        context.fill(ovalPath, with: .color(GuitarTheme.color(0xF2EAD8)))
+        context.stroke(ovalPath, with: .color(.black.opacity(0.2)), lineWidth: 1)
+    }
+
+    private func postPosition(for string: Int, cx: CGFloat, h: CGFloat, hw: CGFloat) -> CGPoint {
+        let offset = instrument == .acoustic ? hw * 0.28 : hw * 0.18
+        if let row = Self.leftStrings.firstIndex(of: string) {
+            return CGPoint(x: cx - offset, y: h * Self.rowFractions[row])
+        }
+        let row = Self.rightStrings.firstIndex(of: string) ?? 0
+        return CGPoint(x: cx + offset, y: h * Self.rowFractions[row])
+    }
+}

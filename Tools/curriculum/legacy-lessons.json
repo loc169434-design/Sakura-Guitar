@@ -1,0 +1,712 @@
+{
+  "schemaVersion": 1,
+  "lessons": [
+    {
+      "schemaVersion": 1,
+      "id": "open-strings-01",
+      "title": "Sáu dây buông",
+      "track": "Cơ bản",
+      "detail": "Gảy từng dây từ Mi trầm đến Mi cao.",
+      "coaching": "Giữ cổ tay thả lỏng. Dùng ngón cái gảy từng dây, để nốt ngân trọn một phách rồi mới đổi dây.",
+      "tempo": 60,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fret-1234",
+      "title": "Bài ngón 1–2–3–4",
+      "track": "Luyện ngón",
+      "detail": "Bấm bốn phím đầu trên hai dây liền kề.",
+      "coaching": "Đặt đầu ngón gần thanh phím phía thân đàn. Bấm vừa đủ để tiếng trong, thả lỏng ngón út trước khi đổi dây.",
+      "tempo": 55,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 4,
+              "finger": 4,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 4,
+              "finger": 4,
+              "pluck": "m"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "chords-em-am",
+      "title": "Đổi hợp âm Em và Am",
+      "track": "Hợp âm",
+      "detail": "Giữ nhịp khi chuyển giữa hai thế bấm.",
+      "coaching": "Với Em, gảy đủ sáu dây. Với Am, bắt đầu từ dây 5. Thử gảy từng dây để nghe dây nào bị chạm trước khi quạt cả hợp âm.",
+      "tempo": 58,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Em"
+        },
+        {
+          "startTick": 960,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Em"
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am"
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fingerstyle-pima",
+      "title": "Rải dây p–i–m–a",
+      "track": "Fingerstyle",
+      "detail": "Tách bè bass và bè giai điệu bằng bốn ngón.",
+      "coaching": "Ngón cái p giữ bass ở dây 6 hoặc 5. Dùng i ở dây 3, m ở dây 2, a ở dây 1. Để nốt bass ngân khi gảy các dây cao.",
+      "tempo": 54,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 1200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 2160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "schemaVersion": 1,
+      "id": "fingerstyle-bass-melody",
+      "title": "Bass và giai điệu",
+      "track": "Fingerstyle",
+      "detail": "Gảy đồng thời ngón cái và ngón áp út.",
+      "coaching": "Tập cặp p và a thật chậm. Để dây bass ngân, giữ tay thả lỏng khi i và m nối các nốt ở giữa.",
+      "tempo": 52,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

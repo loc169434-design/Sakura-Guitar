@@ -1,0 +1,443 @@
+import AVFoundation
+import SwiftUI
+
+@main
+struct SakuraGuitarApp: App {
+    var body: some Scene {
+        WindowGroup { GuitarRoot() }
+    }
+}
+
+enum GuitarRoute: Hashable {
+    case lesson(String)
+    case playAlong(String)
+    case unit(String)
+    case drill(String)
+    case theory(String)
+    case chordLibrary
+    case placement
+    case session
+    case imported(UUID)
+}
+
+private enum GuitarTab: String, CaseIterable {
+    case learn, program, library, tune
+
+    var title: String {
+        switch self {
+        case .learn: "Học"
+        case .program: "Lộ trình"
+        case .library: "Bài hát"
+        case .tune: "Lên dây"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .learn: "graduationcap.fill"
+        case .program: "map.fill"
+        case .library: "music.note.list"
+        case .tune: "tuningfork"
+        }
+    }
+}
+
+struct GuitarRoot: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @AppStorage("guitar.completed.v1") private var storedCompleted = ""
+    @AppStorage("guitar.skills.v1") private var storedSkills = Data()
+    @AppStorage("guitar.program.v1") private var storedProgram = Data()
+    @AppStorage("guitar.placement.v1") private var storedPlacement = Data()
+
+    @State private var audio = GuitarAudio()
+    @State private var importedStore = ImportedTabStore()
+    @State private var tab: GuitarTab
+    @State private var path: [GuitarRoute] = []
+    @State private var splash: Bool
+    @State private var activeSession: ProgramPlan.Session?
+    @State private var showProgramSetup: Bool
+    @State private var showImport = false
+    @State private var setupLevel = 0
+    @State private var demoPlanOverride: ProgramPlan?
+
+    init() {
+        #if DEBUG
+        let defaults = UserDefaults.standard
+        let startTabName = defaults.string(forKey: "startTab") ?? ""
+        _tab = State(initialValue: GuitarTab(rawValue: startTabName) ?? .learn)
+        _splash = State(initialValue: !defaults.bool(forKey: "skipSplash"))
+        _showProgramSetup = State(initialValue: defaults.bool(forKey: "openProgramSetup"))
+
+        if defaults.bool(forKey: "demoProgram") {
+            let tenDaysAgo = Calendar.current.date(byAdding: .day, value: -10, to: .now) ?? .now
+            var plan = ProgramPlan(length: 90, level: 1, weekdays: [2, 4, 6], minutes: 20, now: tenDaysAgo)
+            let doneDays = Array(plan.scheduledDays().filter { $0 < 10 }.prefix(3))
+            plan.completedDays = Set(doneDays)
+            plan.pointer = doneDays.count * plan.newPerSession
+            _demoPlanOverride = State(initialValue: plan)
+        } else {
+            _demoPlanOverride = State(initialValue: nil)
+        }
+        #else
+        _tab = State(initialValue: .learn)
+        _splash = State(initialValue: true)
+        _showProgramSetup = State(initialValue: false)
+        _demoPlanOverride = State(initialValue: nil)
+        #endif
+    }
+
+    private let curriculum = Curriculum.bundled()
+
+    private var completed: Set<String> {
+        Set(storedCompleted.split(separator: "|").map(String.init))
+    }
+
+    private var tracker: SkillTracker {
+        SkillStore.load(from: storedSkills)
+    }
+
+    private var currentPlan: ProgramPlan? {
+        if let demoPlanOverride { return demoPlanOverride }
+        return try? JSONDecoder().decode(ProgramPlan.self, from: storedProgram)
+    }
+
+    private var latestPlacement: PlacementSnapshot? {
+        PlacementHistoryStore.loadLatest(from: storedPlacement)
+    }
+
+    var body: some View {
+        ZStack {
+            NavigationStack(path: $path) {
+                Group {
+                    switch tab {
+                    case .learn:
+                        LearnGuitarView(curriculum: curriculum, completed: completed, open: openRoute)
+                    case .program:
+                        ProgramView(
+                            curriculum: curriculum,
+                            plan: currentPlan,
+                            tracker: tracker,
+                            lastSnapshot: latestPlacement,
+                            audio: audio,
+                            onOpenPlacement: { openRoute(.placement) },
+                            onSavePlan: savePlan,
+                            onUpdateTracker: { storedSkills = SkillStore.save($0) },
+                            onStartSession: { session in
+                                activeSession = session
+                                openRoute(.session)
+                            }
+                        )
+                    case .library:
+                        LibraryView(store: importedStore, open: openRoute) {
+                            showImport = true
+                        }
+                    case .tune:
+                        TunerView(audio: audio)
+                    }
+                }
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    if path.isEmpty { tabBar }
+                }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: GuitarRoute.self) { route in
+                    routeDestination(route)
+                }
+            }
+            .tint(GuitarTheme.action)
+            .accessibilityHidden(splash)
+
+            if splash {
+                StudioSplash { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { splash = false } }
+                    .transition(.opacity)
+                    .zIndex(1)
+            }
+        }
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $showProgramSetup) {
+            if let curriculum {
+                ProgramSetupView(
+                    level: setupLevel,
+                    curriculum: curriculum,
+                    existingPlan: nil
+                ) { newPlan in
+                    savePlan(newPlan)
+                    tab = .program
+                }
+            }
+        }
+        .sheet(isPresented: $showImport) {
+            TabImportView(store: importedStore) { id in
+                showImport = false
+                tab = .library
+                path.append(.imported(id))
+            }
+        }
+        .onAppear {
+            ProgramReminders.clearExpired(plan: currentPlan)
+            #if DEBUG
+            if path.isEmpty {
+                if let fixturePath = UserDefaults.standard.string(forKey: "importFixture"),
+                   let image = UIImage(contentsOfFile: fixturePath) {
+                    Task {
+                        if let result = try? await ImportPipeline.run(images: [image], mode: .auto, title: "Fixture") {
+                            let saved = importedStore.save(
+                                lesson: result.lesson,
+                                sourceKind: result.sourceKind,
+                                warnings: result.warnings,
+                                overlayBoxes: result.overlayBoxes,
+                                pageImages: result.pageImages
+                            )
+                            tab = .library
+                            path.append(.imported(saved.id))
+                        }
+                    }
+                } else if let spec = UserDefaults.standard.string(forKey: "openRoute"),
+                          let route = parseDebugRoute(spec) {
+                    path.append(route)
+                } else if UserDefaults.standard.bool(forKey: "openFirstLesson"),
+                          let first = curriculum?.lessons.first {
+                    path.append(.lesson(first.id))
+                }
+            }
+            #endif
+        }
+        .onChange(of: scenePhase) { _, value in
+            // The permission prompt temporarily makes the scene inactive.
+            if value == .background || (value == .inactive && audio.mode != .requesting) { audio.stop() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
+            if notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
+                audio.stop()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { notification in
+            if notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
+                audio.stop()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)) { _ in
+            audio.stop()
+        }
+    }
+
+    @ViewBuilder
+    private func routeDestination(_ route: GuitarRoute) -> some View {
+        switch route {
+        case .lesson(let id):
+            if let lesson = lesson(for: id) {
+                LessonPracticeView(
+                    lesson: lesson,
+                    audio: audio,
+                    isComplete: completed.contains(lesson.id),
+                    onComplete: { markCompleted(lesson.id) },
+                    onPlayAlong: { openRoute(.playAlong(lesson.id)) }
+                )
+            }
+
+        case .playAlong(let id):
+            if let lesson = lesson(for: id) {
+                PlayAlongView(lesson: lesson, audio: audio, chords: curriculum?.chords ?? []) { result in
+                    var nextTracker = tracker
+                    let hits = result.perfect + result.good
+                    for skill in lesson.skills ?? [] {
+                        nextTracker.observe(skill: skill, correct: hits, total: result.total, guess: 0.15)
+                    }
+                    storedSkills = SkillStore.save(nextTracker)
+                    if result.accuracy >= 0.7 {
+                        markCompleted(lesson.id)
+                    }
+                }
+            }
+
+        case .unit(let id):
+            if let curriculum, let unit = curriculum.unit(id) {
+                UnitView(unit: unit, curriculum: curriculum, completed: completed, onOpen: openRoute)
+            }
+
+        case .drill(let id):
+            if let curriculum, let drill = curriculum.drill(id) {
+                QuizView(drill: drill, chords: curriculum.chords) { correct, total in
+                    var nextTracker = tracker
+                    nextTracker.observe(skill: drill.skill, correct: correct, total: total, guess: 0.25)
+                    storedSkills = SkillStore.save(nextTracker)
+                    if Double(correct) / Double(max(1, total)) >= 0.70 {
+                        markCompleted(drill.id)
+                    }
+                }
+            }
+
+        case .theory(let id):
+            if let curriculum, let card = curriculum.theoryCard(id) {
+                TheoryCardsView(card: card, chords: curriculum.chords) {
+                    markCompleted(card.id)
+                }
+            }
+
+        case .chordLibrary:
+            if let curriculum {
+                ChordLibraryView(chords: curriculum.chords, audio: audio)
+            }
+
+        case .placement:
+            if let curriculum {
+                PlacementTestView(
+                    curriculum: curriculum,
+                    audio: audio,
+                    onSkipToSetup: {
+                        setupLevel = 0
+                        showProgramSetup = true
+                    },
+                    onFinish: { level, features, probs, initialTracker in
+                        let snapshot = PlacementSnapshot(features: features, level: level, probabilities: probs, date: .now)
+                        storedPlacement = PlacementHistoryStore.saveLatest(snapshot)
+                        PlacementHistoryStore.append(features: features, level: level)
+                        storedSkills = SkillStore.save(initialTracker)
+                        setupLevel = level
+                        path.removeAll()
+                        showProgramSetup = true
+                    }
+                )
+            }
+
+        case .session:
+            if let curriculum,
+               let session = activeSession ?? currentPlan?.todaySession(on: .now, tracker: tracker, curriculum: curriculum, makeUp: true) {
+                SessionRunnerView(session: session, curriculum: curriculum, audio: audio) { results in
+                    completeSession(session, results: results, curriculum: curriculum)
+                }
+            }
+
+        case .imported(let uuid):
+            ImportReviewView(recordID: uuid, store: importedStore, audio: audio, open: openRoute)
+        }
+    }
+
+    private func lesson(for id: String) -> GuitarLesson? {
+        curriculum?.lesson(id) ?? importedStore.lesson(for: id)
+    }
+
+    private func completeSession(_ session: ProgramPlan.Session, results: [String: Double], curriculum: Curriculum) {
+        var nextTracker = tracker
+        for (itemID, score) in results {
+            guard let item = curriculum.item(itemID) else { continue }
+            switch item {
+            case .theory(let card):
+                markCompleted(card.id)
+            case .drill(let drill):
+                let correct = Int((score * 8).rounded())
+                nextTracker.observe(skill: drill.skill, correct: correct, total: 8, guess: 0.25)
+                if score >= 0.7 { markCompleted(drill.id) }
+            case .lesson(let lesson):
+                let total = max(1, lesson.noteCount)
+                let hits = Int((score * Double(total)).rounded())
+                for skill in lesson.skills ?? [] {
+                    nextTracker.observe(skill: skill, correct: hits, total: total, guess: 0.15)
+                }
+                if score >= 0.7 { markCompleted(lesson.id) }
+            }
+        }
+        storedSkills = SkillStore.save(nextTracker)
+
+        if var plan = currentPlan {
+            plan.complete(session: session, results: results, curriculum: curriculum, on: .now)
+            savePlan(plan)
+            ProgramReminders.sync(plan: plan)
+        }
+        activeSession = nil
+    }
+
+    private func savePlan(_ plan: ProgramPlan?) {
+        demoPlanOverride = nil
+        if let plan, let data = try? JSONEncoder().encode(plan) {
+            storedProgram = data
+        } else {
+            storedProgram = Data()
+        }
+    }
+
+    private func placeholderScreen(title: String) -> some View {
+        VStack(spacing: 12) {
+            Text(title)
+                .font(.system(.title, design: .rounded, weight: .bold))
+            Text("Sắp ra mắt")
+                .font(.subheadline)
+                .foregroundStyle(GuitarTheme.muted)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(GuitarTheme.ink)
+        .background(GuitarTheme.background.ignoresSafeArea())
+        .toolbar(.visible, for: .navigationBar)
+        .toolbarBackground(GuitarTheme.background, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    private var tabBar: some View {
+        HStack(spacing: 6) {
+            ForEach(GuitarTab.allCases, id: \.self) { item in
+                let selected = tab == item
+                Button { select(item) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: item.icon)
+                            .font(.body.weight(.semibold))
+                        if selected {
+                            Text(item.title)
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                .lineLimit(1)
+                        }
+                    }
+                    .padding(.horizontal, selected ? 18 : 12)
+                    .frame(maxWidth: selected ? .infinity : nil, minHeight: 46)
+                    .foregroundStyle(selected ? .white : GuitarTheme.muted)
+                    .background {
+                        if selected {
+                            Capsule().fill(GuitarTheme.primary)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(8)
+        .background(GuitarTheme.surface, in: Capsule())
+        .overlay(Capsule().stroke(.white.opacity(0.06), lineWidth: 1))
+        .padding(.horizontal, 16)
+        .padding(.bottom, 6)
+    }
+
+    private func select(_ item: GuitarTab) {
+        guard item != tab else { return }
+        audio.stop()
+        tab = item
+    }
+
+    private func openRoute(_ route: GuitarRoute) {
+        audio.stop()
+        path.append(route)
+    }
+
+    private func markCompleted(_ id: String) {
+        storedCompleted = completed.union([id]).sorted().joined(separator: "|")
+    }
+
+    #if DEBUG
+    private func parseDebugRoute(_ spec: String) -> GuitarRoute? {
+        let parts = spec.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+        let kind = String(parts[0])
+        let arg = parts.count > 1 ? String(parts[1]) : ""
+        switch kind {
+        case "lesson": return .lesson(arg)
+        case "playAlong": return .playAlong(arg)
+        case "unit": return .unit(arg)
+        case "drill": return .drill(arg)
+        case "theory": return .theory(arg)
+        case "chordLibrary": return .chordLibrary
+        case "placement": return .placement
+        case "session": return .session
+        default: return nil
+        }
+    }
+    #endif
+}

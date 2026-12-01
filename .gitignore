@@ -1,0 +1,6 @@
+Tools/.venv/
+.build/
+Tools/**/.build/
+*.xcuserstate
+xcuserdata/
+**/__pycache__/

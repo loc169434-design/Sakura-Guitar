@@ -1,0 +1,691 @@
+import Observation
+import QuartzCore
+import SwiftUI
+
+@Observable
+final class PlayClock {
+    let tempo: Int
+    var speed: Double = 1.0
+    var waitMode: Bool = false
+    private(set) var isRunning = false
+    private var accumulatedBeats: Double = 0
+    private var lastAnchorTime: TimeInterval = 0
+
+    init(tempo: Int, speed: Double = 1.0, waitMode: Bool = false) {
+        self.tempo = tempo
+        self.speed = speed
+        self.waitMode = waitMode
+    }
+
+    func start(at now: TimeInterval) {
+        accumulatedBeats = 0
+        lastAnchorTime = now
+        isRunning = true
+    }
+
+    func reset() {
+        accumulatedBeats = 0
+        isRunning = false
+    }
+
+    func setSpeed(_ newSpeed: Double, at now: TimeInterval, pendingBeat: Double?) {
+        accumulatedBeats = currentBeat(at: now, pendingBeat: pendingBeat)
+        lastAnchorTime = now
+        speed = newSpeed
+    }
+
+    func currentBeat(at now: TimeInterval, pendingBeat: Double?) -> Double {
+        guard isRunning else { return accumulatedBeats }
+        let raw = accumulatedBeats + (now - lastAnchorTime) * (Double(tempo) * speed / 60.0)
+        if waitMode, let pendingBeat, raw >= pendingBeat {
+            accumulatedBeats = pendingBeat
+            lastAnchorTime = now
+            return pendingBeat
+        }
+        return raw
+    }
+
+    func songTime(at now: TimeInterval, pendingBeat: Double?) -> Double {
+        let beat = currentBeat(at: now, pendingBeat: pendingBeat)
+        return beat * 60.0 / (Double(tempo) * max(0.25, speed))
+    }
+}
+
+private struct HitParticle: Identifiable {
+    let id = UUID()
+    let origin: CGPoint
+    let velocity: CGPoint
+    let color: Color
+    let createdAt: TimeInterval
+}
+
+private struct FloatingJudgement: Identifiable {
+    let id = UUID()
+    let text: String
+    let color: Color
+    let position: CGPoint
+    let createdAt: TimeInterval
+}
+
+struct PlayAlongView: View {
+    let lesson: GuitarLesson
+    let audio: GuitarAudio
+    let chords: [ChordShape]
+    let onFinish: (PlayAlongResult) -> Void
+    var onClose: (() -> Void)? = nil
+
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let track: PlayTrack
+    private let sortedChords: [PlayChordGroup]
+    private let minGap: Double
+    @State private var clock: PlayClock
+    @State private var scorer: PlayAlongScorer
+    @State private var countdown: Int? = 3
+    @State private var particles: [HitParticle] = []
+    @State private var judgements: [FloatingJudgement] = []
+    @State private var laneFlashes: [Int: TimeInterval] = [:]
+    @State private var highwaySize: CGSize = .zero
+    @State private var showResult = false
+    @State private var reportedResult = false
+    @State private var runToken = UUID()
+    @State private var demoMode: Bool
+
+    private static let laneColors: [Color] = [
+        GuitarTheme.pink,
+        GuitarTheme.gold,
+        GuitarTheme.mint,
+        GuitarTheme.teal,
+        GuitarTheme.lavender,
+        GuitarTheme.primary,
+    ]
+
+    init(lesson: GuitarLesson, audio: GuitarAudio, chords: [ChordShape], onFinish: @escaping (PlayAlongResult) -> Void, onClose: (() -> Void)? = nil) {
+        self.lesson = lesson
+        self.audio = audio
+        self.chords = chords
+        self.onFinish = onFinish
+        self.onClose = onClose
+        let builtTrack = PlayTrack(lesson: lesson)
+        self.track = builtTrack
+        self.sortedChords = builtTrack.chords.values.sorted { $0.beat < $1.beat }
+        let distinctBeats = Array(Set(builtTrack.notes.map(\.beat))).sorted()
+        let gap = zip(distinctBeats, distinctBeats.dropFirst()).map { $1 - $0 }.min() ?? 1.0
+        self.minGap = max(0.25, gap)
+        _clock = State(initialValue: PlayClock(tempo: lesson.tempo))
+        _scorer = State(initialValue: PlayAlongScorer(track: builtTrack))
+        #if DEBUG
+        _demoMode = State(initialValue: UserDefaults.standard.bool(forKey: "demoHits"))
+        #else
+        _demoMode = State(initialValue: false)
+        #endif
+    }
+
+    private var isViewOnly: Bool {
+        audio.permissionDenied && !demoMode
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let isLandscape = proxy.size.width > proxy.size.height
+
+            VStack(spacing: 10) {
+                topBar
+
+                if isLandscape {
+                    HStack(spacing: 12) {
+                        highwayView
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        bottomPanel
+                            .frame(width: min(360, proxy.size.width * 0.40))
+                    }
+                    .padding(.horizontal, 14)
+                    .padding(.bottom, 10)
+                } else {
+                    highwayView
+                        .frame(maxHeight: .infinity)
+                        .padding(.horizontal, 12)
+                    bottomPanel
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, 8)
+                }
+            }
+        }
+        .foregroundStyle(GuitarTheme.ink)
+        .background(
+            LinearGradient(
+                colors: [GuitarTheme.background, GuitarTheme.color(0x1C1042)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .ignoresSafeArea()
+        )
+        .toolbar(.hidden, for: .navigationBar)
+        .onAppear {
+            audio.listen()
+            startRun()
+        }
+        .onDisappear {
+            runToken = UUID()
+            audio.stop()
+        }
+        .onChange(of: audio.reading) { _, reading in
+            guard countdown == nil, !isViewOnly, !demoMode, let reading else { return }
+            let now = CACurrentMediaTime() - 0.06
+            let songTime = clock.songTime(at: now, pendingBeat: scorer.nextPendingBeat)
+            let midi = Pitch.midi(reading.frequency)
+            handleInput(time: songTime, midi: midi, isOnset: false, now: CACurrentMediaTime())
+        }
+        .onChange(of: audio.onsets) { _, _ in
+            guard countdown == nil, !isViewOnly, !demoMode else { return }
+            let now = (audio.lastOnsetTime ?? CACurrentMediaTime()) - 0.06
+            let songTime = clock.songTime(at: now, pendingBeat: scorer.nextPendingBeat)
+            let midi = audio.reading.map { Pitch.midi($0.frequency) }
+            handleInput(time: songTime, midi: midi, isOnset: true, now: CACurrentMediaTime())
+        }
+        .sheet(isPresented: $showResult) {
+            resultSheet
+                .presentationDetents([.medium])
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: 10) {
+            Button {
+                if let onClose { onClose() } else { dismiss() }
+            } label: {
+                Image(systemName: "xmark")
+            }
+            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
+            .accessibilityLabel("Đóng")
+
+            Text(lesson.title)
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .lineLimit(1)
+
+            Spacer(minLength: 4)
+
+            Button {
+                let nextSpeed: Double = clock.speed == 1.0 ? 0.5 : (clock.speed == 0.5 ? 0.75 : 1.0)
+                clock.setSpeed(nextSpeed, at: CACurrentMediaTime(), pendingBeat: scorer.nextPendingBeat)
+                scorer.speed = nextSpeed
+            } label: {
+                Text("\(Int((clock.speed * 100).rounded()))%")
+                    .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(GuitarTheme.surface, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Tốc độ")
+
+            Button {
+                let next = !clock.waitMode
+                clock.waitMode = next
+                scorer.waitMode = next
+            } label: {
+                Text(clock.waitMode ? "Chờ" : "Nhịp")
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(clock.waitMode ? GuitarTheme.onMint : .white)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 44)
+                    .background(clock.waitMode ? GuitarTheme.mint : GuitarTheme.surface, in: Capsule())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Chế độ")
+
+            if isViewOnly {
+                Text("Xem")
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.gold)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 44)
+                    .background(GuitarTheme.surface, in: Capsule())
+            } else {
+                Circle()
+                    .fill((audio.mode == .listening || demoMode) ? GuitarTheme.mint : GuitarTheme.muted)
+                    .frame(width: 12, height: 12)
+                    .padding(.horizontal, 6)
+                    .accessibilityLabel((audio.mode == .listening || demoMode) ? "Đang nghe" : "Micro tắt")
+            }
+        }
+        .padding(.horizontal, 14)
+        .padding(.top, 4)
+    }
+
+    private var highwayView: some View {
+        ZStack {
+            TimelineView(.animation(minimumInterval: nil, paused: showResult)) { timeline in
+                let now = timeline.date.timeIntervalSinceReferenceDate
+                let mediaNow = CACurrentMediaTime()
+                let beat = countdown == nil
+                    ? clock.currentBeat(at: mediaNow, pendingBeat: scorer.nextPendingBeat)
+                    : 0.0
+
+                Canvas { context, size in
+                    drawHighway(&context, size: size, currentBeat: beat, now: mediaNow)
+                }
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { highwaySize = $0 }
+                .id(now * 0) // keep TimelineView active cleanly
+            }
+            .background(GuitarTheme.surface.opacity(0.65), in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.08), lineWidth: 1))
+            .clipShape(RoundedRectangle(cornerRadius: 24))
+
+            if scorer.combo >= 5 && !showResult {
+                HStack(spacing: 4) {
+                    Image(systemName: "flame.fill")
+                        .foregroundStyle(GuitarTheme.gold)
+                    Text("\(scorer.combo)")
+                        .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(GuitarTheme.primaryDeep.opacity(0.85), in: Capsule())
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(12)
+            }
+
+            if let count = countdown {
+                Text("\(count)")
+                    .font(.system(size: 72, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+                    .frame(width: 112, height: 112)
+                    .background(GuitarTheme.primary.opacity(0.92), in: Circle())
+                    .shadow(color: GuitarTheme.primary.opacity(0.6), radius: 20)
+            }
+        }
+    }
+
+    private var bottomPanel: some View {
+        let pending = scorer.nextPendingNotes
+        let neededFrets = pending.map(\.fret)
+        let minFret = (neededFrets.min() ?? 0) <= 4 ? 0 : max(0, (neededFrets.min() ?? 0) - 1)
+        let maxFret = max(minFret + 4, neededFrets.max() ?? 4)
+        let highlights = pending.map { note in
+            FretHighlight(
+                string: note.string,
+                fret: note.fret,
+                label: note.finger.map(String.init) ?? "\(note.fret)",
+                color: GuitarTheme.mint
+            )
+        }
+        let nextChordName = pending.first?.chordID.flatMap { track.chords[$0]?.name }
+        let nextChord = nextChordName.flatMap { name in chords.first(where: { $0.name == name }) }
+
+        let resolved = scorer.results.count
+        let total = max(1, track.notes.count)
+
+        return VStack(spacing: 10) {
+            HStack(spacing: 12) {
+                FretboardView(frets: minFret...maxFret, highlights: highlights, rowHeight: 26)
+                    .frame(maxWidth: .infinity)
+
+                if let nextChord {
+                    VStack(spacing: 4) {
+                        Text(nextChord.name)
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.mint)
+                        ChordDiagramView(shape: nextChord, size: 78)
+                    }
+                    .padding(8)
+                    .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 16))
+                }
+            }
+            .guitarCard()
+
+            HStack(spacing: 12) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(GuitarTheme.raised)
+                        Capsule()
+                            .fill(GuitarTheme.mint)
+                            .frame(width: proxy.size.width * CGFloat(resolved) / CGFloat(total))
+                    }
+                }
+                .frame(height: 8)
+
+                Text("\(Int((scorer.summary.accuracy * 100).rounded()))%")
+                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.mint)
+            }
+        }
+    }
+
+    private func drawHighway(_ context: inout GraphicsContext, size: CGSize, currentBeat: Double, now: TimeInterval) {
+        let headerH: CGFloat = 26
+        let laneAreaH = max(60, size.height - headerH)
+        let laneH = laneAreaH / 6
+        let capH = laneH * 0.72
+        let capW = max(capH, min(32, capH * 1.05))
+        let hitX = size.width * 0.22
+        let pxPerBeat = min(size.width / 1.5, max(88, size.width / 4.6, capW * 1.15 / minGap))
+        let visibleBeats = Double((size.width - hitX) / pxPerBeat) + 1.0
+
+        // 6 horizontal lanes (string 1 at top, below headerH)
+        for lane in 0..<6 {
+            let color = Self.laneColors[lane]
+            let rect = CGRect(x: 0, y: headerH + CGFloat(lane) * laneH, width: size.width, height: laneH)
+            context.fill(Path(rect), with: .color(color.opacity(0.14)))
+
+            if !reduceMotion, let flashAt = laneFlashes[lane + 1], now - flashAt < 0.25 {
+                let alpha = 0.35 * (1 - (now - flashAt) / 0.25)
+                context.fill(Path(rect), with: .color(Color.red.opacity(alpha)))
+            }
+
+            let y = headerH + (CGFloat(lane) + 0.5) * laneH
+            var stringLine = Path()
+            stringLine.move(to: CGPoint(x: 0, y: y))
+            stringLine.addLine(to: CGPoint(x: size.width, y: y))
+            context.stroke(stringLine, with: .color(color.opacity(0.60)), lineWidth: 1.0 + CGFloat(lane) * 0.35)
+        }
+
+        // Beat & bar lines
+        let firstBeat = max(0, Int(floor(currentBeat - 1)))
+        let lastBeat = Int(ceil(currentBeat + visibleBeats))
+        let bpb = max(1, Int(track.beatsPerBar.rounded()))
+        for beatIdx in firstBeat...max(firstBeat, lastBeat) {
+            let x = hitX + CGFloat(Double(beatIdx) - currentBeat) * pxPerBeat
+            guard x >= 0 && x <= size.width else { continue }
+            let isBar = beatIdx % bpb == 0
+            var line = Path()
+            line.move(to: CGPoint(x: x, y: headerH))
+            line.addLine(to: CGPoint(x: x, y: size.height))
+            context.stroke(line, with: .color(.white.opacity(isBar ? 0.26 : 0.08)), lineWidth: isBar ? 1.5 : 1)
+            if isBar {
+                context.draw(
+                    Text("\(beatIdx / bpb + 1)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white.opacity(0.55)),
+                    at: CGPoint(x: x + 8, y: headerH * 0.5)
+                )
+            }
+        }
+
+        // Hit line with glow
+        var hitPath = Path()
+        hitPath.move(to: CGPoint(x: hitX, y: headerH))
+        hitPath.addLine(to: CGPoint(x: hitX, y: size.height))
+        var glow = context
+        glow.addFilter(.blur(radius: 6))
+        glow.stroke(hitPath, with: .color(GuitarTheme.mint.opacity(0.75)), lineWidth: 5)
+        context.stroke(hitPath, with: .color(GuitarTheme.mint), lineWidth: 2.5)
+
+        // Chord brackets and badges in visible window
+        var previousChordName: String?
+        for group in sortedChords {
+            let showBadge = !group.name.isEmpty && group.name != previousChordName
+            if !group.name.isEmpty { previousChordName = group.name }
+            guard group.beat >= currentBeat - 1.5 && group.beat <= currentBeat + visibleBeats else { continue }
+
+            let x = hitX + CGFloat(group.beat - currentBeat) * pxPerBeat
+            let groupNotes = track.notes.filter { $0.chordID == group.id }
+            guard let minS = groupNotes.map(\.string).min(), let maxS = groupNotes.map(\.string).max() else { continue }
+            let y1 = headerH + (CGFloat(minS - 1) + 0.5) * laneH
+            let y2 = headerH + (CGFloat(maxS - 1) + 0.5) * laneH
+            var bracket = Path()
+            bracket.move(to: CGPoint(x: x, y: y1))
+            bracket.addLine(to: CGPoint(x: x, y: y2))
+            context.stroke(bracket, with: .color(.white.opacity(0.35)), lineWidth: 3)
+
+            if showBadge {
+                let pill = CGRect(x: x - 16, y: 4, width: 32, height: 18)
+                context.fill(Path(roundedRect: pill, cornerRadius: 9), with: .color(GuitarTheme.primary))
+                context.draw(
+                    Text(group.name)
+                        .font(.system(size: 10, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white),
+                    at: CGPoint(x: x, y: 13)
+                )
+            }
+
+            if let stroke = group.stroke {
+                let arrow = stroke == "d" ? "↓" : "↑"
+                context.draw(
+                    Text(arrow)
+                        .font(.system(size: 13, weight: .heavy))
+                        .foregroundStyle(stroke == "d" ? GuitarTheme.mint : GuitarTheme.pink),
+                    at: CGPoint(x: showBadge ? x + 24 : x, y: 13)
+                )
+            }
+        }
+
+        // Note capsules in visible window
+        for note in track.notes where note.beat + note.beats >= currentBeat - 1.5 && note.beat <= currentBeat + visibleBeats {
+            let x = hitX + CGFloat(note.beat - currentBeat) * pxPerBeat
+            let lane = note.string - 1
+            let y = headerH + (CGFloat(lane) + 0.5) * laneH
+            let laneColor = Self.laneColors[lane]
+            let grade = scorer.results[note.id]
+
+            let capsuleColor: Color
+            let alpha: Double
+            switch grade {
+            case .perfect, .good:
+                capsuleColor = GuitarTheme.mint
+                let past = max(0, currentBeat - note.beat)
+                alpha = max(0.18, 1.0 - past * 0.9)
+            case .miss:
+                capsuleColor = .gray
+                alpha = 0.40
+            case nil:
+                capsuleColor = laneColor
+                alpha = 1.0
+            }
+
+            if note.beats > 1 {
+                let tailW = CGFloat(note.beats) * pxPerBeat
+                let tailRect = CGRect(x: x, y: y - capH * 0.28, width: tailW, height: capH * 0.56)
+                context.fill(Path(roundedRect: tailRect, cornerRadius: capH * 0.28),
+                             with: .color(capsuleColor.opacity(0.30 * alpha)))
+            }
+
+            let rect = CGRect(x: x - capW / 2, y: y - capH / 2, width: capW, height: capH)
+            context.fill(Path(roundedRect: rect, cornerRadius: capH / 2), with: .color(capsuleColor.opacity(alpha)))
+            context.draw(
+                Text("\(note.fret)")
+                    .font(.system(size: max(12, capH * 0.55), weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle((grade == .perfect || grade == .good ? GuitarTheme.onMint : Color.white).opacity(alpha)),
+                at: CGPoint(x: x, y: y)
+            )
+        }
+
+        // Particles & judgements
+        if !reduceMotion {
+            for p in particles {
+                let dt = now - p.createdAt
+                guard dt >= 0 && dt < 0.6 else { continue }
+                let progress = dt / 0.6
+                let px = p.origin.x + p.velocity.x * CGFloat(dt)
+                let py = p.origin.y + p.velocity.y * CGFloat(dt) + CGFloat(120 * dt * dt)
+                let r = CGFloat(4.5 * (1 - progress))
+                context.fill(
+                    Path(ellipseIn: CGRect(x: px - r, y: py - r, width: r * 2, height: r * 2)),
+                    with: .color(p.color.opacity(1 - progress))
+                )
+            }
+
+            for j in judgements {
+                let dt = now - j.createdAt
+                guard dt >= 0 && dt < 0.7 else { continue }
+                let alpha = 1 - dt / 0.7
+                let y = j.position.y - CGFloat(dt * 28)
+                let bg = CGRect(x: j.position.x - 36, y: y - 12, width: 72, height: 24)
+                context.fill(Path(roundedRect: bg, cornerRadius: 12),
+                             with: .color(GuitarTheme.background.opacity(0.82 * alpha)))
+                context.draw(
+                    Text(j.text)
+                        .font(.system(.subheadline, design: .rounded, weight: .heavy))
+                        .foregroundStyle(j.color.opacity(alpha)),
+                    at: CGPoint(x: j.position.x, y: y)
+                )
+            }
+        }
+    }
+
+    private func startRun() {
+        let token = UUID()
+        runToken = token
+        showResult = false
+        reportedResult = false
+        countdown = 3
+        clock.reset()
+        scorer = PlayAlongScorer(track: track, speed: clock.speed, waitMode: clock.waitMode)
+        particles.removeAll()
+        judgements.removeAll()
+        laneFlashes.removeAll()
+
+        Task {
+            let stepMs = demoMode ? 650 : 750
+            for c in [3, 2, 1] {
+                guard runToken == token else { return }
+                countdown = c
+                try? await Task.sleep(for: .milliseconds(stepMs))
+            }
+            guard runToken == token else { return }
+            countdown = nil
+            clock.start(at: CACurrentMediaTime())
+            await runTickLoop(token: token)
+        }
+    }
+
+    private func runTickLoop(token: UUID) async {
+        var demoStep = 0
+        let jitters = [-0.02, 0.03, 0.09, -0.01]
+
+        while runToken == token && !showResult {
+            let now = CACurrentMediaTime()
+            let pendingBeat = scorer.nextPendingBeat
+            let beat = clock.currentBeat(at: now, pendingBeat: pendingBeat)
+            let songTime = clock.songTime(at: now, pendingBeat: pendingBeat)
+
+            if !isViewOnly {
+                let missed = scorer.advance(to: songTime)
+                if !missed.isEmpty && !reduceMotion {
+                    for note in missed {
+                        laneFlashes[note.string] = now
+                    }
+                }
+            }
+
+            if demoMode, let nextNote = scorer.nextPendingNotes.first {
+                let targetTime = scorer.songTime(forBeat: nextNote.beat)
+                if songTime >= targetTime - 0.01 {
+                    let jitter = jitters[demoStep % jitters.count]
+                    demoStep += 1
+                    handleInput(time: targetTime + jitter, midi: nextNote.midi, isOnset: true, now: now)
+                }
+            }
+
+            // Prune expired particles/judgements
+            particles.removeAll { now - $0.createdAt >= 0.6 }
+            judgements.removeAll { now - $0.createdAt >= 0.7 }
+
+            let ended = scorer.isFinished || beat > track.totalBeats + 0.6
+            if ended {
+                if !reportedResult {
+                    reportedResult = true
+                    onFinish(scorer.summary)
+                }
+                showResult = true
+                return
+            }
+
+            try? await Task.sleep(for: .milliseconds(35))
+        }
+    }
+
+    private func handleInput(time: Double, midi: Int?, isOnset: Bool, now: TimeInterval) {
+        guard let hit = scorer.input(time: time, midi: midi, isOnset: isOnset) else { return }
+        guard !reduceMotion, highwaySize.height > 0 else { return }
+
+        let headerH: CGFloat = 26
+        let laneH = max(10, (highwaySize.height - headerH) / 6)
+        let hitX = highwaySize.width * 0.22
+        let hitNotes = track.notes.filter { hit.hitNoteIDs.contains($0.id) }
+
+        for note in hitNotes {
+            let lane = note.string - 1
+            let y = headerH + (CGFloat(lane) + 0.5) * laneH
+            let color = Self.laneColors[lane]
+            for i in 0..<14 {
+                let angle = Double(i) / 14.0 * 2 * .pi + Double.random(in: -0.2...0.2)
+                let speed = CGFloat.random(in: 50...150)
+                particles.append(HitParticle(
+                    origin: CGPoint(x: hitX, y: y),
+                    velocity: CGPoint(x: cos(angle) * speed, y: sin(angle) * speed),
+                    color: color,
+                    createdAt: now
+                ))
+            }
+        }
+
+        if let first = hitNotes.first {
+            let laneY = headerH + (CGFloat(first.string - 1) + 0.5) * laneH
+            let y = first.string == 1 ? laneY + 24 : laneY - 20
+            judgements.append(FloatingJudgement(
+                text: hit.grade == .perfect ? "Perfect" : "Tốt",
+                color: hit.grade == .perfect ? GuitarTheme.mint : GuitarTheme.gold,
+                position: CGPoint(x: hitX + 46, y: y),
+                createdAt: now
+            ))
+        }
+    }
+
+    private var resultSheet: some View {
+        let summary = scorer.summary
+        return VStack(spacing: 18) {
+            HStack(spacing: 10) {
+                ForEach(0..<3, id: \.self) { i in
+                    Image(systemName: i < summary.stars ? "star.fill" : "star")
+                        .font(.system(size: 34))
+                        .foregroundStyle(i < summary.stars ? GuitarTheme.gold : GuitarTheme.muted.opacity(0.4))
+                }
+            }
+
+            Text("\(Int((summary.accuracy * 100).rounded()))%")
+                .font(.system(size: 52, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(GuitarTheme.mint)
+
+            HStack(spacing: 16) {
+                statPill("Perfect", value: summary.perfect, color: GuitarTheme.mint)
+                statPill("Tốt", value: summary.good, color: GuitarTheme.gold)
+                statPill("Lỡ", value: summary.miss, color: GuitarTheme.pink)
+            }
+
+            HStack(spacing: 12) {
+                Button("Lại") {
+                    startRun()
+                }
+                .buttonStyle(GuitarButtonStyle(primary: false))
+
+                Button("Xong") {
+                    showResult = false
+                    if let onClose { onClose() } else { dismiss() }
+                }
+                .buttonStyle(GuitarButtonStyle(primary: true))
+            }
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(GuitarTheme.ink)
+        .background(GuitarTheme.background.ignoresSafeArea())
+        .preferredColorScheme(.dark)
+    }
+
+    private func statPill(_ label: String, value: Int, color: Color) -> some View {
+        VStack(spacing: 4) {
+            Text("\(value)")
+                .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(color)
+            Text(label)
+                .font(.caption.weight(.bold))
+                .foregroundStyle(GuitarTheme.muted)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 10)
+        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+    }
+}
