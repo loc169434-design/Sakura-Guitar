@@ -80,6 +80,7 @@ struct PlayAlongView: View {
     private let track: PlayTrack
     private let sortedChords: [PlayChordGroup]
     private let minGap: Double
+    private let bar1Strokes: [String]
     @State private var clock: PlayClock
     @State private var scorer: PlayAlongScorer
     @State private var countdown: Int? = 3
@@ -90,6 +91,7 @@ struct PlayAlongView: View {
     @State private var showResult = false
     @State private var reportedResult = false
     @State private var runToken = UUID()
+    @State private var runSeed = 0
     @State private var demoMode: Bool
 
     private static let laneColors: [Color] = [
@@ -113,6 +115,10 @@ struct PlayAlongView: View {
         let distinctBeats = Array(Set(builtTrack.notes.map(\.beat))).sorted()
         let gap = zip(distinctBeats, distinctBeats.dropFirst()).map { $1 - $0 }.min() ?? 1.0
         self.minGap = max(0.25, gap)
+        let bar1Ticks = lesson.ticks(in: 0)
+        self.bar1Strokes = lesson.events
+            .filter { bar1Ticks.contains($0.startTick) }
+            .compactMap(\.stroke)
         _clock = State(initialValue: PlayClock(tempo: lesson.tempo))
         _scorer = State(initialValue: PlayAlongScorer(track: builtTrack))
         #if DEBUG
@@ -163,11 +169,12 @@ struct PlayAlongView: View {
         )
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
-            audio.listen()
+            VoiceTutor.shared.bind(audio: audio)
             startRun()
         }
         .onDisappear {
             runToken = UUID()
+            VoiceTutor.shared.stop()
             audio.stop()
         }
         .onChange(of: audio.reading) { _, reading in
@@ -184,7 +191,11 @@ struct PlayAlongView: View {
             let midi = audio.reading.map { Pitch.midi($0.frequency) }
             handleInput(time: songTime, midi: midi, isOnset: true, now: CACurrentMediaTime())
         }
-        .sheet(isPresented: $showResult) {
+        .sheet(isPresented: $showResult, onDismiss: {
+            if countdown == nil {
+                VoiceTutor.shared.stop()
+            }
+        }) {
             resultSheet
                 .presentationDetents([.medium])
         }
@@ -193,7 +204,7 @@ struct PlayAlongView: View {
     private var topBar: some View {
         HStack(spacing: 10) {
             Button {
-                if let onClose { onClose() } else { dismiss() }
+                closePlayAlong()
             } label: {
                 Image(systemName: "xmark")
             }
@@ -289,12 +300,35 @@ struct PlayAlongView: View {
             }
 
             if let count = countdown {
-                Text("\(count)")
-                    .font(.system(size: 72, weight: .bold, design: .rounded))
-                    .foregroundStyle(.white)
-                    .frame(width: 112, height: 112)
-                    .background(GuitarTheme.primary.opacity(0.92), in: Circle())
-                    .shadow(color: GuitarTheme.primary.opacity(0.6), radius: 20)
+                VStack(spacing: 12) {
+                    Text("\(count)")
+                        .font(.system(size: 72, weight: .bold, design: .rounded))
+                        .foregroundStyle(.white)
+                        .frame(width: 112, height: 112)
+                        .background(GuitarTheme.primary.opacity(0.92), in: Circle())
+                        .shadow(color: GuitarTheme.primary.opacity(0.6), radius: 20)
+
+                    if !bar1Strokes.isEmpty {
+                        Label(
+                            TutorScript.strumCount(strokes: bar1Strokes),
+                            systemImage: VoiceTutor.shared.isSpeaking ? "speaker.wave.2.fill" : "music.quarternote.3"
+                        )
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 7)
+                        .background(GuitarTheme.background.opacity(0.88), in: Capsule())
+                        .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                    } else if VoiceTutor.shared.isSpeaking {
+                        Label("Gia sư đang hướng dẫn", systemImage: "speaker.wave.2.fill")
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 7)
+                            .background(GuitarTheme.background.opacity(0.88), in: Capsule())
+                            .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                    }
+                }
             }
         }
     }
@@ -528,6 +562,9 @@ struct PlayAlongView: View {
     private func startRun() {
         let token = UUID()
         runToken = token
+        runSeed += 1
+        // Ensure mic is stopped before countdown voice guidance begins.
+        audio.stop()
         showResult = false
         reportedResult = false
         countdown = 3
@@ -537,15 +574,34 @@ struct PlayAlongView: View {
         judgements.removeAll()
         laneFlashes.removeAll()
 
+        let introSpeech = TutorScript.playAlongIntro(
+            title: lesson.title,
+            coaching: lesson.coaching,
+            style: lesson.style,
+            strokes: bar1Strokes,
+            seed: runSeed
+        )
+
         Task {
+            VoiceTutor.shared.say(introSpeech, interrupt: true)
+
             let stepMs = demoMode ? 650 : 750
             for c in [3, 2, 1] {
                 guard runToken == token else { return }
                 countdown = c
                 try? await Task.sleep(for: .milliseconds(stepMs))
             }
+
+            var waitedMs = 0
+            while runToken == token && VoiceTutor.shared.isSpeaking && waitedMs < 2_500 {
+                try? await Task.sleep(for: .milliseconds(50))
+                waitedMs += 50
+            }
+
             guard runToken == token else { return }
+            VoiceTutor.shared.stop()
             countdown = nil
+            audio.listen()
             clock.start(at: CACurrentMediaTime())
             await runTickLoop(token: token)
         }
@@ -585,11 +641,18 @@ struct PlayAlongView: View {
 
             let ended = scorer.isFinished || beat > track.totalBeats + 0.6
             if ended {
+                audio.stop()
                 if !reportedResult {
                     reportedResult = true
                     onFinish(scorer.summary)
                 }
                 showResult = true
+                let summarySpeech = TutorScript.playAlongSummary(
+                    accuracy: scorer.summary.accuracy,
+                    stars: scorer.summary.stars,
+                    seed: runSeed
+                )
+                VoiceTutor.shared.say(summarySpeech, interrupt: true)
                 return
             }
 
@@ -657,13 +720,14 @@ struct PlayAlongView: View {
 
             HStack(spacing: 12) {
                 Button("Lại") {
+                    VoiceTutor.shared.stop()
                     startRun()
                 }
                 .buttonStyle(GuitarButtonStyle(primary: false))
 
                 Button("Xong") {
                     showResult = false
-                    if let onClose { onClose() } else { dismiss() }
+                    closePlayAlong()
                 }
                 .buttonStyle(GuitarButtonStyle(primary: true))
             }
@@ -673,6 +737,13 @@ struct PlayAlongView: View {
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
         .preferredColorScheme(.dark)
+    }
+
+    private func closePlayAlong() {
+        runToken = UUID()
+        VoiceTutor.shared.stop()
+        audio.stop()
+        if let onClose { onClose() } else { dismiss() }
     }
 
     private func statPill(_ label: String, value: Int, color: Color) -> some View {

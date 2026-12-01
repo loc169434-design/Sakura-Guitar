@@ -4,6 +4,10 @@ struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.referenceA4") private var reference = 440
+    @AppStorage("tutor.voiceEnabled") private var voiceEnabled = true
+    @AppStorage("tutor.rate") private var voiceRate = 0.5
+    @AppStorage("warmup.allowSkip") private var allowSkipWarmup = true
+    @State private var sampleSeed = 0
 
     var body: some View {
         NavigationStack {
@@ -26,11 +30,76 @@ struct SettingsSheet: View {
                     .listRowBackground(GuitarTheme.surface)
                 }
 
+                Section("Gia sư giọng nói") {
+                    Toggle("Bật giọng nói", isOn: $voiceEnabled)
+                        .listRowBackground(GuitarTheme.surface)
+                        .onChange(of: voiceEnabled) { _, enabled in
+                            if !enabled {
+                                VoiceTutor.shared.stop()
+                            }
+                        }
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("Tốc độ đọc")
+                            Spacer()
+                            Text(String(format: "%.2f", voiceRate))
+                                .foregroundStyle(GuitarTheme.muted)
+                                .monospacedDigit()
+                        }
+                        Slider(value: $voiceRate, in: 0.4...0.6, step: 0.02)
+                            .disabled(!voiceEnabled)
+                    }
+                    .listRowBackground(GuitarTheme.surface)
+
+                    Button {
+                        sampleSeed += 1
+                        VoiceTutor.shared.say(TutorScript.sampleLine(seed: sampleSeed), interrupt: true)
+                    } label: {
+                        HStack {
+                            Label(
+                                "Nghe thử",
+                                systemImage: VoiceTutor.shared.isSpeaking ? "speaker.wave.2.fill" : "play.circle.fill"
+                            )
+                            Spacer()
+                            if VoiceTutor.shared.isSpeaking {
+                                Text("Đang đọc")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(GuitarTheme.mint)
+                            }
+                        }
+                    }
+                    .disabled(!voiceEnabled)
+                    .listRowBackground(GuitarTheme.surface)
+
+                    if !VoiceTutor.shared.hasVietnameseVoice {
+                        GuitarNotice(
+                            message: "Thiết bị chưa cài giọng tiếng Việt; đang dùng giọng mặc định.",
+                            icon: "exclamationmark.triangle"
+                        )
+                        .listRowBackground(GuitarTheme.surface)
+                    }
+                }
+
+                Section("Ôn bài") {
+                    Toggle("Cho phép bỏ qua", isOn: $allowSkipWarmup)
+                        .listRowBackground(GuitarTheme.surface)
+                }
+
                 if let url = PlacementHistoryStore.fileURL, FileManager.default.fileExists(atPath: url.path) {
                     Section("Kiểm tra trình độ") {
                         ShareLink("Xuất kết quả kiểm tra", item: url)
                             .listRowBackground(GuitarTheme.surface)
                     }
+                }
+
+                Section("Nguồn bài hát") {
+                    NavigationLink {
+                        SongCreditsView()
+                    } label: {
+                        Label("Nguồn bài hát", systemImage: "music.note.list")
+                    }
+                    .listRowBackground(GuitarTheme.surface)
                 }
 
                 Section("Nguồn dữ liệu") {

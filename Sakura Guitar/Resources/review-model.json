@@ -1,0 +1,235 @@
+{
+  "schemaVersion": 1,
+  "features": [
+    "mastery",
+    "log1pDays",
+    "log1pAttempts",
+    "recentAccuracy",
+    "responseTimeZ",
+    "kind_tabToFret",
+    "kind_noteName",
+    "kind_chordName",
+    "kind_strumPattern",
+    "masteryXLogDays"
+  ],
+  "kinds": [
+    "tabToFret",
+    "noteName",
+    "chordName",
+    "strumPattern"
+  ],
+  "rtLogMean": 8.226557630952238,
+  "rtLogStd": 0.3392351109637678,
+  "clampMin": [
+    0.11040462427745666,
+    0.0,
+    0.6931471805599453,
+    0.0,
+    -3.8993911025587296,
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+  ],
+  "clampMax": [
+    0.99,
+    4.584967478670572,
+    3.258096538021482,
+    1.0,
+    3.175460059760332,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    4.539117803883866
+  ],
+  "mean": [
+    0.6202615245789042,
+    1.282100649584069,
+    1.6261840381846293,
+    0.5752489796561401,
+    1.3696582069029493e-16,
+    0.2477426369782064,
+    0.2594903796151846,
+    0.24882995319812792,
+    0.24393703020848106,
+    0.7965760066067281
+  ],
+  "scale": [
+    0.3593665840754171,
+    1.0456666565825088,
+    0.5628608913472661,
+    0.3623314107862976,
+    0.9999999999999987,
+    0.43170154366340496,
+    0.4383550187945991,
+    0.4323350640296039,
+    0.429455184508855,
+    0.8755231718595945
+  ],
+  "weights": [
+    0.4679645795418512,
+    -0.3481874765263171,
+    0.1496197631004184,
+    0.45982662393920926,
+    -0.26808302591200056,
+    -0.13696828453883136,
+    0.06229136708247138,
+    0.02314828697625752,
+    0.050798945117071725,
+    -0.18416248648493247
+  ],
+  "bias": 0.3269663425620379,
+  "metrics": {
+    "train": {
+      "auc": 0.7686721412125823,
+      "logLoss": 0.5697714780761677,
+      "brier": 0.19300970070743628,
+      "ece": 0.01085141872560261,
+      "n": 42306
+    },
+    "cv": {
+      "auc": 0.7679431986312106,
+      "logLoss": 0.5703210609149068,
+      "logLossSE": 0.0045721657459979,
+      "brier": 0.19324190009145728,
+      "ece": 0.01694349373542086,
+      "n": 42306
+    },
+    "test": {
+      "auc": 0.7835856941268475,
+      "logLoss": 0.5596332559343606,
+      "brier": 0.18914717455340388,
+      "ece": 0.02587501990054817,
+      "n": 13540
+    },
+    "trainTestAucGap": -0.014913552914265216,
+    "heuristicTest": {
+      "auc": 0.754310414548524,
+      "logLoss": 0.5912808704208483,
+      "brier": 0.20291562897848225,
+      "ece": 0.047635782989000994,
+      "n": 13540
+    },
+    "unfilteredTrainTest": {
+      "auc": 0.7787356256702966,
+      "logLoss": 0.5652238670307952,
+      "brier": 0.19122137087462088,
+      "ece": 0.02789294678262277,
+      "n": 13540
+    },
+    "shiftClean": {
+      "auc": 0.7209050775455775,
+      "logLoss": 0.5986571724908399,
+      "brier": 0.2049784236401793,
+      "ece": 0.021223249959432314,
+      "n": 12857
+    },
+    "shiftFiltered": {
+      "auc": 0.6934971092839044,
+      "logLoss": 0.6248505669354373,
+      "brier": 0.21606552167716617,
+      "ece": 0.040363712889827597,
+      "n": 13531
+    },
+    "shiftFilterCounts": {
+      "L1": {
+        "input": 23942,
+        "kept": 21862,
+        "removed": 2080,
+        "skipped": 806,
+        "response_ms_out_of_range": 783,
+        "future_timestamp": 253,
+        "unknown_kind": 238
+      },
+      "L2": {
+        "input": 21862,
+        "kept": 20256,
+        "removed": 1606,
+        "duplicate_attempt": 809,
+        "ts_day_mismatch": 347,
+        "duplicate_near_ts": 107,
+        "attempt_order_skew": 343
+      },
+      "L3": {
+        "input": 20256,
+        "kept": 16137,
+        "removed": 4119,
+        "learners_total": 300,
+        "learners_eligible": 300,
+        "learners_flagged": 65,
+        "flagged_button_masher": 36,
+        "flagged_afk": 29,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "tp": 65,
+        "fp": 0,
+        "fn": 0
+      },
+      "L4": {
+        "input": 16137,
+        "kept": 16137,
+        "removed": 0,
+        "below_threshold": 0,
+        "cap": 806,
+        "dropped_label_noise_truth": 0
+      }
+    },
+    "shiftDegradation": {
+      "aucDelta": -0.06268061658127,
+      "logLossDelta": 0.0390239165564793,
+      "brierDelta": 0.015831249086775412,
+      "eceDelta": -0.004651769941115855
+    }
+  },
+  "trainedOn": "simulated-review-v1 learners=800 seed=2026 chosen=LogReg(C=0.003)",
+  "checks": [
+    {
+      "mastery": 0.15,
+      "daysSinceSeen": 2.0,
+      "attempts": 1,
+      "recentAccuracy": 0.25,
+      "medianResponseMs": 4200.0,
+      "kind": "tabToFret",
+      "probability": 0.2383031133507524
+    },
+    {
+      "mastery": 0.55,
+      "daysSinceSeen": 4.0,
+      "attempts": 3,
+      "recentAccuracy": 0.67,
+      "medianResponseMs": 2600.0,
+      "kind": "noteName",
+      "probability": 0.6439974895155869
+    },
+    {
+      "mastery": 0.82,
+      "daysSinceSeen": 1.0,
+      "attempts": 6,
+      "recentAccuracy": 0.85,
+      "medianResponseMs": 1800.0,
+      "kind": "chordName",
+      "probability": 0.8693461171677217
+    },
+    {
+      "mastery": 0.68,
+      "daysSinceSeen": 14.0,
+      "attempts": 4,
+      "recentAccuracy": 0.6,
+      "medianResponseMs": 3100.0,
+      "kind": "strumPattern",
+      "probability": 0.5006974625572885
+    },
+    {
+      "mastery": 0.9,
+      "daysSinceSeen": 180.0,
+      "attempts": 12,
+      "recentAccuracy": 0.95,
+      "medianResponseMs": 1200.0,
+      "kind": "chordName",
+      "probability": 0.6177236759179439
+    }
+  ]
+}

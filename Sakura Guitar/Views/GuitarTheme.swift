@@ -31,6 +31,21 @@ enum GuitarTheme {
         )
     }
 
+    static let readableMaxWidth: CGFloat = 720
+    static let widePageMaxWidth: CGFloat = 1100
+
+    static func isWide(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
+        sizeClass == .regular
+    }
+
+    static func adaptiveGridColumns(minimum: CGFloat, maximum: CGFloat = .infinity, spacing: CGFloat = 12) -> [GridItem] {
+        [GridItem(.adaptive(minimum: minimum, maximum: maximum), spacing: spacing)]
+    }
+
+    static func twoColumnGrid(spacing: CGFloat = 12) -> [GridItem] {
+        [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)]
+    }
+
     static func track(_ track: GuitarLesson.Track) -> Color {
         switch track {
         case .basics: action
@@ -52,11 +67,19 @@ extension View {
             )
     }
 
-    func guitarPage() -> some View {
-        frame(maxWidth: 680)
+    func guitarPage(maxWidth: CGFloat = 680) -> some View {
+        frame(maxWidth: maxWidth)
             .padding(.horizontal, 18)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity)
+    }
+
+    func guitarReadablePage(maxWidth: CGFloat = GuitarTheme.readableMaxWidth) -> some View {
+        guitarPage(maxWidth: maxWidth)
+    }
+
+    func guitarWidePage(isRegular: Bool, maxWidth: CGFloat = GuitarTheme.widePageMaxWidth) -> some View {
+        guitarPage(maxWidth: isRegular ? maxWidth : 680)
     }
 }
 

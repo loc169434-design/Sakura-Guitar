@@ -4,6 +4,7 @@ struct ChordLibraryView: View {
     let chords: [ChordShape]
     let audio: GuitarAudio
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @State private var selected: ChordShape?
 
@@ -37,7 +38,7 @@ struct ChordLibraryView: View {
                     }
                 }
             }
-            .guitarPage()
+            .guitarWidePage(isRegular: GuitarTheme.isWide(horizontalSizeClass))
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())

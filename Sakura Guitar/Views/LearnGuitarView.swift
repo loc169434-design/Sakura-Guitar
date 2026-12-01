@@ -5,7 +5,13 @@ struct LearnGuitarView: View {
     let completed: Set<String>
     let open: (GuitarRoute) -> Void
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showSettings = false
+    @State private var warmupSummary = WarmupStore.loadSummary()
+
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
 
     private var continueTarget: (item: CurriculumItem, unitTitle: String)? {
         guard let curriculum else { return nil }
@@ -49,20 +55,38 @@ struct LearnGuitarView: View {
                     .accessibilityLabel("Cài đặt")
                 }
 
-                if let target = continueTarget {
+                if isWide {
+                    HStack(alignment: .center, spacing: 14) {
+                        if let target = continueTarget {
+                            heroCard(item: target.item, unitTitle: target.unitTitle)
+                                .frame(maxHeight: .infinity)
+                        }
+                        warmupStatusCard
+                            .frame(maxHeight: .infinity)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                } else if let target = continueTarget {
                     heroCard(item: target.item, unitTitle: target.unitTitle)
                 }
 
                 if let curriculum {
                     let units = curriculum.units
-                    let pairCount = units.count - units.count % 2
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        ForEach(units.prefix(pairCount)) { unit in
-                            unitCard(unit)
+                    if isWide {
+                        LazyVGrid(columns: GuitarTheme.adaptiveGridColumns(minimum: 175, spacing: 14), spacing: 14) {
+                            ForEach(units) { unit in
+                                unitCard(unit)
+                            }
                         }
-                    }
-                    if units.count % 2 == 1, let last = units.last {
-                        unitCard(last)
+                    } else {
+                        let pairCount = units.count - units.count % 2
+                        LazyVGrid(columns: GuitarTheme.twoColumnGrid(spacing: 12), spacing: 12) {
+                            ForEach(units.prefix(pairCount)) { unit in
+                                unitCard(unit)
+                            }
+                        }
+                        if units.count % 2 == 1, let last = units.last {
+                            unitCard(last)
+                        }
                     }
 
                     chordLibraryCard(curriculum.chords)
@@ -70,11 +94,65 @@ struct LearnGuitarView: View {
 
                 CatalogStatus(catalog: curriculum.map { LessonCatalog(lessons: $0.lessons, invalidIDs: $0.invalidLessonIDs) })
             }
-            .guitarPage()
+            .guitarWidePage(isRegular: isWide)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
         .sheet(isPresented: $showSettings) { SettingsSheet() }
+        .onAppear {
+            warmupSummary = WarmupStore.loadSummary()
+            #if DEBUG
+            if UserDefaults.standard.bool(forKey: "openSettings") {
+                showSettings = true
+            }
+            #endif
+        }
+        .onChange(of: completed) { _, _ in warmupSummary = WarmupStore.loadSummary() }
+    }
+
+    private var warmupStatusCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                Image(systemName: warmupSummary.passedToday ? "checkmark.seal.fill" : "flame.fill")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.gold)
+                Text("Ôn bài cũ")
+                    .font(.system(.headline, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                    .lineLimit(1)
+            }
+
+            Text(warmupSummary.passedToday ? "Đã xong hôm nay" : "Cần \(warmupSummary.requiredToday) câu")
+                .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.muted)
+                .lineLimit(2)
+
+            Spacer(minLength: 0)
+
+            HStack(spacing: 8) {
+                Label("\(warmupSummary.streakDays) ngày", systemImage: "flame.fill")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(warmupSummary.streakDays > 0 ? GuitarTheme.gold : GuitarTheme.muted)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(GuitarTheme.raised, in: Capsule())
+
+                Label("\(warmupSummary.points)", systemImage: "star.fill")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.mint)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(GuitarTheme.raised, in: Capsule())
+            }
+        }
+        .padding(18)
+        .frame(minWidth: 190, idealWidth: 245, maxWidth: 280, alignment: .leading)
+        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 28))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28)
+                .stroke(.white.opacity(0.08), lineWidth: 1)
+        )
+        .accessibilityElement(children: .combine)
     }
 
     private func heroCard(item: CurriculumItem, unitTitle: String) -> some View {
@@ -133,6 +211,7 @@ struct LearnGuitarView: View {
                             .font(.system(.title3, design: .rounded, weight: .bold))
                             .foregroundStyle(.white)
                             .lineLimit(2)
+                            .minimumScaleFactor(0.85)
                             .multilineTextAlignment(.leading)
 
                         Spacer(minLength: 6)

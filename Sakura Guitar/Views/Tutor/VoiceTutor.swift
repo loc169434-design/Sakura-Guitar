@@ -1,3 +1,4 @@
+import AVFoundation
 import Foundation
 import Observation
 
@@ -5,9 +6,130 @@ import Observation
 @Observable
 final class VoiceTutor {
     static let shared = VoiceTutor()
-    var isEnabled: Bool { UserDefaults.standard.object(forKey: "tutor.voiceEnabled") as? Bool ?? true }
+
+    var isEnabled: Bool {
+        UserDefaults.standard.object(forKey: "tutor.voiceEnabled") as? Bool ?? true
+    }
+
+    var rate: Double {
+        guard let stored = UserDefaults.standard.object(forKey: "tutor.rate") as? Double else {
+            return 0.5
+        }
+        return min(0.6, max(0.4, stored))
+    }
+
+    var hasVietnameseVoice: Bool {
+        Self.resolveVietnameseVoice() != nil
+    }
+
     private(set) var isSpeaking = false
 
-    func say(_ text: String, interrupt: Bool = true) {}
-    func stop() {}
+    @ObservationIgnored private let synthesizer = AVSpeechSynthesizer()
+    @ObservationIgnored private let delegateProxy = SynthesizerDelegate()
+    @ObservationIgnored private weak var observedAudio: GuitarAudio?
+    @ObservationIgnored private weak var currentUtterance: AVSpeechUtterance?
+
+    private init() {
+        delegateProxy.onStart = { [weak self] utterance in
+            Task { @MainActor in
+                guard let self else { return }
+                self.currentUtterance = utterance
+                self.isSpeaking = true
+            }
+        }
+        delegateProxy.onFinish = { [weak self] utterance in
+            Task { @MainActor in
+                guard let self else { return }
+                if self.currentUtterance === utterance || !self.synthesizer.isSpeaking {
+                    self.currentUtterance = nil
+                    self.isSpeaking = false
+                }
+            }
+        }
+        synthesizer.delegate = delegateProxy
+    }
+
+    func bind(audio: GuitarAudio) {
+        observedAudio = audio
+    }
+
+    func say(_ text: String, interrupt: Bool = true) {
+        guard isEnabled else { return }
+        guard !isGuitarAudioListening else { return }
+
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+
+        configureAudioSessionIfNeeded()
+
+        if interrupt, synthesizer.isSpeaking || isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+
+        let utterance = AVSpeechUtterance(string: trimmed)
+        utterance.voice = Self.resolveVietnameseVoice()
+        utterance.rate = Float(rate)
+        utterance.pitchMultiplier = 1.0
+        currentUtterance = utterance
+        isSpeaking = true
+        synthesizer.speak(utterance)
+    }
+
+    func stop() {
+        currentUtterance = nil
+        if synthesizer.isSpeaking || isSpeaking {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+        isSpeaking = false
+    }
+
+    private var isGuitarAudioListening: Bool {
+        guard let audio = observedAudio else { return false }
+        return audio.mode == .listening || audio.mode == .requesting
+    }
+
+    private func configureAudioSessionIfNeeded() {
+        let session = AVAudioSession.sharedInstance()
+        if session.category != .playAndRecord {
+            try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers, .duckOthers])
+        }
+        try? session.setActive(true)
+    }
+
+    private static func resolveVietnameseVoice() -> AVSpeechSynthesisVoice? {
+        let viVoices = AVSpeechSynthesisVoice.speechVoices().filter {
+            $0.language.lowercased().hasPrefix("vi")
+        }
+        if let best = viVoices.max(by: { lhs, rhs in
+            if lhs.quality.rawValue != rhs.quality.rawValue {
+                return lhs.quality.rawValue < rhs.quality.rawValue
+            }
+            let lhsExact = lhs.language.caseInsensitiveCompare("vi-VN") == .orderedSame
+            let rhsExact = rhs.language.caseInsensitiveCompare("vi-VN") == .orderedSame
+            if lhsExact != rhsExact {
+                return !lhsExact && rhsExact
+            }
+            return lhs.name > rhs.name
+        }) {
+            return best
+        }
+        return AVSpeechSynthesisVoice(language: "vi-VN")
+    }
+}
+
+private final class SynthesizerDelegate: NSObject, AVSpeechSynthesizerDelegate, @unchecked Sendable {
+    var onStart: ((AVSpeechUtterance) -> Void)?
+    var onFinish: ((AVSpeechUtterance) -> Void)?
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didStart utterance: AVSpeechUtterance) {
+        onStart?(utterance)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didFinish utterance: AVSpeechUtterance) {
+        onFinish?(utterance)
+    }
+
+    func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {
+        onFinish?(utterance)
+    }
 }

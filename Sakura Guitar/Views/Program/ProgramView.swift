@@ -11,11 +11,21 @@ struct ProgramView: View {
     let onUpdateTracker: (SkillTracker) -> Void
     let onStartSession: (ProgramPlan.Session) -> Void
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var showSetup = false
     @State private var showCheckin = false
     @State private var showDeleteConfirm = false
     @State private var makeUpToday = false
     @State private var skillsExpanded = false
+    @State private var containerWidth: CGFloat = 0
+
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
+
+    private var useTwoColumns: Bool {
+        isWide && (containerWidth == 0 || containerWidth >= 560)
+    }
 
     private let levelNames = ["Mới bắt đầu", "Cơ bản", "Trung cấp", "Khá"]
     private let weekdayOrder: [(Int, String)] = [
@@ -31,7 +41,15 @@ struct ProgramView: View {
                     emptyProgramBody
                 }
             }
-            .guitarPage()
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: ProgramWidthKey.self, value: proxy.size.width)
+                }
+            )
+            .onPreferenceChange(ProgramWidthKey.self) { width in
+                if width > 0 { containerWidth = width }
+            }
+            .guitarWidePage(isRegular: isWide)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
@@ -111,6 +129,8 @@ struct ProgramView: View {
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
         }
+        .frame(maxWidth: isWide ? GuitarTheme.readableMaxWidth : .infinity)
+        .frame(maxWidth: .infinity)
     }
 
     @ViewBuilder
@@ -152,10 +172,45 @@ struct ProgramView: View {
             .accessibilityLabel("Tuỳ chọn lộ trình")
         }
 
-        // Week strip
-        weekStrip(plan: plan)
+        if useTwoColumns {
+            HStack(alignment: .top, spacing: 18) {
+                VStack(alignment: .leading, spacing: 14) {
+                    weekStrip(plan: plan)
+                    behindChip(plan: plan)
+                    checkinCard(plan: plan)
+                    todayHero(plan: plan, curriculum: curriculum)
+                }
+                .frame(maxWidth: .infinity, alignment: .topLeading)
 
-        // Behind chip
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Kỹ năng")
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                    skillsBars
+                }
+                .guitarCard()
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+            }
+
+            stagesSection(plan: plan, curriculum: curriculum, twoColumns: true)
+        } else {
+            weekStrip(plan: plan)
+            behindChip(plan: plan)
+            checkinCard(plan: plan)
+            todayHero(plan: plan, curriculum: curriculum)
+            stagesSection(plan: plan, curriculum: curriculum, twoColumns: false)
+
+            // Skill bars (collapsed by default)
+            DisclosureGroup("Kỹ năng", isExpanded: $skillsExpanded) {
+                skillsBars
+                    .padding(.top, 8)
+            }
+            .font(.system(.headline, design: .rounded, weight: .bold))
+            .guitarCard()
+        }
+    }
+
+    @ViewBuilder
+    private func behindChip(plan: ProgramPlan) -> some View {
         let behind = plan.behindCount(on: .now)
         if behind > 0 {
             Label("Chậm \(behind) buổi", systemImage: "clock.badge.exclamationmark")
@@ -165,8 +220,10 @@ struct ProgramView: View {
                 .padding(.vertical, 6)
                 .background(GuitarTheme.gold.opacity(0.16), in: Capsule())
         }
+    }
 
-        // Weekly check-in card
+    @ViewBuilder
+    private func checkinCard(plan: ProgramPlan) -> some View {
         if plan.checkinDue(on: .now) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
@@ -186,54 +243,76 @@ struct ProgramView: View {
             }
             .guitarCard()
         }
+    }
 
-        // Today's session card
-        todayHero(plan: plan, curriculum: curriculum)
-
-        // 12-stage path
-        VStack(alignment: .leading, spacing: 8) {
+    private func stagesSection(plan: ProgramPlan, curriculum: Curriculum, twoColumns: Bool) -> some View {
+        let currentStage = plan.currentStageIndex(curriculum: curriculum)
+        return VStack(alignment: .leading, spacing: 10) {
             Text("12 chặng")
                 .font(.system(.title2, design: .rounded, weight: .bold))
 
-            let currentStage = plan.currentStageIndex(curriculum: curriculum)
-            VStack(spacing: 0) {
-                ForEach(curriculum.stages) { stage in
-                    let isSkipped = stage.index < plan.startStage
-                    let isDone = !isSkipped && stage.index < currentStage
-                    let isCurrent = !isSkipped && stage.index == currentStage
-                    stageRow(stage: stage, isSkipped: isSkipped, isDone: isDone, isCurrent: isCurrent)
-                }
-            }
-        }
-
-        // Skill bars (collapsed by default)
-        DisclosureGroup("Kỹ năng", isExpanded: $skillsExpanded) {
-            VStack(spacing: 10) {
-                let keys = ["openStrings", "fretNotes", "tabReading", "sheetReading", "openChords", "strumming", "fingerpicking", "rhythm"]
-                ForEach(keys, id: \.self) { key in
-                    let val = tracker.level(for: key)
-                    HStack {
-                        Text(skillLabel(key))
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GuitarTheme.muted)
-                            .frame(width: 94, alignment: .leading)
-                        GeometryReader { proxy in
-                            ZStack(alignment: .leading) {
-                                Capsule().fill(GuitarTheme.raised)
-                                Capsule().fill(GuitarTheme.mint).frame(width: proxy.size.width * val)
-                            }
+            if twoColumns {
+                let half = (curriculum.stages.count + 1) / 2
+                let leftStages = Array(curriculum.stages.prefix(half))
+                let rightStages = Array(curriculum.stages.dropFirst(half))
+                HStack(alignment: .top, spacing: 18) {
+                    VStack(spacing: 0) {
+                        ForEach(leftStages) { stage in
+                            let isSkipped = stage.index < plan.startStage
+                            let isDone = !isSkipped && stage.index < currentStage
+                            let isCurrent = !isSkipped && stage.index == currentStage
+                            stageRow(stage: stage, isSkipped: isSkipped, isDone: isDone, isCurrent: isCurrent)
                         }
-                        .frame(height: 8)
-                        Text("\(Int((val * 100).rounded()))%")
-                            .font(.caption2.weight(.bold).monospacedDigit())
-                            .frame(width: 34, alignment: .trailing)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    VStack(spacing: 0) {
+                        ForEach(rightStages) { stage in
+                            let isSkipped = stage.index < plan.startStage
+                            let isDone = !isSkipped && stage.index < currentStage
+                            let isCurrent = !isSkipped && stage.index == currentStage
+                            stageRow(stage: stage, isSkipped: isSkipped, isDone: isDone, isCurrent: isCurrent)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .guitarCard()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(curriculum.stages) { stage in
+                        let isSkipped = stage.index < plan.startStage
+                        let isDone = !isSkipped && stage.index < currentStage
+                        let isCurrent = !isSkipped && stage.index == currentStage
+                        stageRow(stage: stage, isSkipped: isSkipped, isDone: isDone, isCurrent: isCurrent)
                     }
                 }
             }
-            .padding(.top, 8)
         }
-        .font(.system(.headline, design: .rounded, weight: .bold))
-        .guitarCard()
+    }
+
+    private var skillsBars: some View {
+        VStack(spacing: 10) {
+            let keys = ["openStrings", "fretNotes", "tabReading", "sheetReading", "openChords", "strumming", "fingerpicking", "rhythm"]
+            ForEach(keys, id: \.self) { key in
+                let val = tracker.level(for: key)
+                HStack {
+                    Text(skillLabel(key))
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.muted)
+                        .frame(width: 94, alignment: .leading)
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(GuitarTheme.raised)
+                            Capsule().fill(GuitarTheme.mint).frame(width: proxy.size.width * val)
+                        }
+                    }
+                    .frame(height: 8)
+                    Text("\(Int((val * 100).rounded()))%")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .frame(width: 34, alignment: .trailing)
+                }
+            }
+        }
     }
 
     private func weekStrip(plan: ProgramPlan) -> some View {
@@ -250,11 +329,9 @@ struct ProgramView: View {
                 ZStack {
                     Circle()
                         .fill(isDone ? GuitarTheme.mint : (isToday ? GuitarTheme.primary : GuitarTheme.raised))
-                        .frame(width: 38, height: 38)
                     if isScheduled && !isDone && !isToday {
                         Circle()
                             .stroke(GuitarTheme.mint.opacity(0.65), lineWidth: 2)
-                            .frame(width: 38, height: 38)
                     }
                     if isDone {
                         Image(systemName: "checkmark")
@@ -263,9 +340,13 @@ struct ProgramView: View {
                     } else {
                         Text(label)
                             .font(.caption.weight(.bold))
+                            .minimumScaleFactor(0.75)
+                            .lineLimit(1)
                             .foregroundStyle(isToday ? .white : (isScheduled ? .white : GuitarTheme.muted))
                     }
                 }
+                .frame(maxWidth: 38, maxHeight: 38)
+                .aspectRatio(1, contentMode: .fit)
                 if weekday != 1 { Spacer(minLength: 2) }
             }
         }
@@ -408,5 +489,13 @@ struct ProgramView: View {
         case "barreChords": "Hợp âm chặn"
         default: key
         }
+    }
+}
+
+private struct ProgramWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
     }
 }

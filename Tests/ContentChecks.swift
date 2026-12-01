@@ -1,5 +1,50 @@
 import Foundation
 
 enum ContentChecks {
-    static func run(_ curriculum: Curriculum) {}
+    static func run(_ curriculum: Curriculum) {
+        let allowedUnitColors = Set(["teal", "mint", "pink", "lavender", "gold"])
+        let allowedLicenses = Set(["public-domain", "CC0-1.0", "CC-BY-4.0"])
+
+        precondition(curriculum.invalidLessonIDs.isEmpty, "Invalid lessons in curriculum: \(curriculum.invalidLessonIDs)")
+        precondition(curriculum.lessons.allSatisfy(\.isValid), "Not all lessons are valid")
+
+        for unit in curriculum.units {
+            precondition(allowedUnitColors.contains(unit.color), "Invalid unit color \(unit.color) for \(unit.id)")
+            for itemID in unit.items {
+                precondition(curriculum.item(itemID) != nil, "Unresolved unit item: \(itemID)")
+            }
+        }
+        for stage in curriculum.stages {
+            for itemID in stage.items {
+                precondition(curriculum.item(itemID) != nil, "Unresolved stage item: \(itemID)")
+            }
+        }
+
+        precondition(curriculum.units.contains { $0.id == "strum-styles" }, "Missing strum-styles unit")
+
+        let styledLessons = curriculum.lessons.filter { $0.style != nil }
+        precondition(styledLessons.count >= 8, "Expected at least 8 lessons with non-nil style, got \(styledLessons.count)")
+        for lesson in styledLessons {
+            if let style = lesson.style {
+                precondition(TutorScript.styleExplanation(for: style) != nil, "Missing TutorScript explanation for style \(style)")
+            }
+        }
+
+        let creditedLessons = curriculum.lessons.filter { $0.credit != nil }
+        precondition(creditedLessons.count >= 10, "Expected at least 10 credited songs, got \(creditedLessons.count)")
+
+        for lesson in creditedLessons {
+            guard let credit = lesson.credit else { continue }
+            precondition(allowedLicenses.contains(credit.license), "Unsupported license \(credit.license) on \(lesson.id)")
+            precondition(!credit.composer.isEmpty && !credit.arranger.isEmpty, "Incomplete credit on \(lesson.id)")
+            precondition((credit.source ?? "").hasPrefix("https://"), "Missing HTTPS source URL on \(lesson.id)")
+            precondition((8...16).contains(lesson.barCount), "Expected 8-16 bars on \(lesson.id), got \(lesson.barCount)")
+        }
+
+        let fingerstyleCredited = creditedLessons.filter { $0.track == .fingerstyle }
+        precondition(fingerstyleCredited.count >= 6, "Expected at least 6 fingerstyle credited songs, got \(fingerstyleCredited.count)")
+
+        precondition(curriculum.theoryCard("th-classical-stroke") != nil, "Missing classical stroke theory card")
+        precondition(curriculum.theoryCard("th-travis") != nil, "Missing Travis picking theory card")
+    }
 }

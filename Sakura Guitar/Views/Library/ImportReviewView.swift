@@ -6,6 +6,7 @@ struct ImportReviewView: View {
     let audio: GuitarAudio
     let open: (GuitarRoute) -> Void
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var pageImages: [UIImage] = []
     @State private var selectedPage = 0
     @State private var zoomScale: CGFloat = 1.0
@@ -41,29 +42,46 @@ struct ImportReviewView: View {
         ZStack {
             GuitarTheme.background.ignoresSafeArea()
             if let record {
-                VStack(spacing: 12) {
-                    imageOverlayArea(record: record)
-                    if !record.warnings.isEmpty {
-                        warningsSection(record.warnings)
-                    }
-                    controlsBar
-                    GuitarScoreView(
-                        lesson: record.lesson,
-                        bar: min(bar, barCount - 1),
-                        notation: notation,
-                        highlightedTick: highlightedTick
-                    ) { event in
-                        beginEditing(event, lesson: record.lesson)
-                    }
-                    .frame(height: notation == .tab ? 180 : 162)
-                    .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    .padding(.horizontal, 14)
+                GeometryReader { proxy in
+                    let isSideBySide = GuitarTheme.isWide(horizontalSizeClass) && proxy.size.width >= 600
+                    Group {
+                        if isSideBySide {
+                            HStack(alignment: .top, spacing: 18) {
+                                VStack(spacing: 10) {
+                                    imageOverlayArea(record: record, height: max(280, proxy.size.height - (record.warnings.isEmpty ? 36 : 90)))
+                                    if !record.warnings.isEmpty {
+                                        warningsSection(record.warnings)
+                                    }
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                    Spacer(minLength: 4)
-                    actionButtons(lesson: record.lesson)
+                                VStack(spacing: 14) {
+                                    controlsBar
+                                    scoreCard(lesson: record.lesson)
+                                    Spacer(minLength: 4)
+                                    actionButtons(lesson: record.lesson)
+                                }
+                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                            }
+                            .padding(.horizontal, 14)
+                            .frame(maxWidth: GuitarTheme.widePageMaxWidth)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        } else {
+                            VStack(spacing: 12) {
+                                imageOverlayArea(record: record, height: 240)
+                                if !record.warnings.isEmpty {
+                                    warningsSection(record.warnings)
+                                }
+                                controlsBar
+                                scoreCard(lesson: record.lesson)
+                                Spacer(minLength: 4)
+                                actionButtons(lesson: record.lesson)
+                            }
+                        }
+                    }
+                    .padding(.top, 8)
+                    .padding(.bottom, 12)
                 }
-                .padding(.top, 8)
-                .padding(.bottom, 12)
                 .navigationTitle(record.lesson.title)
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -101,7 +119,21 @@ struct ImportReviewView: View {
         }
     }
 
-    private func imageOverlayArea(record: ImportedTabRecord) -> some View {
+    private func scoreCard(lesson: GuitarLesson) -> some View {
+        GuitarScoreView(
+            lesson: lesson,
+            bar: min(bar, barCount - 1),
+            notation: notation,
+            highlightedTick: highlightedTick
+        ) { event in
+            beginEditing(event, lesson: lesson)
+        }
+        .frame(height: notation == .tab ? 180 : 162)
+        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, 14)
+    }
+
+    private func imageOverlayArea(record: ImportedTabRecord, height: CGFloat = 240) -> some View {
         let currentZoom = max(1.0, min(4.0, zoomScale * gestureScale))
         return Group {
             if pageImages.isEmpty {
@@ -138,7 +170,7 @@ struct ImportReviewView: View {
                 zoomScale = 1.0
             }
         }
-        .frame(height: 240)
+        .frame(height: height)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .padding(.horizontal, 14)
     }

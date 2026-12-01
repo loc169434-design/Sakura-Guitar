@@ -1,0 +1,819 @@
+import SwiftUI
+
+struct WarmupView: View {
+    let curriculum: Curriculum
+    let audio: GuitarAudio
+    let onAllowContinue: () -> Void
+    let onClose: () -> Void
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(WarmupStore.allowSkipKey) private var allowSkip = true
+    @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
+
+    private enum RoundPhase {
+        case active
+        case result(passed: Bool, summary: WarmupSummary)
+    }
+
+    private enum FeedbackState: Equatable {
+        case none
+        case correct
+        case wrong
+    }
+
+    @State private var phase: RoundPhase = .active
+    @State private var totalSeconds = 30
+    @State private var remainingSeconds = 30.0
+    @State private var requiredCorrect = 4
+    @State private var currentStreakDays = 0
+    @State private var totalPointsBefore = 0
+
+    @State private var candidates: [WarmupCandidate] = []
+    @State private var currentPrompt: WarmupPrompt?
+    @State private var promptShownAt: Date = .now
+    @State private var rng = SplitMix64(seed: UInt64.random(in: 1...UInt64.max))
+
+    @State private var correctCount = 0
+    @State private var answeredCount = 0
+    @State private var combo = 0
+    @State private var sessionPoints = 0
+    @State private var lastPointsAdded: Int?
+
+    @State private var selectedOption: Int?
+    @State private var tappedFret: FretPosition?
+    @State private var feedback: FeedbackState = .none
+    @State private var shakeOffset: CGFloat = 0
+    @State private var successTrigger = 0
+
+    @State private var timerTask: Task<Void, Never>?
+    @State private var advanceTask: Task<Void, Never>?
+    @State private var roundStartDate: Date = .now
+    @State private var containerWidth: CGFloat = 0
+
+    private var isRegularWidth: Bool {
+        horizontalSizeClass == .regular && (containerWidth == 0 || containerWidth >= 520)
+    }
+
+    private var sidebarWidth: CGFloat {
+        let width = containerWidth > 0 ? containerWidth : 900
+        return min(310, max(210, width * 0.34))
+    }
+
+    private var isHearing: Bool {
+        audio.mode == .listening || audio.mode == .requesting
+    }
+
+    private var isCurrentlyPassing: Bool {
+        WarmupEngine.isPassed(correct: correctCount, total: answeredCount, required: requiredCorrect)
+    }
+
+    private var accuracyPercent: Int {
+        guard answeredCount > 0 else { return 0 }
+        return Int((Double(correctCount) / Double(answeredCount) * 100).rounded())
+    }
+
+    var body: some View {
+        Group {
+            switch phase {
+            case .active:
+                activeBody
+            case .result(let passed, let summary):
+                resultBody(passed: passed, summary: summary)
+            }
+        }
+        .foregroundStyle(GuitarTheme.ink)
+        .background(GuitarTheme.background.ignoresSafeArea())
+        .background(
+            GeometryReader { proxy in
+                Color.clear
+                    .onAppear { containerWidth = proxy.size.width }
+                    .onChange(of: proxy.size.width) { _, newValue in containerWidth = newValue }
+            }
+        )
+        .toolbar(.hidden, for: .navigationBar)
+        .sensoryFeedback(.success, trigger: successTrigger)
+        .onAppear {
+            if currentPrompt == nil {
+                startRound(speakIntro: true)
+            }
+        }
+        .onDisappear {
+            stopEverything()
+        }
+    }
+
+    // MARK: - Active Layout
+
+    @ViewBuilder
+    private var activeBody: some View {
+        if isRegularWidth {
+            VStack(spacing: 16) {
+                regularHeader
+                HStack(alignment: .top, spacing: 20) {
+                    ScrollView {
+                        promptColumn
+                            .padding(.bottom, 16)
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    VStack(spacing: 16) {
+                        countdownCard
+                        progressStatsCard
+                    }
+                    .frame(width: sidebarWidth)
+                }
+            }
+            .frame(maxWidth: 1040)
+            .padding(.horizontal, 20)
+            .padding(.vertical, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        } else {
+            VStack(spacing: 12) {
+                compactTopBar
+                ScrollView {
+                    promptColumn
+                        .guitarPage()
+                }
+            }
+            .padding(.top, 8)
+        }
+    }
+
+    private var regularHeader: some View {
+        HStack(spacing: 14) {
+            closeButton
+            Label("Ôn bài cũ", systemImage: "flame.fill")
+                .font(.system(.title2, design: .rounded, weight: .bold))
+                .foregroundStyle(.white)
+            Spacer()
+            if isCurrentlyPassing {
+                Button("Hoàn thành") {
+                    finishRound()
+                }
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.onMint)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .background(GuitarTheme.mint, in: Capsule())
+            }
+        }
+    }
+
+    private var compactTopBar: some View {
+        HStack(spacing: 12) {
+            closeButton
+
+            countdownRing(size: 46, lineWidth: 5, font: .caption.weight(.bold))
+
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text("Ôn bài cũ")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    if isCurrentlyPassing {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(GuitarTheme.mint)
+                    }
+                }
+                HStack(spacing: 8) {
+                    Text("\(correctCount)/\(requiredCorrect) đúng")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(isCurrentlyPassing ? GuitarTheme.mint : GuitarTheme.muted)
+                    Text("· \(sessionPoints) đ")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.gold)
+                    if combo >= 2 {
+                        Text("×\(combo)")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.onMint)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(GuitarTheme.mint, in: Capsule())
+                    }
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if isCurrentlyPassing {
+                Button("Xong") {
+                    finishRound()
+                }
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.onMint)
+                .padding(.horizontal, 14)
+                .frame(minHeight: 40)
+                .background(GuitarTheme.mint, in: Capsule())
+            }
+        }
+        .padding(.horizontal, 18)
+    }
+
+    private var closeButton: some View {
+        Button {
+            stopEverything()
+            onClose()
+        } label: {
+            Image(systemName: "xmark")
+        }
+        .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
+        .accessibilityLabel("Đóng")
+    }
+
+    private var countdownCard: some View {
+        VStack(spacing: 12) {
+            countdownRing(size: 108, lineWidth: 9, font: .title2.weight(.bold))
+            Text("Thời gian còn lại")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(GuitarTheme.muted)
+        }
+        .frame(maxWidth: .infinity)
+        .guitarCard()
+    }
+
+    private var progressStatsCard: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack {
+                Text("Tiến độ")
+                    .font(.system(.headline, design: .rounded, weight: .bold))
+                Spacer()
+                if isCurrentlyPassing {
+                    Text("Đủ chỉ tiêu")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.onMint)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 4)
+                        .background(GuitarTheme.mint, in: Capsule())
+                }
+            }
+
+            statRow(
+                label: "Câu đúng",
+                value: "\(correctCount)/\(requiredCorrect)",
+                color: correctCount >= requiredCorrect ? GuitarTheme.mint : .white
+            )
+            statRow(
+                label: "Chính xác",
+                value: answeredCount > 0 ? "\(accuracyPercent)%" : "—",
+                color: accuracyPercent >= 70 ? GuitarTheme.mint : GuitarTheme.muted
+            )
+            statRow(label: "Điểm", value: "\(sessionPoints)", color: GuitarTheme.gold)
+            statRow(label: "Combo", value: combo > 0 ? "×\(combo)" : "—", color: GuitarTheme.lavender)
+            statRow(label: "Chuỗi ngày", value: "\(currentStreakDays)", color: GuitarTheme.teal)
+        }
+        .guitarCard()
+    }
+
+    private func statRow(label: String, value: String, color: Color) -> some View {
+        HStack {
+            Text(label)
+                .font(.subheadline)
+                .foregroundStyle(GuitarTheme.muted)
+            Spacer()
+            Text(value)
+                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(color)
+        }
+    }
+
+    private func countdownRing(size: CGFloat, lineWidth: CGFloat, font: Font) -> some View {
+        let fraction = max(0, min(1, remainingSeconds / Double(max(1, totalSeconds))))
+        let secs = max(0, Int(ceil(remainingSeconds)))
+        let ringColor: Color = secs <= 5 ? GuitarTheme.pink : (secs <= 10 ? GuitarTheme.gold : GuitarTheme.mint)
+
+        return ZStack {
+            Circle()
+                .stroke(GuitarTheme.raised, lineWidth: lineWidth)
+            Circle()
+                .trim(from: 0, to: fraction)
+                .stroke(ringColor, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+            Text("\(secs)s")
+                .font(font.monospacedDigit())
+                .foregroundStyle(ringColor)
+        }
+        .frame(width: size, height: size)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Còn \(secs) giây")
+    }
+
+    @ViewBuilder
+    private var promptColumn: some View {
+        if let prompt = currentPrompt {
+            VStack(spacing: 16) {
+                HStack {
+                    Text(promptTitle(prompt.kind))
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                    Spacer()
+                    if let points = lastPointsAdded, feedback == .correct {
+                        Text("+\(points)")
+                            .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.mint)
+                            .transition(.scale.combined(with: .opacity))
+                    }
+                }
+
+                promptVisual(prompt)
+                    .padding(16)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        feedback == .correct ? GuitarTheme.mint.opacity(0.18) : GuitarTheme.surface,
+                        in: RoundedRectangle(cornerRadius: 24)
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 24)
+                            .stroke(
+                                feedback == .correct
+                                    ? GuitarTheme.mint
+                                    : (feedback == .wrong ? GuitarTheme.pink : .white.opacity(0.06)),
+                                lineWidth: feedback == .none ? 1 : 2
+                            )
+                    )
+                    .offset(x: shakeOffset)
+
+                answerArea(prompt)
+            }
+        }
+    }
+
+    private func promptTitle(_ kind: WarmupPromptKind) -> String {
+        switch kind {
+        case .tabToFret: "Chạm đúng phím"
+        case .noteName: "Nốt gì?"
+        case .chordName: "Hợp âm gì?"
+        case .strumPattern: "Chọn nhịp quạt"
+        }
+    }
+
+    @ViewBuilder
+    private func promptVisual(_ prompt: WarmupPrompt) -> some View {
+        switch prompt.content {
+        case .tabToFret(let string, let fret, _):
+            TabSnippetView(events: [[(string, fret)]], highlightColor: GuitarTheme.mint)
+
+        case .noteNameStaff(let writtenMidi, _):
+            StaffNoteView(writtenMidi: writtenMidi)
+
+        case .noteNameTab(let string, let fret, _):
+            TabSnippetView(events: [[(string, fret)]], highlightColor: GuitarTheme.mint)
+
+        case .chordName(let shape):
+            ChordDiagramView(shape: shape, size: 170)
+                .frame(maxWidth: .infinity)
+
+        case .strumPattern(let strokes, let rhythmValues, let lessonID):
+            VStack(spacing: 12) {
+                RhythmView(values: rhythmValues)
+                HStack(spacing: 10) {
+                    Text(TutorScript.strumCount(strokes: strokes))
+                        .font(.system(.subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(GuitarTheme.lavender)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Button {
+                        playStrumPattern(strokes: strokes, lessonID: lessonID)
+                    } label: {
+                        Label("Nghe", systemImage: audio.mode == .playing ? "stop.fill" : "speaker.wave.2.fill")
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.onMint)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
+                            .background(GuitarTheme.mint, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Nghe mẫu nhịp quạt")
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func answerArea(_ prompt: WarmupPrompt) -> some View {
+        switch prompt.content {
+        case .tabToFret(_, _, let maxFret):
+            FretboardView(frets: 0...maxFret, highlights: tabFretHighlights(prompt)) { s, f in
+                guard feedback == .none, tappedFret == nil else { return }
+                handleFretTap(string: s, fret: f, prompt: prompt)
+            }
+            .guitarCard()
+
+        default:
+            let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+            LazyVGrid(columns: columns, spacing: 10) {
+                ForEach(Array(prompt.options.enumerated()), id: \.offset) { idx, title in
+                    optionButton(title, index: idx, prompt: prompt)
+                }
+            }
+        }
+    }
+
+    private func optionButton(_ title: String, index idx: Int, prompt: WarmupPrompt) -> some View {
+        let isCorrect = idx == prompt.answerIndex
+        let isChosen = idx == selectedOption
+        let locked = selectedOption != nil
+
+        let bg: Color = if !locked {
+            GuitarTheme.surface
+        } else if isCorrect {
+            GuitarTheme.mint
+        } else if isChosen {
+            GuitarTheme.pink
+        } else {
+            GuitarTheme.surface
+        }
+
+        let fg: Color = if locked && (isCorrect || isChosen) {
+            GuitarTheme.onMint
+        } else {
+            .white
+        }
+
+        return Button {
+            guard !locked, feedback == .none else { return }
+            handleOptionTap(idx, prompt: prompt)
+        } label: {
+            Text(title)
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 58)
+                .padding(.horizontal, 10)
+                .foregroundStyle(fg)
+                .background(bg, in: RoundedRectangle(cornerRadius: 18))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(.white.opacity(locked ? 0 : 0.08), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func tabFretHighlights(_ prompt: WarmupPrompt) -> [FretHighlight] {
+        guard let tapped = tappedFret, let target = prompt.answerPosition else { return [] }
+        if tapped == target {
+            return [FretHighlight(string: tapped.string, fret: tapped.fret, label: "✓", color: GuitarTheme.mint)]
+        }
+        return [
+            FretHighlight(string: tapped.string, fret: tapped.fret, label: "×", color: GuitarTheme.pink),
+            FretHighlight(string: target.string, fret: target.fret, label: "✓", color: GuitarTheme.mint),
+        ]
+    }
+
+    // MARK: - Result Layout
+
+    private func resultBody(passed: Bool, summary: WarmupSummary) -> some View {
+        VStack(spacing: 0) {
+            HStack {
+                closeButton
+                Spacer()
+            }
+            .padding(.horizontal, isRegularWidth ? 24 : 18)
+            .padding(.top, 8)
+
+            Spacer(minLength: 12)
+
+            Group {
+                if isRegularWidth {
+                    HStack(alignment: .center, spacing: 28) {
+                        resultHeroCard(passed: passed)
+                        resultDetailsCard(passed: passed, summary: summary)
+                    }
+                    .frame(maxWidth: 840)
+                    .padding(.horizontal, 24)
+                } else {
+                    VStack(spacing: 18) {
+                        resultHeroCard(passed: passed)
+                        resultDetailsCard(passed: passed, summary: summary)
+                    }
+                    .guitarPage()
+                }
+            }
+
+            Spacer(minLength: 12)
+        }
+    }
+
+    private func resultHeroCard(passed: Bool) -> some View {
+        VStack(spacing: 14) {
+            ZStack {
+                Circle()
+                    .fill((passed ? GuitarTheme.mint : GuitarTheme.gold).opacity(0.18))
+                    .frame(width: 112, height: 112)
+                Image(systemName: passed ? "checkmark.seal.fill" : "clock.badge.exclamationmark")
+                    .font(.system(size: 48, weight: .bold))
+                    .foregroundStyle(passed ? GuitarTheme.mint : GuitarTheme.gold)
+            }
+
+            Text(passed ? "Mở khoá bài mới!" : "Chưa đạt chỉ tiêu")
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .multilineTextAlignment(.center)
+
+            Text("\(correctCount)/\(requiredCorrect) đúng · \(accuracyPercent)%")
+                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(passed ? GuitarTheme.mint : GuitarTheme.muted)
+        }
+        .frame(maxWidth: .infinity)
+        .guitarCard()
+    }
+
+    private func resultDetailsCard(passed: Bool, summary: WarmupSummary) -> some View {
+        VStack(spacing: 16) {
+            VStack(spacing: 10) {
+                statRow(
+                    label: "Mục tiêu",
+                    value: "\(requiredCorrect) đúng · ≥70%",
+                    color: GuitarTheme.muted
+                )
+                statRow(
+                    label: "Điểm phiên",
+                    value: passed ? "+\(sessionPoints)" : "0",
+                    color: passed ? GuitarTheme.gold : GuitarTheme.muted
+                )
+                statRow(
+                    label: "Tổng điểm",
+                    value: "\(summary.points)",
+                    color: GuitarTheme.gold
+                )
+                statRow(
+                    label: "Chuỗi ngày",
+                    value: "\(summary.streakDays) ngày",
+                    color: GuitarTheme.mint
+                )
+            }
+            .guitarCard()
+
+            if passed {
+                Button("Tiếp tục") {
+                    stopEverything()
+                    onAllowContinue()
+                }
+                .buttonStyle(GuitarButtonStyle(primary: true))
+            } else {
+                Button("Thử lại") {
+                    startRound(speakIntro: true)
+                }
+                .buttonStyle(GuitarButtonStyle(primary: true))
+
+                if allowSkip {
+                    Button("Bỏ qua") {
+                        WarmupStore.recordSkip()
+                        stopEverything()
+                        onAllowContinue()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false))
+                }
+            }
+        }
+    }
+
+    // MARK: - Actions & Logic
+
+    private func startRound(speakIntro: Bool) {
+        advanceTask?.cancel()
+        timerTask?.cancel()
+        audio.stop()
+
+        let completed = WarmupStore.currentCompletedIDs()
+        let tracker = WarmupStore.currentSkillTracker()
+        let storeData = WarmupStore.loadData()
+        let summary = WarmupStore.loadSummary()
+        let skills = WarmupEngine.reviewSkills(completedIDs: completed, tracker: tracker, curriculum: curriculum)
+        let duration = WarmupEngine.durationSeconds(skillCount: skills.count)
+
+        totalSeconds = duration
+        remainingSeconds = Double(duration)
+        requiredCorrect = summary.requiredToday
+        currentStreakDays = summary.streakDays
+        totalPointsBefore = summary.points
+
+        correctCount = 0
+        answeredCount = 0
+        combo = 0
+        sessionPoints = 0
+        lastPointsAdded = nil
+        selectedOption = nil
+        tappedFret = nil
+        feedback = .none
+        shakeOffset = 0
+        phase = .active
+
+        let today = WarmupEngine.dayNumber(for: .now)
+        candidates = WarmupEngine.rankedCandidates(
+            completedIDs: completed,
+            tracker: tracker,
+            statsByItem: storeData.itemStats,
+            userBias: storeData.userBias,
+            currentDay: today,
+            curriculum: curriculum
+        )
+
+        currentPrompt = WarmupEngine.nextPrompt(
+            candidates: candidates,
+            curriculum: curriculum,
+            avoidingItemSkill: nil,
+            avoidingPromptKey: nil,
+            rng: &rng
+        )
+        promptShownAt = .now
+        roundStartDate = .now
+
+        if speakIntro {
+            speakSafely(TutorScript.warmupIntro(required: requiredCorrect, seconds: duration), interrupt: true)
+        }
+
+        startCountdown()
+    }
+
+    private func startCountdown() {
+        timerTask?.cancel()
+        let duration = Double(totalSeconds)
+        let start = roundStartDate
+        timerTask = Task { @MainActor in
+            while !Task.isCancelled {
+                let elapsed = Date.now.timeIntervalSince(start)
+                let left = max(0, duration - elapsed)
+                remainingSeconds = left
+                if left <= 0 {
+                    finishRound()
+                    return
+                }
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
+    }
+
+    private func handleFretTap(string: Int, fret: Int, prompt: WarmupPrompt) {
+        tappedFret = FretPosition(string: string, fret: fret)
+        let isCorrect = prompt.answerPosition == FretPosition(string: string, fret: fret)
+        recordAnswer(isCorrect: isCorrect, prompt: prompt)
+    }
+
+    private func handleOptionTap(_ index: Int, prompt: WarmupPrompt) {
+        selectedOption = index
+        let isCorrect = index == prompt.answerIndex
+        recordAnswer(isCorrect: isCorrect, prompt: prompt)
+    }
+
+    private func recordAnswer(isCorrect: Bool, prompt: WarmupPrompt) {
+        audio.stop()
+        let responseMs = Int((Date.now.timeIntervalSince(promptShownAt) * 1000).rounded())
+        answeredCount += 1
+
+        if isCorrect {
+            correctCount += 1
+            combo += 1
+            let added = WarmupEngine.pointsForCorrect(combo: combo)
+            sessionPoints += added
+            lastPointsAdded = added
+            feedback = .correct
+            successTrigger += 1
+            speakSafely(TutorScript.correct(streak: combo, seed: answeredCount), interrupt: true)
+        } else {
+            combo = 0
+            lastPointsAdded = nil
+            feedback = .wrong
+            speakSafely(TutorScript.wrong(hint: prompt.hint, seed: answeredCount), interrupt: true)
+            if !reduceMotion {
+                withAnimation(.default) { shakeOffset = -10 }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(90))
+                    withAnimation(.default) { shakeOffset = 8 }
+                    try? await Task.sleep(for: .milliseconds(90))
+                    withAnimation(.default) { shakeOffset = 0 }
+                }
+            }
+        }
+
+        WarmupStore.recordAnswer(
+            itemID: prompt.itemID,
+            skill: prompt.skill,
+            kind: prompt.kind,
+            correct: isCorrect,
+            responseMs: responseMs,
+            predictedRecall: prompt.predictedRecall
+        )
+
+        let delayMs = isCorrect ? 320 : 800
+        advanceTask?.cancel()
+        advanceTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(delayMs))
+            guard !Task.isCancelled, case .active = phase else { return }
+            advanceToNextPrompt(previous: prompt)
+        }
+    }
+
+    private func advanceToNextPrompt(previous: WarmupPrompt) {
+        let completed = WarmupStore.currentCompletedIDs()
+        let tracker = WarmupStore.currentSkillTracker()
+        let storeData = WarmupStore.loadData()
+        let today = WarmupEngine.dayNumber(for: .now)
+
+        candidates = WarmupEngine.rankedCandidates(
+            completedIDs: completed,
+            tracker: tracker,
+            statsByItem: storeData.itemStats,
+            userBias: storeData.userBias,
+            currentDay: today,
+            curriculum: curriculum
+        )
+
+        selectedOption = nil
+        tappedFret = nil
+        feedback = .none
+        lastPointsAdded = nil
+        currentPrompt = WarmupEngine.nextPrompt(
+            candidates: candidates,
+            curriculum: curriculum,
+            avoidingItemSkill: (previous.itemID, previous.skill),
+            avoidingPromptKey: previous.promptKey,
+            rng: &rng
+        )
+        promptShownAt = .now
+    }
+
+    private func finishRound() {
+        guard case .active = phase else { return }
+        timerTask?.cancel()
+        advanceTask?.cancel()
+        audio.stop()
+
+        let passed = WarmupEngine.isPassed(correct: correctCount, total: answeredCount, required: requiredCorrect)
+        let summary = WarmupStore.recordSessionFinish(
+            correct: correctCount,
+            total: answeredCount,
+            pointsEarned: sessionPoints,
+            required: requiredCorrect,
+            passed: passed
+        )
+        phase = .result(passed: passed, summary: summary)
+        speakSafely(TutorScript.warmupResult(correct: correctCount, required: requiredCorrect, passed: passed), interrupt: true)
+    }
+
+    private func playStrumPattern(strokes: [String], lessonID: String?) {
+        VoiceTutor.shared.stop()
+        if audio.mode == .playing || audio.mode == .preparing {
+            audio.stop()
+            return
+        }
+        if let lessonID, let lesson = curriculum.lesson(lessonID) {
+            audio.play(lesson, tempo: lesson.tempo, window: lesson.ticks(in: 0), loop: false, metronome: false, instrument: instrument)
+            return
+        }
+        let synthetic = syntheticStrumLesson(strokes: strokes)
+        audio.play(synthetic, tempo: synthetic.tempo, window: synthetic.ticks(in: 0), loop: false, metronome: false, instrument: instrument)
+    }
+
+    private func syntheticStrumLesson(strokes: [String]) -> GuitarLesson {
+        let tpb = 480
+        let count = max(1, strokes.count)
+        let totalTicks = count <= 3 ? tpb * 3 : tpb * 4
+        let step = max(120, totalTicks / count)
+        let downNotes: [GuitarNote] = [
+            GuitarNote(string: 6, fret: 0, finger: nil, pluck: nil),
+            GuitarNote(string: 5, fret: 2, finger: nil, pluck: nil),
+            GuitarNote(string: 4, fret: 2, finger: nil, pluck: nil),
+            GuitarNote(string: 3, fret: 0, finger: nil, pluck: nil),
+            GuitarNote(string: 2, fret: 0, finger: nil, pluck: nil),
+            GuitarNote(string: 1, fret: 0, finger: nil, pluck: nil),
+        ]
+        let upNotes: [GuitarNote] = [
+            GuitarNote(string: 3, fret: 0, finger: nil, pluck: nil),
+            GuitarNote(string: 2, fret: 0, finger: nil, pluck: nil),
+            GuitarNote(string: 1, fret: 0, finger: nil, pluck: nil),
+        ]
+        let events = strokes.enumerated().map { idx, stroke in
+            TabEvent(
+                startTick: idx * step,
+                durationTick: step,
+                notes: stroke == "u" ? upNotes : downNotes,
+                chord: "Em",
+                stroke: stroke
+            )
+        }
+        return GuitarLesson(
+            schemaVersion: 2,
+            id: "warmup-strum-preview",
+            title: "Nhịp quạt",
+            track: .chords,
+            detail: "",
+            coaching: "",
+            tempo: 80,
+            ticksPerBeat: tpb,
+            meter: [count <= 3 ? 3 : 4, 4],
+            tuningMidiByStringFromSixToOne: Tuning.standard.pitches,
+            events: events
+        )
+    }
+
+    private func speakSafely(_ text: String, interrupt: Bool) {
+        guard !isHearing else { return }
+        VoiceTutor.shared.say(text, interrupt: interrupt)
+    }
+
+    private func stopEverything() {
+        timerTask?.cancel()
+        advanceTask?.cancel()
+        audio.stop()
+        VoiceTutor.shared.stop()
+    }
+}

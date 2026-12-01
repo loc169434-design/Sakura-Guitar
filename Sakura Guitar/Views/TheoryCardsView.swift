@@ -64,6 +64,8 @@ struct TheoryCardsView: View {
             .padding(.horizontal, 18)
             .padding(.bottom, 16)
         }
+        .frame(maxWidth: GuitarTheme.readableMaxWidth)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

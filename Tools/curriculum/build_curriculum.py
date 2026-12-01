@@ -129,6 +129,190 @@ STRUM_PATTERNS = {
     "waltz": [(0, "d"), (2, "d"), (4, "d")],
 }
 
+# (start_offset_ticks, duration_ticks, action)
+# Actions: d, u, d_bass, d_treble, u_treble, p, P2, ima, p+ima
+STYLE_PATTERNS = {
+    "pop": [
+        (0, 480, "d"), (480, 240, "d"), (720, 480, "u"),
+        (1200, 240, "u"), (1440, 240, "d"), (1680, 240, "u"),
+    ],
+    "ballad": [
+        (0, 480, "d_bass"), (480, 240, "d"), (720, 480, "u"),
+        (1200, 240, "u"), (1440, 240, "d"), (1680, 120, "d_treble"), (1800, 120, "u"),
+    ],
+    "slowrock": [
+        (0, 240, "d_bass"), (240, 240, "d_treble"), (480, 240, "u"),
+        (720, 240, "d"), (960, 240, "d_treble"), (1200, 240, "u"),
+    ],
+    "valse": [
+        (0, 480, "p"), (480, 480, "d_treble"), (960, 480, "d_treble"),
+    ],
+    "bolero": [
+        (0, 240, "p"), (240, 120, "d_treble"), (360, 120, "u"),
+        (480, 240, "P2"), (720, 240, "d_treble"),
+        (960, 240, "p"), (1200, 240, "d_treble"),
+        (1440, 240, "P2"), (1680, 240, "d_treble"),
+    ],
+    "rumba": [
+        (0, 360, "d"), (360, 360, "u"), (720, 240, "d"), (960, 240, "u"),
+        (1200, 120, "d_treble"), (1320, 120, "u"), (1440, 240, "d"), (1680, 240, "u"),
+    ],
+    "flamenco": [
+        (0, 120, "d"), (120, 120, "d"), (240, 120, "d"), (360, 120, "u"),
+        (480, 480, "d"),
+        (960, 120, "d"), (1080, 120, "d"), (1200, 120, "d"), (1320, 120, "u"),
+        (1440, 240, "d"), (1680, 240, "u"),
+    ],
+    "reggae": [
+        (0, 240, "p"), (240, 120, "d_treble"),
+        (720, 120, "d_treble"),
+        (960, 240, "p"), (1200, 120, "d_treble"),
+        (1680, 120, "d_treble"),
+    ],
+    "bossa": [
+        (0, 240, "p+ima"), (240, 240, "ima"), (480, 240, "P2"),
+        (720, 240, "ima"), (960, 480, "p"), (1440, 480, "p+ima"),
+    ],
+}
+
+
+def _chord_note(shape: dict, string: int, pluck: str | None = None) -> dict:
+    fret = shape["frets"][6 - string]
+    assert fret is not None, f"Inactive string {string} on chord {shape['name']}"
+    note = {"string": string, "fret": fret}
+    finger = shape["fingers"][6 - string]
+    if finger > 0:
+        note["finger"] = finger
+    if pluck is not None:
+        note["pluck"] = pluck
+    return note
+
+
+def style_strum_events(chords_per_bar: list[str], style_name: str, meter: list[int], repeats: int = 1) -> list[dict]:
+    bar_ticks = ticks_per_bar(meter)
+    steps = STYLE_PATTERNS[style_name]
+    events = []
+    for bar_idx, chord_name in enumerate(chords_per_bar * repeats):
+        shape = CHORD_MAP[chord_name]
+        root = shape["root"]
+        alt_bass = 4 if root in (6, 5) else 3
+        if shape["frets"][6 - alt_bass] is None:
+            alt_bass = root
+        bar_start = bar_idx * bar_ticks
+        for offset, dur, action in steps:
+            assert offset + dur <= bar_ticks, f"Step overflows bar in {style_name}"
+            stroke = None
+            notes = []
+            if action == "d":
+                stroke = "d"
+                for s in range(6, 0, -1):
+                    if shape["frets"][6 - s] is not None:
+                        notes.append(_chord_note(shape, s))
+            elif action == "u":
+                stroke = "u"
+                for s in (1, 2, 3):
+                    if shape["frets"][6 - s] is not None:
+                        notes.append(_chord_note(shape, s))
+            elif action == "d_bass":
+                stroke = "d"
+                for s in range(6, 3, -1):
+                    if shape["frets"][6 - s] is not None:
+                        notes.append(_chord_note(shape, s))
+                if not notes:
+                    notes.append(_chord_note(shape, root))
+            elif action == "d_treble":
+                stroke = "d"
+                for s in (3, 2, 1):
+                    if shape["frets"][6 - s] is not None:
+                        notes.append(_chord_note(shape, s))
+            elif action == "u_treble":
+                stroke = "u"
+                for s in (1, 2, 3):
+                    if shape["frets"][6 - s] is not None:
+                        notes.append(_chord_note(shape, s))
+            elif action == "p":
+                notes.append(_chord_note(shape, root, pluck="p"))
+            elif action == "P2":
+                notes.append(_chord_note(shape, alt_bass, pluck="p"))
+            elif action == "ima":
+                for s, pl in ((3, "i"), (2, "m"), (1, "a")):
+                    notes.append(_chord_note(shape, s, pluck=pl))
+            elif action == "p+ima":
+                notes.append(_chord_note(shape, root, pluck="p"))
+                for s, pl in ((3, "i"), (2, "m"), (1, "a")):
+                    if s != root:
+                        notes.append(_chord_note(shape, s, pluck=pl))
+            else:
+                raise ValueError(f"Unknown action: {action}")
+            ev = {
+                "startTick": bar_start + offset,
+                "durationTick": dur,
+                "notes": notes,
+                "chord": chord_name,
+            }
+            if stroke is not None:
+                ev["stroke"] = stroke
+            events.append(ev)
+    return events
+
+
+def poly_events(dsl: str, meter: list[int], max_fret: int = 4) -> list[dict]:
+    bar_ticks = ticks_per_bar(meter)
+    bars = [b.strip() for b in dsl.split("|")]
+    events = []
+    tick = 0
+    for bar_idx, bar in enumerate(bars):
+        bar_start = bar_idx * bar_ticks
+        bar_elapsed = 0
+        for tok in bar.split():
+            chord_name = None
+            if tok.startswith("[") and "]" in tok:
+                end_bracket = tok.index("]")
+                chord_name = tok[1:end_bracket]
+                tok = tok[end_bracket + 1:]
+            dotted = tok.endswith(".")
+            if dotted:
+                tok = tok[:-1]
+            notes_str, dur_str = tok.split("/", 1)
+            dur = DURATIONS[dur_str]
+            if dotted:
+                dur = dur * 3 // 2
+            if notes_str != "r":
+                notes = []
+                seen_strings = set()
+                for part in notes_str.split("+"):
+                    pluck = None
+                    if ":" in part:
+                        part, pluck = part.split(":", 1)
+                    forced_string = None
+                    if "@" in part:
+                        part, s_str = part.split("@", 1)
+                        forced_string = int(s_str)
+                    midi = parse_note_midi(part)
+                    string, fret = first_position(midi, STANDARD_TUNING, forced_string)
+                    assert 0 <= fret <= max_fret, f"Fret {fret} > {max_fret} for {part} in bar {bar_idx + 1}"
+                    assert string not in seen_strings, f"Duplicate string {string} in {tok}"
+                    seen_strings.add(string)
+                    note = {"string": string, "fret": fret}
+                    if 1 <= fret <= 4:
+                        note["finger"] = fret
+                    if pluck is not None:
+                        note["pluck"] = pluck
+                    notes.append(note)
+                ev = {
+                    "startTick": tick,
+                    "durationTick": dur,
+                    "notes": notes,
+                }
+                if chord_name is not None:
+                    ev["chord"] = chord_name
+                events.append(ev)
+            tick += dur
+            bar_elapsed += dur
+        assert bar_elapsed == bar_ticks, f"Bar {bar_idx + 1} ticks {bar_elapsed} != {bar_ticks}"
+        assert tick == bar_start + bar_ticks
+    return events
+
 
 def strum_events(chords_per_bar: list[str], pattern_name: str, meter: list[int], repeats: int = 1) -> list[dict]:
     bar_ticks = ticks_per_bar(meter)
@@ -242,8 +426,10 @@ def make_lesson(
     meter: list[int],
     coaching: str,
     events: list[dict],
+    style: str | None = None,
+    credit: dict | None = None,
 ) -> dict:
-    return {
+    lesson = {
         "schemaVersion": 2,
         "id": lesson_id,
         "title": title,
@@ -259,6 +445,11 @@ def make_lesson(
         "skills": skills,
         "stage": stage,
     }
+    if style is not None:
+        lesson["style"] = style
+    if credit is not None:
+        lesson["credit"] = credit
+    return lesson
 
 
 def validate_lesson(lesson: dict) -> None:
@@ -415,6 +606,300 @@ def build_lessons() -> list[dict]:
             "Gảy p và a cùng lúc ở đầu ô, thả đều m–i.",
             romance_events(),
         ),
+        # --- Strum styles (unit: strum-styles) ---
+        make_lesson(
+            "strum-style-pop", "Điệu Pop (D–DU–UDU)", "Hợp âm", "strum-styles", ["strumming", "chordChanges"], 5, 84, [4, 4],
+            "Cổ tay lắc đều xuống–xuống–lên–lên–xuống–lên theo vòng C–G–Am–F.",
+            style_strum_events(["C", "G", "Am", "F"], "pop", [4, 4], repeats=2),
+            style="pop",
+        ),
+        make_lesson(
+            "strum-style-ballad", "Điệu Ballad 4/4", "Hợp âm", "strum-styles", ["strumming", "rhythm"], 9, 68, [4, 4],
+            "Phách 1 quạt trầm nhẹ, cuối ô thêm xuống–lên nối hợp âm.",
+            style_strum_events(["C", "Am", "Dm", "G"], "ballad", [4, 4], repeats=2),
+            style="ballad",
+        ),
+        make_lesson(
+            "strum-style-slow-rock", "Điệu Slow Rock 6/8", "Hợp âm", "strum-styles", ["strumming", "rhythm"], 9, 62, [6, 8],
+            "Nhấn phách 1 và 4 theo 6 phách đơn đều đặn.",
+            style_strum_events(["G", "Em", "C", "D"], "slowrock", [6, 8], repeats=2),
+            style="slowrock",
+        ),
+        make_lesson(
+            "strum-style-valse", "Điệu Valse 3/4", "Hợp âm", "strum-styles", ["strumming", "chordChanges"], 10, 92, [3, 4],
+            "Ngón cái p gảy bass phách 1, quạt nhẹ ba dây dưới ở phách 2–3.",
+            style_strum_events(["Am", "Dm", "E7", "Am", "C", "G", "E7", "Am"], "valse", [3, 4]),
+            style="valse",
+        ),
+        make_lesson(
+            "strum-style-bolero", "Điệu Bolero", "Hợp âm", "strum-styles", ["strumming", "rhythm"], 10, 72, [4, 4],
+            "Bass phách 1 rồi quạt xuống–lên nhanh, giữ bass xen kẽ đều ở phách 2–3–4.",
+            style_strum_events(["Am", "Dm", "E7", "Am", "Dm", "Am", "E7", "Am"], "bolero", [4, 4]),
+            style="bolero",
+        ),
+        make_lesson(
+            "strum-style-reggae", "Điệu Reggae (Nghịch phách)", "Hợp âm", "strum-styles", ["strumming", "rhythm"], 11, 86, [4, 4],
+            "Chặt gọn ở phách nghịch (&), thả lực tay trái ngay sau khi quạt.",
+            style_strum_events(["Am", "Dm", "Am", "E7"], "reggae", [4, 4], repeats=2),
+            style="reggae",
+        ),
+        make_lesson(
+            "strum-style-bossa-nova", "Điệu Bossa Nova", "Fingerstyle", "strum-styles", ["fingerpicking", "rhythm"], 11, 104, [4, 4],
+            "Ngón cái p giữ bass luân phiên, i–m–a nhấc đều ba dây dưới theo nhịp đảo.",
+            style_strum_events(["Am", "Dm", "G7", "C", "Am", "Dm", "E7", "Am"], "bossa", [4, 4]),
+            style="bossa",
+        ),
+        make_lesson(
+            "strum-style-rumba", "Điệu Rumba Flamenca", "Hợp âm", "strum-styles", ["strumming", "rhythm"], 12, 96, [4, 4],
+            "Xoay cổ tay linh hoạt ở tiết tấu 16, nhấn vào phách nghịch.",
+            style_strum_events(["Am", "G", "F", "E"], "rumba", [4, 4], repeats=2),
+            style="rumba",
+        ),
+        make_lesson(
+            "strum-style-flamenco", "Rasgueado Flamenco", "Hợp âm", "strum-styles", ["strumming", "rhythm"], 12, 80, [4, 4],
+            "Bung lần lượt ba ngón xuống thật nhanh như móc kép rồi hất lên.",
+            style_strum_events(["E", "F", "G", "F", "E", "F", "G", "E"], "flamenco", [4, 4]),
+            style="flamenco",
+        ),
+        # --- New Public-Domain Songs (12 songs, 8 fingerstyle, 8-16 bars, first position) ---
+        make_lesson(
+            "song-auld-lang-syne", "Auld Lang Syne", "Hợp âm", "songs", ["chordChanges", "strumming"], 6, 88, [4, 4],
+            "Quạt nhịp 4/4 đều đặn theo vòng G–D–Em–C.",
+            strum_events(["G", "D", "G", "C", "G", "D", "Em", "G"], "folk", [4, 4]),
+            credit={
+                "title": "Auld Lang Syne",
+                "composer": "Dân gian (Scotland) · Robert Burns (1759–1796)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://en.wikipedia.org/wiki/Auld_Lang_Syne",
+            },
+        ),
+        make_lesson(
+            "song-aura-lee", "Aura Lee", "Hợp âm", "songs", ["chordChanges", "strumming"], 6, 78, [4, 4],
+            "Chuyển nhẹ nhàng giữa các hợp âm G, A7 và D7.",
+            strum_events(["G", "A7", "D7", "G", "G", "A7", "D7", "G"], "folk", [4, 4]),
+            credit={
+                "title": "Aura Lee",
+                "composer": "George R. Poulton (1828–1867)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://en.wikipedia.org/wiki/Aura_Lee",
+            },
+        ),
+        make_lesson(
+            "song-pachelbel-canon", "Canon in D (Chủ đề)", "Fingerstyle", "songs", ["fingerpicking", "chordChanges"], 7, 72, [4, 4],
+            "Giữ tiếng bass ngân đầu ô nhịp, rải đều giai điệu phía trên.",
+            poly_events(
+                "C3:p+E4:a/4 G3:i/8 C4:m/8 E3:p/4 G3:i/8 C4:m/8 | "
+                "G2:p+D4:m/4 B3:m/8 G3:i/8 D3:p/4 B3:m/8 G3:i/8 | "
+                "A2:p+C4:m/4 A3:i/8 E3:p/8 A3:i/4 C4:m/8 E4:a/8 | "
+                "E2:p+B3:m/4 G3:i/8 E3:p/8 G3:i/4 B3:m/8 E4:a/8 | "
+                "F3:p+A3:i/4 C4:m/8 F4:a/8 C4:m/4 A3:i/8 C4:m/8 | "
+                "C3:p+G3:i/4 C4:m/8 E4:a/8 G3:i/4 C4:m/8 E4:a/8 | "
+                "F3:p+A3:i/4 C4:m/8 F4:a/8 C4:m/4 A3:i/8 C4:m/8 | "
+                "G2:p+B3:m/4 D4:m/8 G4:a/8 C3:p+C4:m+E4:a/2",
+                [4, 4],
+            ),
+            credit={
+                "title": "Canon in D (P.37)",
+                "composer": "Johann Pachelbel (1653–1706)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://imslp.org/wiki/Canon_and_Gigue_in_D_major,_P.37_(Pachelbel,_Johann)",
+            },
+        ),
+        make_lesson(
+            "song-brahms-lullaby", "Brahms' Lullaby", "Cơ bản", "songs", ["sheetReading", "melody"], 8, 76, [3, 4],
+            "Đọc khuông nhạc 3/4, ngân êm các nốt trắng đầu câu.",
+            melody_events(
+                "r/2 B3/8 B3/8 | D4/2 B3/8 B3/8 | D4/2 B3/8 D4/8 | G4/4. F#4/8 E4/4 | "
+                "E4/4 D4/4 A3/8 B3/8 | C4/4 A3/4 A3/8 B3/8 | C4/2 A3/8 C4/8 | "
+                "F#4/8 E4/8 D4/4 F#4/4 | G4/2.",
+                [3, 4],
+            ),
+            credit={
+                "title": "Wiegenlied, Op. 49 No. 4",
+                "composer": "Johannes Brahms (1833–1897)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://imslp.org/wiki/5_Lieder,_Op.49_(Brahms,_Johannes)",
+            },
+        ),
+        make_lesson(
+            "song-greensleeves", "Greensleeves", "Fingerstyle", "songs", ["fingerpicking", "melody"], 9, 76, [6, 8],
+            "Giai điệu 6/8 nhẹ nhàng, giữ bass ngón p tách bạch với dây 1–2.",
+            poly_events(
+                "A2:p+C4:m/4 D4:m/8 E3:p+E4:a/8. F#4:a/16 E4:a/8 | "
+                "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
+                "A2:p+C4:m/4 A3:i/8 E3:p+A3:i/8. G#3:i/16 A3:i/8 | "
+                "E2:p+B3:m/4 G#3:i/8 E3:p/4 A3:i/8 | "
+                "A2:p+C4:m/4 D4:m/8 E3:p+E4:a/8. F#4:a/16 E4:a/8 | "
+                "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
+                "E2:p+C4:m/8. B3:m/16 A3:i/8 E3:p+G#3:i/8. F#3:p/16 G#3:i/8 | "
+                "A2:p+A3:i/4. E3:p/4 E4:a/8 | "
+                "C3:p+G4:a/4. G4:a/8. F#4:a/16 E4:a/8 | "
+                "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
+                "A2:p+C4:m/4 A3:i/8 E3:p+A3:i/8. G#3:i/16 A3:i/8 | "
+                "E2:p+B3:m/4 G#3:i/8 E3:p/4 E4:a/8 | "
+                "C3:p+G4:a/4. G4:a/8. F#4:a/16 E4:a/8 | "
+                "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
+                "E2:p+C4:m/8. B3:m/16 A3:i/8 E3:p+G#3:i/8. F#3:p/16 G#3:i/8 | "
+                "A2:p+A3:i/4. A2:p+C4:m+E4:a/4.",
+                [6, 8],
+            ),
+            credit={
+                "title": "Greensleeves",
+                "composer": "Dân gian (Anh, thế kỷ XVI)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://en.wikipedia.org/wiki/Greensleeves",
+            },
+        ),
+        make_lesson(
+            "song-scarborough-fair", "Scarborough Fair", "Fingerstyle", "songs", ["fingerpicking", "melody"], 9, 80, [3, 4],
+            "Giữ âm sắc tròn ấm ở thế bấm đầu cần đàn, nhịp 3/4 đều.",
+            poly_events(
+                "E2:p+E3:i/2 E3:i/4 | E2:p+B3:m/4 G3:i/4 B3:m/4 | "
+                "D3:p/8 F#3:i/4 G3:i/8 F#3:i/4 | E2:p+E3:i/4 G3:i/4 B3:m/4 | "
+                "E2:p/4 B3:m/4 E4:a/4 | E2:p+E4:a/4 E4:a/4 D4:m/4 | "
+                "A2:p+B3:m/4 C#4:m/4 A3:i/4 | E2:p+B3:m/4 G3:i/4 E3:i/4 | "
+                "E2:p/4 E4:a/4 E4:a/4 | D3:p+E4:a/4 D4:m/4 B3:m/4 | "
+                "G2:p+B3:m/4 A3:i/4 G3:i/4 | D3:p/8 F#3:i/4 A3:i/8 D3:p/4 | "
+                "E2:p+E3:i/4 B3:m/4 A3:i/4 | G2:p+G3:i/4 F#3:i/4 E3:i/4 | "
+                "D3:p/4 A3:i/4 D3:p/4 | E2:p+E3:i/4 G3:i/4 B3:m+E4:a/4",
+                [3, 4],
+            ),
+            credit={
+                "title": "Scarborough Fair",
+                "composer": "Dân gian (Anh)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://en.wikipedia.org/wiki/Scarborough_Fair_(ballad)",
+            },
+        ),
+        make_lesson(
+            "song-silent-night", "Silent Night", "Hợp âm", "songs", ["chordChanges", "strumming"], 10, 76, [3, 4],
+            "Quạt nhẹ nhàng ba phách theo nhịp 3/4 với G, C và D7.",
+            strum_events(["G", "G", "D7", "G", "C", "G", "C", "G", "D7", "G", "D7", "G"], "waltz", [3, 4]),
+            credit={
+                "title": "Silent Night (Stille Nacht)",
+                "composer": "Franz Xaver Gruber (1787–1863)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://en.wikipedia.org/wiki/Silent_Night",
+            },
+        ),
+        make_lesson(
+            "song-londonderry-air", "Londonderry Air", "Fingerstyle", "songs", ["fingerpicking", "melody"], 11, 72, [4, 4],
+            "Gảy êm ái phần giai điệu trên dây 1–2, giữ bass ngân trọn phách.",
+            poly_events(
+                "C3:p/4 G3:i/4 E3:p/8 G3:i/8 A3:i/8 B3:m/8 | "
+                "C3:p+C4:m/4. D4:m/8 C4:m/4 F3:p+F4:a/4 | "
+                "C3:p+E4:a/4 D4:m/4 C4:m/4 A3:i/4 | "
+                "G2:p+G3:i/2 B2:p/8 C4:m/8 D4:m/8 E4:a/8 | "
+                "F3:p+F4:a/4. E4:a/8 D4:m/4 C4:m/4 | "
+                "A2:p+A3:i/4 C4:m/4 G2:p+G3:i/4 B3:m/4 | "
+                "C3:p+C4:m/4. D4:m/8 F3:p+C4:m/4 G2:p+B3:m/4 | "
+                "C3:p+C4:m/4 G3:i/4 C3:p+C4:m+E4:a/2",
+                [4, 4],
+            ),
+            credit={
+                "title": "Londonderry Air",
+                "composer": "Dân gian (Ireland, 1855)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://en.wikipedia.org/wiki/Londonderry_Air",
+            },
+        ),
+        make_lesson(
+            "song-minuet-in-g", "Minuet in G (BWV Anh. 114)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 11, 92, [3, 4],
+            "Phân biệt rõ nốt đen ở phách 1 và chùm móc đơn nhẹ ở phách 2–3.",
+            poly_events(
+                "G2:p+D4:m/4 G3:i/8 A3:i/8 B3:m/8 C4:m/8 | "
+                "G2:p+D4:m/4 G3:i/4 G3:i/4 | "
+                "C3:p+E4:a/4 C4:m/8 D4:m/8 E4:a/8 F#4:a/8 | "
+                "G2:p+G4:a/4 G3:i/4 G3:i/4 | "
+                "C3:p+C4:m/4 D4:m/8 C4:m/8 B3:m/8 A3:i/8 | "
+                "G2:p+B3:m/4 C4:m/8 B3:m/8 A3:i/8 G3:i/8 | "
+                "D3:p+A3:i/4 B3:m/8 A3:i/8 G3:i/8 F#3:i/8 | "
+                "G2:p+G3:i+B3:m/2.",
+                [3, 4],
+            ),
+            credit={
+                "title": "Minuet in G major, BWV Anh. 114",
+                "composer": "Christian Petzold (1677–1733)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://imslp.org/wiki/Notebook_for_Anna_Magdalena_Bach_(Bach,_Johann_Sebastian)",
+            },
+        ),
+        make_lesson(
+            "song-fur-elise", "Für Elise (Chủ đề)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 12, 92, [3, 4],
+            "Chuyển soạn thế bấm đầu cần đàn, nối mượt câu chạy giữa E4 và D#4.",
+            poly_events(
+                "r/2 E4:a/8 D#4:m/8 | "
+                "E4:a/8 D#4:m/8 E4:a/8 B3:m/8 D4:m/8 C4:m/8 | "
+                "A2:p+A3:i/8 E3:p/8 A3:i/8 C3:p/8 E3:p/8 A3:i/8 | "
+                "E2:p+B3:m/8 E3:p/8 G#3:i/8 E3:p/8 G#3:i/8 B3:m/8 | "
+                "A2:p+C4:m/8 E3:p/8 A3:i/8 E3:p/8 E4:a/8 D#4:m/8 | "
+                "E4:a/8 D#4:m/8 E4:a/8 B3:m/8 D4:m/8 C4:m/8 | "
+                "A2:p+A3:i/8 E3:p/8 A3:i/8 C3:p/8 E3:p/8 A3:i/8 | "
+                "E2:p+B3:m/8 E3:p/8 G#3:i/8 E3:p/8 C4:m/8 B3:m/8 | "
+                "A2:p+A3:i/4 E3:p/4 A2:p+A3:i+C4:m/4",
+                [3, 4],
+            ),
+            credit={
+                "title": "Für Elise, WoO 59",
+                "composer": "Ludwig van Beethoven (1770–1827)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://imslp.org/wiki/Bagatelle_in_A_minor,_WoO_59_(Beethoven,_Ludwig_van)",
+            },
+        ),
+        make_lesson(
+            "song-lagrima", "Lágrima (Chuyển soạn)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 12, 68, [3, 4],
+            "Giữ dây 3 buông ngân nhẹ làm nền, gảy nổi giai điệu trên dây 2 và 1.",
+            poly_events(
+                "G2:p+B3:m/8 G3:i/8 C4:m/8 G3:i/8 D4:m/8 G3:i/8 | "
+                "F#2:p+B3:m/8 D3:p/8 A3:i/8 D3:p/8 G3:i/8 D3:p/8 | "
+                "D3:p+A3:i/8 G3:i/8 B3:m/8 G3:i/8 C4:m/8 G3:i/8 | "
+                "D3:p+A3:i/4 F#3:i/4 D3:p/4 | "
+                "G2:p+B3:m/8 G3:i/8 C4:m/8 G3:i/8 D4:m/8 G3:i/8 | "
+                "C3:p+E4:a/8 G3:i/8 D4:m/8 G3:i/8 C4:m/8 G3:i/8 | "
+                "D3:p+B3:m/8 G3:i/8 A3:i/8 F#3:i/8 G3:i/8 F#3:i/8 | "
+                "G2:p+G3:i/4 D3:p/4 G2:p+G3:i+B3:m+G4:a/4",
+                [3, 4],
+            ),
+            credit={
+                "title": "Lágrima (Preludio)",
+                "composer": "Francisco Tárrega (1852–1909)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://imslp.org/wiki/L%C3%A1grima_(T%C3%A1rrega,_Francisco)",
+            },
+        ),
+        make_lesson(
+            "song-adelita", "Adelita (Chuyển soạn)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 12, 68, [3, 4],
+            "Nhấn nhẹ giọng hát ở ngón a, giữ phần đệm Em và B7 mềm mại.",
+            poly_events(
+                "E2:p+G4:a/4 F#4:a/8 E4:a/8 G3:i/8 B3:m/8 | "
+                "B2:p+D#4:m/4 A3:i/4 F#4:a/4 | "
+                "E2:p+E4:a/4 G3:i/4 B3:m/4 | "
+                "A2:p+C4:m/4 E3:p/4 A3:i/4 | "
+                "E2:p+G4:a/4 F#4:a/8 E4:a/8 G3:i/8 B3:m/8 | "
+                "B2:p+D#4:m/4 C4:m/4 B3:m/4 | "
+                "E2:p+E4:a/4 B3:m/4 G3:i/4 | "
+                "E2:p+G3:i+B3:m+E4:a/2.",
+                [3, 4],
+            ),
+            credit={
+                "title": "Adelita (Mazurka)",
+                "composer": "Francisco Tárrega (1852–1909)",
+                "arranger": "Sakura Guitar",
+                "license": "public-domain",
+                "source": "https://imslp.org/wiki/Adelita_(T%C3%A1rrega,_Francisco)",
+            },
+        ),
     ])
     for item in lessons:
         validate_lesson(item)
@@ -493,6 +978,60 @@ def build_theory() -> list[dict]:
                 {"visual": "barre", "caption": "Xoay nhẹ ngón trỏ dùng cạnh cứng chặn cả phím."},
             ],
         },
+        {
+            "id": "th-classical-stroke",
+            "unit": "fingerstyle",
+            "title": "Móc dây & Ép dây",
+            "slides": [
+                {"visual": "pimaHand", "caption": "Móc dây (tirando): gảy cong đầu ngón về lòng bàn tay, không chạm dây kế."},
+                {"visual": "stringNames", "caption": "Ép dây (apoyando): đẩy xuyên qua dây và tựa nhẹ vào dây trên để tiếng dày."},
+            ],
+        },
+        {
+            "id": "th-travis",
+            "unit": "fingerstyle",
+            "title": "Travis Picking",
+            "slides": [
+                {"visual": "pimaHand", "caption": "Ngón cái p đánh luân phiên hai dây bass đều đặn ở mỗi phách."},
+                {"visual": "tabAnatomy", "caption": "Ngón i và m móc xen kẽ dây trên tạo giai điệu song song nền bass."},
+            ],
+        },
+        {
+            "id": "th-strum-pop-ballad",
+            "unit": "strum-styles",
+            "title": "Quạt Pop & Ballad",
+            "slides": [
+                {"visual": "strumArrows", "caption": "Cổ tay thả lỏng xoay nhẹ, tay đưa lên xuống đều theo phách."},
+                {"visual": "rhythmValues", "caption": "Lướt tay qua không chạm dây ở phách nghỉ để giữ nhịp ổn định."},
+            ],
+        },
+        {
+            "id": "th-strum-valse-bolero",
+            "unit": "strum-styles",
+            "title": "Bass dẫn Valse & Bolero",
+            "slides": [
+                {"visual": "pimaHand", "caption": "Ngón cái p chạm dây bass ở phách 1, cổ tay vẩy nhẹ ba dây dưới."},
+                {"visual": "beatCount", "caption": "Valse quạt gọn 1–2–3; Bolero thêm nét xuống–lên nhanh sau phách 1."},
+            ],
+        },
+        {
+            "id": "th-strum-latin-flamenco",
+            "unit": "strum-styles",
+            "title": "Rumba & Rasgueado",
+            "slides": [
+                {"visual": "strumArrows", "caption": "Rumba xoay cổ tay gọn ở tiết tấu 16, dồn lực vào phách đảo."},
+                {"visual": "pimaHand", "caption": "Rasgueado bung lần lượt từng ngón a–m–i xuống nhanh rồi hất lên."},
+            ],
+        },
+        {
+            "id": "th-strum-reggae-bossa",
+            "unit": "strum-styles",
+            "title": "Reggae & Bossa Nova",
+            "slides": [
+                {"visual": "beatCount", "caption": "Reggae quạt gọn ở phách nghịch (&), nhấc nhẹ ngón trái để ngắt tiếng."},
+                {"visual": "pimaHand", "caption": "Bossa Nova gảy bass bằng ngón p kết hợp nhấc đều ba dây dưới bằng i–m–a."},
+            ],
+        },
     ]
 
 
@@ -539,13 +1078,29 @@ def build_units() -> list[dict]:
             ],
         },
         {
+            "id": "strum-styles",
+            "title": "Điệu quạt",
+            "icon": "guitars.fill",
+            "color": "teal",
+            "items": [
+                "th-strum-pop-ballad", "strum-style-pop", "strum-style-ballad", "strum-style-slow-rock",
+                "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero",
+                "th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova",
+                "th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco",
+            ],
+        },
+        {
             "id": "fingerstyle",
             "title": "Fingerstyle",
             "icon": "hand.raised.fingers.spread.fill",
             "color": "pink",
             "items": [
-                "th-pima", "fingerstyle-pima", "fs-arpeggio-c-am-g-em", "song-rising-sun",
-                "fingerstyle-bass-melody", "fs-travis-c-g", "song-romance-intro",
+                "th-pima", "fingerstyle-pima", "th-classical-stroke",
+                "fs-arpeggio-c-am-g-em", "song-pachelbel-canon", "song-rising-sun",
+                "fingerstyle-bass-melody", "th-travis", "fs-travis-c-g",
+                "song-greensleeves", "song-scarborough-fair", "song-londonderry-air",
+                "song-minuet-in-g", "song-fur-elise", "song-lagrima", "song-adelita",
+                "song-romance-intro",
             ],
         },
         {
@@ -565,7 +1120,12 @@ def build_units() -> list[dict]:
             "color": "gold",
             "items": [
                 "song-ode-to-joy", "song-twinkle", "song-jingle-bells",
-                "song-happy-birthday", "song-amazing-grace", "song-rising-sun", "song-romance-intro",
+                "song-auld-lang-syne", "song-aura-lee", "song-pachelbel-canon",
+                "song-happy-birthday", "song-brahms-lullaby",
+                "song-greensleeves", "song-scarborough-fair", "song-rising-sun",
+                "song-amazing-grace", "song-silent-night",
+                "song-londonderry-air", "song-minuet-in-g",
+                "song-fur-elise", "song-lagrima", "song-adelita", "song-romance-intro",
             ],
         },
     ]
@@ -577,14 +1137,14 @@ def build_stages() -> list[dict]:
         {"index": 2, "title": "Tay trái", "skills": ["fretNotes", "melody"], "items": ["th-frets", "fret-1234", "q-notes-s12", "notes-s1", "notes-s2"]},
         {"index": 3, "title": "Hợp âm đầu", "skills": ["openChords", "strumming"], "items": ["th-chord-diagram", "q-chords-1", "chords-em-am", "strum-em-am-quarters"]},
         {"index": 4, "title": "Đọc tab", "skills": ["tabReading", "melody"], "items": ["th-tab", "q-tab-1", "q-notes-s34", "song-ode-to-joy"]},
-        {"index": 5, "title": "C · G · D", "skills": ["openChords", "chordChanges"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c"]},
-        {"index": 6, "title": "Nhịp", "skills": ["rhythm", "melody"], "items": ["th-rhythm", "q-rhythm-1", "song-twinkle", "song-jingle-bells"]},
-        {"index": 7, "title": "Fingerstyle 1", "skills": ["fingerpicking"], "items": ["th-pima", "fingerstyle-pima", "fs-arpeggio-c-am-g-em"]},
-        {"index": 8, "title": "Đọc khuông", "skills": ["sheetReading"], "items": ["th-staff", "q-staff-1", "q-staff-tab", "song-happy-birthday", "q-find-notes"]},
-        {"index": 9, "title": "Bài hát 1", "skills": ["fingerpicking", "chordChanges"], "items": ["q-chords-3", "song-rising-sun"]},
-        {"index": 10, "title": "E · A · Dm", "skills": ["openChords", "strumming"], "items": ["q-chords-4", "strum-am-dm-e", "song-amazing-grace"]},
-        {"index": 11, "title": "Fingerstyle 2", "skills": ["fingerpicking", "melody"], "items": ["fingerstyle-bass-melody", "fs-travis-c-g"]},
-        {"index": 12, "title": "Tổng kết", "skills": ["barreChords"], "items": ["th-barre", "strum-f-barre", "song-romance-intro", "q-final-mix"]},
+        {"index": 5, "title": "C · G · D", "skills": ["openChords", "chordChanges", "strumming"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-strum-pop-ballad", "strum-style-pop"]},
+        {"index": 6, "title": "Nhịp", "skills": ["rhythm", "melody"], "items": ["th-rhythm", "q-rhythm-1", "song-twinkle", "song-jingle-bells", "song-auld-lang-syne", "song-aura-lee"]},
+        {"index": 7, "title": "Fingerstyle 1", "skills": ["fingerpicking"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "song-pachelbel-canon"]},
+        {"index": 8, "title": "Đọc khuông", "skills": ["sheetReading"], "items": ["th-staff", "q-staff-1", "q-staff-tab", "song-happy-birthday", "q-find-notes", "song-brahms-lullaby"]},
+        {"index": 9, "title": "Bài hát 1", "skills": ["fingerpicking", "chordChanges", "strumming"], "items": ["q-chords-3", "song-rising-sun", "strum-style-ballad", "strum-style-slow-rock", "song-greensleeves", "song-scarborough-fair"]},
+        {"index": 10, "title": "E · A · Dm", "skills": ["openChords", "strumming"], "items": ["q-chords-4", "strum-am-dm-e", "song-amazing-grace", "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero", "song-silent-night"]},
+        {"index": 11, "title": "Fingerstyle 2", "skills": ["fingerpicking", "melody"], "items": ["fingerstyle-bass-melody", "th-travis", "fs-travis-c-g", "song-londonderry-air", "song-minuet-in-g", "th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova"]},
+        {"index": 12, "title": "Tổng kết", "skills": ["barreChords", "strumming", "fingerpicking"], "items": ["th-barre", "strum-f-barre", "th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco", "song-fur-elise", "song-lagrima", "song-adelita", "song-romance-intro", "q-final-mix"]},
     ]
 
 

@@ -5,7 +5,12 @@ struct LibraryView: View {
     let open: (GuitarRoute) -> Void
     let onImport: () -> Void
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var thumbnails: [UUID: UIImage] = [:]
+
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
 
     var body: some View {
         ZStack {
@@ -16,14 +21,24 @@ struct LibraryView: View {
                     emptyState
                 } else {
                     ScrollView(showsIndicators: false) {
-                        LazyVStack(spacing: 12) {
-                            ForEach(store.records) { record in
-                                recordCard(record)
+                        if isWide {
+                            LazyVGrid(columns: GuitarTheme.adaptiveGridColumns(minimum: 270, spacing: 14), spacing: 14) {
+                                ForEach(store.records) { record in
+                                    recordCard(record)
+                                }
                             }
+                            .guitarWidePage(isRegular: true)
+                            .padding(.bottom, 24)
+                        } else {
+                            LazyVStack(spacing: 12) {
+                                ForEach(store.records) { record in
+                                    recordCard(record)
+                                }
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.top, 12)
+                            .padding(.bottom, 24)
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.top, 12)
-                        .padding(.bottom, 24)
                     }
                 }
             }
@@ -46,6 +61,7 @@ struct LibraryView: View {
             .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.primary, size: 44))
             .accessibilityLabel("Nhập ảnh hoặc PDF")
         }
+        .frame(maxWidth: isWide ? GuitarTheme.widePageMaxWidth : .infinity)
         .padding(.horizontal, 16)
         .padding(.top, 8)
         .padding(.bottom, 10)

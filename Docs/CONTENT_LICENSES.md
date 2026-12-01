@@ -1,0 +1,18 @@
+# Content Licenses & Song Credits
+
+All newly added song arrangements in `Sakura Guitar/Resources/guitar-curriculum.json` are original arrangements created for **Sakura Guitar** of works verified to be in the public domain (composers deceased before 1926 or traditional folk melodies). Strumming style lessons use generic chord progressions only.
+
+| id | title | composer | death year / traditional | licensing basis | arrangement | source |
+|---|---|---|---|---|---|---|
+| `song-auld-lang-syne` | Auld Lang Syne | Robert Burns / Traditional Scottish | 1796 / Traditional | `public-domain` (life + 70+ / pre-1926 PD) | Original arrangement by Sakura Guitar | https://en.wikipedia.org/wiki/Auld_Lang_Syne |
+| `song-aura-lee` | Aura Lee | George R. Poulton | 1867 | `public-domain` (died 1867; published 1861) | Original arrangement by Sakura Guitar | https://en.wikipedia.org/wiki/Aura_Lee |
+| `song-pachelbel-canon` | Canon in D (Chủ đề) | Johann Pachelbel | 1706 | `public-domain` (died 1706) | Original first-position arrangement by Sakura Guitar | https://imslp.org/wiki/Canon_and_Gigue_in_D_major,_P.37_(Pachelbel,_Johann) |
+| `song-brahms-lullaby` | Brahms' Lullaby | Johannes Brahms | 1897 | `public-domain` (died 1897; published 1868) | Original first-position arrangement by Sakura Guitar | https://imslp.org/wiki/5_Lieder,_Op.49_(Brahms,_Johannes) |
+| `song-greensleeves` | Greensleeves | Traditional English | Traditional (16th century) | `public-domain` (traditional folk melody) | Original first-position arrangement by Sakura Guitar | https://en.wikipedia.org/wiki/Greensleeves |
+| `song-scarborough-fair` | Scarborough Fair | Traditional English | Traditional | `public-domain` (traditional folk ballad) | Original first-position arrangement by Sakura Guitar | https://en.wikipedia.org/wiki/Scarborough_Fair_(ballad) |
+| `song-silent-night` | Silent Night | Franz Xaver Gruber | 1863 | `public-domain` (died 1863; composed 1818) | Original arrangement by Sakura Guitar | https://en.wikipedia.org/wiki/Silent_Night |
+| `song-londonderry-air` | Londonderry Air | Traditional Irish | Traditional (published 1855) | `public-domain` (traditional folk air, 1855) | Original first-position arrangement by Sakura Guitar | https://en.wikipedia.org/wiki/Londonderry_Air |
+| `song-minuet-in-g` | Minuet in G (BWV Anh. 114) | Christian Petzold | 1733 | `public-domain` (died 1733) | Original first-position arrangement by Sakura Guitar | https://imslp.org/wiki/Notebook_for_Anna_Magdalena_Bach_(Bach,_Johann_Sebastian) |
+| `song-fur-elise` | Für Elise (Chủ đề) | Ludwig van Beethoven | 1827 | `public-domain` (died 1827) | Original first-position arrangement by Sakura Guitar | https://imslp.org/wiki/Bagatelle_in_A_minor,_WoO_59_(Beethoven,_Ludwig_van) |
+| `song-lagrima` | Lágrima (Chuyển soạn) | Francisco Tárrega | 1909 | `public-domain` (died 1909) | Original first-position arrangement by Sakura Guitar | https://imslp.org/wiki/L%C3%A1grima_(T%C3%A1rrega,_Francisco) |
+| `song-adelita` | Adelita (Chuyển soạn) | Francisco Tárrega | 1909 | `public-domain` (died 1909) | Original first-position arrangement by Sakura Guitar | https://imslp.org/wiki/Adelita_(T%C3%A1rrega,_Francisco) |

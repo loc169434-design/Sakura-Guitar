@@ -51,7 +51,7 @@ struct TabImportView: View {
                         .disabled(selectedImages.isEmpty || isRunning)
                         .opacity(selectedImages.isEmpty ? 0.45 : 1)
                     }
-                    .padding(16)
+                    .guitarReadablePage()
                 }
             }
             .navigationTitle("Nhập Tab & Sheet")

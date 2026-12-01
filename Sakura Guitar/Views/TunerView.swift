@@ -2,6 +2,7 @@ import SwiftUI
 
 struct TunerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.openURL) private var openURL
     @AppStorage("guitar.tuning") private var tuning: Tuning = .standard
@@ -13,7 +14,16 @@ struct TunerView: View {
     @State private var inTuneStreak = 0
     @State private var micPaused = false
     @State private var showSettings = false
+    @State private var containerWidth: CGFloat = 0
     let audio: GuitarAudio
+
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
+
+    private var isSideBySide: Bool {
+        isWide && (containerWidth == 0 || containerWidth >= 560)
+    }
 
     private var heardMIDI: Int? {
         audio.reading.map { Pitch.midi($0.frequency, reference: reference) }
@@ -57,25 +67,59 @@ struct TunerView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 8) {
+            VStack(spacing: isSideBySide ? 18 : 8) {
                 topBar
                 instrumentSwitch
-                TunerGauge(
-                    heardMIDI: heardMIDI,
-                    targetMIDI: targetMIDI,
-                    offset: offset,
-                    statusColor: status.color,
-                    reduceMotion: reduceMotion
-                )
-                statusLine
-                HeadstockView(
-                    instrument: instrument,
-                    tuning: tuning,
-                    selected: targetString,
-                    tuned: tunedStrings,
-                    onSelect: selectString
-                )
-                bottomControls
+                if isSideBySide {
+                    HStack(alignment: .center, spacing: 24) {
+                        HeadstockView(
+                            instrument: instrument,
+                            tuning: tuning,
+                            selected: targetString,
+                            tuned: tunedStrings,
+                            onSelect: selectString
+                        )
+                        .frame(maxWidth: 360)
+                        .frame(maxWidth: .infinity)
+
+                        VStack(spacing: 18) {
+                            TunerGauge(
+                                heardMIDI: heardMIDI,
+                                targetMIDI: targetMIDI,
+                                offset: offset,
+                                statusColor: status.color,
+                                reduceMotion: reduceMotion
+                            )
+                            statusLine
+                            bottomControls
+                        }
+                        .padding(22)
+                        .frame(maxWidth: .infinity)
+                        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 28))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 28)
+                                .stroke(.white.opacity(0.06), lineWidth: 1)
+                        )
+                    }
+                    .padding(.top, 8)
+                } else {
+                    TunerGauge(
+                        heardMIDI: heardMIDI,
+                        targetMIDI: targetMIDI,
+                        offset: offset,
+                        statusColor: status.color,
+                        reduceMotion: reduceMotion
+                    )
+                    statusLine
+                    HeadstockView(
+                        instrument: instrument,
+                        tuning: tuning,
+                        selected: targetString,
+                        tuned: tunedStrings,
+                        onSelect: selectString
+                    )
+                    bottomControls
+                }
                 if let error = audio.error {
                     GuitarNotice(message: error, icon: "exclamationmark.circle")
                     if audio.permissionDenied {
@@ -86,7 +130,15 @@ struct TunerView: View {
                     }
                 }
             }
-            .frame(maxWidth: 680)
+            .background(
+                GeometryReader { proxy in
+                    Color.clear.preference(key: TunerWidthKey.self, value: proxy.size.width)
+                }
+            )
+            .onPreferenceChange(TunerWidthKey.self) { width in
+                if width > 0 { containerWidth = width }
+            }
+            .frame(maxWidth: isWide ? 960 : 680)
             .padding(.horizontal, 18)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity)
@@ -398,5 +450,13 @@ private struct GaugeNeedleDot: Shape {
         let rad = angle * .pi / 180
         let pt = CGPoint(x: center.x + cos(rad) * (radius + 6), y: center.y + sin(rad) * (radius + 6))
         return Path(ellipseIn: CGRect(x: pt.x - 4.5, y: pt.y - 4.5, width: 9, height: 9))
+    }
+}
+
+private struct TunerWidthKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
     }
 }

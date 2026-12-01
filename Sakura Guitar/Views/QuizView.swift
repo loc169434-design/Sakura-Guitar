@@ -108,12 +108,13 @@ struct QuizView: View {
 
                         answerArea(question)
                     }
-                    .guitarPage()
+                    .guitarReadablePage()
                 }
             }
         }
         .padding(.top, 8)
         .foregroundStyle(GuitarTheme.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: successTrigger)
@@ -145,6 +146,7 @@ struct QuizView: View {
             .accessibilityLabel("Tiến độ")
             .accessibilityValue("\(min(index + 1, max(1, questions.count))) trên \(max(1, questions.count))")
         }
+        .frame(maxWidth: GuitarTheme.readableMaxWidth)
         .padding(.horizontal, 18)
     }
 
@@ -305,7 +307,7 @@ struct QuizView: View {
             }
         }
         .guitarCard()
-        .guitarPage()
+        .guitarReadablePage()
     }
 
     private func generate() {

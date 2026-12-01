@@ -125,7 +125,7 @@ struct UnitView: View {
                     }
                 }
             }
-            .guitarPage()
+            .guitarReadablePage()
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())

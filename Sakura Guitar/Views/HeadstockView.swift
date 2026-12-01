@@ -24,9 +24,10 @@ struct HeadstockView: View {
 
                 ForEach(0..<3, id: \.self) { row in
                     let y = size.height * Self.rowFractions[row]
-                    pegButton(string: Self.leftStrings[row])
+                    let pegSize = min(50, max(36, size.height * 0.19))
+                    pegButton(string: Self.leftStrings[row], pegSize: pegSize)
                         .position(x: cx - size.width * 0.40, y: y)
-                    pegButton(string: Self.rightStrings[row])
+                    pegButton(string: Self.rightStrings[row], pegSize: pegSize)
                         .position(x: cx + size.width * 0.40, y: y)
                 }
             }
@@ -36,7 +37,7 @@ struct HeadstockView: View {
     }
 
     @ViewBuilder
-    private func pegButton(string: Int) -> some View {
+    private func pegButton(string: Int, pegSize: CGFloat = 50) -> some View {
         let midi = tuning.midi(for: string)
         let letter = Pitch.letter(midi)
         let isSelected = selected == string
@@ -48,7 +49,7 @@ struct HeadstockView: View {
             ZStack(alignment: .topTrailing) {
                 Text(letter)
                     .font(.system(.title3, design: .rounded, weight: .bold))
-                    .frame(width: 50, height: 50)
+                    .frame(width: pegSize, height: pegSize)
                     .foregroundStyle(isSelected ? GuitarTheme.onMint : .white)
                     .background(isSelected ? GuitarTheme.mint : GuitarTheme.raised, in: Circle())
                     .overlay(

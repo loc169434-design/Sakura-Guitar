@@ -116,6 +116,7 @@ struct PlacementTestView: View {
             }
         }
         .foregroundStyle(GuitarTheme.ink)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onDisappear {
@@ -150,6 +151,7 @@ struct PlacementTestView: View {
 
             Color.clear.frame(width: 44, height: 44)
         }
+        .frame(maxWidth: GuitarTheme.readableMaxWidth)
         .padding(.horizontal, 18)
         .padding(.top, 8)
     }
@@ -194,7 +196,7 @@ struct PlacementTestView: View {
                 .buttonStyle(GuitarButtonStyle(primary: false))
             }
         }
-        .guitarPage()
+        .guitarReadablePage()
     }
 
     private func selfReportView(step: Int) -> some View {
@@ -240,7 +242,7 @@ struct PlacementTestView: View {
             }
             Spacer()
         }
-        .guitarPage()
+        .guitarReadablePage()
     }
 
     private var quizView: some View {
@@ -271,7 +273,7 @@ struct PlacementTestView: View {
                     }
                 }
             }
-            .guitarPage()
+            .guitarReadablePage()
         }
     }
 
@@ -361,7 +363,7 @@ struct PlacementTestView: View {
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
         }
-        .guitarPage()
+        .guitarReadablePage()
     }
 
     private var micMelodyView: some View {
@@ -424,7 +426,7 @@ struct PlacementTestView: View {
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
         }
-        .guitarPage()
+        .guitarReadablePage()
     }
 
     private var micStrumView: some View {
@@ -462,7 +464,7 @@ struct PlacementTestView: View {
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
         }
-        .guitarPage()
+        .guitarReadablePage()
     }
 
     private var resultView: some View {
@@ -528,7 +530,7 @@ struct PlacementTestView: View {
                 }
                 .buttonStyle(GuitarButtonStyle(primary: true))
             }
-            .guitarPage()
+            .guitarReadablePage()
         }
     }
 
