@@ -4,3 +4,4 @@ Tools/**/.build/
 *.xcuserstate
 xcuserdata/
 **/__pycache__/
+Tools/melody_check/out/

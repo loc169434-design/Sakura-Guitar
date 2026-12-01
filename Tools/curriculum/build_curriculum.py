@@ -661,11 +661,16 @@ def build_lessons() -> list[dict]:
             style_strum_events(["E", "F", "G", "F", "E", "F", "G", "E"], "flamenco", [4, 4]),
             style="flamenco",
         ),
-        # --- New Public-Domain Songs (12 songs, 8 fingerstyle, 8-16 bars, first position) ---
+        # --- New Public-Domain Songs (12 songs, 9 fingerstyle, 8-16 bars, first position) ---
         make_lesson(
-            "song-auld-lang-syne", "Auld Lang Syne", "Hợp âm", "songs", ["chordChanges", "strumming"], 6, 88, [4, 4],
-            "Quạt nhịp 4/4 đều đặn theo vòng G–D–Em–C.",
-            strum_events(["G", "D", "G", "C", "G", "D", "Em", "G"], "folk", [4, 4]),
+            "song-auld-lang-syne", "Auld Lang Syne", "Cơ bản", "songs", ["sheetReading", "melody"], 6, 88, [4, 4],
+            "Gảy rõ từng nốt giai điệu nhịp 4/4, chú ý các phách chấm dôi.",
+            melody_events(
+                "r/2 r/4 D3/4 | "
+                "G3/4. G3/8 G3/4 B3/4 | A3/4. G3/8 A3/4 B3/4 | G3/4. G3/8 B3/4 D4/4 | E4/2. E4/4 | "
+                "D4/4. B3/8 B3/4 G3/4 | A3/4. G3/8 A3/4 B3/4 | G3/4. E3/8 E3/4 D3/4 | G3/2. r/4",
+                [4, 4],
+            ),
             credit={
                 "title": "Auld Lang Syne",
                 "composer": "Dân gian (Scotland) · Robert Burns (1759–1796)",
@@ -675,29 +680,34 @@ def build_lessons() -> list[dict]:
             },
         ),
         make_lesson(
-            "song-aura-lee", "Aura Lee", "Hợp âm", "songs", ["chordChanges", "strumming"], 6, 78, [4, 4],
-            "Chuyển nhẹ nhàng giữa các hợp âm G, A7 và D7.",
-            strum_events(["G", "A7", "D7", "G", "G", "A7", "D7", "G"], "folk", [4, 4]),
+            "song-first-noel", "The First Noel", "Cơ bản", "songs", ["sheetReading", "melody"], 6, 92, [3, 4],
+            "Giữ nhịp 3/4 đều đặn, ngân trọn các nốt trắng đầu câu.",
+            melody_events(
+                "r/2 B3/8 A3/8 | "
+                "G3/4. A3/8 B3/8 C4/8 | D4/2 E4/8 F#4/8 | G4/4 F#4/4 E4/4 | D4/2 E4/8 F#4/8 | "
+                "G4/4 F#4/4 E4/4 | D4/4 E4/4 F#4/4 | G4/4 D4/4 C4/4 | B3/2 B3/8 A3/8",
+                [3, 4],
+            ),
             credit={
-                "title": "Aura Lee",
-                "composer": "George R. Poulton (1828–1867)",
+                "title": "The First Noel",
+                "composer": "Dân gian (Anh, xuất bản 1833)",
                 "arranger": "Sakura Guitar",
                 "license": "public-domain",
-                "source": "https://en.wikipedia.org/wiki/Aura_Lee",
+                "source": "https://en.wikipedia.org/wiki/The_First_Noel",
             },
         ),
         make_lesson(
             "song-pachelbel-canon", "Canon in D (Chủ đề)", "Fingerstyle", "songs", ["fingerpicking", "chordChanges"], 7, 72, [4, 4],
-            "Giữ tiếng bass ngân đầu ô nhịp, rải đều giai điệu phía trên.",
+            "Gảy đồng thời bass ngón p và giai điệu trên dây cao mỗi hai phách.",
             poly_events(
-                "C3:p+E4:a/4 G3:i/8 C4:m/8 E3:p/4 G3:i/8 C4:m/8 | "
-                "G2:p+D4:m/4 B3:m/8 G3:i/8 D3:p/4 B3:m/8 G3:i/8 | "
-                "A2:p+C4:m/4 A3:i/8 E3:p/8 A3:i/4 C4:m/8 E4:a/8 | "
-                "E2:p+B3:m/4 G3:i/8 E3:p/8 G3:i/4 B3:m/8 E4:a/8 | "
-                "F3:p+A3:i/4 C4:m/8 F4:a/8 C4:m/4 A3:i/8 C4:m/8 | "
-                "C3:p+G3:i/4 C4:m/8 E4:a/8 G3:i/4 C4:m/8 E4:a/8 | "
-                "F3:p+A3:i/4 C4:m/8 F4:a/8 C4:m/4 A3:i/8 C4:m/8 | "
-                "G2:p+B3:m/4 D4:m/8 G4:a/8 C3:p+C4:m+E4:a/2",
+                "G2:p+G4:a/2 D3:p+F#4:a/2 | "
+                "E2:p+E4:a/2 B2:p+D4:m/2 | "
+                "C3:p+C4:m/2 G2:p+B3:m/2 | "
+                "C3:p+C4:m/2 D3:p+E4:a/2 | "
+                "G2:p+B3:m/2 D3:p/2 | "
+                "G2:p+G3:i/2 G2:p+B3:m/2 | "
+                "C3:p+E4:a/2 G2:p+G4:a/2 | "
+                "E2:p+E4:a/2 D3:p+F#4:a/2",
                 [4, 4],
             ),
             credit={
@@ -712,9 +722,9 @@ def build_lessons() -> list[dict]:
             "song-brahms-lullaby", "Brahms' Lullaby", "Cơ bản", "songs", ["sheetReading", "melody"], 8, 76, [3, 4],
             "Đọc khuông nhạc 3/4, ngân êm các nốt trắng đầu câu.",
             melody_events(
-                "r/2 B3/8 B3/8 | D4/2 B3/8 B3/8 | D4/2 B3/8 D4/8 | G4/4. F#4/8 E4/4 | "
+                "r/2 B3/8 B3/8 | D4/4. B3/8 B3/4 | D4/2 B3/8 D4/8 | G4/4 F#4/4. E4/8 | "
                 "E4/4 D4/4 A3/8 B3/8 | C4/4 A3/4 A3/8 B3/8 | C4/2 A3/8 C4/8 | "
-                "F#4/8 E4/8 D4/4 F#4/4 | G4/2.",
+                "F#4/8 E4/8 D4/4 F#4/4 | G4/2 r/4",
                 [3, 4],
             ),
             credit={
@@ -729,22 +739,22 @@ def build_lessons() -> list[dict]:
             "song-greensleeves", "Greensleeves", "Fingerstyle", "songs", ["fingerpicking", "melody"], 9, 76, [6, 8],
             "Giai điệu 6/8 nhẹ nhàng, giữ bass ngón p tách bạch với dây 1–2.",
             poly_events(
-                "A2:p+C4:m/4 D4:m/8 E3:p+E4:a/8. F#4:a/16 E4:a/8 | "
+                "A2:p+C4:m/4 D4:m/8 E3:p+E4:a/8. F4:a/16 E4:a/8 | "
                 "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
                 "A2:p+C4:m/4 A3:i/8 E3:p+A3:i/8. G#3:i/16 A3:i/8 | "
-                "E2:p+B3:m/4 G#3:i/8 E3:p/4 A3:i/8 | "
-                "A2:p+C4:m/4 D4:m/8 E3:p+E4:a/8. F#4:a/16 E4:a/8 | "
+                "E2:p+B3:m/4. E3:p/4 A3:i/8 | "
+                "A2:p+C4:m/4 D4:m/8 E3:p+E4:a/8. F4:a/16 E4:a/8 | "
                 "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
                 "E2:p+C4:m/8. B3:m/16 A3:i/8 E3:p+G#3:i/8. F#3:p/16 G#3:i/8 | "
-                "A2:p+A3:i/4. E3:p/4 E4:a/8 | "
+                "A2:p+A3:i/4. A2:p+A3:i/4. | "
                 "C3:p+G4:a/4. G4:a/8. F#4:a/16 E4:a/8 | "
                 "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
                 "A2:p+C4:m/4 A3:i/8 E3:p+A3:i/8. G#3:i/16 A3:i/8 | "
-                "E2:p+B3:m/4 G#3:i/8 E3:p/4 E4:a/8 | "
-                "C3:p+G4:a/4. G4:a/8. F#4:a/16 E4:a/8 | "
+                "E2:p+B3:m/4 G#3:i/8 E2:p+E3:i/4. | "
+                "C3:p+G4:a/4. G4:a/8. F4:a/16 E4:a/8 | "
                 "G2:p+D4:m/4 B3:m/8 D3:p+G3:i/8. A3:i/16 B3:m/8 | "
                 "E2:p+C4:m/8. B3:m/16 A3:i/8 E3:p+G#3:i/8. F#3:p/16 G#3:i/8 | "
-                "A2:p+A3:i/4. A2:p+C4:m+E4:a/4.",
+                "A2:p+A3:i/4. A2:p+A3:i/4 r/8",
                 [6, 8],
             ),
             credit={
@@ -759,14 +769,14 @@ def build_lessons() -> list[dict]:
             "song-scarborough-fair", "Scarborough Fair", "Fingerstyle", "songs", ["fingerpicking", "melody"], 9, 80, [3, 4],
             "Giữ âm sắc tròn ấm ở thế bấm đầu cần đàn, nhịp 3/4 đều.",
             poly_events(
-                "E2:p+E3:i/2 E3:i/4 | E2:p+B3:m/4 G3:i/4 B3:m/4 | "
-                "D3:p/8 F#3:i/4 G3:i/8 F#3:i/4 | E2:p+E3:i/4 G3:i/4 B3:m/4 | "
-                "E2:p/4 B3:m/4 E4:a/4 | E2:p+E4:a/4 E4:a/4 D4:m/4 | "
-                "A2:p+B3:m/4 C#4:m/4 A3:i/4 | E2:p+B3:m/4 G3:i/4 E3:i/4 | "
-                "E2:p/4 E4:a/4 E4:a/4 | D3:p+E4:a/4 D4:m/4 B3:m/4 | "
-                "G2:p+B3:m/4 A3:i/4 G3:i/4 | D3:p/8 F#3:i/4 A3:i/8 D3:p/4 | "
-                "E2:p+E3:i/4 B3:m/4 A3:i/4 | G2:p+G3:i/4 F#3:i/4 E3:i/4 | "
-                "D3:p/4 A3:i/4 D3:p/4 | E2:p+E3:i/4 G3:i/4 B3:m+E4:a/4",
+                "D3:p/2 D3:p/4 | A2:p+A3:i/8 A3:i/4. A3:i/4 | "
+                "A2:p+E3:p/4. F3:p/8 E3:p/4 | D3:p/2. | "
+                "r/4 A2:p+A3:i/4 C3:p+C4:m/4 | D3:p+D4:m/2 C3:p+C4:m/4 | "
+                "A2:p+A3:i/4 G2:p+B3:m/4 G2:p+G3:i/4 | A2:p+A3:i/2 D3:p+D4:m/4 | "
+                "D3:p+D4:m/2 D3:p+D4:m/4 | C3:p+C4:m/2 A2:p+A3:i/4 | "
+                "A2:p+A3:i/4 G2:p+G3:i/4 F3:p/4 | A2:p+E3:p/2. | "
+                "D3:p/2 A2:p+A3:i/4 | G2:p+G3:i/2 F3:p/4 | "
+                "A2:p+E3:p/4 D3:p/4 C3:p/4 | D3:p/2.",
                 [3, 4],
             ),
             credit={
@@ -778,9 +788,23 @@ def build_lessons() -> list[dict]:
             },
         ),
         make_lesson(
-            "song-silent-night", "Silent Night", "Hợp âm", "songs", ["chordChanges", "strumming"], 10, 76, [3, 4],
-            "Quạt nhẹ nhàng ba phách theo nhịp 3/4 với G, C và D7.",
-            strum_events(["G", "G", "D7", "G", "C", "G", "C", "G", "D7", "G", "D7", "G"], "waltz", [3, 4]),
+            "song-silent-night", "Silent Night", "Fingerstyle", "songs", ["fingerpicking", "melody"], 10, 68, [6, 8],
+            "Gảy êm 6/8 ở thế bấm đầu cần đàn với bass D3 và A2.",
+            poly_events(
+                "D3:p+A3:i/8. B3:m/16 A3:i/8 F#3:i/4. | "
+                "D3:p+A3:i/8. B3:m/16 A3:i/8 F#3:i/4. | "
+                "A2:p+E4:a/8. D#4:m/16 E4:a/8 A2:p+C#4:m/4. | "
+                "D3:p+D4:m/8. C#4:m/16 D4:m/8 D3:p+A3:i/4. | "
+                "G2:p+B3:m/8. C#4:m/16 B3:m/8 G2:p+D4:m/8. C#4:m/16 B3:m/8 | "
+                "D3:p+A3:i/8. B3:m/16 A3:i/8 F#3:i/4. | "
+                "G2:p+B3:m/8. C#4:m/16 B3:m/8 G2:p+D4:m/8. C#4:m/16 B3:m/8 | "
+                "D3:p+A3:i/8. B3:m/16 A3:i/8 F#3:i/4. | "
+                "A2:p+C#4:m/8. C#4:m/16 C#4:m/8 A2:p+E4:a/8 D4:m/8 C#4:m/8 | "
+                "D3:p+D4:m/4. B2:p+F#4:a/4. | "
+                "D3:p+D4:m/8. A3:i/16 F#3:i/8 A2:p+A3:i/8. G3:i/16 E3:p/8 | "
+                "D3:p/2.",
+                [6, 8],
+            ),
             credit={
                 "title": "Silent Night (Stille Nacht)",
                 "composer": "Franz Xaver Gruber (1787–1863)",
@@ -791,16 +815,17 @@ def build_lessons() -> list[dict]:
         ),
         make_lesson(
             "song-londonderry-air", "Londonderry Air", "Fingerstyle", "songs", ["fingerpicking", "melody"], 11, 72, [4, 4],
-            "Gảy êm ái phần giai điệu trên dây 1–2, giữ bass ngân trọn phách.",
+            "Gảy êm ái phần giai điệu trên dây 1–3, giữ bass ngân trọn phách.",
             poly_events(
-                "C3:p/4 G3:i/4 E3:p/8 G3:i/8 A3:i/8 B3:m/8 | "
-                "C3:p+C4:m/4. D4:m/8 C4:m/4 F3:p+F4:a/4 | "
-                "C3:p+E4:a/4 D4:m/4 C4:m/4 A3:i/4 | "
-                "G2:p+G3:i/2 B2:p/8 C4:m/8 D4:m/8 E4:a/8 | "
-                "F3:p+F4:a/4. E4:a/8 D4:m/4 C4:m/4 | "
-                "A2:p+A3:i/4 C4:m/4 G2:p+G3:i/4 B3:m/4 | "
-                "C3:p+C4:m/4. D4:m/8 F3:p+C4:m/4 G2:p+B3:m/4 | "
-                "C3:p+C4:m/4 G3:i/4 C3:p+C4:m+E4:a/2",
+                "r/2 r/8 F#3:i/8 G3:i/8 A3:i/8 | "
+                "G2:p+B3:m/4. A3:i/8 B3:m/8 E4:a/8 D4:m/8 B3:m/8 | "
+                "C3:p+A3:i/8 G3:i/8 E3:p/4. G3:i/8 B3:m/8 C4:m/8 | "
+                "G2:p+D4:m/4. E4:a/8 D4:m/8 B3:m/8 G3:i/8 B3:m/8 | "
+                "D3:p+A3:i/2 r/8 F#3:i/8 G3:i/8 A3:i/8 | "
+                "G2:p+B3:m/4. A3:i/8 B3:m/8 E4:a/8 D4:m/8 B3:m/8 | "
+                "C3:p+A3:i/8 G3:i/8 E3:p/8 D3:p/8 E3:p/8 F#3:i/8 G3:i/8 A3:i/8 | "
+                "D3:p+B3:m/4. C4:m/8 B3:m/8 A3:i/8 G3:i/8 A3:i/8 | "
+                "G2:p+G3:i/2 r/2",
                 [4, 4],
             ),
             credit={
@@ -821,8 +846,16 @@ def build_lessons() -> list[dict]:
                 "G2:p+G4:a/4 G3:i/4 G3:i/4 | "
                 "C3:p+C4:m/4 D4:m/8 C4:m/8 B3:m/8 A3:i/8 | "
                 "G2:p+B3:m/4 C4:m/8 B3:m/8 A3:i/8 G3:i/8 | "
+                "A2:p+F#3:i/4 G3:i/8 A3:i/8 B3:m/8 G3:i/8 | "
+                "D3:p+A3:i/2. | "
+                "G2:p+D4:m/4 G3:i/8 A3:i/8 B3:m/8 C4:m/8 | "
+                "G2:p+D4:m/4 G3:i/4 G3:i/4 | "
+                "C3:p+E4:a/4 C4:m/8 D4:m/8 E4:a/8 F#4:a/8 | "
+                "G2:p+G4:a/4 G3:i/4 G3:i/4 | "
+                "C3:p+C4:m/4 D4:m/8 C4:m/8 B3:m/8 A3:i/8 | "
+                "G2:p+B3:m/4 C4:m/8 B3:m/8 A3:i/8 G3:i/8 | "
                 "D3:p+A3:i/4 B3:m/8 A3:i/8 G3:i/8 F#3:i/8 | "
-                "G2:p+G3:i+B3:m/2.",
+                "G2:p+G3:i/2.",
                 [3, 4],
             ),
             credit={
@@ -858,16 +891,16 @@ def build_lessons() -> list[dict]:
         ),
         make_lesson(
             "song-lagrima", "Lágrima (Chuyển soạn)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 12, 68, [3, 4],
-            "Giữ dây 3 buông ngân nhẹ làm nền, gảy nổi giai điệu trên dây 2 và 1.",
+            "Giữ dây 4 buông làm nền, gảy nổi giai điệu trên dây 2 và 1.",
             poly_events(
-                "G2:p+B3:m/8 G3:i/8 C4:m/8 G3:i/8 D4:m/8 G3:i/8 | "
-                "F#2:p+B3:m/8 D3:p/8 A3:i/8 D3:p/8 G3:i/8 D3:p/8 | "
-                "D3:p+A3:i/8 G3:i/8 B3:m/8 G3:i/8 C4:m/8 G3:i/8 | "
-                "D3:p+A3:i/4 F#3:i/4 D3:p/4 | "
-                "G2:p+B3:m/8 G3:i/8 C4:m/8 G3:i/8 D4:m/8 G3:i/8 | "
-                "C3:p+E4:a/8 G3:i/8 D4:m/8 G3:i/8 C4:m/8 G3:i/8 | "
-                "D3:p+B3:m/8 G3:i/8 A3:i/8 F#3:i/8 G3:i/8 F#3:i/8 | "
-                "G2:p+G3:i/4 D3:p/4 G2:p+G3:i+B3:m+G4:a/4",
+                "G2:p+B3:m/8 D3:p/8 C4:m/8 D3:p/8 D4:m/8 D3:p/8 | "
+                "D3:p+A3:i/2. | "
+                "G2:p+B3:m/8 D3:p/8 C4:m/8 D3:p/8 D4:m/8 D3:p/8 | "
+                "D3:p+A3:i/2. | "
+                "G2:p+G4:a/4 F#2:p+F#4:a/4 E2:p+E4:a/4 | "
+                "B2:p+D4:m/8 B3:m/8 E3:p/8 G3:i/8 A3:i/8 C4:m/8 | "
+                "D3:p+B3:m/8 G3:i/8 E3:p/8 A3:i/4 F#3:i/8 | "
+                "G2:p+G3:i/2.",
                 [3, 4],
             ),
             credit={
@@ -882,14 +915,14 @@ def build_lessons() -> list[dict]:
             "song-adelita", "Adelita (Chuyển soạn)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 12, 68, [3, 4],
             "Nhấn nhẹ giọng hát ở ngón a, giữ phần đệm Em và B7 mềm mại.",
             poly_events(
-                "E2:p+G4:a/4 F#4:a/8 E4:a/8 G3:i/8 B3:m/8 | "
-                "B2:p+D#4:m/4 A3:i/4 F#4:a/4 | "
-                "E2:p+E4:a/4 G3:i/4 B3:m/4 | "
-                "A2:p+C4:m/4 E3:p/4 A3:i/4 | "
-                "E2:p+G4:a/4 F#4:a/8 E4:a/8 G3:i/8 B3:m/8 | "
-                "B2:p+D#4:m/4 C4:m/4 B3:m/4 | "
-                "E2:p+E4:a/4 B3:m/4 G3:i/4 | "
-                "E2:p+G3:i+B3:m+E4:a/2.",
+                "E2:p+E4:a/8 D#4:m/8 B3:m/2 | "
+                "A2:p+D4:m/8 C4:m/8 A2:p+F#3:i/2 | "
+                "B2:p+C4:m/8 B3:m/8 B2:p+D#3:p/4 G3:i/8. F#3:i/16 | "
+                "E2:p+G3:i/8 E3:p/8 E2:p+B2:i/8 E3:p/8 G3:i/8 B3:m/8 | "
+                "E2:p+E4:a/8 D#4:m/8 B3:m/2 | "
+                "A2:p+D4:m/8 C4:m/8 A2:p+F#3:i/2 | "
+                "B2:p+C4:m/8 B3:m/8 B2:p+D#3:p/4 G3:i/8. E3:p/16 | "
+                "E2:p+E3:p/2.",
                 [3, 4],
             ),
             credit={
@@ -1120,7 +1153,7 @@ def build_units() -> list[dict]:
             "color": "gold",
             "items": [
                 "song-ode-to-joy", "song-twinkle", "song-jingle-bells",
-                "song-auld-lang-syne", "song-aura-lee", "song-pachelbel-canon",
+                "song-auld-lang-syne", "song-first-noel", "song-pachelbel-canon",
                 "song-happy-birthday", "song-brahms-lullaby",
                 "song-greensleeves", "song-scarborough-fair", "song-rising-sun",
                 "song-amazing-grace", "song-silent-night",
@@ -1138,7 +1171,7 @@ def build_stages() -> list[dict]:
         {"index": 3, "title": "Hợp âm đầu", "skills": ["openChords", "strumming"], "items": ["th-chord-diagram", "q-chords-1", "chords-em-am", "strum-em-am-quarters"]},
         {"index": 4, "title": "Đọc tab", "skills": ["tabReading", "melody"], "items": ["th-tab", "q-tab-1", "q-notes-s34", "song-ode-to-joy"]},
         {"index": 5, "title": "C · G · D", "skills": ["openChords", "chordChanges", "strumming"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-strum-pop-ballad", "strum-style-pop"]},
-        {"index": 6, "title": "Nhịp", "skills": ["rhythm", "melody"], "items": ["th-rhythm", "q-rhythm-1", "song-twinkle", "song-jingle-bells", "song-auld-lang-syne", "song-aura-lee"]},
+        {"index": 6, "title": "Nhịp", "skills": ["rhythm", "melody"], "items": ["th-rhythm", "q-rhythm-1", "song-twinkle", "song-jingle-bells", "song-auld-lang-syne", "song-first-noel"]},
         {"index": 7, "title": "Fingerstyle 1", "skills": ["fingerpicking"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "song-pachelbel-canon"]},
         {"index": 8, "title": "Đọc khuông", "skills": ["sheetReading"], "items": ["th-staff", "q-staff-1", "q-staff-tab", "song-happy-birthday", "q-find-notes", "song-brahms-lullaby"]},
         {"index": 9, "title": "Bài hát 1", "skills": ["fingerpicking", "chordChanges", "strumming"], "items": ["q-chords-3", "song-rising-sun", "strum-style-ballad", "strum-style-slow-rock", "song-greensleeves", "song-scarborough-fair"]},

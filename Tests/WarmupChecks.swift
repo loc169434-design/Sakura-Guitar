@@ -8,6 +8,7 @@ enum WarmupChecks {
         checkReviewMaterialAndSkillMapping()
         checkRankingOrder(curriculum)
         checkPromptGenerationAndNoImmediateRepeats(curriculum)
+        checkDailyStreakState()
     }
 
     private static func checkDurationsAndTargets() {
@@ -188,6 +189,64 @@ enum WarmupChecks {
             precondition(prompt.promptKey != previousKey, "Single-candidate prompt repeated immediately")
             previousItemSkill = (prompt.itemID, prompt.skill)
             previousKey = prompt.promptKey
+        }
+    }
+
+    private static func checkDailyStreakState() {
+        var streak = StreakState()
+        let day = 100
+
+        // First open of day -> should show flame
+        precondition(streak.shouldShowDailyFlame(on: day))
+        precondition(!streak.isActive(on: day))
+        precondition(streak.last7Days(on: day) == Array(repeating: false, count: 7))
+
+        // Dismiss without activity -> hidden for rest of day
+        streak.markDailyFlameShown(on: day)
+        precondition(!streak.shouldShowDailyFlame(on: day))
+        precondition(streak.shouldShowDailyFlame(on: day + 1))
+
+        // Brand-new user completes activity -> streak starts at 1, ignitePending = true
+        let activated1 = streak.recordActivity(on: day)
+        precondition(activated1)
+        precondition(streak.streakDays == 1 && streak.longestStreak == 1)
+        precondition(streak.isActive(on: day))
+        precondition(streak.ignitePending)
+        precondition(streak.shouldShowDailyFlame(on: day))
+
+        // Second activity on same day is idempotent -> no double count, no re-ignite after shown
+        streak.markDailyFlameShown(on: day)
+        precondition(!streak.ignitePending)
+        let activatedAgain = streak.recordActivity(on: day)
+        precondition(!activatedAgain)
+        precondition(streak.streakDays == 1)
+        precondition(!streak.ignitePending)
+        precondition(!streak.shouldShowDailyFlame(on: day))
+
+        // Consecutive days -> reaches milestone 3 on day + 2
+        precondition(streak.recordActivity(on: day + 1))
+        precondition(streak.streakDays == 2)
+        precondition(streak.milestone(on: day + 1) == nil)
+
+        precondition(streak.recordActivity(on: day + 2))
+        precondition(streak.streakDays == 3)
+        precondition(streak.milestone(on: day + 2) == 3)
+        precondition(streak.last7Days(on: day + 2) == [false, false, false, false, true, true, true])
+
+        // Missed 1 day (skip day + 3, active on day + 4) -> decay -2 then +1 => max(0, 3 - 2) + 1 = 2
+        precondition(streak.effectiveStreak(on: day + 4) == 1)
+        precondition(streak.recordActivity(on: day + 4))
+        precondition(streak.streakDays == 2)
+        precondition(streak.longestStreak == 3)
+        precondition(streak.last7Days(on: day + 4) == [false, false, true, true, true, false, true])
+
+        // All milestone values recognized when active
+        for m in [3, 7, 14, 30, 60, 90, 100] {
+            var ms = StreakState(streakDays: m, longestStreak: m, lastActiveDay: 200, activeDays: [200])
+            precondition(ms.milestone(on: 200) == m)
+            ms.activeDays = [199]
+            ms.lastActiveDay = 199
+            precondition(ms.milestone(on: 200) == nil)
         }
     }
 }

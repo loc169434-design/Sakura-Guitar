@@ -57,6 +57,7 @@ struct GuitarRoot: View {
     @State private var path: [GuitarRoute] = []
     @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var warmupSummary = WarmupStore.loadSummary()
+    @State private var showDailyFlame = false
     @State private var splash: Bool
     @State private var activeSession: ProgramPlan.Session?
     @State private var showProgramSetup: Bool
@@ -126,12 +127,25 @@ struct GuitarRoot: View {
                 }
             }
             .tint(GuitarTheme.action)
-            .accessibilityHidden(splash)
+            .accessibilityHidden(splash || showDailyFlame)
+
+            if showDailyFlame, !splash {
+                DailyStreakOverlay(
+                    summary: warmupSummary,
+                    onPractice: {
+                        dismissDailyFlame()
+                        openNextLearnHeroRoute()
+                    },
+                    onDismiss: dismissDailyFlame
+                )
+                .transition(.opacity)
+                .zIndex(1)
+            }
 
             if splash {
                 StudioSplash { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { splash = false } }
                     .transition(.opacity)
-                    .zIndex(1)
+                    .zIndex(2)
             }
         }
         .preferredColorScheme(.dark)
@@ -156,7 +170,6 @@ struct GuitarRoot: View {
         }
         .onAppear {
             ProgramReminders.clearExpired(plan: currentPlan)
-            refreshWarmupSummary()
             #if DEBUG
             if path.isEmpty {
                 if let fixturePath = UserDefaults.standard.string(forKey: "importFixture"),
@@ -183,9 +196,18 @@ struct GuitarRoot: View {
                 }
             }
             #endif
+            presentDailyFlameIfNeeded()
         }
-        .onChange(of: path) { _, _ in
+        .onChange(of: splash) { _, isSplash in
+            if !isSplash {
+                presentDailyFlameIfNeeded()
+            }
+        }
+        .onChange(of: path) { _, newPath in
             refreshWarmupSummary()
+            if newPath.isEmpty {
+                presentDailyFlameIfNeeded()
+            }
         }
         .onChange(of: storedCompleted) { _, _ in
             refreshWarmupSummary()
@@ -193,7 +215,7 @@ struct GuitarRoot: View {
         .onChange(of: scenePhase) { _, value in
             // The permission prompt temporarily makes the scene inactive.
             if value == .background || (value == .inactive && audio.mode != .requesting) { audio.stop() }
-            if value == .active { refreshWarmupSummary() }
+            if value == .active { presentDailyFlameIfNeeded() }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
@@ -333,6 +355,8 @@ struct GuitarRoot: View {
             savePlan(plan)
             ProgramReminders.sync(plan: plan)
         }
+        WarmupStore.recordActivity()
+        refreshWarmupSummary()
         activeSession = nil
     }
 
@@ -394,7 +418,13 @@ struct GuitarRoot: View {
     private var tabContent: some View {
         switch tab {
         case .learn:
-            LearnGuitarView(curriculum: curriculum, completed: completed, open: openRoute)
+            LearnGuitarView(
+                curriculum: curriculum,
+                completed: completed,
+                streakSummary: warmupSummary,
+                onOpenStreak: openStreakOverlay,
+                open: openRoute
+            )
         case .program:
             ProgramView(
                 curriculum: curriculum,
@@ -477,34 +507,28 @@ struct GuitarRoot: View {
     }
 
     private var warmupChip: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        Button(action: openStreakOverlay) {
             HStack(spacing: 10) {
-                Label("\(warmupSummary.streakDays) ngày", systemImage: "flame.fill")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                    .foregroundStyle(warmupSummary.streakDays > 0 ? GuitarTheme.gold : GuitarTheme.muted)
+                StreakFlame(size: 26, lit: warmupSummary.activeToday)
+                Text("\(warmupSummary.streakDays)")
+                    .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.gold : GuitarTheme.muted)
                 Spacer(minLength: 4)
                 Label("\(warmupSummary.points)", systemImage: "star.fill")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                    .font(.caption.weight(.bold).monospacedDigit())
                     .foregroundStyle(GuitarTheme.mint)
             }
-            HStack(spacing: 6) {
-                Image(systemName: warmupSummary.passedToday ? "checkmark.circle.fill" : "bolt.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.lavender)
-                Text(warmupSummary.passedToday ? "Đã khởi động" : "Ôn \(warmupSummary.requiredToday) câu")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.muted)
-                    .lineLimit(1)
-            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(.white.opacity(0.06), lineWidth: 1)
+            )
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .stroke(.white.opacity(0.06), lineWidth: 1)
-        )
-        .accessibilityElement(children: .combine)
+        .buttonStyle(.plain)
+        .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày, \(warmupSummary.points) điểm")
     }
 
     private var tabBar: some View {
@@ -561,6 +585,35 @@ struct GuitarRoot: View {
         warmupSummary = WarmupStore.loadSummary()
     }
 
+    private func presentDailyFlameIfNeeded() {
+        refreshWarmupSummary()
+        guard !splash, path.isEmpty, !showProgramSetup, !showImport, WarmupStore.shouldShowDailyFlame() else { return }
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+            showDailyFlame = true
+        }
+    }
+
+    private func openStreakOverlay() {
+        refreshWarmupSummary()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+            showDailyFlame = true
+        }
+    }
+
+    private func dismissDailyFlame() {
+        WarmupStore.markDailyFlameShown()
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
+            showDailyFlame = false
+        }
+        refreshWarmupSummary()
+    }
+
+    private func openNextLearnHeroRoute() {
+        guard let target = LearnGuitarView.continueTarget(in: curriculum, completed: completed) else { return }
+        tab = .learn
+        openRoute(LearnGuitarView.route(for: target.item))
+    }
+
     private func openRoute(_ route: GuitarRoute) {
         audio.stop()
         path.append(route)
@@ -568,6 +621,8 @@ struct GuitarRoot: View {
 
     private func markCompleted(_ id: String) {
         storedCompleted = completed.union([id]).sorted().joined(separator: "|")
+        WarmupStore.recordActivity()
+        refreshWarmupSummary()
     }
 
     #if DEBUG

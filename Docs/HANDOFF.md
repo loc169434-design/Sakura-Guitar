@@ -160,4 +160,26 @@
 - Cờ Debug mới: `-warmupDemo YES`, `-warmupReset YES`, `-warmup.allowSkip NO`, `-openSettings YES`, `-forceSidebar YES`.
 - Kiểm thử Simulator (`iPhone 17` & `iPad Pro 11-inch (M5)`): xác nhận fresh install không hiện cổng ôn bài; `-warmupDemo YES` chặn trước bài mới & buổi lộ trình nhưng giữ mở bài đã hoàn thành; timeout hiện `Thử lại` + `Bỏ qua` khi cho phép bỏ qua và khoá bài mới khi `-warmup.allowSkip NO`; `SettingsSheet` đủ 3 mục; `PlayAlong` đọc đếm nhịp trước khi bật micro; sidebar iPad và tab bar iPhone hiển thị sạch không cắt/chồng chữ.
 
+## Phase 7 — Cổng kiểm định giai điệu bài hát & Ngọn lửa chuỗi ngày (01/12/2026)
+
+### Đã hoàn tất
+- **Cổng kiểm định giai điệu & sửa toàn bộ 12 bài hát ([Tools/melody_check/](Tools/melody_check), [build_curriculum.py](Tools/curriculum/build_curriculum.py), [guitar-curriculum.json](Sakura%20Guitar/Resources/guitar-curriculum.json), [CONTENT_LICENSES.md](Docs/CONTENT_LICENSES.md), [MELODY_QA.md](Docs/MELODY_QA.md), [ContentChecks.swift](Tests/ContentChecks.swift))**:
+  - Thu thập 12 nguồn tham chiếu thực tế ([fetch_references.py](Tools/melody_check/fetch_references.py)): lưu 8 file `.mid` phạm vi công cộng từ Mutopia Project trong `Tools/melody_check/sources/`, cùng 1 file `.mid` CC-BY-3.0 và 3 khối `<score>` Wikipedia gắn `oldid` theo URL + SHA-256 trong `Tools/melody_check/references/*.json`.
+  - [check_melodies.py](Tools/melody_check/check_melodies.py) trích xuất nốt cao nhất mỗi onset, căn chỉnh chuỗi quãng bất biến dịch giọng (gấp quãng 8 `mod 12`, Needleman–Wunsch), chấm **pitch** (`>= 0.90`), **rhythm** (`>= 0.75`), **key** (`>= 0.90`), kiểm tra thế bấm cho toàn bộ 43 bài (ngăn 0–4 với bài hát, độ mở ngón `<= 4`), khớp bảng quạt cho 9 bài `strum-styles`, xuất [melody-report.json](Tools/melody_check/melody-report.json) và render 24 file WAV Karplus–Strong (`Tools/melody_check/out/`, được `.gitignore` loại trừ).
+  - Thay `song-aura-lee` bằng `song-first-noel` (`first_noel.mid`, PD), chuyển `song-auld-lang-syne` & `song-silent-night` thành giai điệu thế bấm đầu, sửa 8 bài chưa đạt theo tham chiếu (`song-lagrima`, `song-adelita`, `song-scarborough-fair`, `song-londonderry-air`, `song-pachelbel-canon`, `song-minuet-in-g`, `song-brahms-lullaby`, `song-greensleeves`), giữ `song-fur-elise`. Kết quả **12/12 PASS** (11 bài đạt `pitch = 1.000, rhythm = 1.000, key = 1.000`, `song-minuet-in-g` `0.985/0.985/1.000`, `song-fur-elise` `0.972/0.889/1.000`). [ContentChecks.swift](Tests/ContentChecks.swift) kiểm tra `melody-report.json` `passed == true` cho mọi bài có credit.
+- **Ngọn lửa chuỗi ngày ([WarmupEngine.swift](Sakura%20Guitar/Core/WarmupEngine.swift), [WarmupStore.swift](Sakura%20Guitar/Views/Warmup/WarmupStore.swift), [StreakFlame.swift](Sakura%20Guitar/Views/Streak/StreakFlame.swift), [DailyStreakOverlay.swift](Sakura%20Guitar/Views/Streak/DailyStreakOverlay.swift), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift), [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), [WarmupChecks.swift](Tests/WarmupChecks.swift))**:
+  - `StreakState` theo ngày lịch (`Calendar.current`): tính ngày hoạt động khi vượt ôn bài hoặc hoàn thành bài học/trắc nghiệm/lý thuyết/buổi lộ trình (`recordActivity`), `+1` mỗi ngày liên tiếp / `-2` mỗi ngày lỡ (sàn `0`), `longestStreak`, `last7Days` (`T2…CN`), các cột mốc `3/7/14/30/60/90/100`, `shouldShowDailyFlame` (lần mở đầu ngày hoặc `ignitePending`), `markDailyFlameShown`.
+  - [StreakFlame.swift](Sakura%20Guitar/Views/Streak/StreakFlame.swift) vẽ giọt lửa nhiều lớp + hạt tàn bay qua `TimelineView(.animation)` và `Canvas`, trạng thái tắt viền xám kèm khói mờ, giữ tĩnh khi bật Reduce Motion; [DailyStreakOverlay.swift](Sakura%20Guitar/Views/Streak/DailyStreakOverlay.swift) có hiệu ứng thắp lửa + `.sensoryFeedback(.success)`, đếm số `.contentTransition(.numericText())`, huy hiệu `'Cột mốc N ngày'`, tối đa 520pt trên iPad.
+  - Gắn overlay vào `SakuraGuitarApp.swift` (sau splash, khi active hoặc quay về `path.isEmpty`) và gắn chip ngọn lửa trên header Học (iPhone) & sidebar (iPad).
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix`
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`.
+- Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`79M`**.
+- Cờ Debug mới: `-streakDemo N`, `-forceDailyFlame YES`, `-igniteDemo YES`.
+- Kiểm thử Simulator (`iPhone 17` & `iPad Pro 11-inch (M5)`): xác nhận overlay xuất hiện ở lần mở đầu ngày, trạng thái chưa thắp (`-streakDemo 4`), thắp lửa + rung (`-streakDemo 5 -igniteDemo YES`), hai khung cách nhau `0.5 s` khác nhau (`FLICKER_DIFFER_OK`), huy hiệu `'Cột mốc 7 ngày'` (`-streakDemo 7`), và chip lửa trên header iPhone / sidebar iPad hiển thị sạch.
+
+
 

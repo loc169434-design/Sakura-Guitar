@@ -1,0 +1,86 @@
+{
+  "song-auld-lang-syne": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://en.wikipedia.org/w/index.php?title=Auld_Lang_Syne&oldid=1387840666&action=raw"
+  },
+  "song-first-noel": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/Traditional/first_noel/first_noel.mid"
+  },
+  "song-pachelbel-canon": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/PachelbelJ/CanonInD/CanonInD.mid"
+  },
+  "song-brahms-lullaby": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/BrahmsJ/LullabyBrahms-C/LullabyBrahms-C.mid"
+  },
+  "song-greensleeves": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/Traditional/greensleeves/greensleeves.mid"
+  },
+  "song-scarborough-fair": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://en.wikipedia.org/w/index.php?title=Scarborough_Fair_(ballad)&oldid=1388692810&action=raw"
+  },
+  "song-silent-night": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/GruberFX/stille-orig/stille-orig.mid"
+  },
+  "song-londonderry-air": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://en.wikipedia.org/w/index.php?title=Londonderry_Air&oldid=1388242190&action=raw"
+  },
+  "song-minuet-in-g": {
+    "pitch": 0.9846,
+    "rhythm": 0.9846,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/BachJS/BWVAnh114/anna-magdalena-04/anna-magdalena-04.mid"
+  },
+  "song-fur-elise": {
+    "pitch": 0.9722,
+    "rhythm": 0.8889,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/BeethovenLv/WoO59/fur_Elise_WoO59/fur_Elise_WoO59.mid"
+  },
+  "song-lagrima": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/TarregaF/lagrima-duo/lagrima-duo.mid"
+  },
+  "song-adelita": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://www.mutopiaproject.org/ftp/TarregaF/adelita-duo/adelita-duo.mid"
+  }
+}

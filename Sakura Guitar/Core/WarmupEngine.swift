@@ -85,6 +85,88 @@ struct WarmupPrompt: Identifiable, Equatable {
     }
 }
 
+struct WarmupSummary: Equatable {
+    var points: Int
+    var streakDays: Int
+    var passedToday: Bool
+    var requiredToday: Int
+    var activeToday: Bool = false
+    var last7Days: [Bool] = Array(repeating: false, count: 7)
+    var longestStreak: Int = 0
+    var milestone: Int? = nil
+    var ignitePending: Bool = false
+}
+
+struct StreakState: Codable, Equatable {
+    var streakDays: Int = 0
+    var longestStreak: Int = 0
+    var lastActiveDay: Int?
+    var activeDays: [Int] = []
+    var lastFlameShownDay: Int?
+    var ignitePending: Bool = false
+
+    static let milestones: Set<Int> = [3, 7, 14, 30, 60, 90, 100]
+
+    func isActive(on day: Int) -> Bool {
+        activeDays.contains(day)
+    }
+
+    func effectiveStreak(on day: Int) -> Int {
+        WarmupEngine.effectiveStreak(storedStreak: streakDays, lastPassedDay: lastActiveDay, currentDay: day)
+    }
+
+    func last7Days(on day: Int) -> [Bool] {
+        let activeSet = Set(activeDays)
+        return (0..<7).map { idx in
+            activeSet.contains(day - (6 - idx))
+        }
+    }
+
+    func milestone(on day: Int) -> Int? {
+        guard isActive(on: day) else { return nil }
+        let current = effectiveStreak(on: day)
+        return Self.milestones.contains(current) ? current : nil
+    }
+
+    func shouldShowDailyFlame(on day: Int) -> Bool {
+        ignitePending || lastFlameShownDay != day
+    }
+
+    @discardableResult
+    mutating func recordActivity(on day: Int) -> Bool {
+        if activeDays.contains(day) {
+            return false
+        }
+        var set = Set(activeDays)
+        set.insert(day)
+        // Keep recent 400 days to bound stored history.
+        activeDays = set.filter { $0 >= day - 400 }.sorted()
+
+        if let last = lastActiveDay {
+            if day > last {
+                let missed = max(0, day - last - 1)
+                let decayed = max(0, streakDays - 2 * missed)
+                streakDays = decayed + 1
+                lastActiveDay = day
+            } else {
+                // Historical backfill (e.g. demo seeding)
+                streakDays = max(streakDays, 1)
+            }
+        } else {
+            streakDays = 1
+            lastActiveDay = day
+        }
+        longestStreak = max(longestStreak, streakDays)
+        ignitePending = true
+        return true
+    }
+
+    mutating func markDailyFlameShown(on day: Int) {
+        lastFlameShownDay = day
+        ignitePending = false
+    }
+}
+
 enum WarmupEngine {
     private static let naturalLetters = ["C", "D", "E", "F", "G", "A", "B"]
 

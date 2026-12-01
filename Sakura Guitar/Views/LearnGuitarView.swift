@@ -3,17 +3,28 @@ import SwiftUI
 struct LearnGuitarView: View {
     let curriculum: Curriculum?
     let completed: Set<String>
+    var streakSummary: WarmupSummary? = nil
+    var onOpenStreak: () -> Void = {}
     let open: (GuitarRoute) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false
-    @State private var warmupSummary = WarmupStore.loadSummary()
+    @State private var localWarmupSummary = WarmupStore.loadSummary()
+
+    private var warmupSummary: WarmupSummary {
+        streakSummary ?? localWarmupSummary
+    }
 
     private var isWide: Bool {
         GuitarTheme.isWide(horizontalSizeClass)
     }
 
     private var continueTarget: (item: CurriculumItem, unitTitle: String)? {
+        Self.continueTarget(in: curriculum, completed: completed)
+    }
+
+    static func continueTarget(in curriculum: Curriculum?, completed: Set<String>) -> (item: CurriculumItem, unitTitle: String)? {
         guard let curriculum else { return nil }
         // First unit that has partial progress -> its first incomplete item
         for unit in curriculum.units {
@@ -40,14 +51,25 @@ struct LearnGuitarView: View {
         return nil
     }
 
+    static func route(for item: CurriculumItem) -> GuitarRoute {
+        switch item {
+        case .lesson(let lesson): .lesson(lesson.id)
+        case .drill(let drill): .drill(drill.id)
+        case .theory(let card): .theory(card.id)
+        }
+    }
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                HStack {
+                HStack(spacing: 10) {
                     Text("Học")
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
                         .accessibilityAddTraits(.isHeader)
                     Spacer()
+                    if !isWide {
+                        streakChip
+                    }
                     Button { showSettings = true } label: {
                         Image(systemName: "gearshape.fill")
                     }
@@ -100,14 +122,36 @@ struct LearnGuitarView: View {
         .background(GuitarTheme.background.ignoresSafeArea())
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .onAppear {
-            warmupSummary = WarmupStore.loadSummary()
+            localWarmupSummary = WarmupStore.loadSummary()
             #if DEBUG
             if UserDefaults.standard.bool(forKey: "openSettings") {
                 showSettings = true
             }
             #endif
         }
-        .onChange(of: completed) { _, _ in warmupSummary = WarmupStore.loadSummary() }
+        .onChange(of: completed) { _, _ in localWarmupSummary = WarmupStore.loadSummary() }
+        .onChange(of: scenePhase) { _, value in
+            if value == .active {
+                localWarmupSummary = WarmupStore.loadSummary()
+            }
+        }
+    }
+
+    private var streakChip: some View {
+        Button(action: onOpenStreak) {
+            HStack(spacing: 5) {
+                StreakFlame(size: 22, lit: warmupSummary.activeToday)
+                Text("\(warmupSummary.streakDays)")
+                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.gold : GuitarTheme.muted)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(GuitarTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.06), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày")
     }
 
     private var warmupStatusCard: some View {
@@ -177,7 +221,7 @@ struct LearnGuitarView: View {
 
             Spacer(minLength: 8)
 
-            Button { open(route(for: item)) } label: {
+            Button { open(Self.route(for: item)) } label: {
                 Image(systemName: "play.fill")
             }
             .buttonStyle(CircleIconButtonStyle(fill: .white, foreground: GuitarTheme.primaryDeep, size: 64))
@@ -297,14 +341,6 @@ struct LearnGuitarView: View {
         case "lavender": GuitarTheme.lavender
         case "gold": GuitarTheme.gold
         default: GuitarTheme.primary
-        }
-    }
-
-    private func route(for item: CurriculumItem) -> GuitarRoute {
-        switch item {
-        case .lesson(let lesson): .lesson(lesson.id)
-        case .drill(let drill): .drill(drill.id)
-        case .theory(let card): .theory(card.id)
         }
     }
 }

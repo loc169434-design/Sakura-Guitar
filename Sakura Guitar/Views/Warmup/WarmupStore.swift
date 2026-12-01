@@ -1,12 +1,5 @@
 import Foundation
 
-struct WarmupSummary: Equatable {
-    var points: Int
-    var streakDays: Int
-    var passedToday: Bool
-    var requiredToday: Int
-}
-
 struct WarmupDailyResult: Codable, Equatable {
     let day: Int
     var passed: Bool
@@ -24,6 +17,7 @@ struct WarmupStoreData: Codable, Equatable {
     var userBias: Double = 0
     var dailyResults: [String: WarmupDailyResult] = [:]
     var itemStats: [String: WarmupItemStats] = [:]
+    var streak: StreakState = StreakState()
 }
 
 private struct ReviewEventRecord: Codable {
@@ -48,6 +42,8 @@ enum WarmupStore {
     #if DEBUG
     private static var didApplyDemo = false
     private static var didApplyReset = false
+    private static var didApplyStreakDemo = false
+    private static var didApplyIgniteDemo = false
     #endif
 
     static var allowSkip: Bool {
@@ -98,10 +94,18 @@ enum WarmupStore {
             }
 
             var data = loadRawData()
-            if data.itemStats.isEmpty && data.lastPassedDay == nil {
+            if data.itemStats.isEmpty && data.lastPassedDay == nil && data.streak.lastActiveDay == nil {
                 data.points = 120
                 data.streakDays = 2
                 data.lastPassedDay = today - 1
+                data.streak = StreakState(
+                    streakDays: 2,
+                    longestStreak: 2,
+                    lastActiveDay: today - 1,
+                    activeDays: [today - 2, today - 1],
+                    lastFlameShownDay: nil,
+                    ignitePending: false
+                )
                 data.itemStats = [
                     "chords-em-am": WarmupItemStats(
                         lastSeenDay: today - 2,
@@ -136,6 +140,53 @@ enum WarmupStore {
             }
         }
 
+        if let demoStreakStr = defaults.string(forKey: "streakDemo"),
+           let demoStreak = Int(demoStreakStr),
+           demoStreak >= 0,
+           !didApplyStreakDemo {
+            didApplyStreakDemo = true
+            var data = loadRawData()
+            let streakCount = demoStreak
+            let activeOffsets: [Int]
+            if streakCount == 0 {
+                activeOffsets = []
+            } else {
+                // Seed consecutive days ending today when milestone or igniteDemo, otherwise ending yesterday (or today if >= 3)
+                let endAtToday = StreakState.milestones.contains(streakCount) || defaults.bool(forKey: "igniteDemo")
+                let span = min(streakCount, 7)
+                if endAtToday {
+                    activeOffsets = (0..<span).map { today - (span - 1 - $0) }
+                } else {
+                    activeOffsets = (0..<span).map { (today - 1) - (span - 1 - $0) }
+                }
+            }
+            let lastDay = activeOffsets.last
+            data.streak = StreakState(
+                streakDays: streakCount,
+                longestStreak: max(data.streak.longestStreak, streakCount),
+                lastActiveDay: lastDay,
+                activeDays: activeOffsets,
+                lastFlameShownDay: nil,
+                ignitePending: defaults.bool(forKey: "igniteDemo")
+            )
+            data.streakDays = streakCount
+            data.lastPassedDay = lastDay
+            saveData(data)
+        }
+
+        if defaults.bool(forKey: "igniteDemo"), !didApplyIgniteDemo {
+            didApplyIgniteDemo = true
+            var data = loadRawData()
+            if !data.streak.isActive(on: today) {
+                data.streak.recordActivity(on: today)
+            } else {
+                data.streak.ignitePending = true
+            }
+            data.streakDays = data.streak.streakDays
+            data.lastPassedDay = data.streak.lastActiveDay
+            saveData(data)
+        }
+
         if defaults.bool(forKey: "warmupReset"), !didApplyReset {
             didApplyReset = true
             var data = loadRawData()
@@ -144,6 +195,12 @@ enum WarmupStore {
                 data.streakDays = max(0, data.streakDays - 1)
                 data.lastPassedDay = data.streakDays > 0 ? (today - 1) : nil
             }
+            data.streak.activeDays.removeAll { $0 == today }
+            if data.streak.lastActiveDay == today {
+                data.streak.streakDays = max(0, data.streak.streakDays - 1)
+                data.streak.lastActiveDay = data.streak.activeDays.last
+            }
+            data.streak.ignitePending = false
             saveData(data)
         }
         #endif
@@ -151,7 +208,7 @@ enum WarmupStore {
 
     static func loadData(now: Date = .now) -> WarmupStoreData {
         applyDebugFlagsIfNeeded(now: now)
-        return loadRawData()
+        return migrateLegacyStreakIfNeeded(loadRawData())
     }
 
     static func saveData(_ data: WarmupStoreData) {
@@ -165,23 +222,50 @@ enum WarmupStore {
         let today = WarmupEngine.dayNumber(for: now)
         let todayResult = data.dailyResults[String(today)]
         let passedToday = todayResult?.passed ?? (data.lastPassedDay == today)
-        let effectiveStreak = WarmupEngine.effectiveStreak(
-            storedStreak: data.streakDays,
-            lastPassedDay: data.lastPassedDay,
-            currentDay: today
-        )
-        let requiredToday: Int
-        if let todayResult {
-            requiredToday = todayResult.required
-        } else {
-            requiredToday = WarmupEngine.dailyTarget(streakDays: effectiveStreak)
-        }
+        let activeToday = data.streak.isActive(on: today) || passedToday
+        let effectiveStreak = data.streak.effectiveStreak(on: today)
+        let requiredToday = todayResult?.required ?? WarmupEngine.dailyTarget(streakDays: effectiveStreak)
+
         return WarmupSummary(
             points: data.points,
             streakDays: effectiveStreak,
             passedToday: passedToday,
-            requiredToday: requiredToday
+            requiredToday: requiredToday,
+            activeToday: activeToday,
+            last7Days: data.streak.last7Days(on: today),
+            longestStreak: max(data.streak.longestStreak, effectiveStreak),
+            milestone: data.streak.milestone(on: today),
+            ignitePending: data.streak.ignitePending
         )
+    }
+
+    static func recordActivity(now: Date = .now) {
+        var data = loadData(now: now)
+        let today = WarmupEngine.dayNumber(for: now)
+        if data.streak.recordActivity(on: today) {
+            data.streakDays = data.streak.streakDays
+            data.lastPassedDay = data.streak.lastActiveDay
+            saveData(data)
+        }
+    }
+
+    static func shouldShowDailyFlame(now: Date = .now) -> Bool {
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "forceDailyFlame") {
+            _ = loadData(now: now)
+            return true
+        }
+        #endif
+        let data = loadData(now: now)
+        let today = WarmupEngine.dayNumber(for: now)
+        return data.streak.shouldShowDailyFlame(on: today)
+    }
+
+    static func markDailyFlameShown(now: Date = .now) {
+        var data = loadData(now: now)
+        let today = WarmupEngine.dayNumber(for: now)
+        data.streak.markDailyFlameShown(on: today)
+        saveData(data)
     }
 
     static func shouldShowWarmup(
@@ -246,7 +330,6 @@ enum WarmupStore {
         data.userBias = ReviewModel.bundled().updatedBias(data.userBias, predicted: predictedRecall, correct: correct)
         saveData(data)
 
-        // Update SkillStore mastery
         var tracker = currentSkillTracker()
         let guess = (kind == .tabToFret) ? 0.05 : 0.25
         tracker.observe(skill: skill, correct: correct ? 1 : 0, total: 1, guess: guess)
@@ -279,14 +362,9 @@ enum WarmupStore {
 
         if passed {
             if !alreadyPassed {
-                data.streakDays = WarmupEngine.nextStreakOnPass(
-                    storedStreak: data.streakDays,
-                    lastPassedDay: data.lastPassedDay,
-                    currentDay: today
-                )
-                data.lastPassedDay = today
                 data.points += max(0, pointsEarned)
             }
+            data.lastPassedDay = today
             data.dailyResults[String(today)] = WarmupDailyResult(
                 day: today,
                 passed: true,
@@ -296,6 +374,8 @@ enum WarmupStore {
                 total: total,
                 required: required
             )
+            saveData(data)
+            recordActivity(now: now)
         } else if !alreadyPassed {
             data.dailyResults[String(today)] = WarmupDailyResult(
                 day: today,
@@ -306,20 +386,16 @@ enum WarmupStore {
                 total: total,
                 required: required
             )
+            saveData(data)
         }
 
-        saveData(data)
         return loadSummary(now: now)
     }
 
     static func recordSkip(now: Date = .now) {
         var data = loadData(now: now)
         let today = WarmupEngine.dayNumber(for: now)
-        let effectiveStreak = WarmupEngine.effectiveStreak(
-            storedStreak: data.streakDays,
-            lastPassedDay: data.lastPassedDay,
-            currentDay: today
-        )
+        let effectiveStreak = data.streak.effectiveStreak(on: today)
         let required = WarmupEngine.dailyTarget(streakDays: effectiveStreak)
         data.dailyResults[String(today)] = WarmupDailyResult(
             day: today,
@@ -334,6 +410,17 @@ enum WarmupStore {
     }
 
     // MARK: - Helpers
+
+    private static func migrateLegacyStreakIfNeeded(_ input: WarmupStoreData) -> WarmupStoreData {
+        var data = input
+        if data.streak.lastActiveDay == nil, let legacyLast = data.lastPassedDay, data.streakDays > 0 {
+            data.streak.streakDays = data.streakDays
+            data.streak.longestStreak = max(data.streak.longestStreak, data.streakDays)
+            data.streak.lastActiveDay = legacyLast
+            data.streak.activeDays = [legacyLast]
+        }
+        return data
+    }
 
     private static func loadRawData() -> WarmupStoreData {
         guard let raw = UserDefaults.standard.data(forKey: defaultsKey),

@@ -1,6 +1,14 @@
 import Foundation
 
 enum ContentChecks {
+    private struct MelodyReportEntry: Decodable {
+        let pitch: Double
+        let rhythm: Double
+        let key: Double
+        let passed: Bool
+        let source_url: String?
+    }
+
     static func run(_ curriculum: Curriculum) {
         let allowedUnitColors = Set(["teal", "mint", "pink", "lavender", "gold"])
         let allowedLicenses = Set(["public-domain", "CC0-1.0", "CC-BY-4.0"])
@@ -33,12 +41,23 @@ enum ContentChecks {
         let creditedLessons = curriculum.lessons.filter { $0.credit != nil }
         precondition(creditedLessons.count >= 10, "Expected at least 10 credited songs, got \(creditedLessons.count)")
 
+        let reportURL = URL(fileURLWithPath: "Tools/melody_check/melody-report.json")
+        guard let reportData = try? Data(contentsOf: reportURL),
+              let report = try? JSONDecoder().decode([String: MelodyReportEntry].self, from: reportData) else {
+            preconditionFailure("Missing or unreadable Tools/melody_check/melody-report.json")
+        }
+
         for lesson in creditedLessons {
             guard let credit = lesson.credit else { continue }
             precondition(allowedLicenses.contains(credit.license), "Unsupported license \(credit.license) on \(lesson.id)")
             precondition(!credit.composer.isEmpty && !credit.arranger.isEmpty, "Incomplete credit on \(lesson.id)")
             precondition((credit.source ?? "").hasPrefix("https://"), "Missing HTTPS source URL on \(lesson.id)")
             precondition((8...16).contains(lesson.barCount), "Expected 8-16 bars on \(lesson.id), got \(lesson.barCount)")
+
+            guard let entry = report[lesson.id] else {
+                preconditionFailure("Missing melody report entry for \(lesson.id)")
+            }
+            precondition(entry.passed, "Melody QA gate failed for \(lesson.id): pitch=\(entry.pitch), rhythm=\(entry.rhythm), key=\(entry.key)")
         }
 
         let fingerstyleCredited = creditedLessons.filter { $0.track == .fingerstyle }
