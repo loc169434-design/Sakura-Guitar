@@ -81,6 +81,7 @@ struct UnitView: View {
     let onOpen: (GuitarRoute) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
 
     private var isWide: Bool {
         GuitarTheme.isWide(horizontalSizeClass)
@@ -103,6 +104,24 @@ struct UnitView: View {
         let doneCount = unit.items.filter { completed.contains($0) }.count
         let progress = Double(doneCount) / Double(max(1, unit.items.count))
 
+        Group {
+            if uiMode == .easy {
+                easyUnitBody(items: items, nextID: nextID, doneCount: doneCount)
+            } else {
+                proUnitBody(items: items, nextID: nextID, doneCount: doneCount, progress: progress)
+            }
+        }
+        .foregroundStyle(GuitarTheme.ink)
+        .background(GuitarTheme.background.ignoresSafeArea())
+        .navigationTitle("")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .toolbarBackground(GuitarTheme.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
+        .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    private func proUnitBody(items: [CurriculumItem], nextID: String?, doneCount: Int, progress: Double) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 12) {
@@ -182,14 +201,109 @@ struct UnitView: View {
             }
             .guitarWidePage(isRegular: isWide, maxWidth: isWide ? GuitarTheme.canvasMaxWidth : GuitarTheme.readableMaxWidth)
         }
-        .foregroundStyle(GuitarTheme.ink)
-        .background(GuitarTheme.background.ignoresSafeArea())
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(GuitarTheme.background, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    private func easyUnitBody(items: [CurriculumItem], nextID: String?, doneCount: Int) -> some View {
+        let zigZagOffsets: [CGFloat] = [0, -56, -68, -32, 32, 68, 56, 0]
+
+        return ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 24) {
+                    HStack(spacing: 12) {
+                        Image(systemName: unit.icon)
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(unitColor)
+                            .frame(width: 48, height: 48)
+                            .background(unitColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
+                            .accessibilityHidden(true)
+
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(unit.title)
+                                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.8)
+                                .accessibilityAddTraits(.isHeader)
+                            StarRow(filled: EasyStars.count(done: doneCount, total: unit.items.count), size: 20)
+                        }
+
+                        Spacer(minLength: 8)
+
+                        EasyModeToggleButton()
+                    }
+
+                    VStack(spacing: 28) {
+                        ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
+                            let isDone = completed.contains(item.id)
+                            let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
+                            let xOffset = zigZagOffsets[idx % zigZagOffsets.count]
+                            easyPathNode(item: item, state: state)
+                                .offset(x: xOffset)
+                                .id(item.id)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                }
+                .guitarWidePage(isRegular: isWide, maxWidth: isWide ? 760 : 680)
+            }
+            .onAppear {
+                if let focusID = nextID ?? items.first?.id {
+                    DispatchQueue.main.async {
+                        withAnimation(.easeInOut(duration: 0.3)) {
+                            proxy.scrollTo(focusID, anchor: .center)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func easyPathNode(item: CurriculumItem, state: PathNodeState) -> some View {
+        VStack(spacing: 8) {
+            ZStack {
+                switch state {
+                case .done:
+                    Button { open(item) } label: {
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 32, weight: .bold))
+                            .foregroundStyle(GuitarTheme.onMint)
+                            .frame(width: 84, height: 84)
+                            .background(GuitarTheme.mint, in: Circle())
+                            .shadow(color: GuitarTheme.mint.opacity(0.32), radius: 10, y: 4)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("\(item.title), đã xong")
+
+                case .next:
+                    VStack(spacing: 6) {
+                        TapHint("Bấm")
+                        PulsingPlayButton(size: 104, systemImage: "play.fill", tint: GuitarTheme.primary, accessibilityLabel: item.title) {
+                            open(item)
+                        }
+                    }
+
+                case .upcoming:
+                    Button { open(item) } label: {
+                        Image(systemName: icon(for: item))
+                            .font(.system(size: 30, weight: .bold))
+                            .foregroundStyle(unitColor.opacity(0.9))
+                            .frame(width: 84, height: 84)
+                            .background(GuitarTheme.raised, in: Circle())
+                            .overlay(Circle().stroke(.white.opacity(0.08), lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.title)
+                }
+            }
+
+            Text(item.title)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(state == .upcoming ? GuitarTheme.muted : GuitarTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: 210)
+        }
     }
 
     private func wideItemCard(item: CurriculumItem, state: PathNodeState) -> some View {

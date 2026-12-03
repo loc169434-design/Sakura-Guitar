@@ -48,7 +48,8 @@ struct GuitarCoreChecks {
         WarmupChecks.run(curriculum)
         ReviewModelChecks.run()
         TutorChecks.run()
-        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix")
+        HighwayChecks.run(curriculum)
+        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d")
     }
 
     private static func checkCatalog(_ data: Data, expectedCount: Int) throws {

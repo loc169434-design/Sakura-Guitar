@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.referenceA4") private var reference = 440
     @AppStorage("tutor.voiceEnabled") private var voiceEnabled = true
@@ -12,6 +13,16 @@ struct SettingsSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section("Giao diện") {
+                    Picker("Giao diện", selection: $uiMode) {
+                        ForEach(GuitarUIMode.allCases) { mode in
+                            Text(mode.title).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .listRowBackground(GuitarTheme.surface)
+                }
+
                 Section("Đàn") {
                     Picker("Loại đàn", selection: $instrument) {
                         ForEach(GuitarInstrument.allCases) { item in

@@ -204,6 +204,29 @@
 - Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`83M`**.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 11-inch (M5)`, `iPad Pro 13-inch (M5)`): xác nhận các màn Learn, Program, Unit, Library, Tuner, ChordLibrary, LessonPractice (`song-lagrima`, `strum-style-pop`), Warmup và SessionRunner hiển thị sạch không cắt/chồng chữ hay khoảng trống lớn; biểu đồ Swift Charts và bản đồ nhiệt 90 ngày có dữ liệu; màn hình Learn, Library và Lesson trên iPhone khớp baseline.
 
+## Phase 8b — Giao diện Chế độ Dễ & Chơi theo 3D bóng nảy (03/12/2026)
+
+### Đã hoàn tất
+- **Bộ khung Chế độ Dễ & Cài đặt ([GuitarUIMode.swift](Sakura%20Guitar/Views/GuitarUIMode.swift), [EasyKit.swift](Sakura%20Guitar/Views/EasyKit.swift), [SettingsSheet.swift](Sakura%20Guitar/Views/SettingsSheet.swift), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift))**:
+  - `GuitarUIMode` (`.easy` mặc định / `.pro`, khoá `@AppStorage("guitar.uiMode")`) và `EasyStars.count(done:total:)` chấm `0…3` sao.
+  - `EasyKit`: `TapHint` (nhấn nhá, ẩn với VoiceOver, tĩnh khi bật Reduce Motion), `PulsingPlayButton` (2 vòng lan toả), `StarRow` và nút tròn 44pt `EasyModeToggleButton`; `SettingsSheet` thêm mục đầu tiên **Giao diện** (`Dễ` / `Chuyên nghiệp`); `SakuraGuitarApp` hỗ trợ điều hướng `GuitarRoute.warmup`.
+- **Học & Chuyên đề Chế độ Dễ ([LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), [UnitView.swift](Sakura%20Guitar/Views/UnitView.swift), [LessonPracticeView.swift](Sakura%20Guitar/Views/LessonPracticeView.swift))**:
+  - `LearnGuitarView` ở `.easy`: tiêu đề gọn + ngọn lửa + `EasyModeToggleButton()`, thẻ hero **Chơi tiếp** toàn phần chạm kèm `PulsingPlayButton(size: 100)` và `TapHint()`, nút **Ôn bài** khi chưa qua ôn tập, lưới 2 cột (iPhone) / `GuitarTheme.bentoColumns` (iPad) hiển thị biểu tượng lớn + `StarRow` cùng ô **Hợp âm** (ẩn biểu đồ/kỹ năng/bài hát nổi bật); giữ nguyên bố cục `.pro`.
+  - `UnitView` ở `.easy`: đường zíc-zắc nút tròn lớn (84pt/104pt, `TapHint("Bấm")`, tự cuộn tới nút tiếp theo qua `ScrollViewReader`, căn giữa `760pt` trên iPad); giữ nguyên `.pro`.
+  - `LessonPracticeView` ở `.easy`: hàng nút quay lại / loa gia sư / chuyển chế độ, tiêu đề + nhãn điệu, sơ đồ hợp âm lớn (`150pt`) hoặc `FretboardView` nốt đầu, hai nút lớn `minHeight: 76` (**Chơi** + `TapHint()` và **Nghe mẫu**), giữ dòng `lesson.credit?.displayLine` và cổng `Ôn bài cũ`; bố cục 2 cột trên iPad, giữ nguyên `.pro`.
+- **Lõi `Highway3D` & Chơi theo 3D bóng nảy ([Highway3D.swift](Sakura%20Guitar/Core/Highway3D.swift), [HighwayChecks.swift](Tests/HighwayChecks.swift), [GuitarCoreChecks.swift](Tests/GuitarCoreChecks.swift), [PlayAlongView.swift](Sakura%20Guitar/Views/PlayAlong/PlayAlongView.swift), [Highway3DCanvas.swift](Sakura%20Guitar/Views/PlayAlong/Highway3DCanvas.swift))**:
+  - `Highway3D` (thuần Foundation + CoreGraphics): `HighwayGroup`, `HighwayLayout.groups(from:)`, phép chiếu phối cảnh `HighwayProjection` (`depth`, `scale`, `laneY`, `hitX`, `point`) và quỹ đạo `BounceBall` (`phase`, `arcHeight`, `height`); `HighwayChecks.run(_:)` gắn vào `GuitarCoreChecks`.
+  - `PlayAlongView` & `Highway3DCanvas`: bổ sung `PlayClock.pause` / `resume`; khi `.easy` mặc định `waitMode = true`, thanh trên tối giản (đóng, tạm dừng 52pt, tốc độ `100/50/75%`, `EasyModeToggleButton()`, huy hiệu `mic.slash.fill`), cần đàn hình thang phối cảnh nổi 3D (dây bạc 1–3 / dây đồng 4–6, khối hợp âm/nốt đùn 3D có mũi tên quạt, bóng trắng nảy + cung chấm tròn tương lai + hạt + `Tuyệt!` / `Tốt`, bản đồ thu nhỏ đáy, bảng gợi ý `ChordDiagramView` / `FretboardView` bên dưới hoặc cột phải `<= 300pt` khi xoay ngang) và `EasyPlayAlongResultSheet` gọi `onFinish` đúng một lần; giữ nguyên highway 2D và bảng kết quả ở `.pro`.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d`
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`.
+- Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`85M`**.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 11-inch (M5)`, `iPad Pro 13-inch (M5)`): xác nhận chế độ mặc định `.easy` trên Learn, Unit (`unit:strum-styles`), Lesson (`song-lagrima`, `strum-style-pop`), Settings (`Giao diện`), PlayAlong 3D (`playAlong:strum-style-pop -demoHits YES` dịch chuyển bóng sau `0.5 s` với `650.241` px khác biệt trên iPhone và `1.066.351` px trên iPad Pro 13, `playAlong:song-lagrima`), cùng hồi quy `-guitar.uiMode pro` khớp Phase 8.
+
+
 
 
 

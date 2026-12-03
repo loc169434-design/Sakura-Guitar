@@ -7,6 +7,7 @@ struct LessonPracticeView: View {
     let onComplete: () -> Void
     var onPlayAlong: (() -> Void)? = nil
 
+    @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
     @AppStorage("guitar.notation") private var notation: GuitarNotation = .tab
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.skills.v1") private var storedSkills = Data()
@@ -83,13 +84,41 @@ struct LessonPracticeView: View {
         .guitarReadWidth($containerWidth)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(showWarmup ? .hidden : .visible, for: .navigationBar)
+        .toolbar(showWarmup || uiMode == .easy ? .hidden : .visible, for: .navigationBar)
         .toolbarBackground(GuitarTheme.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
     }
 
     private var lessonContent: some View {
+        Group {
+            if uiMode == .easy {
+                easyLessonContent
+            } else {
+                proLessonContent
+            }
+        }
+        .onChange(of: audio.tick) { _, tick in
+            guard let tick else { return }
+            bar = min(tick / lesson.ticksPerBar, lesson.barCount - 1)
+        }
+        .onChange(of: audio.reading) { _, reading in
+            guard coach != nil else { return }
+            coach?.hear(reading, lesson: lesson)
+            followCoach()
+        }
+        .onChange(of: audio.mode) { _, mode in
+            if mode == .listening || mode == .requesting {
+                VoiceTutor.shared.stop()
+            }
+        }
+        .onDisappear {
+            audio.stop()
+            VoiceTutor.shared.stop()
+        }
+    }
+
+    private var proLessonContent: some View {
         ScrollView {
             Group {
                 if useTwoPaneWorkspace {
@@ -112,23 +141,218 @@ struct LessonPracticeView: View {
                 }
             }
         }
-        .onChange(of: audio.tick) { _, tick in
-            guard let tick else { return }
-            bar = min(tick / lesson.ticksPerBar, lesson.barCount - 1)
-        }
-        .onChange(of: audio.reading) { _, reading in
-            guard coach != nil else { return }
-            coach?.hear(reading, lesson: lesson)
-            followCoach()
-        }
-        .onChange(of: audio.mode) { _, mode in
-            if mode == .listening || mode == .requesting {
-                VoiceTutor.shared.stop()
+    }
+
+    // MARK: - Easy Lesson Mode
+
+    private var orderedChords: [ChordShape] {
+        guard let allChords = warmupCurriculum?.chords else { return [] }
+        var seen = Set<String>()
+        var result: [ChordShape] = []
+        for event in lesson.events {
+            if let name = event.chord, seen.insert(name).inserted,
+               let shape = allChords.first(where: { $0.name == name }) {
+                result.append(shape)
             }
         }
-        .onDisappear {
-            audio.stop()
-            VoiceTutor.shared.stop()
+        return result
+    }
+
+    private var easyFirstNoteHighlights: [FretHighlight] {
+        guard let first = lesson.events.first else { return [] }
+        return first.notes.map { note in
+            let label = note.finger.map(String.init) ?? (note.fret == 0 ? "0" : "\(note.fret)")
+            return FretHighlight(string: note.string, fret: note.fret, label: label, color: GuitarTheme.mint)
+        }
+    }
+
+    private var easyMaxFret: Int {
+        let top = lesson.events.first?.notes.map(\.fret).max() ?? 0
+        return max(4, min(12, top))
+    }
+
+    private var easyLessonContent: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 20) {
+                easyTopRow
+
+                if isRegularWidth {
+                    let resolvedWidth = containerWidth > 0 ? min(GuitarTheme.canvasMaxWidth, containerWidth) : 900
+                    let rightWidth = min(380, max(252, (resolvedWidth - 56) * 0.39))
+
+                    HStack(alignment: .top, spacing: 24) {
+                        VStack(alignment: .leading, spacing: 18) {
+                            easyTitleBlock
+                            easyCenterVisual
+                            easyCreditFooter
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                        VStack(spacing: 16) {
+                            easyPrimaryButtons
+                        }
+                        .frame(width: rightWidth)
+                    }
+                } else {
+                    easyTitleBlock
+                    easyCenterVisual
+                    easyPrimaryButtons
+                    easyCreditFooter
+                }
+            }
+            .guitarWidePage(isRegular: isRegularWidth)
+        }
+    }
+
+    private var easyTopRow: some View {
+        let speaking = VoiceTutor.shared.isSpeaking
+        return HStack(spacing: 10) {
+            Button {
+                VoiceTutor.shared.stop()
+                audio.stop()
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.left")
+            }
+            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.raised, foreground: GuitarTheme.ink, size: 44))
+            .accessibilityLabel("Quay lại")
+
+            Spacer()
+
+            Button {
+                guard !hearing else { return }
+                if speaking {
+                    VoiceTutor.shared.stop()
+                } else {
+                    audio.stop()
+                    VoiceTutor.shared.say(lesson.coaching, interrupt: true)
+                }
+            } label: {
+                Image(systemName: speaking ? "speaker.wave.2.fill" : "speaker.wave.2")
+            }
+            .buttonStyle(CircleIconButtonStyle(
+                fill: speaking ? GuitarTheme.mint : GuitarTheme.raised,
+                foreground: speaking ? GuitarTheme.onMint : GuitarTheme.lavender,
+                size: 44
+            ))
+            .disabled(hearing || lesson.coaching.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityLabel("Nghe hướng dẫn")
+
+            EasyModeToggleButton()
+        }
+    }
+
+    private var easyTitleBlock: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if let style = lesson.style, !style.isEmpty {
+                Text(style.capitalized)
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.onMint)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(GuitarTheme.mint, in: Capsule())
+            }
+
+            Text(lesson.title)
+                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    @ViewBuilder
+    private var easyCenterVisual: some View {
+        let chords = orderedChords
+        if !chords.isEmpty {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 14) {
+                    ForEach(chords) { shape in
+                        VStack(spacing: 10) {
+                            ChordDiagramView(shape: shape, size: 150)
+                            Text(shape.name)
+                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.mint)
+                        }
+                        .padding(14)
+                        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                                .stroke(.white.opacity(0.06), lineWidth: 1)
+                        )
+                    }
+                }
+                .padding(.vertical, 4)
+            }
+        } else {
+            FretboardView(
+                frets: 0...easyMaxFret,
+                highlights: easyFirstNoteHighlights,
+                tuning: lesson.tuningMidiByStringFromSixToOne,
+                rowHeight: 48
+            )
+            .guitarCard()
+        }
+    }
+
+    private var easyPrimaryButtons: some View {
+        VStack(spacing: 14) {
+            Button {
+                VoiceTutor.shared.stop()
+                audio.stop()
+                if let onPlayAlong {
+                    onPlayAlong()
+                } else {
+                    onComplete()
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Spacer(minLength: 0)
+                    Label("Chơi", systemImage: "play.fill")
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.85)
+                    TapHint()
+                        .fixedSize(horizontal: true, vertical: false)
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, minHeight: 76)
+                .padding(.horizontal, 12)
+                .foregroundStyle(.white)
+                .background(Capsule().fill(GuitarTheme.heroGradient))
+            }
+            .buttonStyle(.plain)
+
+            Button {
+                VoiceTutor.shared.stop()
+                if playing {
+                    audio.stop()
+                } else {
+                    let window = 0..<(lesson.barCount * lesson.ticksPerBar)
+                    audio.play(lesson, tempo: lesson.tempo, window: window, loop: false, metronome: false, instrument: instrument)
+                }
+            } label: {
+                Label(playing ? "Dừng" : "Nghe mẫu", systemImage: playing ? "stop.fill" : "headphones")
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .padding(.horizontal, 18)
+                    .foregroundStyle(.white)
+                    .background(Capsule().fill(GuitarTheme.raised))
+            }
+            .buttonStyle(.plain)
+
+            if let error = audio.error {
+                GuitarNotice(message: error, icon: "exclamationmark.circle")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var easyCreditFooter: some View {
+        if let creditLine = lesson.credit?.displayLine, !creditLine.isEmpty {
+            Text(creditLine)
+                .font(.caption)
+                .foregroundStyle(GuitarTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

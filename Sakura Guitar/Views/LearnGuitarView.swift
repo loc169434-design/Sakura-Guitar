@@ -10,11 +10,11 @@ struct LearnGuitarView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
     @AppStorage("guitar.skills.v1") private var storedSkills = Data()
     @State private var showSettings = false
     @State private var localWarmupSummary = WarmupStore.loadSummary()
     @State private var dailyHistory = WarmupStore.dailyHistory(days: 7)
-    @State private var contentWidth: CGFloat = 0
 
     private var warmupSummary: WarmupSummary {
         streakSummary ?? localWarmupSummary
@@ -68,50 +68,63 @@ struct LearnGuitarView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 10) {
-                    Text("Học")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .accessibilityAddTraits(.isHeader)
-                    Spacer()
-                    if !isWide {
-                        streakChip
-                    }
-                    Button { showSettings = true } label: {
-                        Image(systemName: "gearshape.fill")
-                    }
-                    .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.muted, size: 44))
-                    .accessibilityLabel("Cài đặt")
-                }
+        GeometryReader { proxy in
+            let maxW = isWide ? GuitarTheme.canvasMaxWidth : 680
+            let effectiveWidth = min(maxW, max(0, proxy.size.width - 36))
 
-                if isWide {
-                    iPadBentoContent
-                } else {
-                    if let target = continueTarget {
-                        heroCard(item: target.item, unitTitle: target.unitTitle)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 10) {
+                        Text("Học")
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        if uiMode == .easy || !isWide {
+                            streakChip
+                        }
+                        if uiMode == .easy {
+                            EasyModeToggleButton()
+                        }
+                        Button { showSettings = true } label: {
+                            Image(systemName: "gearshape.fill")
+                        }
+                        .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.muted, size: 44))
+                        .accessibilityLabel("Cài đặt")
                     }
 
-                    if let curriculum {
-                        let units = curriculum.units
-                        let pairCount = units.count - units.count % 2
-                        LazyVGrid(columns: GuitarTheme.twoColumnGrid(spacing: 12), spacing: 12) {
-                            ForEach(units.prefix(pairCount)) { unit in
-                                unitCard(unit)
+                    if uiMode == .easy {
+                        easyLearnContent(width: effectiveWidth)
+                    } else if isWide {
+                        iPadBentoContent(width: effectiveWidth)
+                    } else {
+                        if let target = continueTarget {
+                            heroCard(item: target.item, unitTitle: target.unitTitle)
+                        }
+
+                        if let curriculum {
+                            let units = curriculum.units
+                            let pairCount = units.count - units.count % 2
+                            LazyVGrid(columns: GuitarTheme.twoColumnGrid(spacing: 12), spacing: 12) {
+                                ForEach(units.prefix(pairCount)) { unit in
+                                    unitCard(unit)
+                                }
                             }
-                        }
-                        if units.count % 2 == 1, let last = units.last {
-                            unitCard(last)
-                        }
+                            if units.count % 2 == 1, let last = units.last {
+                                unitCard(last)
+                            }
 
-                        chordLibraryCard(curriculum.chords)
+                            chordLibraryCard(curriculum.chords)
+                        }
+                    }
+
+                    if uiMode == .pro {
+                        CatalogStatus(catalog: curriculum.map { LessonCatalog(lessons: $0.lessons, invalidIDs: $0.invalidLessonIDs) })
+                    } else if curriculum == nil {
+                        CatalogStatus(catalog: nil)
                     }
                 }
-
-                CatalogStatus(catalog: curriculum.map { LessonCatalog(lessons: $0.lessons, invalidIDs: $0.invalidLessonIDs) })
+                .guitarWidePage(isRegular: isWide)
             }
-            .guitarReadWidth($contentWidth)
-            .guitarWidePage(isRegular: isWide)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
@@ -138,8 +151,7 @@ struct LearnGuitarView: View {
     }
 
     @ViewBuilder
-    private var iPadBentoContent: some View {
-        let effectiveWidth = contentWidth > 0 ? contentWidth : 750
+    private func iPadBentoContent(width effectiveWidth: CGFloat) -> some View {
         let twoColHero = effectiveWidth >= 640
 
         // Row A: Continue Hero + Streak + Warm-up status
@@ -196,6 +208,274 @@ struct LearnGuitarView: View {
             // Row D: Chord strip (8 diagrams) + Featured songs (4 credited songs)
             chordStripCard(chords: curriculum.chords, width: effectiveWidth)
             featuredSongsCard(lessons: curriculum.lessons, width: effectiveWidth)
+        }
+    }
+
+    @ViewBuilder
+    private func easyLearnContent(width effectiveWidth: CGFloat) -> some View {
+        let twoColHero = isWide && effectiveWidth >= 640
+
+        if twoColHero {
+            HStack(alignment: .top, spacing: 14) {
+                if let target = continueTarget {
+                    easyHeroCard(item: target.item)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+
+                VStack(spacing: 14) {
+                    streakBentoCard
+                    if !warmupSummary.passedToday {
+                        easyWarmupButton
+                    }
+                }
+                .frame(minWidth: 250, idealWidth: max(260, effectiveWidth * 0.38), maxWidth: 400)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            if let target = continueTarget {
+                easyHeroCard(item: target.item)
+            }
+            if !warmupSummary.passedToday {
+                easyWarmupButton
+            }
+        }
+
+        if let curriculum {
+            let columns = isWide
+                ? GuitarTheme.bentoColumns(for: effectiveWidth, spacing: 14)
+                : GuitarTheme.twoColumnGrid(spacing: 12)
+            LazyVGrid(columns: columns, spacing: isWide ? 14 : 12) {
+                ForEach(curriculum.units) { unit in
+                    easyUnitTile(unit)
+                }
+                easyChordLibraryTile(chordsCount: curriculum.chords.count)
+            }
+        }
+    }
+
+    private func easyHeroCard(item: CurriculumItem) -> some View {
+        let playButton = PulsingPlayButton(
+            size: 100,
+            tint: GuitarTheme.mint,
+            accessibilityLabel: "Chơi \(item.title)"
+        ) {
+            open(Self.route(for: item))
+        }
+
+        return VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Chơi tiếp")
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(.white.opacity(0.18), in: Capsule())
+
+                Text(item.title)
+                    .font(.system(isWide ? .title : .title2, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+            }
+
+            Spacer(minLength: 0)
+
+            HStack(alignment: .center, spacing: 12) {
+                easyHeroPreview(for: item)
+                Spacer(minLength: 4)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 10) {
+                        TapHint()
+                        playButton
+                    }
+                    VStack(spacing: 6) {
+                        playButton
+                        TapHint()
+                    }
+                }
+            }
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, minHeight: isWide ? 240 : 220, alignment: .leading)
+        .background(GuitarTheme.heroGradient, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 28, style: .continuous)
+                .stroke(.white.opacity(0.12), lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .onTapGesture { open(Self.route(for: item)) }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel("Chơi tiếp \(item.title)")
+    }
+
+    @ViewBuilder
+    private func easyHeroPreview(for item: CurriculumItem) -> some View {
+        let shape: ChordShape? = switch item {
+        case .lesson(let lesson):
+            orderedUniqueChordNames(in: lesson).first.flatMap { curriculum?.chord($0) }
+        case .drill(let drill):
+            (drill.params.chords ?? []).first.flatMap { curriculum?.chord($0) }
+        case .theory(let card):
+            if card.slides.first?.visual == "barre" {
+                curriculum?.chord("F·chặn") ?? curriculum?.chords.first
+            } else {
+                curriculum?.chord("Em") ?? curriculum?.chords.first
+            }
+        }
+
+        if let shape, isChordVisualItem(item) {
+            VStack(spacing: 4) {
+                ChordDiagramView(shape: shape, size: 96)
+                Text(shape.name)
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.mint)
+            }
+            .padding(10)
+            .background(.black.opacity(0.20), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        } else {
+            Image(systemName: "music.note.list")
+                .font(.system(size: 46, weight: .bold))
+                .foregroundStyle(GuitarTheme.mint)
+                .frame(width: 96, height: 96)
+                .background(.black.opacity(0.20), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .accessibilityHidden(true)
+        }
+    }
+
+    private func isChordVisualItem(_ item: CurriculumItem) -> Bool {
+        switch item {
+        case .lesson(let lesson):
+            return lesson.track == .chords && !orderedUniqueChordNames(in: lesson).isEmpty
+        case .drill(let drill):
+            return !(drill.params.chords ?? []).isEmpty
+        case .theory(let card):
+            let visual = card.slides.first?.visual ?? ""
+            return visual == "chordDiagramAnatomy" || visual == "barre"
+        }
+    }
+
+    private var easyWarmupButton: some View {
+        Button {
+            open(.warmup)
+        } label: {
+            HStack(spacing: 14) {
+                Image(systemName: "flame.fill")
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundStyle(GuitarTheme.gold)
+                    .frame(width: 48, height: 48)
+                    .background(GuitarTheme.gold.opacity(0.18), in: Circle())
+
+                Text("Ôn bài")
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "chevron.right")
+                    .font(.headline.weight(.bold))
+                    .foregroundStyle(GuitarTheme.gold)
+            }
+            .padding(.horizontal, 18)
+            .frame(maxWidth: .infinity, minHeight: 68)
+            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(GuitarTheme.gold.opacity(0.45), lineWidth: 1.5)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Ôn bài")
+    }
+
+    private func easyUnitTile(_ unit: CourseUnit) -> some View {
+        let color = unitColor(unit.color)
+        let done = unit.items.filter { completed.contains($0) }.count
+        let stars = EasyStars.count(done: done, total: unit.items.count)
+
+        return Button {
+            open(.unit(unit.id))
+        } label: {
+            VStack(spacing: 10) {
+                Image(systemName: unit.icon)
+                    .font(.system(size: 46, weight: .bold))
+                    .foregroundStyle(color)
+                    .frame(height: 54)
+                    .accessibilityHidden(true)
+
+                Text(easyShortTitle(unit))
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                StarRow(filled: stars, size: 17)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 162)
+            .background(
+                LinearGradient(
+                    colors: [color.opacity(0.42), GuitarTheme.surface],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+            )
+            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .stroke(.white.opacity(0.08), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(unit.title), \(stars) trên 3 sao")
+    }
+
+    private func easyChordLibraryTile(chordsCount: Int) -> some View {
+        Button {
+            open(.chordLibrary)
+        } label: {
+            VStack(spacing: 10) {
+                Image(systemName: "hand.point.up.left.fill")
+                    .font(.system(size: 46, weight: .bold))
+                    .foregroundStyle(GuitarTheme.teal)
+                    .frame(height: 54)
+                    .accessibilityHidden(true)
+
+                Text("Hợp âm")
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(1)
+
+                Text("\(chordsCount) thế")
+                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.mint)
+                    .frame(height: 18)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, minHeight: 162)
+            .background(
+                LinearGradient(
+                    colors: [GuitarTheme.teal.opacity(0.36), GuitarTheme.surface],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                in: RoundedRectangle(cornerRadius: 26, style: .continuous)
+            )
+            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .stroke(.white.opacity(0.08), lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Thư viện hợp âm")
+    }
+
+    private func easyShortTitle(_ unit: CourseUnit) -> String {
+        switch unit.id {
+        case "reading": "Đọc Tab"
+        default: unit.title
         }
     }
 

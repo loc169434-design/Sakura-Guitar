@@ -17,6 +17,7 @@ enum GuitarRoute: Hashable {
     case chordLibrary
     case placement
     case session
+    case warmup
     case imported(UUID)
 }
 
@@ -317,6 +318,24 @@ struct GuitarRoot: View {
                 SessionRunnerView(session: session, curriculum: curriculum, audio: audio) { results in
                     completeSession(session, results: results, curriculum: curriculum)
                 }
+            }
+
+        case .warmup:
+            if let curriculum {
+                WarmupView(
+                    curriculum: curriculum,
+                    audio: audio,
+                    onAllowContinue: {
+                        audio.stop()
+                        refreshWarmupSummary()
+                        if !path.isEmpty { path.removeLast() }
+                    },
+                    onClose: {
+                        audio.stop()
+                        refreshWarmupSummary()
+                        if !path.isEmpty { path.removeLast() }
+                    }
+                )
             }
 
         case .imported(let uuid):
@@ -704,6 +723,7 @@ struct GuitarRoot: View {
         case "chordLibrary": return .chordLibrary
         case "placement": return .placement
         case "session": return .session
+        case "warmup": return .warmup
         default: return nil
         }
     }
