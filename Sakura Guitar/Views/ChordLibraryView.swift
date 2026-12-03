@@ -19,7 +19,9 @@ struct ChordLibraryView: View {
     }
 
     private var gridColumns: [GridItem] {
-        let count: Int = if containerWidth >= 680 {
+        let count: Int = if containerWidth >= 920 {
+            6
+        } else if containerWidth >= 680 {
             5
         } else if containerWidth >= 500 {
             4
@@ -36,9 +38,15 @@ struct ChordLibraryView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("Thư viện hợp âm")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 12) {
+                    GuitarBackButton()
+                    Text("Thư viện hợp âm")
+                        .font(.system(isWide ? .largeTitle : .title2, design: .rounded, weight: .bold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer(minLength: 0)
+                }
 
                 if isWide {
                     if let chord = activeChord {
@@ -98,16 +106,11 @@ struct ChordLibraryView: View {
                 }
             }
             .guitarReadWidth($containerWidth)
-            .guitarWidePage(isRegular: isWide)
+            .guitarWidePage(isRegular: isWide, maxWidth: 1400)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(GuitarTheme.background, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheetChord) { shape in
             ChordDetailSheet(shape: shape, audio: audio, instrument: instrument)
                 .presentationDetents([.medium])

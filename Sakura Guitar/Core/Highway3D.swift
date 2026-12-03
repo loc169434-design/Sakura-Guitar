@@ -98,9 +98,9 @@ struct HighwayProjection {
     init(
         size: CGSize,
         hitXFraction: CGFloat = 0.26,
-        boardTop: CGFloat = 0.30,
-        boardBottom: CGFloat = 0.84,
-        farScale: CGFloat = 0.74,
+        boardTop: CGFloat = 0.19,
+        boardBottom: CGFloat = 0.88,
+        farScale: CGFloat = 0.78,
         pxPerBeat: CGFloat,
         vanishX: CGFloat? = nil
     ) {

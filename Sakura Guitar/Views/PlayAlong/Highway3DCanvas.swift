@@ -162,7 +162,7 @@ struct Highway3DCanvas: View {
         let farRight = proj.vanishX + (rightMargin - proj.vanishX) * proj.farScale
 
         let topY = proj.laneY(depth: 0) - 10 * proj.farScale
-        let bottomY = proj.laneY(depth: 1) + 12
+        let bottomY = proj.laneY(depth: 1) + 10
 
         var topPath = Path()
         topPath.move(to: CGPoint(x: farLeft, y: topY))
@@ -184,7 +184,7 @@ struct Highway3DCanvas: View {
         )
 
         // Darker extruded front edge of fretboard
-        let frontEdgeH: CGFloat = 14
+        let frontEdgeH: CGFloat = 11
         let frontRect = CGRect(x: nearLeft, y: bottomY, width: nearRight - nearLeft, height: frontEdgeH)
         context.fill(
             Path(frontRect),
@@ -743,7 +743,9 @@ struct Highway3DCanvas: View {
         let padX: CGFloat = 20
         let w = max(40, size.width - padX * 2)
         let barH: CGFloat = 10
-        let barY = size.height * 0.92 - barH / 2
+        let slabBottom = size.height * 0.88 + 23
+        let preferredY = size.height * 0.945 - barH / 2
+        let barY = min(size.height - barH - 6, max(slabBottom + 4, preferredY))
         let bgRect = CGRect(x: padX, y: barY, width: w, height: barH)
         context.fill(Path(roundedRect: bgRect, cornerRadius: 5), with: .color(GuitarTheme.background.opacity(0.75)))
 
@@ -803,7 +805,7 @@ struct Highway3DCanvas: View {
             let origin = proj.point(beat: currentBeat, currentBeat: currentBeat, string: j.string)
             let s = proj.scale(string: j.string)
             let x = origin.x + 48 * s
-            let y = origin.y - 26 * s - CGFloat(dt * 28)
+            let y = max(proj.laneY(depth: 0.10), origin.y - 24 * s - CGFloat(dt * 24))
             let bg = CGRect(x: x - 38, y: y - 13, width: 76, height: 26)
             context.fill(
                 Path(roundedRect: bg, cornerRadius: 13),

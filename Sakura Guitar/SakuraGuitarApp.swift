@@ -56,7 +56,6 @@ struct GuitarRoot: View {
     @State private var importedStore = ImportedTabStore()
     @State private var tab: GuitarTab
     @State private var path: [GuitarRoute] = []
-    @State private var columnVisibility: NavigationSplitViewVisibility = .all
     @State private var warmupSummary = WarmupStore.loadSummary()
     @State private var showDailyFlame = false
     @State private var splash: Bool
@@ -418,19 +417,23 @@ struct GuitarRoot: View {
     }
 
     private var iPadLayout: some View {
-        NavigationSplitView(columnVisibility: $columnVisibility) {
-            sidebar
-                .navigationSplitViewColumnWidth(min: 220, ideal: 245, max: 280)
-        } detail: {
-            NavigationStack(path: $path) {
+        NavigationStack(path: $path) {
+            HStack(spacing: 0) {
+                sidebar
+                    .frame(width: 248)
+                Rectangle()
+                    .fill(.white.opacity(0.06))
+                    .frame(width: 1)
+                    .ignoresSafeArea()
                 tabContent
-                    .toolbar(.hidden, for: .navigationBar)
-                    .navigationDestination(for: GuitarRoute.self) { route in
-                        routeDestination(route)
-                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .background(GuitarTheme.background.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: GuitarRoute.self) { route in
+                routeDestination(route)
             }
         }
-        .navigationSplitViewStyle(.balanced)
     }
 
     @ViewBuilder

@@ -156,25 +156,63 @@ struct PlayAlongView: View {
             let isLandscape = proxy.size.width > proxy.size.height
 
             if uiMode == .easy {
-                VStack(spacing: 10) {
-                    easyTopBar
-
-                    if isLandscape {
+                if isLandscape {
+                    ZStack(alignment: .top) {
                         HStack(spacing: 12) {
                             highway3DView
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .ignoresSafeArea(edges: [.top, .leading])
+
                             easyHelperPanel(isLandscape: true)
-                                .frame(width: min(300, proxy.size.width * 0.34))
+                                .frame(width: min(280, proxy.size.width * 0.30))
+                                .padding(.top, 64)
+                                .padding(.trailing, 16)
+                                .padding(.bottom, 10)
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 10)
-                    } else {
-                        highway3DView
-                            .frame(maxHeight: .infinity)
-                            .padding(.horizontal, 12)
+
+                        LinearGradient(
+                            colors: [GuitarTheme.background.opacity(0.82), .clear],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                        .frame(height: 82)
+                        .ignoresSafeArea(edges: .top)
+                        .allowsHitTesting(false)
+
+                        VStack(alignment: .trailing, spacing: 8) {
+                            easyTopBar
+                            easyComboBadge
+                                .padding(.trailing, 16)
+                        }
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        ZStack(alignment: .top) {
+                            highway3DView
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                .ignoresSafeArea(edges: [.top, .horizontal])
+
+                            LinearGradient(
+                                colors: [GuitarTheme.background.opacity(0.82), .clear],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                            .frame(height: 88)
+                            .ignoresSafeArea(edges: .top)
+                            .allowsHitTesting(false)
+
+                            VStack(alignment: .trailing, spacing: 8) {
+                                easyTopBar
+                                easyComboBadge
+                                    .padding(.trailing, 16)
+                            }
+                        }
+
                         easyHelperPanel(isLandscape: false)
-                            .padding(.horizontal, 14)
-                            .padding(.bottom, 8)
+                            .frame(maxWidth: 1360)
+                            .padding(.horizontal, 16)
+                            .padding(.top, 8)
+                            .padding(.bottom, 10)
                     }
                 }
             } else {
@@ -188,14 +226,14 @@ struct PlayAlongView: View {
                             bottomPanel
                                 .frame(width: min(360, proxy.size.width * 0.40))
                         }
-                        .padding(.horizontal, 14)
+                        .padding(.horizontal, 16)
                         .padding(.bottom, 10)
                     } else {
                         highwayView
                             .frame(maxHeight: .infinity)
-                            .padding(.horizontal, 12)
+                            .padding(.horizontal, 16)
                         bottomPanel
-                            .padding(.horizontal, 14)
+                            .padding(.horizontal, 16)
                             .padding(.bottom, 8)
                     }
                 }
@@ -273,13 +311,9 @@ struct PlayAlongView: View {
 
     private var easyTopBar: some View {
         HStack(spacing: 12) {
-            Button {
+            GuitarBackButton {
                 closePlayAlong()
-            } label: {
-                Image(systemName: "xmark")
             }
-            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
-            .accessibilityLabel("Đóng")
 
             Button {
                 togglePause()
@@ -327,25 +361,23 @@ struct PlayAlongView: View {
 
             EasyModeToggleButton()
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 4)
+        .padding(.horizontal, 16)
+        .padding(.top, 6)
     }
 
     private var topBar: some View {
-        HStack(spacing: 10) {
-            Button {
+        HStack(spacing: 8) {
+            GuitarBackButton {
                 closePlayAlong()
-            } label: {
-                Image(systemName: "xmark")
             }
-            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
-            .accessibilityLabel("Đóng")
 
             Text(lesson.title)
                 .font(.system(.headline, design: .rounded, weight: .bold))
                 .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(minWidth: 0, alignment: .leading)
 
-            Spacer(minLength: 4)
+            Spacer(minLength: 2)
 
             Button {
                 let nextSpeed: Double = clock.speed == 1.0 ? 0.5 : (clock.speed == 0.5 ? 0.75 : 1.0)
@@ -354,11 +386,14 @@ struct PlayAlongView: View {
             } label: {
                 Text("\(Int((clock.speed * 100).rounded()))%")
                     .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
-                    .padding(.horizontal, 12)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 10)
                     .frame(minHeight: 44)
                     .background(GuitarTheme.surface, in: Capsule())
             }
             .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityLabel("Tốc độ")
 
             Button {
@@ -368,31 +403,55 @@ struct PlayAlongView: View {
             } label: {
                 Text(clock.waitMode ? "Chờ" : "Nhịp")
                     .font(.system(.caption, design: .rounded, weight: .bold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(clock.waitMode ? GuitarTheme.onMint : .white)
-                    .padding(.horizontal, 12)
+                    .padding(.horizontal, 10)
                     .frame(minHeight: 44)
                     .background(clock.waitMode ? GuitarTheme.mint : GuitarTheme.surface, in: Capsule())
             }
             .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
             .accessibilityLabel("Chế độ")
 
             if isViewOnly {
                 Text("Xem")
                     .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(GuitarTheme.gold)
                     .padding(.horizontal, 10)
                     .frame(minHeight: 44)
                     .background(GuitarTheme.surface, in: Capsule())
+                    .fixedSize(horizontal: true, vertical: false)
             } else {
                 Circle()
                     .fill((audio.mode == .listening || demoMode) ? GuitarTheme.mint : GuitarTheme.muted)
                     .frame(width: 12, height: 12)
-                    .padding(.horizontal, 6)
+                    .padding(.horizontal, 2)
                     .accessibilityLabel((audio.mode == .listening || demoMode) ? "Đang nghe" : "Micro tắt")
             }
+
+            EasyModeToggleButton()
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, 16)
         .padding(.top, 4)
+    }
+
+    @ViewBuilder
+    private var easyComboBadge: some View {
+        if scorer.combo >= 5 && !showResult {
+            HStack(spacing: 4) {
+                Image(systemName: "flame.fill")
+                    .foregroundStyle(GuitarTheme.gold)
+                Text("\(scorer.combo)")
+                    .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(.white)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(GuitarTheme.primaryDeep.opacity(0.85), in: Capsule())
+        }
     }
 
     private var highway3DView: some View {
@@ -427,24 +486,6 @@ struct PlayAlongView: View {
                     reduceMotion: reduceMotion
                 )
                 .id(timelineNow * 0)
-            }
-            .background(GuitarTheme.surface.opacity(0.65), in: RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.08), lineWidth: 1))
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-
-            if scorer.combo >= 5 && !showResult {
-                HStack(spacing: 4) {
-                    Image(systemName: "flame.fill")
-                        .foregroundStyle(GuitarTheme.gold)
-                    Text("\(scorer.combo)")
-                        .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                        .foregroundStyle(.white)
-                }
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(GuitarTheme.primaryDeep.opacity(0.85), in: Capsule())
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(12)
             }
 
             if let count = countdown {

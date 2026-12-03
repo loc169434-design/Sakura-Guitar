@@ -42,50 +42,13 @@ struct ImportReviewView: View {
         ZStack {
             GuitarTheme.background.ignoresSafeArea()
             if let record {
-                GeometryReader { proxy in
-                    let isSideBySide = GuitarTheme.isWide(horizontalSizeClass) && proxy.size.width >= 600
-                    Group {
-                        if isSideBySide {
-                            HStack(alignment: .top, spacing: 18) {
-                                VStack(spacing: 10) {
-                                    imageOverlayArea(record: record, height: max(280, proxy.size.height - (record.warnings.isEmpty ? 36 : 90)))
-                                    if !record.warnings.isEmpty {
-                                        warningsSection(record.warnings)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-
-                                VStack(spacing: 14) {
-                                    controlsBar
-                                    scoreCard(lesson: record.lesson)
-                                    Spacer(minLength: 4)
-                                    actionButtons(lesson: record.lesson)
-                                }
-                                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                            }
-                            .padding(.horizontal, 14)
-                            .frame(maxWidth: GuitarTheme.widePageMaxWidth)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        } else {
-                            VStack(spacing: 12) {
-                                imageOverlayArea(record: record, height: 240)
-                                if !record.warnings.isEmpty {
-                                    warningsSection(record.warnings)
-                                }
-                                controlsBar
-                                scoreCard(lesson: record.lesson)
-                                Spacer(minLength: 4)
-                                actionButtons(lesson: record.lesson)
-                            }
-                        }
-                    }
-                    .padding(.top, 8)
-                    .padding(.bottom, 12)
-                }
-                .navigationTitle(record.lesson.title)
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
+                VStack(spacing: 8) {
+                    HStack(spacing: 12) {
+                        GuitarBackButton()
+                        Text(record.lesson.title)
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
                         Menu {
                             Button {
                                 renameText = record.lesson.title
@@ -95,10 +58,55 @@ struct ImportReviewView: View {
                             }
                         } label: {
                             Image(systemName: "ellipsis.circle")
-                                .foregroundStyle(GuitarTheme.ink)
                         }
+                        .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 44))
+                        .accessibilityLabel("Tuỳ chọn")
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 8)
+                    .frame(maxWidth: 1400)
+
+                    GeometryReader { proxy in
+                        let isSideBySide = GuitarTheme.isWide(horizontalSizeClass) && proxy.size.width >= 600
+                        Group {
+                            if isSideBySide {
+                                HStack(alignment: .top, spacing: 18) {
+                                    VStack(spacing: 10) {
+                                        imageOverlayArea(record: record, height: max(280, proxy.size.height - (record.warnings.isEmpty ? 36 : 90)))
+                                        if !record.warnings.isEmpty {
+                                            warningsSection(record.warnings)
+                                        }
+                                    }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+                                    VStack(spacing: 14) {
+                                        controlsBar
+                                        scoreCard(lesson: record.lesson)
+                                        Spacer(minLength: 4)
+                                        actionButtons(lesson: record.lesson)
+                                    }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                }
+                                .padding(.horizontal, 18)
+                                .frame(maxWidth: 1400)
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            } else {
+                                VStack(spacing: 12) {
+                                    imageOverlayArea(record: record, height: 240)
+                                    if !record.warnings.isEmpty {
+                                        warningsSection(record.warnings)
+                                    }
+                                    controlsBar
+                                    scoreCard(lesson: record.lesson)
+                                    Spacer(minLength: 4)
+                                    actionButtons(lesson: record.lesson)
+                                }
+                            }
+                        }
+                        .padding(.bottom, 12)
                     }
                 }
+                .toolbar(.hidden, for: .navigationBar)
                 .alert("Đổi tên bài hát", isPresented: $showRenameAlert) {
                     TextField("Tên bài", text: $renameText)
                     Button("Lưu") { applyRename(record: record) }

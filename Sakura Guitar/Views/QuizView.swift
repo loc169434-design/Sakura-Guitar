@@ -67,6 +67,7 @@ struct QuizView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var questions: [QuizQuestion] = []
     @State private var index = 0
     @State private var correctCount = 0
@@ -77,6 +78,14 @@ struct QuizView: View {
     @State private var successTrigger = 0
     @State private var finished = false
     @State private var advanceTask: Task<Void, Never>?
+
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
+
+    private var contentMaxWidth: CGFloat {
+        isWide ? 980 : GuitarTheme.readableMaxWidth
+    }
 
     var body: some View {
         VStack(spacing: 16) {
@@ -108,7 +117,10 @@ struct QuizView: View {
 
                         answerArea(question)
                     }
-                    .guitarReadablePage()
+                    .frame(maxWidth: contentMaxWidth)
+                    .padding(.horizontal, isWide ? 24 : 18)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity)
                 }
             }
         }
@@ -126,13 +138,9 @@ struct QuizView: View {
 
     private var topBar: some View {
         HStack(spacing: 12) {
-            Button {
+            GuitarBackButton {
                 if let onClose { onClose() } else { dismiss() }
-            } label: {
-                Image(systemName: "xmark")
             }
-            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
-            .accessibilityLabel("Đóng")
 
             HStack(spacing: 4) {
                 let total = max(1, questions.count)
@@ -146,8 +154,8 @@ struct QuizView: View {
             .accessibilityLabel("Tiến độ")
             .accessibilityValue("\(min(index + 1, max(1, questions.count))) trên \(max(1, questions.count))")
         }
-        .frame(maxWidth: GuitarTheme.readableMaxWidth)
-        .padding(.horizontal, 18)
+        .frame(maxWidth: contentMaxWidth)
+        .padding(.horizontal, isWide ? 24 : 18)
     }
 
     @ViewBuilder
@@ -307,7 +315,10 @@ struct QuizView: View {
             }
         }
         .guitarCard()
-        .guitarReadablePage()
+        .frame(maxWidth: contentMaxWidth)
+        .padding(.horizontal, isWide ? 24 : 18)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
     }
 
     private func generate() {

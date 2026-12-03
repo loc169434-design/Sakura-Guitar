@@ -59,8 +59,8 @@ struct WarmupView: View {
     }
 
     private var railWidth: CGFloat {
-        let width = containerWidth > 0 ? min(GuitarTheme.canvasMaxWidth, containerWidth) : 900
-        return min(340, max(205, (width - 56) * 0.34))
+        let width = containerWidth > 0 ? min(1400, containerWidth) : 1100
+        return min(360, max(210, (width - 56) * 0.32))
     }
 
     private var isHearing: Bool {
@@ -131,8 +131,8 @@ struct WarmupView: View {
                         .frame(maxWidth: .infinity)
                     }
                 }
-                .frame(maxWidth: GuitarTheme.canvasMaxWidth)
-                .padding(.horizontal, 20)
+                .frame(maxWidth: 1400)
+                .padding(.horizontal, 24)
                 .padding(.vertical, 16)
                 .frame(maxWidth: .infinity)
             }
@@ -217,14 +217,10 @@ struct WarmupView: View {
     }
 
     private var closeButton: some View {
-        Button {
+        GuitarBackButton {
             stopEverything()
             onClose()
-        } label: {
-            Image(systemName: "xmark")
         }
-        .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
-        .accessibilityLabel("Đóng")
     }
 
     private var countdownCard: some View {
@@ -538,7 +534,7 @@ struct WarmupView: View {
                         resultHeroCard(passed: passed)
                         resultDetailsCard(passed: passed, summary: summary)
                     }
-                    .frame(maxWidth: 860)
+                    .frame(maxWidth: 980)
                     .padding(.horizontal, 24)
                 } else {
                     VStack(spacing: 18) {

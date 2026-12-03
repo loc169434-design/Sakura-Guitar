@@ -113,102 +113,115 @@ struct UnitView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(GuitarTheme.background, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
     }
 
     private func proUnitBody(items: [CurriculumItem], nextID: String?, doneCount: Int, progress: Double) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack(spacing: 12) {
-                    Image(systemName: unit.icon)
-                        .font(.title2.weight(.bold))
-                        .foregroundStyle(unitColor)
-                        .frame(width: 48, height: 48)
-                        .background(unitColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
-                        .accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(unit.title)
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                            .accessibilityAddTraits(.isHeader)
+        GeometryReader { geo in
+            let wideCols = geo.size.width >= 1060 ? 3 : 2
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    HStack(spacing: 12) {
+                        GuitarBackButton()
+                        Spacer(minLength: 8)
+                        EasyModeToggleButton()
+                    }
+
+                    HStack(spacing: 12) {
+                        Image(systemName: unit.icon)
+                            .font(.title2.weight(.bold))
+                            .foregroundStyle(unitColor)
+                            .frame(width: 48, height: 48)
+                            .background(unitColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(unit.title)
+                                .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                                .accessibilityAddTraits(.isHeader)
+                            if isWide {
+                                Text("\(doneCount)/\(unit.items.count) hoàn thành")
+                                    .font(.subheadline.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(GuitarTheme.muted)
+                            }
+                        }
+
                         if isWide {
-                            Text("\(doneCount)/\(unit.items.count) hoàn thành")
-                                .font(.subheadline.weight(.semibold).monospacedDigit())
-                                .foregroundStyle(GuitarTheme.muted)
+                            Spacer()
+
+                            ZStack {
+                                Circle()
+                                    .stroke(GuitarTheme.raised, lineWidth: 5)
+                                Circle()
+                                    .trim(from: 0, to: progress)
+                                    .stroke(GuitarTheme.mint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                                    .rotationEffect(.degrees(-90))
+                                Text("\(Int((progress * 100).rounded()))%")
+                                    .font(.caption2.weight(.bold).monospacedDigit())
+                            }
+                            .frame(width: 48, height: 48)
+
+                            if let nextID, let nextItem = curriculum.item(nextID) {
+                                Button {
+                                    open(nextItem)
+                                } label: {
+                                    Label("Tiếp tục", systemImage: "play.fill")
+                                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                        .foregroundStyle(GuitarTheme.onMint)
+                                        .padding(.horizontal, 16)
+                                        .frame(minHeight: 44)
+                                        .background(GuitarTheme.mint, in: Capsule())
+                                }
+                                .buttonStyle(.plain)
+                            }
                         }
                     }
 
                     if isWide {
-                        Spacer()
-
-                        ZStack {
-                            Circle()
-                                .stroke(GuitarTheme.raised, lineWidth: 5)
-                            Circle()
-                                .trim(from: 0, to: progress)
-                                .stroke(GuitarTheme.mint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                                .rotationEffect(.degrees(-90))
-                            Text("\(Int((progress * 100).rounded()))%")
-                                .font(.caption2.weight(.bold).monospacedDigit())
-                        }
-                        .frame(width: 48, height: 48)
-
-                        if let nextID, let nextItem = curriculum.item(nextID) {
-                            Button {
-                                open(nextItem)
-                            } label: {
-                                Label("Tiếp tục", systemImage: "play.fill")
-                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                    .foregroundStyle(GuitarTheme.onMint)
-                                    .padding(.horizontal, 16)
-                                    .frame(minHeight: 44)
-                                    .background(GuitarTheme.mint, in: Capsule())
+                        let gridCols = Array(repeating: GridItem(.flexible(), spacing: 14), count: wideCols)
+                        LazyVGrid(columns: gridCols, spacing: 14) {
+                            ForEach(items, id: \.id) { item in
+                                let isDone = completed.contains(item.id)
+                                let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
+                                wideItemCard(item: item, state: state)
                             }
-                            .buttonStyle(.plain)
                         }
-                    }
-                }
-
-                if isWide {
-                    LazyVGrid(columns: GuitarTheme.twoColumnGrid(spacing: 14), spacing: 14) {
-                        ForEach(items, id: \.id) { item in
-                            let isDone = completed.contains(item.id)
-                            let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
-                            wideItemCard(item: item, state: state)
-                        }
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        ForEach(items, id: \.id) { item in
-                            let isDone = completed.contains(item.id)
-                            let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
-                            PathNodeRow(
-                                icon: icon(for: item),
-                                color: unitColor,
-                                title: item.title,
-                                subtitle: subtitle(for: item),
-                                state: state
-                            ) {
-                                open(item)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(items, id: \.id) { item in
+                                let isDone = completed.contains(item.id)
+                                let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
+                                PathNodeRow(
+                                    icon: icon(for: item),
+                                    color: unitColor,
+                                    title: item.title,
+                                    subtitle: subtitle(for: item),
+                                    state: state
+                                ) {
+                                    open(item)
+                                }
                             }
                         }
                     }
                 }
+                .guitarWidePage(isRegular: isWide, maxWidth: isWide ? 1400 : GuitarTheme.readableMaxWidth)
             }
-            .guitarWidePage(isRegular: isWide, maxWidth: isWide ? GuitarTheme.canvasMaxWidth : GuitarTheme.readableMaxWidth)
         }
     }
 
     private func easyUnitBody(items: [CurriculumItem], nextID: String?, doneCount: Int) -> some View {
-        let zigZagOffsets: [CGFloat] = [0, -56, -68, -32, 32, 68, 56, 0]
+        let zigZagOffsets: [CGFloat] = isWide
+            ? [0, -84, -105, -48, 48, 105, 84, 0]
+            : [0, -52, -64, -30, 30, 64, 52, 0]
 
         return ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
+                    HStack(spacing: 12) {
+                        GuitarBackButton()
+                        Spacer(minLength: 8)
+                        EasyModeToggleButton()
+                    }
+
                     HStack(spacing: 12) {
                         Image(systemName: unit.icon)
                             .font(.title2.weight(.bold))
@@ -227,11 +240,9 @@ struct UnitView: View {
                         }
 
                         Spacer(minLength: 8)
-
-                        EasyModeToggleButton()
                     }
 
-                    VStack(spacing: 28) {
+                    VStack(spacing: 14) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
                             let isDone = completed.contains(item.id)
                             let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
@@ -239,12 +250,17 @@ struct UnitView: View {
                             easyPathNode(item: item, state: state)
                                 .offset(x: xOffset)
                                 .id(item.id)
+
+                            if idx < items.count - 1 {
+                                let nextOffset = zigZagOffsets[(idx + 1) % zigZagOffsets.count]
+                                easyPathConnector(from: xOffset, to: nextOffset, lit: isDone)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
                 }
-                .guitarWidePage(isRegular: isWide, maxWidth: isWide ? 760 : 680)
+                .guitarWidePage(isRegular: isWide, maxWidth: isWide ? 1360 : 680)
             }
             .onAppear {
                 if let focusID = nextID ?? items.first?.id {
@@ -259,16 +275,33 @@ struct UnitView: View {
     }
 
     @ViewBuilder
+    private func easyPathConnector(from startX: CGFloat, to endX: CGFloat, lit: Bool) -> some View {
+        VStack(spacing: 7) {
+            ForEach(0..<3, id: \.self) { step in
+                let t = CGFloat(step + 1) / 4.0
+                Circle()
+                    .fill((lit ? GuitarTheme.mint : GuitarTheme.raised).opacity(lit ? 0.55 : 0.8))
+                    .frame(width: 6, height: 6)
+                    .offset(x: startX + (endX - startX) * t)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
     private func easyPathNode(item: CurriculumItem, state: PathNodeState) -> some View {
+        let regularSize: CGFloat = isWide ? 94 : 84
+        let nextSize: CGFloat = isWide ? 116 : 104
+
         VStack(spacing: 8) {
             ZStack {
                 switch state {
                 case .done:
                     Button { open(item) } label: {
                         Image(systemName: "star.fill")
-                            .font(.system(size: 32, weight: .bold))
+                            .font(.system(size: isWide ? 36 : 32, weight: .bold))
                             .foregroundStyle(GuitarTheme.onMint)
-                            .frame(width: 84, height: 84)
+                            .frame(width: regularSize, height: regularSize)
                             .background(GuitarTheme.mint, in: Circle())
                             .shadow(color: GuitarTheme.mint.opacity(0.32), radius: 10, y: 4)
                     }
@@ -278,7 +311,7 @@ struct UnitView: View {
                 case .next:
                     VStack(spacing: 6) {
                         TapHint("Bấm")
-                        PulsingPlayButton(size: 104, systemImage: "play.fill", tint: GuitarTheme.primary, accessibilityLabel: item.title) {
+                        PulsingPlayButton(size: nextSize, systemImage: "play.fill", tint: GuitarTheme.primary, accessibilityLabel: item.title) {
                             open(item)
                         }
                     }
@@ -286,9 +319,9 @@ struct UnitView: View {
                 case .upcoming:
                     Button { open(item) } label: {
                         Image(systemName: icon(for: item))
-                            .font(.system(size: 30, weight: .bold))
+                            .font(.system(size: isWide ? 34 : 30, weight: .bold))
                             .foregroundStyle(unitColor.opacity(0.9))
-                            .frame(width: 84, height: 84)
+                            .frame(width: regularSize, height: regularSize)
                             .background(GuitarTheme.raised, in: Circle())
                             .overlay(Circle().stroke(.white.opacity(0.08), lineWidth: 1))
                     }
@@ -302,7 +335,7 @@ struct UnitView: View {
                 .foregroundStyle(state == .upcoming ? GuitarTheme.muted : GuitarTheme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .frame(maxWidth: 210)
+                .frame(maxWidth: isWide ? 240 : 210)
         }
     }
 

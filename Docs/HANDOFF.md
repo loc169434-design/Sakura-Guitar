@@ -226,6 +226,30 @@
 - Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`85M`**.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 11-inch (M5)`, `iPad Pro 13-inch (M5)`): xác nhận chế độ mặc định `.easy` trên Learn, Unit (`unit:strum-styles`), Lesson (`song-lagrima`, `strum-style-pop`), Settings (`Giao diện`), PlayAlong 3D (`playAlong:strum-style-pop -demoHits YES` dịch chuyển bóng sau `0.5 s` với `650.241` px khác biệt trên iPhone và `1.066.351` px trên iPad Pro 13, `playAlong:song-lagrima`), cùng hồi quy `-guitar.uiMode pro` khớp Phase 8.
 
+## Phase 8c — Điều hướng Quay lại thống nhất & Không gian toàn màn hình (03/12/2026)
+
+### Đã hoàn tất
+- **Nút Quay lại thống nhất & Thanh bên chỉ ở trang gốc ([GuitarTheme.swift](Sakura%20Guitar/Views/GuitarTheme.swift), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift))**:
+  - Thêm `GuitarBackButton(_ title: String = "Quay lại", action:)` (nút viên thuốc tối thiểu `44pt`) kèm `SwipeBackEnabler` (`UIGestureRecognizerDelegate` trả `viewControllers.count > 1`) để giữ vuốt quay lại từ mép trái an toàn khi ẩn thanh điều hướng hệ thống mà không treo ở root.
+  - Thay `NavigationSplitView` trong `iPadLayout` của `SakuraGuitarApp` bằng `NavigationStack(path: $path)` bọc thanh bên `248pt` ở root (`Học`, `Lộ trình`, `Bài hát`, `Lên dây`), giúp mọi màn hình điều hướng đẩy vào (`!path.isEmpty`) bung 100% toàn màn hình không còn thanh bên trái.
+- **Chơi theo 3D tràn viền & Toàn màn hình trên iPad ([Highway3D.swift](Sakura%20Guitar/Core/Highway3D.swift), [Highway3DCanvas.swift](Sakura%20Guitar/Views/PlayAlong/Highway3DCanvas.swift), [PlayAlongView.swift](Sakura%20Guitar/Views/PlayAlong/PlayAlongView.swift), [ChordLibraryView.swift](Sakura%20Guitar/Views/ChordLibraryView.swift), [ImportReviewView.swift](Sakura%20Guitar/Views/Library/ImportReviewView.swift), [QuizView.swift](Sakura%20Guitar/Views/QuizView.swift), [TheoryCardsView.swift](Sakura%20Guitar/Views/TheoryCardsView.swift))**:
+  - Cập nhật mặc định `HighwayProjection.init` (`boardTop = 0.19`, `boardBottom = 0.88`, `farScale = 0.78`), canh khoảng cách mini-map và ghim nhãn đánh giá trong vùng chơi trên `Highway3DCanvas`.
+  - `PlayAlongView`: thay nút `X` bằng `GuitarBackButton` ở cả `.easy` và `.pro` (cố định viên thuốc tốc độ/chế độ 1 dòng cho màn iPhone hẹp), thêm `EasyModeToggleButton()` vào `.pro`, đưa sân khấu 3D tràn viền hai cạnh với lớp gradient mờ đỉnh màn hình.
+  - Gắn `GuitarBackButton` và mở rộng khung toàn màn hình cho `ChordLibraryView` (lên tới 6 cột khi `containerWidth >= 920`), `ImportReviewView` (`maxWidth: 1400`), `QuizView` và `TheoryCardsView` (`maxWidth: 980` trên `.regular`).
+- **Bài học, Chuyên đề, Buổi học & Ôn bài toàn màn hình ([UnitView.swift](Sakura%20Guitar/Views/UnitView.swift), [LessonPracticeView.swift](Sakura%20Guitar/Views/LessonPracticeView.swift), [SessionRunnerView.swift](Sakura%20Guitar/Views/Program/SessionRunnerView.swift), [WarmupView.swift](Sakura%20Guitar/Views/Warmup/WarmupView.swift), [PlacementTestView.swift](Sakura%20Guitar/Views/Placement/PlacementTestView.swift))**:
+  - `UnitView`: thêm `GuitarBackButton` + `EasyModeToggleButton()`, mở rộng biên độ zíc-zắc (`±105pt`) + dấu chấm nối trên iPad ở `.easy` và lưới 2–3 cột `maxWidth: 1400` ở `.pro`.
+  - `LessonPracticeView`: luôn ẩn navigation bar hệ thống, gắn `GuitarBackButton` ở cả `.easy` và `.pro`, dùng `GeometryReader` lấp đầy chiều cao màn hình iPad (`190pt`/`165pt` hợp âm hoặc `FretboardView` `56pt` trong `BentoCard`) & iPhone, đồng thời giữ `E4..E2` không cắt trên iPad ở `.pro`.
+  - `SessionRunnerView`: bỏ cột bên trái `sessionProgressRail` khi đang làm bài tập để `PlayAlongView`/`QuizView`/`TheoryCardsView` chiếm toàn bộ màn hình; thay nút `X` bằng `GuitarBackButton` và mở rộng chiều rộng trên `WarmupView` (`maxWidth: 1400`) và `PlacementTestView` (`maxWidth: 980`).
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d`
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`.
+- Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`85M`**.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận các tab gốc `Học` / `Lộ trình` giữ thanh bên trái trên iPad; mọi màn hình đẩy vào (`playAlong:strum-style-pop`, `playAlong:song-lagrima`, `lesson:strum-style-pop`, `lesson:song-lagrima`, `unit:strum-styles`, `drill:q-chords-1`, `chordLibrary`, `session`, `warmup`) ẩn thanh bên trái, hiển thị `< Quay lại`, lấp đầy khung hình sạch; bóng 3D dịch chuyển (`968.091` px diff trên Pro 13, `914.595` px trên iPhone 17); thanh `topBar` `.pro` trên iPhone giữ `"100%"` và `"Nhịp"` trên 1 dòng.
+
+
 
 
 

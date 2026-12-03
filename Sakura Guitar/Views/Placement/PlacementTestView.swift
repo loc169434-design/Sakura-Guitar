@@ -8,6 +8,10 @@ struct PlacementTestView: View {
     let onFinish: (_ level: Int, _ features: PlacementFeatures, _ probs: [Double], _ tracker: SkillTracker) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var isRegularWidth: Bool { GuitarTheme.isWide(horizontalSizeClass) }
+    private var placementMaxWidth: CGFloat { isRegularWidth ? 980 : GuitarTheme.readableMaxWidth }
 
     private let model = PlacementModel.bundled()
     private let quizQuestions: [QuizQuestion]
@@ -133,26 +137,18 @@ struct PlacementTestView: View {
 
     private var topBar: some View {
         HStack {
-            Button {
+            GuitarBackButton {
                 audio.stop()
                 dismiss()
-            } label: {
-                Image(systemName: "xmark")
             }
-            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
-            .accessibilityLabel("Đóng")
-
             Spacer()
-
+        }
+        .overlay {
             Text("Kiểm tra trình độ")
                 .font(.system(.headline, design: .rounded, weight: .bold))
-
-            Spacer()
-
-            Color.clear.frame(width: 44, height: 44)
         }
-        .frame(maxWidth: GuitarTheme.readableMaxWidth)
-        .padding(.horizontal, 18)
+        .frame(maxWidth: placementMaxWidth)
+        .padding(.horizontal, isRegularWidth ? 28 : 18)
         .padding(.top, 8)
     }
 
@@ -196,7 +192,10 @@ struct PlacementTestView: View {
                 .buttonStyle(GuitarButtonStyle(primary: false))
             }
         }
-        .guitarReadablePage()
+            .frame(maxWidth: placementMaxWidth)
+            .padding(.horizontal, isRegularWidth ? 28 : 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
     }
 
     private func selfReportView(step: Int) -> some View {
@@ -242,7 +241,10 @@ struct PlacementTestView: View {
             }
             Spacer()
         }
-        .guitarReadablePage()
+            .frame(maxWidth: placementMaxWidth)
+            .padding(.horizontal, isRegularWidth ? 28 : 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
     }
 
     private var quizView: some View {
@@ -273,7 +275,10 @@ struct PlacementTestView: View {
                     }
                 }
             }
-            .guitarReadablePage()
+                .frame(maxWidth: placementMaxWidth)
+            .padding(.horizontal, isRegularWidth ? 28 : 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
         }
     }
 
@@ -363,7 +368,10 @@ struct PlacementTestView: View {
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
         }
-        .guitarReadablePage()
+            .frame(maxWidth: placementMaxWidth)
+            .padding(.horizontal, isRegularWidth ? 28 : 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
     }
 
     private var micMelodyView: some View {
@@ -426,7 +434,10 @@ struct PlacementTestView: View {
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
         }
-        .guitarReadablePage()
+            .frame(maxWidth: placementMaxWidth)
+            .padding(.horizontal, isRegularWidth ? 28 : 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
     }
 
     private var micStrumView: some View {
@@ -464,7 +475,10 @@ struct PlacementTestView: View {
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
         }
-        .guitarReadablePage()
+            .frame(maxWidth: placementMaxWidth)
+            .padding(.horizontal, isRegularWidth ? 28 : 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
     }
 
     private var resultView: some View {
@@ -530,7 +544,10 @@ struct PlacementTestView: View {
                 }
                 .buttonStyle(GuitarButtonStyle(primary: true))
             }
-            .guitarReadablePage()
+                .frame(maxWidth: placementMaxWidth)
+            .padding(.horizontal, isRegularWidth ? 28 : 20)
+            .padding(.vertical, 12)
+            .frame(maxWidth: .infinity)
         }
     }
 

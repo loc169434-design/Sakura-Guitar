@@ -7,18 +7,21 @@ struct TheoryCardsView: View {
     var onClose: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var page = 0
 
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
+
     var body: some View {
+        let horizPad: CGFloat = isWide ? 24 : 18
+
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Button {
+                GuitarBackButton {
                     if let onClose { onClose() } else { dismiss() }
-                } label: {
-                    Image(systemName: "xmark")
                 }
-                .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: .white, size: 44))
-                .accessibilityLabel("Đóng")
 
                 Text(card.title)
                     .font(.system(.headline, design: .rounded, weight: .bold))
@@ -30,7 +33,7 @@ struct TheoryCardsView: View {
                     .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
                     .foregroundStyle(GuitarTheme.muted)
             }
-            .padding(.horizontal, 18)
+            .padding(.horizontal, horizPad)
             .padding(.top, 8)
 
             TabView(selection: $page) {
@@ -46,7 +49,7 @@ struct TheoryCardsView: View {
                             .padding(.horizontal, 8)
                         Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 18)
+                    .padding(.horizontal, horizPad)
                     .tag(idx)
                 }
             }
@@ -61,10 +64,10 @@ struct TheoryCardsView: View {
                 }
             }
             .buttonStyle(GuitarButtonStyle(primary: true))
-            .padding(.horizontal, 18)
+            .padding(.horizontal, horizPad)
             .padding(.bottom, 16)
         }
-        .frame(maxWidth: GuitarTheme.readableMaxWidth)
+        .frame(maxWidth: isWide ? 980 : GuitarTheme.readableMaxWidth)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())

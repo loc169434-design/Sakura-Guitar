@@ -84,7 +84,7 @@ struct LessonPracticeView: View {
         .guitarReadWidth($containerWidth)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar(showWarmup || uiMode == .easy ? .hidden : .visible, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
         .toolbarBackground(GuitarTheme.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
@@ -125,6 +125,15 @@ struct LessonPracticeView: View {
                     iPadWorkspace
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
+                        HStack(spacing: 12) {
+                            GuitarBackButton {
+                                VoiceTutor.shared.stop()
+                                audio.stop()
+                                dismiss()
+                            }
+                            Spacer()
+                            EasyModeToggleButton()
+                        }
                         title
                         if coach != nil {
                             coachCard
@@ -172,50 +181,57 @@ struct LessonPracticeView: View {
     }
 
     private var easyLessonContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                easyTopRow
+        GeometryReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: isRegularWidth ? 20 : 14) {
+                    easyTopRow
 
-                if isRegularWidth {
-                    let resolvedWidth = containerWidth > 0 ? min(GuitarTheme.canvasMaxWidth, containerWidth) : 900
-                    let rightWidth = min(380, max(252, (resolvedWidth - 56) * 0.39))
+                    if isRegularWidth {
+                        let resolvedWidth = containerWidth > 0 ? min(1400, containerWidth) : 1100
+                        let rightWidth = min(440, max(280, resolvedWidth * 0.38))
 
-                    HStack(alignment: .top, spacing: 24) {
-                        VStack(alignment: .leading, spacing: 18) {
-                            easyTitleBlock
-                            easyCenterVisual
-                            easyCreditFooter
+                        easyTitleBlock
+
+                        HStack(alignment: .center, spacing: 28) {
+                            easyRegularVisualCard
+                                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                            VStack(spacing: 18) {
+                                Spacer(minLength: 0)
+                                easyPrimaryButtons(isRegular: true)
+                                Spacer(minLength: 0)
+                            }
+                            .frame(width: rightWidth)
+                            .frame(maxHeight: .infinity)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                        VStack(spacing: 16) {
-                            easyPrimaryButtons
-                        }
-                        .frame(width: rightWidth)
+                        easyCreditFooter
+                    } else {
+                        easyTitleBlock
+                        Spacer(minLength: 10)
+                        easyCompactVisual
+                        Spacer(minLength: 10)
+                        easyPrimaryButtons(isRegular: false)
+                        easyCreditFooter
                     }
-                } else {
-                    easyTitleBlock
-                    easyCenterVisual
-                    easyPrimaryButtons
-                    easyCreditFooter
                 }
+                .frame(maxWidth: isRegularWidth ? 1400 : .infinity)
+                .padding(.horizontal, isRegularWidth ? 28 : 20)
+                .padding(.vertical, isRegularWidth ? 18 : 12)
+                .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .topLeading)
             }
-            .guitarWidePage(isRegular: isRegularWidth)
         }
     }
 
     private var easyTopRow: some View {
         let speaking = VoiceTutor.shared.isSpeaking
         return HStack(spacing: 10) {
-            Button {
+            GuitarBackButton {
                 VoiceTutor.shared.stop()
                 audio.stop()
                 dismiss()
-            } label: {
-                Image(systemName: "chevron.left")
             }
-            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.raised, foreground: GuitarTheme.ink, size: 44))
-            .accessibilityLabel("Quay lại")
 
             Spacer()
 
@@ -261,7 +277,63 @@ struct LessonPracticeView: View {
     }
 
     @ViewBuilder
-    private var easyCenterVisual: some View {
+    private var easyRegularVisualCard: some View {
+        let chords = orderedChords
+        BentoCard(padding: 20) {
+            VStack(spacing: 0) {
+                Spacer(minLength: 0)
+                if !chords.isEmpty {
+                    if chords.count <= 3 {
+                        HStack(spacing: 18) {
+                            Spacer(minLength: 0)
+                            ForEach(chords) { shape in
+                                easyChordTile(shape, diagramSize: 190)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                    } else {
+                        let gridCols = [
+                            GridItem(.flexible(minimum: 180), spacing: 18),
+                            GridItem(.flexible(minimum: 180), spacing: 18),
+                        ]
+                        LazyVGrid(columns: gridCols, spacing: 18) {
+                            ForEach(chords) { shape in
+                                easyChordTile(shape, diagramSize: 165)
+                            }
+                        }
+                    }
+                } else {
+                    FretboardView(
+                        frets: 0...easyMaxFret,
+                        highlights: easyFirstNoteHighlights,
+                        tuning: lesson.tuningMidiByStringFromSixToOne,
+                        rowHeight: 56
+                    )
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private func easyChordTile(_ shape: ChordShape, diagramSize: CGFloat) -> some View {
+        VStack(spacing: 10) {
+            ChordDiagramView(shape: shape, size: diagramSize)
+            Text(shape.name)
+                .font(.system(.title3, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.mint)
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity)
+        .background(GuitarTheme.raised.opacity(0.65), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 22, style: .continuous)
+                .stroke(.white.opacity(0.06), lineWidth: 1)
+        )
+    }
+
+    @ViewBuilder
+    private var easyCompactVisual: some View {
         let chords = orderedChords
         if !chords.isEmpty {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -294,7 +366,7 @@ struct LessonPracticeView: View {
         }
     }
 
-    private var easyPrimaryButtons: some View {
+    private func easyPrimaryButtons(isRegular: Bool) -> some View {
         VStack(spacing: 14) {
             Button {
                 VoiceTutor.shared.stop()
@@ -305,7 +377,7 @@ struct LessonPracticeView: View {
                     onComplete()
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     Spacer(minLength: 0)
                     Label("Chơi", systemImage: "play.fill")
                         .font(.system(.title2, design: .rounded, weight: .bold))
@@ -315,8 +387,8 @@ struct LessonPracticeView: View {
                         .fixedSize(horizontal: true, vertical: false)
                     Spacer(minLength: 0)
                 }
-                .frame(maxWidth: .infinity, minHeight: 76)
-                .padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, minHeight: isRegular ? 86 : 76)
+                .padding(.horizontal, 14)
                 .foregroundStyle(.white)
                 .background(Capsule().fill(GuitarTheme.heroGradient))
             }
@@ -333,7 +405,7 @@ struct LessonPracticeView: View {
             } label: {
                 Label(playing ? "Dừng" : "Nghe mẫu", systemImage: playing ? "stop.fill" : "headphones")
                     .font(.system(.title3, design: .rounded, weight: .bold))
-                    .frame(maxWidth: .infinity, minHeight: 76)
+                    .frame(maxWidth: .infinity, minHeight: isRegular ? 80 : 76)
                     .padding(.horizontal, 18)
                     .foregroundStyle(.white)
                     .background(Capsule().fill(GuitarTheme.raised))
@@ -359,10 +431,10 @@ struct LessonPracticeView: View {
     // MARK: - iPad Lesson Workspace
 
     private var iPadWorkspace: some View {
-        let resolvedWidth = containerWidth > 0 ? min(GuitarTheme.canvasMaxWidth, containerWidth) : 900
-        let contentWidth = max(440, resolvedWidth - 32)
-        let spacing: CGFloat = 14
-        let rightWidth = min(380, max(194, (contentWidth - spacing) * 0.37))
+        let resolvedWidth = containerWidth > 0 ? min(1400, containerWidth) : 1100
+        let contentWidth = max(440, resolvedWidth - 48)
+        let spacing: CGFloat = 16
+        let rightWidth = min(380, max(210, (contentWidth - spacing) * 0.36))
 
         return VStack(alignment: .leading, spacing: 14) {
             iPadHeader
@@ -397,15 +469,25 @@ struct LessonPracticeView: View {
                 .frame(width: rightWidth)
             }
         }
-        .frame(maxWidth: GuitarTheme.canvasMaxWidth)
-        .padding(.horizontal, 16)
+        .frame(maxWidth: 1400)
+        .padding(.horizontal, 24)
         .padding(.vertical, 14)
         .frame(maxWidth: .infinity)
     }
 
     private var iPadHeader: some View {
         let trackColor = GuitarTheme.track(lesson.track)
-        return VStack(alignment: .leading, spacing: 6) {
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 12) {
+                GuitarBackButton {
+                    VoiceTutor.shared.stop()
+                    audio.stop()
+                    dismiss()
+                }
+                Spacer()
+                EasyModeToggleButton()
+            }
+
             HStack(spacing: 10) {
                 Label(lesson.track.rawValue, systemImage: lesson.track.icon)
                     .font(.system(.caption, design: .rounded, weight: .bold))

@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 enum GuitarTheme {
     static let background = color(0x140B2E)
@@ -253,5 +254,91 @@ struct GuitarNotice: View {
             .font(.subheadline)
             .foregroundStyle(GuitarTheme.muted)
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct GuitarBackButton: View {
+    @Environment(\.dismiss) private var dismiss
+    let title: String
+    let action: (() -> Void)?
+
+    init(_ title: String = "Quay lại", action: (() -> Void)? = nil) {
+        self.title = title
+        self.action = action
+    }
+
+    var body: some View {
+        Button {
+            if let action {
+                action()
+            } else {
+                dismiss()
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.bold))
+                Text(title)
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .lineLimit(1)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 44)
+            .foregroundStyle(.white)
+            .background(GuitarTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(.white.opacity(0.10), lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+        .background(SwipeBackEnabler())
+        .accessibilityLabel(title)
+    }
+}
+
+private struct SwipeBackEnabler: UIViewControllerRepresentable {
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
+
+    func makeUIViewController(context: Context) -> SwipeBackHostController {
+        let controller = SwipeBackHostController()
+        controller.coordinator = context.coordinator
+        return controller
+    }
+
+    func updateUIViewController(_ uiViewController: SwipeBackHostController, context: Context) {
+        uiViewController.coordinator = context.coordinator
+        uiViewController.attachIfNeeded()
+    }
+
+    final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        weak var navigationController: UINavigationController?
+
+        func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
+            (navigationController?.viewControllers.count ?? 0) > 1
+        }
+    }
+
+    final class SwipeBackHostController: UIViewController {
+        weak var coordinator: Coordinator?
+
+        override func loadView() {
+            let emptyView = UIView()
+            emptyView.isUserInteractionEnabled = false
+            emptyView.backgroundColor = .clear
+            view = emptyView
+        }
+
+        override func viewDidAppear(_ animated: Bool) {
+            super.viewDidAppear(animated)
+            attachIfNeeded()
+        }
+
+        func attachIfNeeded() {
+            guard let nav = navigationController else { return }
+            coordinator?.navigationController = nav
+            nav.interactivePopGestureRecognizer?.isEnabled = true
+            nav.interactivePopGestureRecognizer?.delegate = coordinator
+        }
     }
 }
