@@ -497,7 +497,9 @@ struct GuitarRoot: View {
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 8)
+
+            sidebarTodayCard
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 12)
@@ -529,6 +531,66 @@ struct GuitarRoot: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày, \(warmupSummary.points) điểm")
+    }
+
+    private var sidebarTodayCard: some View {
+        let nextTarget = LearnGuitarView.continueTarget(in: curriculum, completed: completed)
+
+        return BentoCard("Hôm nay", icon: "sparkles", tint: GuitarTheme.mint, padding: 12) {
+            HStack(spacing: 6) {
+                Image(systemName: warmupSummary.passedToday ? "checkmark.circle.fill" : "bolt.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.gold)
+                Text(warmupSummary.passedToday ? "Đã khởi động" : "Ôn \(warmupSummary.requiredToday) câu")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.muted)
+                    .lineLimit(1)
+            }
+
+            if let plan = currentPlan {
+                let dayNum = (plan.dayIndex(on: .now) ?? (plan.length - 1)) + 1
+                HStack(spacing: 6) {
+                    Image(systemName: "calendar")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.teal)
+                    Text("Lộ trình · Ngày \(dayNum)/\(plan.length)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.muted)
+                        .lineLimit(1)
+                }
+            }
+
+            if let nextTarget {
+                Button {
+                    tab = .learn
+                    if !path.isEmpty { path.removeAll() }
+                    openRoute(LearnGuitarView.route(for: nextTarget.item))
+                } label: {
+                    HStack(spacing: 8) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Tiếp tục")
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(GuitarTheme.mint)
+                            Text(nextTarget.item.title)
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(.white)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 4)
+                        Image(systemName: "play.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(GuitarTheme.onMint)
+                            .frame(width: 28, height: 28)
+                            .background(GuitarTheme.mint, in: Circle())
+                    }
+                    .padding(10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                }
+                .buttonStyle(.plain)
+            }
+        }
     }
 
     private var tabBar: some View {
@@ -587,6 +649,9 @@ struct GuitarRoot: View {
 
     private func presentDailyFlameIfNeeded() {
         refreshWarmupSummary()
+        #if DEBUG
+        if UserDefaults.standard.bool(forKey: "skipDailyFlame") { return }
+        #endif
         guard !splash, path.isEmpty, !showProgramSetup, !showImport, WarmupStore.shouldShowDailyFlame() else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
             showDailyFlame = true

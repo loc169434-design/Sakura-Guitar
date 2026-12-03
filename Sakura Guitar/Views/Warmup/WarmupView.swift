@@ -1,3 +1,4 @@
+import Charts
 import SwiftUI
 
 struct WarmupView: View {
@@ -28,6 +29,7 @@ struct WarmupView: View {
     @State private var requiredCorrect = 4
     @State private var currentStreakDays = 0
     @State private var totalPointsBefore = 0
+    @State private var history7Days: [WarmupDay] = []
 
     @State private var candidates: [WarmupCandidate] = []
     @State private var currentPrompt: WarmupPrompt?
@@ -39,6 +41,7 @@ struct WarmupView: View {
     @State private var combo = 0
     @State private var sessionPoints = 0
     @State private var lastPointsAdded: Int?
+    @State private var recentOutcomes: [Bool] = []
 
     @State private var selectedOption: Int?
     @State private var tappedFret: FretPosition?
@@ -52,12 +55,12 @@ struct WarmupView: View {
     @State private var containerWidth: CGFloat = 0
 
     private var isRegularWidth: Bool {
-        horizontalSizeClass == .regular && (containerWidth == 0 || containerWidth >= 520)
+        GuitarTheme.isWide(horizontalSizeClass)
     }
 
-    private var sidebarWidth: CGFloat {
-        let width = containerWidth > 0 ? containerWidth : 900
-        return min(310, max(210, width * 0.34))
+    private var railWidth: CGFloat {
+        let width = containerWidth > 0 ? min(GuitarTheme.canvasMaxWidth, containerWidth) : 900
+        return min(340, max(205, (width - 56) * 0.34))
     }
 
     private var isHearing: Bool {
@@ -84,13 +87,7 @@ struct WarmupView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { containerWidth = proxy.size.width }
-                    .onChange(of: proxy.size.width) { _, newValue in containerWidth = newValue }
-            }
-        )
+        .guitarReadWidth($containerWidth)
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: successTrigger)
         .onAppear {
@@ -108,26 +105,37 @@ struct WarmupView: View {
     @ViewBuilder
     private var activeBody: some View {
         if isRegularWidth {
-            VStack(spacing: 16) {
-                regularHeader
-                HStack(alignment: .top, spacing: 20) {
-                    ScrollView {
-                        promptColumn
-                            .padding(.bottom, 16)
-                    }
-                    .frame(maxWidth: .infinity)
+            ScrollView {
+                VStack(spacing: 16) {
+                    regularHeader
+                    HStack(alignment: .top, spacing: 20) {
+                        // Left progress rail
+                        VStack(spacing: 16) {
+                            countdownCard
+                            progressStatsCard
+                            weeklyChartCard
+                            if isCurrentlyPassing {
+                                Button("Hoàn thành") {
+                                    finishRound()
+                                }
+                                .buttonStyle(GuitarButtonStyle(primary: true))
+                            }
+                        }
+                        .frame(width: railWidth)
 
-                    VStack(spacing: 16) {
-                        countdownCard
-                        progressStatsCard
+                        // Right current prompt workspace
+                        VStack(spacing: 16) {
+                            promptColumn
+                            recentOutcomesCard
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                    .frame(width: sidebarWidth)
                 }
+                .frame(maxWidth: GuitarTheme.canvasMaxWidth)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
             }
-            .frame(maxWidth: 1040)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         } else {
             VStack(spacing: 12) {
                 compactTopBar
@@ -148,14 +156,12 @@ struct WarmupView: View {
                 .foregroundStyle(.white)
             Spacer()
             if isCurrentlyPassing {
-                Button("Hoàn thành") {
-                    finishRound()
-                }
-                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                .foregroundStyle(GuitarTheme.onMint)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 44)
-                .background(GuitarTheme.mint, in: Capsule())
+                Text("Đủ chỉ tiêu")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(GuitarTheme.onMint)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.mint, in: Capsule())
             }
         }
     }
@@ -222,47 +228,101 @@ struct WarmupView: View {
     }
 
     private var countdownCard: some View {
-        VStack(spacing: 12) {
-            countdownRing(size: 108, lineWidth: 9, font: .title2.weight(.bold))
-            Text("Thời gian còn lại")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(GuitarTheme.muted)
+        BentoCard("Thời gian", icon: "timer", tint: GuitarTheme.mint) {
+            VStack(spacing: 10) {
+                countdownRing(size: 104, lineWidth: 9, font: .title2.weight(.bold))
+                Text("Mục tiêu \(requiredCorrect) câu đúng · ≥70%")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(GuitarTheme.muted)
+                    .multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity)
         }
-        .frame(maxWidth: .infinity)
-        .guitarCard()
     }
 
     private var progressStatsCard: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack {
-                Text("Tiến độ")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                Spacer()
-                if isCurrentlyPassing {
-                    Text("Đủ chỉ tiêu")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.onMint)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(GuitarTheme.mint, in: Capsule())
+        let ratio = min(1.0, Double(correctCount) / Double(max(1, requiredCorrect)))
+        return BentoCard("Tiến độ", icon: "flame.fill", tint: GuitarTheme.gold) {
+            VStack(alignment: .leading, spacing: 12) {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(GuitarTheme.raised)
+                        Capsule()
+                            .fill(isCurrentlyPassing ? GuitarTheme.mint : GuitarTheme.primary)
+                            .frame(width: proxy.size.width * ratio)
+                    }
+                }
+                .frame(height: 8)
+
+                statRow(
+                    label: "Câu đúng",
+                    value: "\(correctCount)/\(requiredCorrect)",
+                    color: correctCount >= requiredCorrect ? GuitarTheme.mint : .white
+                )
+                statRow(
+                    label: "Chính xác",
+                    value: answeredCount > 0 ? "\(accuracyPercent)%" : "—",
+                    color: accuracyPercent >= 70 ? GuitarTheme.mint : GuitarTheme.muted
+                )
+                statRow(label: "Điểm", value: "\(sessionPoints)", color: GuitarTheme.gold)
+                statRow(label: "Combo", value: combo > 0 ? "×\(combo)" : "—", color: GuitarTheme.lavender)
+                HStack {
+                    Text("Chuỗi ngày")
+                        .font(.subheadline)
+                        .foregroundStyle(GuitarTheme.muted)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        StreakFlame(size: 18, lit: currentStreakDays > 0)
+                        Text("\(currentStreakDays)")
+                            .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.gold)
+                    }
                 }
             }
-
-            statRow(
-                label: "Câu đúng",
-                value: "\(correctCount)/\(requiredCorrect)",
-                color: correctCount >= requiredCorrect ? GuitarTheme.mint : .white
-            )
-            statRow(
-                label: "Chính xác",
-                value: answeredCount > 0 ? "\(accuracyPercent)%" : "—",
-                color: accuracyPercent >= 70 ? GuitarTheme.mint : GuitarTheme.muted
-            )
-            statRow(label: "Điểm", value: "\(sessionPoints)", color: GuitarTheme.gold)
-            statRow(label: "Combo", value: combo > 0 ? "×\(combo)" : "—", color: GuitarTheme.lavender)
-            statRow(label: "Chuỗi ngày", value: "\(currentStreakDays)", color: GuitarTheme.teal)
         }
-        .guitarCard()
+    }
+
+    private var weeklyChartCard: some View {
+        BentoCard("7 ngày gần nhất", icon: "chart.bar.fill", tint: GuitarTheme.teal) {
+            Chart {
+                ForEach(Array(history7Days.enumerated()), id: \.offset) { idx, day in
+                    BarMark(
+                        x: .value("Ngày", shortDayLabel(day.date, index: idx)),
+                        y: .value("Điểm", day.points)
+                    )
+                    .foregroundStyle(day.active ? GuitarTheme.mint : GuitarTheme.raised)
+                    .cornerRadius(4)
+                }
+            }
+            .chartYAxis(.hidden)
+            .chartXAxis {
+                AxisMarks { value in
+                    AxisValueLabel()
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(GuitarTheme.muted)
+                }
+            }
+            .frame(height: 92)
+        }
+    }
+
+    private var recentOutcomesCard: some View {
+        BentoCard("Lượt trả lời", icon: "checkmark.circle", tint: GuitarTheme.lavender) {
+            if recentOutcomes.isEmpty {
+                Text("Trả lời câu hỏi phía trên để tích điểm và giữ chuỗi ngày.")
+                    .font(.caption)
+                    .foregroundStyle(GuitarTheme.muted)
+            } else {
+                HStack(spacing: 8) {
+                    ForEach(Array(recentOutcomes.suffix(12).enumerated()), id: \.offset) { _, ok in
+                        Image(systemName: ok ? "checkmark.circle.fill" : "xmark.circle.fill")
+                            .font(.body.weight(.bold))
+                            .foregroundStyle(ok ? GuitarTheme.mint : GuitarTheme.pink)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
+        }
     }
 
     private func statRow(label: String, value: String, color: Color) -> some View {
@@ -359,7 +419,7 @@ struct WarmupView: View {
             TabSnippetView(events: [[(string, fret)]], highlightColor: GuitarTheme.mint)
 
         case .chordName(let shape):
-            ChordDiagramView(shape: shape, size: 170)
+            ChordDiagramView(shape: shape, size: isRegularWidth ? 200 : 170)
                 .frame(maxWidth: .infinity)
 
         case .strumPattern(let strokes, let rhythmValues, let lessonID):
@@ -474,11 +534,11 @@ struct WarmupView: View {
 
             Group {
                 if isRegularWidth {
-                    HStack(alignment: .center, spacing: 28) {
+                    HStack(alignment: .center, spacing: 24) {
                         resultHeroCard(passed: passed)
                         resultDetailsCard(passed: passed, summary: summary)
                     }
-                    .frame(maxWidth: 840)
+                    .frame(maxWidth: 860)
                     .padding(.horizontal, 24)
                 } else {
                     VStack(spacing: 18) {
@@ -499,9 +559,13 @@ struct WarmupView: View {
                 Circle()
                     .fill((passed ? GuitarTheme.mint : GuitarTheme.gold).opacity(0.18))
                     .frame(width: 112, height: 112)
-                Image(systemName: passed ? "checkmark.seal.fill" : "clock.badge.exclamationmark")
-                    .font(.system(size: 48, weight: .bold))
-                    .foregroundStyle(passed ? GuitarTheme.mint : GuitarTheme.gold)
+                if passed {
+                    StreakFlame(size: 74, lit: true)
+                } else {
+                    Image(systemName: "clock.badge.exclamationmark")
+                        .font(.system(size: 48, weight: .bold))
+                        .foregroundStyle(GuitarTheme.gold)
+                }
             }
 
             Text(passed ? "Mở khoá bài mới!" : "Chưa đạt chỉ tiêu")
@@ -577,6 +641,7 @@ struct WarmupView: View {
         let tracker = WarmupStore.currentSkillTracker()
         let storeData = WarmupStore.loadData()
         let summary = WarmupStore.loadSummary()
+        history7Days = WarmupStore.dailyHistory(days: 7)
         let skills = WarmupEngine.reviewSkills(completedIDs: completed, tracker: tracker, curriculum: curriculum)
         let duration = WarmupEngine.durationSeconds(skillCount: skills.count)
 
@@ -591,6 +656,7 @@ struct WarmupView: View {
         combo = 0
         sessionPoints = 0
         lastPointsAdded = nil
+        recentOutcomes = []
         selectedOption = nil
         tappedFret = nil
         feedback = .none
@@ -658,6 +724,7 @@ struct WarmupView: View {
         audio.stop()
         let responseMs = Int((Date.now.timeIntervalSince(promptShownAt) * 1000).rounded())
         answeredCount += 1
+        recentOutcomes.append(isCorrect)
 
         if isCorrect {
             correctCount += 1
@@ -803,6 +870,18 @@ struct WarmupView: View {
             tuningMidiByStringFromSixToOne: Tuning.standard.pitches,
             events: events
         )
+    }
+
+    private func shortDayLabel(_ date: Date, index: Int) -> String {
+        switch Calendar.current.component(.weekday, from: date) {
+        case 1: "CN"
+        case 2: "T2"
+        case 3: "T3"
+        case 4: "T4"
+        case 5: "T5"
+        case 6: "T6"
+        default: "T7"
+        }
     }
 
     private func speakSafely(_ text: String, interrupt: Bool) {

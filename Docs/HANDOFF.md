@@ -181,5 +181,29 @@
 - Cờ Debug mới: `-streakDemo N`, `-forceDailyFlame YES`, `-igniteDemo YES`.
 - Kiểm thử Simulator (`iPhone 17` & `iPad Pro 11-inch (M5)`): xác nhận overlay xuất hiện ở lần mở đầu ngày, trạng thái chưa thắp (`-streakDemo 4`), thắp lửa + rung (`-streakDemo 5 -igniteDemo YES`), hai khung cách nhau `0.5 s` khác nhau (`FLICKER_DIFFER_OK`), huy hiệu `'Cột mốc 7 ngày'` (`-streakDemo 7`), và chip lửa trên header iPhone / sidebar iPad hiển thị sạch.
 
+## Phase 8 — Dashboard iPad, Không gian luyện tập & Lộ trình (03/12/2026)
+
+### Đã hoàn tất
+- **Bộ khung giao diện iPad & Lộ trình cá nhân ([GuitarTheme.swift](Sakura%20Guitar/Views/GuitarTheme.swift), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift), [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), [ProgramView.swift](Sakura%20Guitar/Views/Program/ProgramView.swift), [UnitView.swift](Sakura%20Guitar/Views/UnitView.swift))**:
+  - Thêm `canvasMaxWidth` (`1280`), `bentoColumns(for:spacing:)`, `guitarReadWidth(_:)`, `SectionHeader` và `BentoCard` trong `GuitarTheme`; bổ sung thẻ mini `Hôm nay` dưới thanh bên iPad và cờ Debug `-skipDailyFlame` trong `SakuraGuitarApp`.
+  - Mở rộng `LearnGuitarView` thành dashboard bento trên màn hình rộng (hàng hero với `TabSnippetView`/`ChordDiagramView`, `StreakFlame`, thẻ `Ôn bài cũ`, lưới chuyên đề thích ứng, biểu đồ cột Swift Charts `Tuần này` qua `WarmupStore.dailyHistory(days: 7)`, `Kỹ năng` kèm 3 gợi ý ôn tập, dải 8 hợp âm và `Bài hát nổi bật`); `ProgramView` thêm thẻ `Hôm nay`, bản đồ nhiệt 60/90 ngày và lưới 12 chặng 2 cột; `UnitView` hiển thị thẻ 2 cột kèm xem trước hợp âm/tab/lý thuyết, vòng tiến độ và nhãn `N ô nhịp` một dòng; bố cục iPhone giữ nguyên.
+- **Thư viện, Lên dây, Hợp âm & Sơ đồ ([LibraryView.swift](Sakura%20Guitar/Views/Library/LibraryView.swift), [TunerView.swift](Sakura%20Guitar/Views/TunerView.swift), [ChordLibraryView.swift](Sakura%20Guitar/Views/ChordLibraryView.swift), [FretboardView.swift](Sakura%20Guitar/Views/Diagrams/FretboardView.swift), [RhythmView.swift](Sakura%20Guitar/Views/Diagrams/RhythmView.swift), [StaffNoteView.swift](Sakura%20Guitar/Views/Diagrams/StaffNoteView.swift), [TabSnippetView.swift](Sakura%20Guitar/Views/Diagrams/TabSnippetView.swift), [TheoryVisual.swift](Sakura%20Guitar/Views/Diagrams/TheoryVisual.swift))**:
+  - `LibraryView` chuyển sang master–detail trên iPad với bộ lọc (`Tất cả`, `Fingerstyle`, `Điệu quạt`, `Đã nhập`), vùng kéo-thả `.dropDestination(for: Data.self)` (`Kéo thả ảnh hoặc PDF`), các mục `Đã nhập` / `Bài hát` (12 bài) / `Điệu quạt` (9 bài) và cột xem trước bên phải (`Tab`/`Khuông`, `GuitarScoreView`, `Luyện` / `Chơi theo`); trên iPhone bổ sung mục `Bài hát` & `Điệu quạt` và giữ nguyên thanh tab.
+  - `TunerView` dựng dashboard bento gồm `Cần đàn` cạnh `Đo cao độ`, đồ thị `Cao độ` `Canvas` 6 giây (dải `±5` cent), chip `Trạng thái 6 dây`, hàng `Âm mẫu` và lưới 7 `Kiểu lên dây`; `ChordLibraryView` thêm lưới 3/4/5 cột và bảng chi tiết `BentoCard`; các sơ đồ trong `Views/Diagrams/` phóng to tỷ lệ cho `.regular` width và giữ nguyên trên iPhone.
+- **Không gian luyện tập, Ôn bài & Buổi học ([WarmupStore.swift](Sakura%20Guitar/Views/Warmup/WarmupStore.swift), [LessonPracticeView.swift](Sakura%20Guitar/Views/LessonPracticeView.swift), [WarmupView.swift](Sakura%20Guitar/Views/Warmup/WarmupView.swift), [SessionRunnerView.swift](Sakura%20Guitar/Views/Program/SessionRunnerView.swift))**:
+  - `WarmupStore` bổ sung `WarmupDay` và `dailyHistory(days:now:)` (kèm chuỗi 7 ngày mẫu khi bật `-warmupDemo` / `-streakDemo`).
+  - `LessonPracticeView` chuyển sang không gian 2 cột `63/37` trên iPad (`Bản nhạc`, `FretboardCard`, `Các ô nhịp`, `Điều khiển`, `Gợi ý`, `Mẹo`, `Kỹ năng`, `Chơi theo` / `Gia sư` / `Hoàn thành`) giữ nhãn dây `E4..E2` không bị cắt trên iPad 11"; `WarmupView` thêm cột trái (`Thời gian`, `Tiến độ` + `StreakFlame`, biểu đồ Swift Charts `7 ngày gần nhất`); `SessionRunnerView` thêm cột trái `Buổi tập` + `Lộ trình buổi`.
+- **Lộ trình phát triển ([ROADMAP.md](Docs/ROADMAP.md))**:
+  - Hoạch định **Phases 9–13** (Kiểm chứng người dùng thật & TestFlight, Âm thanh đa âm & mẫu đàn thật, Nội dung étude/hợp âm chặn/âm giai/dân ca VN, Gắn kết Widget & CloudKit, Phát hành & lượng tử hoá model `< 40 MB`) kèm bảng rủi ro và quyết định sản phẩm.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix`
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`.
+- Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`83M`**.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 11-inch (M5)`, `iPad Pro 13-inch (M5)`): xác nhận các màn Learn, Program, Unit, Library, Tuner, ChordLibrary, LessonPractice (`song-lagrima`, `strum-style-pop`), Warmup và SessionRunner hiển thị sạch không cắt/chồng chữ hay khoảng trống lớn; biểu đồ Swift Charts và bản đồ nhiệt 90 ngày có dữ liệu; màn hình Learn, Library và Lesson trên iPhone khớp baseline.
+
+
 
 

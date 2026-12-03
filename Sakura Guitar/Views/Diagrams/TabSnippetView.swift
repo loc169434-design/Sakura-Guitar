@@ -4,14 +4,22 @@ struct TabSnippetView: View {
     let events: [[(string: Int, fret: Int)]]
     var showLabels = true
     var highlightColor: Color = GuitarTheme.mint
+    var height: CGFloat? = nil
+
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
     private let stringLabels = ["e", "B", "G", "D", "A", "E"]
 
+    private var effectiveHeight: CGFloat {
+        height ?? (horizontalSizeClass == .regular ? 148 : 124)
+    }
+
     var body: some View {
         Canvas { context, size in
-            let labelW: CGFloat = showLabels ? 24 : 8
-            let lineH: CGFloat = 20
-            let topPad: CGFloat = 12
+            let scale = min(1.3, max(1.0, size.height / 124))
+            let labelW: CGFloat = showLabels ? 24 * scale : 8
+            let topPad: CGFloat = 12 * scale
+            let lineH: CGFloat = max(16, (size.height - topPad * 2) / 5)
             let rightPad: CGFloat = 14
             let trackW = size.width - labelW - rightPad
 
@@ -27,7 +35,7 @@ struct TabSnippetView: View {
                         Text(stringLabels[string - 1])
                             .font(.caption.weight(.bold).monospaced())
                             .foregroundStyle(GuitarTheme.muted),
-                        at: CGPoint(x: 10, y: y)
+                        at: CGPoint(x: 10 * scale, y: y)
                     )
                 }
             }
@@ -38,18 +46,20 @@ struct TabSnippetView: View {
                 for note in group {
                     guard (1...6).contains(note.string) else { continue }
                     let y = topPad + CGFloat(note.string - 1) * lineH
-                    let pill = CGRect(x: x - 12, y: y - 9, width: 24, height: 18)
-                    context.fill(Path(roundedRect: pill, cornerRadius: 5), with: .color(GuitarTheme.surface))
+                    let pillW = 24 * scale
+                    let pillH = 18 * scale
+                    let pill = CGRect(x: x - pillW / 2, y: y - pillH / 2, width: pillW, height: pillH)
+                    context.fill(Path(roundedRect: pill, cornerRadius: 5 * scale), with: .color(GuitarTheme.surface))
                     context.draw(
                         Text("\(note.fret)")
-                            .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                            .font(.system(size: 15 * scale, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(highlightColor),
                         at: CGPoint(x: x, y: y)
                     )
                 }
             }
         }
-        .frame(height: 124)
+        .frame(height: effectiveHeight)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tab guitar")
     }

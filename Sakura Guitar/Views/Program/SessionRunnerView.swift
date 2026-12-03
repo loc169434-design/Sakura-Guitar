@@ -34,7 +34,12 @@ struct SessionRunnerView: View {
     }
 
     private var isRegularWidth: Bool {
-        horizontalSizeClass == .regular && containerWidth >= 700
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
+
+    private var railWidth: CGFloat {
+        let width = containerWidth > 0 ? min(GuitarTheme.canvasMaxWidth, containerWidth) : 900
+        return min(310, max(185, (width - 48) * 0.32))
     }
 
     var body: some View {
@@ -56,13 +61,7 @@ struct SessionRunnerView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { containerWidth = proxy.size.width }
-                    .onChange(of: proxy.size.width) { _, newValue in containerWidth = newValue }
-            }
-        )
+        .guitarReadWidth($containerWidth)
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -72,15 +71,18 @@ struct SessionRunnerView: View {
             celebrationView
         } else if isRegularWidth, let item = currentItem {
             HStack(alignment: .top, spacing: 20) {
+                // Left progress rail
+                sessionProgressRail(current: item)
+                    .frame(width: railWidth)
+                    .padding(.top, 16)
+                    .padding(.leading, 20)
+
+                // Right current session item
                 itemContent(item)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-                sessionSidebar(current: item)
-                    .frame(width: 280)
-                    .padding(.top, 16)
-                    .padding(.trailing, 20)
+                    .padding(.trailing, 12)
             }
-            .frame(maxWidth: 1120)
+            .frame(maxWidth: GuitarTheme.canvasMaxWidth)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             VStack(spacing: 0) {
@@ -159,75 +161,103 @@ struct SessionRunnerView: View {
         }
     }
 
-    private func sessionSidebar(current item: CurriculumItem) -> some View {
+    private func sessionProgressRail(current item: CurriculumItem) -> some View {
         let doneCount = scores.count
         let meanAcc = doneCount > 0 ? scores.values.reduce(0, +) / Double(doneCount) : 0
+        let summary = WarmupStore.loadSummary()
 
-        return VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    Text("Buổi tập")
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                    Spacer()
-                    Text("\(min(itemIndex + 1, max(1, session.items.count)))/\(max(1, session.items.count))")
-                        .font(.caption.weight(.bold).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.mint)
-                }
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                BentoCard("Buổi tập", icon: "map.fill", tint: GuitarTheme.mint) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 4) {
+                            ForEach(0..<max(1, session.items.count), id: \.self) { idx in
+                                Capsule()
+                                    .fill(idx < itemIndex ? GuitarTheme.mint : (idx == itemIndex ? GuitarTheme.primary : GuitarTheme.raised))
+                                    .frame(height: 8)
+                            }
+                        }
 
-                HStack(spacing: 4) {
-                    ForEach(0..<max(1, session.items.count), id: \.self) { idx in
-                        Capsule()
-                            .fill(idx < itemIndex ? GuitarTheme.mint : (idx == itemIndex ? GuitarTheme.primary : GuitarTheme.raised))
-                            .frame(height: 6)
-                    }
-                }
+                        HStack {
+                            Text("Bài \(min(itemIndex + 1, max(1, session.items.count)))/\(max(1, session.items.count))")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.mint)
+                            Spacer()
+                            HStack(spacing: 4) {
+                                StreakFlame(size: 16, lit: summary.activeToday)
+                                Text("\(summary.streakDays)")
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(GuitarTheme.gold)
+                            }
+                        }
 
-                if doneCount > 0 {
-                    HStack {
-                        Text("Điểm trung bình")
-                            .font(.caption)
-                            .foregroundStyle(GuitarTheme.muted)
-                        Spacer()
-                        Text("\(Int((meanAcc * 100).rounded()))%")
-                            .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(GuitarTheme.mint)
-                    }
-                }
-            }
-            .guitarCard()
-
-            VStack(alignment: .leading, spacing: 10) {
-                ForEach(Array(session.items.enumerated()), id: \.offset) { idx, itemID in
-                    if let listed = curriculum.item(itemID) {
-                        let isDone = idx < itemIndex || scores[itemID] != nil
-                        let isCurrent = idx == itemIndex
-                        HStack(spacing: 10) {
-                            Image(systemName: isDone ? "checkmark.circle.fill" : (isCurrent ? "play.circle.fill" : "circle"))
-                                .foregroundStyle(isDone ? GuitarTheme.mint : (isCurrent ? GuitarTheme.primary : GuitarTheme.muted))
-                            Text(listed.title)
-                                .font(.caption.weight(isCurrent ? .bold : .medium))
-                                .foregroundStyle(isCurrent ? .white : GuitarTheme.muted)
-                                .lineLimit(2)
-                            Spacer(minLength: 4)
-                            if let score = scores[itemID] {
-                                Text("\(Int((score * 100).rounded()))%")
-                                    .font(.caption2.weight(.bold).monospacedDigit())
+                        if doneCount > 0 {
+                            HStack {
+                                Text("Trung bình")
+                                    .font(.caption)
+                                    .foregroundStyle(GuitarTheme.muted)
+                                Spacer()
+                                Text("\(Int((meanAcc * 100).rounded()))%")
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
                                     .foregroundStyle(GuitarTheme.mint)
                             }
                         }
                     }
                 }
-            }
-            .guitarCard()
 
-            if case .lesson(let lesson) = item, scores[lesson.id] == nil {
-                Button("Tự đánh dấu") {
-                    audio.stop()
-                    scores[lesson.id] = 0.7
-                    advanceToNext()
+                BentoCard("Lộ trình buổi", icon: "list.bullet.clipboard.fill", tint: GuitarTheme.lavender) {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(Array(session.items.enumerated()), id: \.offset) { idx, itemID in
+                            if let listed = curriculum.item(itemID) {
+                                let isDone = idx < itemIndex || scores[itemID] != nil
+                                let isCurrent = idx == itemIndex
+                                HStack(spacing: 10) {
+                                    Image(systemName: isDone ? "checkmark.circle.fill" : (isCurrent ? "play.circle.fill" : "circle"))
+                                        .foregroundStyle(isDone ? GuitarTheme.mint : (isCurrent ? GuitarTheme.primary : GuitarTheme.muted))
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text(listed.title)
+                                            .font(.caption.weight(isCurrent ? .bold : .medium))
+                                            .foregroundStyle(isCurrent ? .white : GuitarTheme.muted)
+                                            .lineLimit(2)
+                                        Text(kindLabel(listed))
+                                            .font(.caption2)
+                                            .foregroundStyle(GuitarTheme.muted.opacity(0.8))
+                                    }
+                                    Spacer(minLength: 4)
+                                    if let score = scores[itemID] {
+                                        Text("\(Int((score * 100).rounded()))%")
+                                            .font(.caption2.weight(.bold).monospacedDigit())
+                                            .foregroundStyle(GuitarTheme.mint)
+                                    }
+                                }
+                                .padding(8)
+                                .background(
+                                    isCurrent ? GuitarTheme.raised : GuitarTheme.background.opacity(0.35),
+                                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                )
+                            }
+                        }
+                    }
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false))
+
+                if case .lesson(let lesson) = item, scores[lesson.id] == nil {
+                    Button("Tự đánh dấu") {
+                        audio.stop()
+                        scores[lesson.id] = 0.7
+                        advanceToNext()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false))
+                }
             }
+            .padding(.bottom, 16)
+        }
+    }
+
+    private func kindLabel(_ item: CurriculumItem) -> String {
+        switch item {
+        case .lesson: "Thực hành"
+        case .drill: "Trắc nghiệm"
+        case .theory: "Lý thuyết"
         }
     }
 
@@ -275,24 +305,25 @@ struct SessionRunnerView: View {
                     .guitarCard()
 
                     VStack(spacing: 14) {
-                        VStack(alignment: .leading, spacing: 10) {
-                            ForEach(session.items, id: \.self) { itemID in
-                                if let listed = curriculum.item(itemID) {
-                                    HStack {
-                                        Text(listed.title)
-                                            .font(.subheadline.weight(.semibold))
-                                            .lineLimit(1)
-                                        Spacer()
-                                        if let score = scores[itemID] {
-                                            Text("\(Int((score * 100).rounded()))%")
-                                                .font(.subheadline.weight(.bold).monospacedDigit())
-                                                .foregroundStyle(GuitarTheme.mint)
+                        BentoCard("Kết quả", icon: "checkmark.seal.fill", tint: GuitarTheme.mint) {
+                            VStack(alignment: .leading, spacing: 10) {
+                                ForEach(session.items, id: \.self) { itemID in
+                                    if let listed = curriculum.item(itemID) {
+                                        HStack {
+                                            Text(listed.title)
+                                                .font(.subheadline.weight(.semibold))
+                                                .lineLimit(1)
+                                            Spacer()
+                                            if let score = scores[itemID] {
+                                                Text("\(Int((score * 100).rounded()))%")
+                                                    .font(.subheadline.weight(.bold).monospacedDigit())
+                                                    .foregroundStyle(GuitarTheme.mint)
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                        .guitarCard()
 
                         Button("Hoàn thành") {
                             onFinish(scores)
@@ -302,7 +333,7 @@ struct SessionRunnerView: View {
                     }
                     .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: 840)
+                .frame(maxWidth: 880)
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {

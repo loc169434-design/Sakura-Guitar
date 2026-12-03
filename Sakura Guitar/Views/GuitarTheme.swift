@@ -33,6 +33,7 @@ enum GuitarTheme {
 
     static let readableMaxWidth: CGFloat = 720
     static let widePageMaxWidth: CGFloat = 1100
+    static let canvasMaxWidth: CGFloat = 1280
 
     static func isWide(_ sizeClass: UserInterfaceSizeClass?) -> Bool {
         sizeClass == .regular
@@ -44,6 +45,17 @@ enum GuitarTheme {
 
     static func twoColumnGrid(spacing: CGFloat = 12) -> [GridItem] {
         [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)]
+    }
+
+    static func bentoColumns(for width: CGFloat, spacing: CGFloat = 14) -> [GridItem] {
+        let count: Int = if width >= 960 {
+            4
+        } else if width >= 660 {
+            3
+        } else {
+            2
+        }
+        return Array(repeating: GridItem(.flexible(), spacing: spacing), count: count)
     }
 
     static func track(_ track: GuitarLesson.Track) -> Color {
@@ -78,8 +90,118 @@ extension View {
         guitarPage(maxWidth: maxWidth)
     }
 
-    func guitarWidePage(isRegular: Bool, maxWidth: CGFloat = GuitarTheme.widePageMaxWidth) -> some View {
+    func guitarWidePage(isRegular: Bool, maxWidth: CGFloat = GuitarTheme.canvasMaxWidth) -> some View {
         guitarPage(maxWidth: isRegular ? maxWidth : 680)
+    }
+
+    func guitarReadWidth(_ width: Binding<CGFloat>) -> some View {
+        background(
+            GeometryReader { proxy in
+                Color.clear.preference(key: GuitarWidthPreferenceKey.self, value: proxy.size.width)
+            }
+        )
+        .onPreferenceChange(GuitarWidthPreferenceKey.self) { next in
+            if next > 0, abs(width.wrappedValue - next) > 0.5 {
+                width.wrappedValue = next
+            }
+        }
+    }
+}
+
+private struct GuitarWidthPreferenceKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        let next = nextValue()
+        if next > 0 { value = next }
+    }
+}
+
+struct SectionHeader<Trailing: View>: View {
+    let title: String
+    var icon: String? = nil
+    var tint: Color = GuitarTheme.mint
+    @ViewBuilder var trailing: () -> Trailing
+
+    init(_ title: String, icon: String? = nil, tint: Color = GuitarTheme.mint, @ViewBuilder trailing: @escaping () -> Trailing) {
+        self.title = title
+        self.icon = icon
+        self.tint = tint
+        self.trailing = trailing
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            if let icon {
+                Image(systemName: icon)
+                    .font(.subheadline.weight(.bold))
+                    .foregroundStyle(tint)
+            }
+            Text(title)
+                .font(.system(.headline, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.ink)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            trailing()
+        }
+    }
+}
+
+extension SectionHeader where Trailing == EmptyView {
+    init(_ title: String, icon: String? = nil, tint: Color = GuitarTheme.mint) {
+        self.init(title, icon: icon, tint: tint) { EmptyView() }
+    }
+}
+
+struct BentoCard<Content: View, Trailing: View>: View {
+    let title: String?
+    var icon: String? = nil
+    var tint: Color = GuitarTheme.mint
+    var padding: CGFloat = 16
+    @ViewBuilder var trailing: () -> Trailing
+    @ViewBuilder var content: () -> Content
+
+    init(
+        _ title: String? = nil,
+        icon: String? = nil,
+        tint: Color = GuitarTheme.mint,
+        padding: CGFloat = 16,
+        @ViewBuilder content: @escaping () -> Content,
+        @ViewBuilder trailing: @escaping () -> Trailing
+    ) {
+        self.title = title
+        self.icon = icon
+        self.tint = tint
+        self.padding = padding
+        self.content = content
+        self.trailing = trailing
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let title {
+                SectionHeader(title, icon: icon, tint: tint, trailing: trailing)
+            }
+            content()
+        }
+        .padding(padding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 24, style: .continuous)
+                .stroke(.white.opacity(0.06), lineWidth: 1)
+        )
+    }
+}
+
+extension BentoCard where Trailing == EmptyView {
+    init(
+        _ title: String? = nil,
+        icon: String? = nil,
+        tint: Color = GuitarTheme.mint,
+        padding: CGFloat = 16,
+        @ViewBuilder content: @escaping () -> Content
+    ) {
+        self.init(title, icon: icon, tint: tint, padding: padding, content: content) { EmptyView() }
     }
 }
 

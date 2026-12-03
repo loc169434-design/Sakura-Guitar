@@ -4,6 +4,12 @@ struct TheoryVisual: View {
     let name: String
     let chords: [ChordShape]
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
+
     var body: some View {
         switch name {
         case "stringNames":
@@ -52,7 +58,7 @@ struct TheoryVisual: View {
         case "chordDiagramAnatomy":
             if let em = chords.first(where: { $0.name == "Em" }) ?? chords.first {
                 VStack(spacing: 12) {
-                    ChordDiagramView(shape: em, size: 165)
+                    ChordDiagramView(shape: em, size: isWide ? 205 : 165)
                     HStack(spacing: 10) {
                         badge("○ Buông", color: GuitarTheme.mint)
                         badge("× Tắt", color: GuitarTheme.muted)
@@ -62,27 +68,27 @@ struct TheoryVisual: View {
             }
 
         case "strumArrows":
-            HStack(spacing: 28) {
+            HStack(spacing: isWide ? 36 : 28) {
                 VStack(spacing: 8) {
                     Image(systemName: "arrow.down")
-                        .font(.system(size: 44, weight: .bold))
+                        .font(.system(size: isWide ? 54 : 44, weight: .bold))
                         .foregroundStyle(GuitarTheme.mint)
                     Text("Quạt xuống")
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.mint)
                 }
-                .padding(18)
+                .padding(isWide ? 22 : 18)
                 .background(GuitarTheme.mint.opacity(0.14), in: RoundedRectangle(cornerRadius: 20))
 
                 VStack(spacing: 8) {
                     Image(systemName: "arrow.up")
-                        .font(.system(size: 44, weight: .bold))
+                        .font(.system(size: isWide ? 54 : 44, weight: .bold))
                         .foregroundStyle(GuitarTheme.pink)
                     Text("Quạt lên")
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.pink)
                 }
-                .padding(18)
+                .padding(isWide ? 22 : 18)
                 .background(GuitarTheme.pink.opacity(0.14), in: RoundedRectangle(cornerRadius: 20))
             }
 
@@ -131,7 +137,7 @@ struct TheoryVisual: View {
             }
 
         case "pimaHand":
-            HStack(spacing: 14) {
+            HStack(spacing: isWide ? 22 : 14) {
                 ForEach([("p", "6–4", GuitarTheme.primary),
                          ("i", "3", GuitarTheme.mint),
                          ("m", "2", GuitarTheme.gold),
@@ -140,7 +146,7 @@ struct TheoryVisual: View {
                         Text(finger)
                             .font(.system(.title, design: .rounded, weight: .bold))
                             .foregroundStyle(.white)
-                            .frame(width: 54, height: 54)
+                            .frame(width: isWide ? 66 : 54, height: isWide ? 66 : 54)
                             .background(color, in: Circle())
                         Text("Dây \(str)")
                             .font(.caption.weight(.bold))
@@ -151,7 +157,7 @@ struct TheoryVisual: View {
 
         case "barre":
             if let fBarre = chords.first(where: { $0.name == "F·chặn" }) ?? chords.last {
-                ChordDiagramView(shape: fBarre, size: 170)
+                ChordDiagramView(shape: fBarre, size: isWide ? 210 : 170)
             }
 
         default:

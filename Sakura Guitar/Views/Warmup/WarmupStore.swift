@@ -1,5 +1,14 @@
 import Foundation
 
+struct WarmupDay: Equatable {
+    let date: Date
+    let points: Int
+    let correct: Int
+    let attempts: Int
+    let passed: Bool
+    let active: Bool
+}
+
 struct WarmupDailyResult: Codable, Equatable {
     let day: Int
     var passed: Bool
@@ -95,17 +104,23 @@ enum WarmupStore {
 
             var data = loadRawData()
             if data.itemStats.isEmpty && data.lastPassedDay == nil && data.streak.lastActiveDay == nil {
-                data.points = 120
+                data.points = 238
                 data.streakDays = 2
                 data.lastPassedDay = today - 1
                 data.streak = StreakState(
                     streakDays: 2,
-                    longestStreak: 2,
+                    longestStreak: 4,
                     lastActiveDay: today - 1,
-                    activeDays: [today - 2, today - 1],
+                    activeDays: [today - 5, today - 4, today - 2, today - 1],
                     lastFlameShownDay: nil,
                     ignitePending: false
                 )
+                data.dailyResults = [
+                    String(today - 5): WarmupDailyResult(day: today - 5, passed: true, skipped: false, pointsEarned: 48, correct: 4, total: 5, required: 4),
+                    String(today - 4): WarmupDailyResult(day: today - 4, passed: true, skipped: false, pointsEarned: 62, correct: 5, total: 6, required: 4),
+                    String(today - 2): WarmupDailyResult(day: today - 2, passed: true, skipped: false, pointsEarned: 56, correct: 4, total: 4, required: 4),
+                    String(today - 1): WarmupDailyResult(day: today - 1, passed: true, skipped: false, pointsEarned: 72, correct: 5, total: 6, required: 5),
+                ]
                 data.itemStats = [
                     "chords-em-am": WarmupItemStats(
                         lastSeenDay: today - 2,
@@ -171,6 +186,25 @@ enum WarmupStore {
             )
             data.streakDays = streakCount
             data.lastPassedDay = lastDay
+            var totalSeededPoints = 0
+            for (idx, activeDay) in activeOffsets.enumerated() {
+                if data.dailyResults[String(activeDay)] == nil {
+                    let correct = 4 + (idx % 3)
+                    let attempts = correct + (idx % 2)
+                    let pts = 48 + ((idx * 14) % 44)
+                    data.dailyResults[String(activeDay)] = WarmupDailyResult(
+                        day: activeDay,
+                        passed: true,
+                        skipped: false,
+                        pointsEarned: pts,
+                        correct: correct,
+                        total: attempts,
+                        required: WarmupEngine.dailyTarget(streakDays: idx)
+                    )
+                }
+                totalSeededPoints += data.dailyResults[String(activeDay)]?.pointsEarned ?? 0
+            }
+            data.points = max(data.points, totalSeededPoints)
             saveData(data)
         }
 
@@ -237,6 +271,32 @@ enum WarmupStore {
             milestone: data.streak.milestone(on: today),
             ignitePending: data.streak.ignitePending
         )
+    }
+
+    static func dailyHistory(days: Int = 7, now: Date = .now) -> [WarmupDay] {
+        guard days > 0 else { return [] }
+        let data = loadData(now: now)
+        let calendar = Calendar.current
+        let todayStart = calendar.startOfDay(for: now)
+        let todayNumber = WarmupEngine.dayNumber(for: now, calendar: calendar)
+        let activeSet = Set(data.streak.activeDays)
+
+        return (0..<days).map { index in
+            let offset = (days - 1) - index
+            let date = calendar.date(byAdding: .day, value: -offset, to: todayStart) ?? todayStart
+            let dayNum = todayNumber - offset
+            let result = data.dailyResults[String(dayNum)]
+            let passed = result?.passed ?? false
+            let active = activeSet.contains(dayNum) || passed
+            return WarmupDay(
+                date: date,
+                points: result?.pointsEarned ?? 0,
+                correct: result?.correct ?? 0,
+                attempts: result?.total ?? 0,
+                passed: passed,
+                active: active
+            )
+        }
     }
 
     static func recordActivity(now: Date = .now) {

@@ -9,6 +9,7 @@ struct LessonPracticeView: View {
 
     @AppStorage("guitar.notation") private var notation: GuitarNotation = .tab
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
+    @AppStorage("guitar.skills.v1") private var storedSkills = Data()
     @Environment(\.openURL) private var openURL
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -41,8 +42,12 @@ struct LessonPracticeView: View {
 
     private var hearing: Bool { audio.mode == .listening || audio.mode == .requesting }
     private var playing: Bool { audio.mode == .playing || audio.mode == .preparing }
-    private var isRegularWidth: Bool { horizontalSizeClass == .regular && containerWidth >= 700 }
-    private var rightColumnWidth: CGFloat { min(360, max(320, containerWidth * 0.38)) }
+    private var isRegularWidth: Bool { GuitarTheme.isWide(horizontalSizeClass) }
+    private var useTwoPaneWorkspace: Bool { isRegularWidth }
+
+    private var tracker: SkillTracker {
+        SkillStore.load(from: storedSkills)
+    }
 
     private var activeEvent: TabEvent? {
         if let coach, lesson.events.indices.contains(coach.eventIndex) { return lesson.events[coach.eventIndex] }
@@ -50,6 +55,10 @@ struct LessonPracticeView: View {
             return lesson.events.last { $0.startTick <= tick && tick < $0.startTick + $0.durationTick }
         }
         return lesson.events.first { $0.startTick == selectedTick }
+    }
+
+    private var previewEvent: TabEvent? {
+        activeEvent ?? lesson.events.first { lesson.ticks(in: bar).contains($0.startTick) } ?? lesson.events.first
     }
 
     var body: some View {
@@ -71,13 +80,7 @@ struct LessonPracticeView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .background(
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear { containerWidth = proxy.size.width }
-                    .onChange(of: proxy.size.width) { _, newValue in containerWidth = newValue }
-            }
-        )
+        .guitarReadWidth($containerWidth)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(showWarmup ? .hidden : .visible, for: .navigationBar)
@@ -89,31 +92,8 @@ struct LessonPracticeView: View {
     private var lessonContent: some View {
         ScrollView {
             Group {
-                if isRegularWidth {
-                    HStack(alignment: .top, spacing: 20) {
-                        VStack(alignment: .leading, spacing: 14) {
-                            title
-                            scoreCard
-                            if let event = activeEvent {
-                                FretboardCard(event: event, tuning: lesson.tuningMidiByStringFromSixToOne)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-
-                        VStack(alignment: .leading, spacing: 14) {
-                            if coach != nil {
-                                coachCard
-                            } else {
-                                transportCard
-                            }
-                            actionButtons
-                        }
-                        .frame(width: rightColumnWidth)
-                    }
-                    .frame(maxWidth: 1040)
-                    .padding(.horizontal, 24)
-                    .padding(.vertical, 16)
-                    .frame(maxWidth: .infinity)
+                if useTwoPaneWorkspace {
+                    iPadWorkspace
                 } else {
                     VStack(alignment: .leading, spacing: 14) {
                         title
@@ -151,6 +131,309 @@ struct LessonPracticeView: View {
             VoiceTutor.shared.stop()
         }
     }
+
+    // MARK: - iPad Lesson Workspace
+
+    private var iPadWorkspace: some View {
+        let resolvedWidth = containerWidth > 0 ? min(GuitarTheme.canvasMaxWidth, containerWidth) : 900
+        let contentWidth = max(440, resolvedWidth - 32)
+        let spacing: CGFloat = 14
+        let rightWidth = min(380, max(194, (contentWidth - spacing) * 0.37))
+
+        return VStack(alignment: .leading, spacing: 14) {
+            iPadHeader
+
+            HStack(alignment: .top, spacing: spacing) {
+                // Left pane (~63%): large score, fretboard, and bar-thumbnail strip
+                VStack(alignment: .leading, spacing: 14) {
+                    iPadScoreCard
+                    if let event = previewEvent {
+                        FretboardCard(event: event, tuning: lesson.tuningMidiByStringFromSixToOne)
+                    }
+                    barThumbnailStripCard
+                }
+                .frame(maxWidth: .infinity)
+
+                // Right pane (~37%): transport, coaching + speaker + credit, style tip, skills, action buttons
+                VStack(alignment: .leading, spacing: 14) {
+                    if coach != nil {
+                        coachCard
+                    } else {
+                        iPadTransportCard(paneWidth: rightWidth)
+                    }
+                    iPadCoachingCard
+                    if let style = lesson.style, let tip = TutorScript.styleExplanation(for: style) {
+                        iPadStyleTipCard(style: style, tip: tip)
+                    }
+                    if let skills = lesson.skills, !skills.isEmpty {
+                        iPadSkillsCard(skills: skills)
+                    }
+                    actionButtons
+                }
+                .frame(width: rightWidth)
+            }
+        }
+        .frame(maxWidth: GuitarTheme.canvasMaxWidth)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 14)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var iPadHeader: some View {
+        let trackColor = GuitarTheme.track(lesson.track)
+        return VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 10) {
+                Label(lesson.track.rawValue, systemImage: lesson.track.icon)
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(trackColor)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(trackColor.opacity(0.16), in: Capsule())
+
+                Spacer(minLength: 8)
+
+                Label("\(lesson.barCount) ô nhịp · \(lesson.tempo) BPM", systemImage: "metronome")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.muted)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.surface, in: Capsule())
+            }
+
+            Text(lesson.title)
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private var iPadScoreCard: some View {
+        let initialDefaultTick = lesson.events.first?.id
+        let scoreHighlight: Int? = (playing || coach != nil || selectedTick != initialDefaultTick) ? activeEvent?.id : nil
+        return BentoCard("Bản nhạc", icon: "music.note.list", tint: GuitarTheme.mint, padding: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    Button { changeBar(-1) } label: { barIcon("chevron.left") }
+                        .disabled(bar == 0 || playing || coach != nil)
+                        .accessibilityLabel("Ô nhịp trước")
+                    Text("Ô \(bar + 1)/\(lesson.barCount)")
+                        .font(.subheadline.weight(.semibold).monospacedDigit())
+                        .fixedSize(horizontal: true, vertical: false)
+                    Button { changeBar(1) } label: { barIcon("chevron.right") }
+                        .disabled(bar + 1 == lesson.barCount || playing || coach != nil)
+                        .accessibilityLabel("Ô nhịp tiếp theo")
+                    Spacer()
+                }
+                GuitarScoreView(lesson: lesson, bar: bar, notation: notation, highlightedTick: scoreHighlight) { event in
+                    guard !playing, coach == nil else { return }
+                    selectedTick = event.id
+                }
+            }
+        } trailing: {
+            Menu {
+                Picker("Cách đọc nhạc", selection: $notation) {
+                    ForEach(GuitarNotation.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+            } label: {
+                Text(notation.rawValue)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(GuitarTheme.mint)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.raised, in: Capsule())
+            }
+            .accessibilityLabel("Cách đọc nhạc")
+            .accessibilityValue(notation.rawValue)
+        }
+    }
+
+    private var barThumbnailStripCard: some View {
+        let thumbColumns = [GridItem(.adaptive(minimum: 72, maximum: 110), spacing: 8)]
+        return BentoCard("Các ô nhịp", icon: "rectangle.grid.1x2", tint: GuitarTheme.lavender) {
+            LazyVGrid(columns: thumbColumns, spacing: 8) {
+                ForEach(0..<lesson.barCount, id: \.self) { barIndex in
+                    let barEvents = lesson.events.filter { lesson.ticks(in: barIndex).contains($0.startTick) }
+                    let chordNames = Array(Set(barEvents.compactMap(\.chord))).sorted()
+                    let isSelected = barIndex == bar
+                    Button {
+                        guard !playing, coach == nil else { return }
+                        bar = barIndex
+                        selectedTick = nil
+                    } label: {
+                        VStack(alignment: .leading, spacing: 4) {
+                            HStack {
+                                Text("Ô \(barIndex + 1)")
+                                    .font(.caption2.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(isSelected ? GuitarTheme.onMint : .white)
+                                Spacer(minLength: 2)
+                                if let firstChord = chordNames.first {
+                                    Text(firstChord)
+                                        .font(.caption2.weight(.bold))
+                                        .foregroundStyle(isSelected ? GuitarTheme.onMint : GuitarTheme.mint)
+                                        .lineLimit(1)
+                                }
+                            }
+                            HStack(spacing: 3) {
+                                ForEach(0..<min(6, max(1, barEvents.count)), id: \.self) { idx in
+                                    let ev = barEvents.indices.contains(idx) ? barEvents[idx] : nil
+                                    let avgStr = ev.map { notes in
+                                        let sum = notes.notes.map(\.string).reduce(0, +)
+                                        return CGFloat(sum) / CGFloat(max(1, notes.notes.count))
+                                    } ?? 3.5
+                                    let barH = max(4, min(14, (7.0 - avgStr) * 2.2 + 3))
+                                    Capsule()
+                                        .fill(isSelected ? GuitarTheme.onMint.opacity(0.75) : GuitarTheme.lavender.opacity(0.7))
+                                        .frame(width: 4, height: barH)
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .frame(height: 14, alignment: .bottom)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 8)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(
+                            isSelected ? GuitarTheme.mint : GuitarTheme.raised,
+                            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(playing || coach != nil)
+                    .accessibilityLabel("Ô nhịp \(barIndex + 1)")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func iPadTransportCard(paneWidth: CGFloat) -> some View {
+        BentoCard("Điều khiển", icon: "play.circle.fill", tint: GuitarTheme.primary) {
+            VStack(spacing: 12) {
+                if paneWidth >= 325 {
+                    transportRow
+                } else {
+                    VStack(spacing: 10) {
+                        HStack(spacing: 10) {
+                            Spacer(minLength: 0)
+                            loopButton
+                            playButton
+                            metronomeButton
+                            Spacer(minLength: 0)
+                        }
+                        HStack {
+                            Spacer(minLength: 0)
+                            tempoStepper
+                            Spacer(minLength: 0)
+                        }
+                    }
+                }
+
+                if let error = audio.error {
+                    GuitarNotice(message: error, icon: "exclamationmark.circle")
+                }
+            }
+        }
+    }
+
+    private var iPadCoachingCard: some View {
+        let speaking = VoiceTutor.shared.isSpeaking
+        return BentoCard("Gợi ý", icon: "text.bubble.fill", tint: GuitarTheme.lavender) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text(lesson.coaching)
+                    .font(.subheadline)
+                    .foregroundStyle(GuitarTheme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                if let creditLine = lesson.credit?.displayLine, !creditLine.isEmpty {
+                    Label(creditLine, systemImage: "music.quarternote.3")
+                        .font(.caption)
+                        .foregroundStyle(GuitarTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        } trailing: {
+            Button {
+                guard !hearing else { return }
+                if speaking {
+                    VoiceTutor.shared.stop()
+                } else {
+                    audio.stop()
+                    VoiceTutor.shared.say(
+                        TutorScript.lessonIntro(title: lesson.title, coaching: lesson.coaching),
+                        interrupt: true
+                    )
+                }
+            } label: {
+                Image(systemName: speaking ? "speaker.wave.2.fill" : "speaker.wave.2")
+            }
+            .buttonStyle(CircleIconButtonStyle(
+                fill: speaking ? GuitarTheme.mint : GuitarTheme.raised,
+                foreground: speaking ? GuitarTheme.onMint : GuitarTheme.lavender,
+                size: 40
+            ))
+            .disabled(hearing)
+            .accessibilityLabel("Nghe giới thiệu bài học")
+        }
+    }
+
+    private func iPadStyleTipCard(style: String, tip: String) -> some View {
+        BentoCard("Mẹo · \(style.capitalized)", icon: "lightbulb.fill", tint: GuitarTheme.gold) {
+            Text(tip)
+                .font(.subheadline)
+                .foregroundStyle(GuitarTheme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func iPadSkillsCard(skills: [String]) -> some View {
+        BentoCard("Kỹ năng", icon: "chart.bar.fill", tint: GuitarTheme.mint) {
+            VStack(spacing: 10) {
+                ForEach(skills, id: \.self) { skill in
+                    let val = tracker.level(for: skill)
+                    HStack(spacing: 10) {
+                        Text(skillLabel(skill))
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(GuitarTheme.muted)
+                            .frame(minWidth: 78, alignment: .leading)
+                        GeometryReader { proxy in
+                            ZStack(alignment: .leading) {
+                                Capsule().fill(GuitarTheme.raised)
+                                Capsule().fill(GuitarTheme.mint).frame(width: proxy.size.width * val)
+                            }
+                        }
+                        .frame(height: 8)
+                        Text("\(Int((val * 100).rounded()))%")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(.white)
+                            .frame(width: 34, alignment: .trailing)
+                    }
+                }
+            }
+        }
+    }
+
+    private func skillLabel(_ key: String) -> String {
+        switch key {
+        case "openStrings": "Dây buông"
+        case "fretNotes": "Bấm nốt"
+        case "tabReading": "Đọc Tab"
+        case "sheetReading": "Đọc Sheet"
+        case "openChords": "Hợp âm"
+        case "chordChanges": "Đổi hợp âm"
+        case "strumming": "Quạt dây"
+        case "fingerpicking": "Fingerstyle"
+        case "melody": "Giai điệu"
+        case "rhythm": "Nhịp"
+        case "barreChords": "Hợp âm chặn"
+        default: key
+        }
+    }
+
+    // MARK: - Shared Components & iPhone Layout
 
     @ViewBuilder
     private var actionButtons: some View {
@@ -245,84 +528,99 @@ struct LessonPracticeView: View {
         }
     }
 
+    private var tempoStepper: some View {
+        HStack(spacing: 4) {
+            Button { tempo = max(35, tempo - 5) } label: {
+                Image(systemName: "minus")
+                    .font(.subheadline.weight(.bold))
+                    .frame(width: 44, height: 44)
+                    .background(GuitarTheme.raised, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(playing || tempo <= 35)
+            .accessibilityLabel("Giảm tempo")
+
+            VStack(spacing: 0) {
+                Text("\(tempo)")
+                    .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
+                Text("BPM")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(GuitarTheme.muted)
+            }
+            .frame(minWidth: 40)
+
+            Button { tempo = min(180, tempo + 5) } label: {
+                Image(systemName: "plus")
+                    .font(.subheadline.weight(.bold))
+                    .frame(width: 44, height: 44)
+                    .background(GuitarTheme.raised, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(playing || tempo >= 180)
+            .accessibilityLabel("Tăng tempo")
+        }
+    }
+
+    private var playButton: some View {
+        Button {
+            VoiceTutor.shared.stop()
+            if playing {
+                audio.stop()
+            } else {
+                let window = loop ? lesson.ticks(in: bar) : (bar * lesson.ticksPerBar)..<(lesson.barCount * lesson.ticksPerBar)
+                audio.play(lesson, tempo: tempo, window: window, loop: loop, metronome: metronome, instrument: instrument)
+            }
+        } label: {
+            Image(systemName: playing ? "stop.fill" : "play.fill")
+        }
+        .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.primary, foreground: .white, size: 64))
+        .accessibilityLabel(playing ? "Dừng" : "Nghe mẫu")
+    }
+
+    private var loopButton: some View {
+        Button { loop.toggle() } label: {
+            Image(systemName: "repeat")
+        }
+        .buttonStyle(CircleIconButtonStyle(
+            fill: loop ? GuitarTheme.mint : GuitarTheme.raised,
+            foreground: loop ? GuitarTheme.onMint : GuitarTheme.muted,
+            size: 44
+        ))
+        .disabled(playing)
+        .accessibilityLabel("Lặp ô nhịp")
+        .accessibilityAddTraits(loop ? .isSelected : [])
+    }
+
+    private var metronomeButton: some View {
+        Button { metronome.toggle() } label: {
+            Image(systemName: "metronome")
+        }
+        .buttonStyle(CircleIconButtonStyle(
+            fill: metronome ? GuitarTheme.mint : GuitarTheme.raised,
+            foreground: metronome ? GuitarTheme.onMint : GuitarTheme.muted,
+            size: 44
+        ))
+        .disabled(playing)
+        .accessibilityLabel("Gõ nhịp")
+        .accessibilityAddTraits(metronome ? .isSelected : [])
+    }
+
+    private var transportRow: some View {
+        HStack(spacing: 12) {
+            tempoStepper
+            Spacer(minLength: 4)
+            playButton
+            Spacer(minLength: 4)
+            HStack(spacing: 8) {
+                loopButton
+                metronomeButton
+            }
+        }
+    }
+
     private var transportCard: some View {
         VStack(spacing: 10) {
-            HStack(spacing: 12) {
-                HStack(spacing: 4) {
-                    Button { tempo = max(35, tempo - 5) } label: {
-                        Image(systemName: "minus")
-                            .font(.subheadline.weight(.bold))
-                            .frame(width: 44, height: 44)
-                            .background(GuitarTheme.raised, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(playing || tempo <= 35)
-                    .accessibilityLabel("Giảm tempo")
-
-                    VStack(spacing: 0) {
-                        Text("\(tempo)")
-                            .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
-                        Text("BPM")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(GuitarTheme.muted)
-                    }
-                    .frame(minWidth: 40)
-
-                    Button { tempo = min(180, tempo + 5) } label: {
-                        Image(systemName: "plus")
-                            .font(.subheadline.weight(.bold))
-                            .frame(width: 44, height: 44)
-                            .background(GuitarTheme.raised, in: Circle())
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(playing || tempo >= 180)
-                    .accessibilityLabel("Tăng tempo")
-                }
-
-                Spacer(minLength: 4)
-
-                Button {
-                    VoiceTutor.shared.stop()
-                    if playing {
-                        audio.stop()
-                    } else {
-                        let window = loop ? lesson.ticks(in: bar) : (bar * lesson.ticksPerBar)..<(lesson.barCount * lesson.ticksPerBar)
-                        audio.play(lesson, tempo: tempo, window: window, loop: loop, metronome: metronome, instrument: instrument)
-                    }
-                } label: {
-                    Image(systemName: playing ? "stop.fill" : "play.fill")
-                }
-                .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.primary, foreground: .white, size: 64))
-                .accessibilityLabel(playing ? "Dừng" : "Nghe mẫu")
-
-                Spacer(minLength: 4)
-
-                HStack(spacing: 8) {
-                    Button { loop.toggle() } label: {
-                        Image(systemName: "repeat")
-                    }
-                    .buttonStyle(CircleIconButtonStyle(
-                        fill: loop ? GuitarTheme.mint : GuitarTheme.raised,
-                        foreground: loop ? GuitarTheme.onMint : GuitarTheme.muted,
-                        size: 44
-                    ))
-                    .disabled(playing)
-                    .accessibilityLabel("Lặp ô nhịp")
-                    .accessibilityAddTraits(loop ? .isSelected : [])
-
-                    Button { metronome.toggle() } label: {
-                        Image(systemName: "metronome")
-                    }
-                    .buttonStyle(CircleIconButtonStyle(
-                        fill: metronome ? GuitarTheme.mint : GuitarTheme.raised,
-                        foreground: metronome ? GuitarTheme.onMint : GuitarTheme.muted,
-                        size: 44
-                    ))
-                    .disabled(playing)
-                    .accessibilityLabel("Gõ nhịp")
-                    .accessibilityAddTraits(metronome ? .isSelected : [])
-                }
-            }
+            transportRow
 
             if let error = audio.error {
                 GuitarNotice(message: error, icon: "exclamationmark.circle")
@@ -493,7 +791,7 @@ struct LessonPracticeView: View {
 
     private func changeBar(_ difference: Int) {
         bar += difference
-        selectedTick = lesson.events.first { lesson.ticks(in: bar).contains($0.startTick) }?.id
+        selectedTick = isRegularWidth ? nil : lesson.events.first { lesson.ticks(in: bar).contains($0.startTick) }?.id
     }
 }
 

@@ -13,10 +13,15 @@ struct FretboardView: View {
     let frets: ClosedRange<Int>
     let highlights: [FretHighlight]
     var tuning: [Int] = Tuning.standard.pitches
-    var rowHeight: CGFloat = 44
+    var rowHeight: CGFloat? = nil
     var onTap: ((Int, Int) -> Void)?
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     private let inlayFrets: Set<Int> = [3, 5, 7, 9, 12]
+
+    private var effectiveRowHeight: CGFloat {
+        rowHeight ?? (horizontalSizeClass == .regular ? 52 : 44)
+    }
 
     var body: some View {
         VStack(spacing: 4) {
@@ -24,7 +29,7 @@ struct FretboardView: View {
                 let labelW: CGFloat = 28
                 let fretCount = CGFloat(max(1, frets.count))
                 let cellW = (proxy.size.width - labelW) / fretCount
-                let rowH = rowHeight
+                let rowH = effectiveRowHeight
                 let boardH = rowH * 6
 
                 ZStack(alignment: .topLeading) {
@@ -95,7 +100,7 @@ struct FretboardView: View {
                     }
                 }
             }
-            .frame(height: rowHeight * 6)
+            .frame(height: effectiveRowHeight * 6)
 
             // Fret number footer
             GeometryReader { proxy in
@@ -120,7 +125,7 @@ struct FretboardView: View {
     private func cellView(string: Int, fret: Int, highlight: FretHighlight?, width: CGFloat, height: CGFloat) -> some View {
         let content = ZStack {
             if let highlight {
-                let circleSize = min(height * 0.82, min(30, width - 4))
+                let circleSize = min(height * 0.82, min(height > 44 ? 36 : 30, width - 4))
                 Circle()
                     .fill(highlight.color)
                     .frame(width: circleSize, height: circleSize)

@@ -80,6 +80,12 @@ struct UnitView: View {
     let completed: Set<String>
     let onOpen: (GuitarRoute) -> Void
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+
+    private var isWide: Bool {
+        GuitarTheme.isWide(horizontalSizeClass)
+    }
+
     private var unitColor: Color {
         switch unit.color {
         case "teal": GuitarTheme.teal
@@ -93,6 +99,10 @@ struct UnitView: View {
 
     var body: some View {
         let nextID = unit.items.first { !completed.contains($0) }
+        let items = unit.items.compactMap { curriculum.item($0) }
+        let doneCount = unit.items.filter { completed.contains($0) }.count
+        let progress = Double(doneCount) / Double(max(1, unit.items.count))
+
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 12) {
@@ -102,16 +112,61 @@ struct UnitView: View {
                         .frame(width: 48, height: 48)
                         .background(unitColor.opacity(0.16), in: RoundedRectangle(cornerRadius: 14))
                         .accessibilityHidden(true)
-                    Text(unit.title)
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .accessibilityAddTraits(.isHeader)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(unit.title)
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .accessibilityAddTraits(.isHeader)
+                        if isWide {
+                            Text("\(doneCount)/\(unit.items.count) hoàn thành")
+                                .font(.subheadline.weight(.semibold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.muted)
+                        }
+                    }
+
+                    if isWide {
+                        Spacer()
+
+                        ZStack {
+                            Circle()
+                                .stroke(GuitarTheme.raised, lineWidth: 5)
+                            Circle()
+                                .trim(from: 0, to: progress)
+                                .stroke(GuitarTheme.mint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                                .rotationEffect(.degrees(-90))
+                            Text("\(Int((progress * 100).rounded()))%")
+                                .font(.caption2.weight(.bold).monospacedDigit())
+                        }
+                        .frame(width: 48, height: 48)
+
+                        if let nextID, let nextItem = curriculum.item(nextID) {
+                            Button {
+                                open(nextItem)
+                            } label: {
+                                Label("Tiếp tục", systemImage: "play.fill")
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(GuitarTheme.onMint)
+                                    .padding(.horizontal, 16)
+                                    .frame(minHeight: 44)
+                                    .background(GuitarTheme.mint, in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
                 }
 
-                VStack(spacing: 0) {
-                    ForEach(unit.items, id: \.self) { itemID in
-                        if let item = curriculum.item(itemID) {
-                            let isDone = completed.contains(itemID)
-                            let state: PathNodeState = isDone ? .done : (itemID == nextID ? .next : .upcoming)
+                if isWide {
+                    LazyVGrid(columns: GuitarTheme.twoColumnGrid(spacing: 14), spacing: 14) {
+                        ForEach(items, id: \.id) { item in
+                            let isDone = completed.contains(item.id)
+                            let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
+                            wideItemCard(item: item, state: state)
+                        }
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        ForEach(items, id: \.id) { item in
+                            let isDone = completed.contains(item.id)
+                            let state: PathNodeState = isDone ? .done : (item.id == nextID ? .next : .upcoming)
                             PathNodeRow(
                                 icon: icon(for: item),
                                 color: unitColor,
@@ -125,7 +180,7 @@ struct UnitView: View {
                     }
                 }
             }
-            .guitarReadablePage()
+            .guitarWidePage(isRegular: isWide, maxWidth: isWide ? GuitarTheme.canvasMaxWidth : GuitarTheme.readableMaxWidth)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
@@ -135,6 +190,171 @@ struct UnitView: View {
         .toolbarBackground(GuitarTheme.background, for: .navigationBar)
         .toolbarBackground(.visible, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
+    }
+
+    private func wideItemCard(item: CurriculumItem, state: PathNodeState) -> some View {
+        Button {
+            open(item)
+        } label: {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    wideStateBadge(state: state, icon: icon(for: item))
+
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(item.title)
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .lineLimit(1)
+                        HStack(spacing: 5) {
+                            if let sub = subtitle(for: item) {
+                                Text(sub)
+                                    .font(.caption.weight(.semibold).monospacedDigit())
+                                    .foregroundStyle(GuitarTheme.muted)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.72)
+                            }
+                            if case .lesson(let lesson) = item, let style = lesson.style, !style.isEmpty {
+                                Text(style.capitalized)
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(unitColor)
+                                    .lineLimit(1)
+                                    .fixedSize(horizontal: true, vertical: false)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 2)
+                                    .background(unitColor.opacity(0.16), in: Capsule())
+                            }
+                        }
+                    }
+
+                    Spacer(minLength: 2)
+
+                    Image(systemName: "chevron.right")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.muted)
+                }
+
+                wideItemPreview(item: item)
+                    .padding(10)
+                    .frame(maxWidth: .infinity)
+                    .background(GuitarTheme.raised.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(state == .next ? GuitarTheme.primary : .white.opacity(0.06), lineWidth: state == .next ? 1.5 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityValue(state == .done ? "Đã hoàn thành" : "")
+    }
+
+    @ViewBuilder
+    private func wideStateBadge(state: PathNodeState, icon: String) -> some View {
+        switch state {
+        case .done:
+            Image(systemName: "checkmark")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(GuitarTheme.onMint)
+                .frame(width: 38, height: 38)
+                .background(GuitarTheme.mint, in: Circle())
+        case .next:
+            Image(systemName: icon)
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(.white)
+                .frame(width: 38, height: 38)
+                .background(GuitarTheme.primary, in: Circle())
+        case .upcoming:
+            Image(systemName: icon)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(unitColor)
+                .frame(width: 38, height: 38)
+                .background(GuitarTheme.raised, in: Circle())
+        }
+    }
+
+    @ViewBuilder
+    private func wideItemPreview(item: CurriculumItem) -> some View {
+        switch item {
+        case .lesson(let lesson):
+            let chordNames = orderedChordNames(in: lesson)
+            let shapes = chordNames.prefix(2).compactMap { curriculum.chord($0) }
+            if lesson.track == .chords, !shapes.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 12) {
+                        ForEach(shapes) { shape in
+                            VStack(spacing: 4) {
+                                ChordDiagramView(shape: shape, size: 72)
+                                Text(shape.name)
+                                    .font(.caption2.weight(.bold))
+                                    .foregroundStyle(GuitarTheme.mint)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    Text("\(lesson.barCount) ô nhịp")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.muted)
+                        .lineLimit(1)
+                }
+            } else {
+                let events = Array(lesson.events.prefix(4)).map { $0.notes.map { ($0.string, $0.fret) } }
+                TabSnippetView(events: events.isEmpty ? [[(6, 0)], [(3, 2)], [(2, 1)], [(1, 0)]] : events)
+            }
+
+        case .drill(let drill):
+            let shapes = (drill.params.chords ?? []).prefix(2).compactMap { curriculum.chord($0) }
+            if !shapes.isEmpty {
+                HStack(spacing: 12) {
+                    ForEach(shapes) { shape in
+                        VStack(spacing: 4) {
+                            ChordDiagramView(shape: shape, size: 72)
+                            Text(shape.name)
+                                .font(.caption2.weight(.bold))
+                                .foregroundStyle(GuitarTheme.mint)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+            } else {
+                let strings = (drill.params.strings ?? [6, 5, 4, 3]).prefix(4)
+                let maxFret = min(4, drill.params.maxFret ?? 3)
+                let events = strings.enumerated().map { idx, str in [(str, idx % (maxFret + 1))] }
+                TabSnippetView(events: events.isEmpty ? [[(6, 0)], [(5, 2)], [(4, 2)], [(3, 0)]] : events)
+            }
+
+        case .theory(let card):
+            HStack(spacing: 10) {
+                Image(systemName: "book.pages.fill")
+                    .font(.title3.weight(.semibold))
+                    .foregroundStyle(unitColor)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(card.slides.count) thẻ")
+                        .font(.caption.weight(.bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.ink)
+                    if let caption = card.slides.first?.caption {
+                        Text(caption)
+                            .font(.caption2)
+                            .foregroundStyle(GuitarTheme.muted)
+                            .lineLimit(2)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 60)
+        }
+    }
+
+    private func orderedChordNames(in lesson: GuitarLesson) -> [String] {
+        var seen: Set<String> = []
+        var names: [String] = []
+        for event in lesson.events {
+            if let chord = event.chord, seen.insert(chord).inserted {
+                names.append(chord)
+            }
+        }
+        return names
     }
 
     private func icon(for item: CurriculumItem) -> String {
