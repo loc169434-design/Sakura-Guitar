@@ -10,9 +10,9 @@ private final class PitchCapture: @unchecked Sendable {
     private var samples: [Float] = []
     private var framesSinceAnalysis = 0
     private let model: CoachAudioModel?
-    private let receive: @Sendable (PitchReading?, Bool, Float) -> Void
+    private let receive: @Sendable (PitchReading?, ChromaFrame?, Bool, Float) -> Void
 
-    init(checkOverlap: Bool, receive: @escaping @Sendable (PitchReading?, Bool, Float) -> Void) {
+    init(checkOverlap: Bool, receive: @escaping @Sendable (PitchReading?, ChromaFrame?, Bool, Float) -> Void) {
         model = checkOverlap ? Bundle.main.url(forResource: "coach-model", withExtension: "json")
             .flatMap(CoachAudioModel.init(url:)) : nil
         self.receive = receive
@@ -39,7 +39,8 @@ private final class PitchCapture: @unchecked Sendable {
             let rms = sqrt(meanSq)
             let overlap = self.model?.hearsOverlap(self.samples) ?? false
             let reading = overlap ? nil : PitchDetector.estimate(self.samples, sampleRate: effectiveRate)
-            self.receive(reading, overlap, rms)
+            let chroma = ChordRecognizer.analyze(samples: self.samples, sampleRate: effectiveRate)
+            self.receive(reading, chroma, overlap, rms)
         }
     }
 }
@@ -50,6 +51,7 @@ final class GuitarAudio {
     enum Mode { case idle, requesting, listening, preparing, playing }
     private(set) var mode: Mode = .idle
     private(set) var reading: PitchReading?
+    private(set) var chroma: ChromaFrame?
     private(set) var hearsOverlap = false
     private(set) var level: Float = 0
     private(set) var onsets = 0
@@ -91,12 +93,13 @@ final class GuitarAudio {
                 let input = engine.inputNode
                 let format = input.outputFormat(forBus: 0)
                 guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.noInput }
-                let capture = PitchCapture(checkOverlap: checkOverlap) { [weak self] result, overlap, rms in
+                let capture = PitchCapture(checkOverlap: checkOverlap) { [weak self] result, chroma, overlap, rms in
                     guard let self else { return }
                     Task { @MainActor in
                         guard self.generation == token else { return }
                         self.processLevel(rms)
                         self.hearsOverlap = overlap
+                        self.chroma = chroma
                         self.accept(result)
                     }
                 }
@@ -160,6 +163,16 @@ final class GuitarAudio {
     func play(_ lesson: GuitarLesson, tempo: Int, window: Range<Int>, loop: Bool, metronome: Bool, instrument: GuitarInstrument = .acoustic) {
         prepare(loop: loop, hasTimeline: true) {
             PracticeSound.render(lesson: lesson, tempo: tempo, window: window, metronome: metronome, instrument: instrument)
+        }
+    }
+
+    func playSamples(_ samples: [Float], loop: Bool = false) {
+        guard !samples.isEmpty else {
+            stop()
+            return
+        }
+        prepare(loop: loop, hasTimeline: false) {
+            PracticeSound(samples: samples, window: 0..<1, ticksPerSecond: 1)
         }
     }
 
@@ -244,6 +257,7 @@ final class GuitarAudio {
         permissionDenied = false
         tick = nil
         reading = nil
+        chroma = nil
         hearsOverlap = false
         level = 0
         onsets = 0

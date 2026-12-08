@@ -83,6 +83,66 @@ struct PlayTrack: Equatable {
         self.totalBeats = maxBeat
         self.chords = builtChords
     }
+
+    private init(
+        notes: [PlayNote],
+        tempo: Int,
+        beatsPerBar: Double,
+        totalBeats: Double,
+        chords: [Int: PlayChordGroup]
+    ) {
+        self.notes = notes
+        self.tempo = tempo
+        self.beatsPerBar = beatsPerBar
+        self.totalBeats = totalBeats
+        self.chords = chords
+    }
+
+    func sliced(bars: ClosedRange<Int>) -> PlayTrack {
+        let clampedLower = max(0, bars.lowerBound)
+        let clampedUpper = max(clampedLower, bars.upperBound)
+        let startBeat = Double(clampedLower) * beatsPerBar
+        let endBeat = Double(clampedUpper + 1) * beatsPerBar
+
+        let keptNotes: [PlayNote] = notes.compactMap { note in
+            guard note.beat >= startBeat - 1e-6 && note.beat < endBeat - 1e-6 else { return nil }
+            return PlayNote(
+                id: note.id,
+                beat: max(0, note.beat - startBeat),
+                beats: note.beats,
+                string: note.string,
+                fret: note.fret,
+                finger: note.finger,
+                midi: note.midi,
+                chordID: note.chordID,
+                stroke: note.stroke
+            )
+        }
+        let keptIDs = Set(keptNotes.map(\.id))
+
+        var keptChords: [Int: PlayChordGroup] = [:]
+        for (id, group) in chords {
+            guard group.beat >= startBeat - 1e-6 && group.beat < endBeat - 1e-6 else { continue }
+            let filteredIDs = group.noteIDs.filter { keptIDs.contains($0) }
+            guard !filteredIDs.isEmpty else { continue }
+            keptChords[id] = PlayChordGroup(
+                id: group.id,
+                name: group.name,
+                beat: max(0, group.beat - startBeat),
+                stroke: group.stroke,
+                noteIDs: filteredIDs,
+                pitchClasses: group.pitchClasses
+            )
+        }
+
+        return PlayTrack(
+            notes: keptNotes,
+            tempo: tempo,
+            beatsPerBar: beatsPerBar,
+            totalBeats: max(beatsPerBar, endBeat - startBeat),
+            chords: keptChords
+        )
+    }
 }
 
 enum HitGrade: Equatable {
@@ -97,6 +157,27 @@ struct PlayAlongResult: Equatable {
     let maxCombo: Int
     let accuracy: Double
     let stars: Int
+    let meanOffsetMs: Double
+
+    init(
+        perfect: Int,
+        good: Int,
+        miss: Int,
+        total: Int,
+        maxCombo: Int,
+        accuracy: Double,
+        stars: Int,
+        meanOffsetMs: Double = 0
+    ) {
+        self.perfect = perfect
+        self.good = good
+        self.miss = miss
+        self.total = total
+        self.maxCombo = maxCombo
+        self.accuracy = accuracy
+        self.stars = stars
+        self.meanOffsetMs = meanOffsetMs
+    }
 }
 
 struct PlayAlongScorer {
@@ -107,6 +188,8 @@ struct PlayAlongScorer {
     private(set) var results: [Int: HitGrade] = [:]
     private(set) var combo = 0
     private(set) var maxCombo = 0
+    private(set) var lastTimingOffsetMs: Double?
+    private var offsetSamplesMs: [Double] = []
 
     init(track: PlayTrack, speed: Double = 1.0, waitMode: Bool = false) {
         self.track = track
@@ -138,6 +221,9 @@ struct PlayAlongScorer {
         let total = max(1, track.notes.count)
         let accuracy = (Double(perfect) + 0.7 * Double(good)) / Double(total)
         let stars = accuracy >= 0.9 ? 3 : (accuracy >= 0.75 ? 2 : (accuracy >= 0.5 ? 1 : 0))
+        let meanOffsetMs = offsetSamplesMs.isEmpty
+            ? 0.0
+            : offsetSamplesMs.reduce(0, +) / Double(offsetSamplesMs.count)
         return PlayAlongResult(
             perfect: perfect,
             good: good,
@@ -145,12 +231,18 @@ struct PlayAlongScorer {
             total: track.notes.count,
             maxCombo: maxCombo,
             accuracy: accuracy,
-            stars: stars
+            stars: stars,
+            meanOffsetMs: meanOffsetMs
         )
     }
 
     @discardableResult
-    mutating func input(time: Double, midi: Int?, isOnset: Bool) -> (hitNoteIDs: [Int], grade: HitGrade)? {
+    mutating func input(
+        time: Double,
+        midi: Int?,
+        isOnset: Bool,
+        chroma: [Float]? = nil
+    ) -> (hitNoteIDs: [Int], grade: HitGrade)? {
         var visitedChords: Set<Int> = []
 
         for note in track.notes where results[note.id] == nil {
@@ -159,13 +251,22 @@ struct PlayAlongScorer {
             guard time >= targetTime - 0.15 && time <= targetTime + 0.25 else { continue }
 
             let dt = abs(time - targetTime)
+            let offsetMs = (time - targetTime) * 1000.0
             let grade: HitGrade = dt < 0.08 ? .perfect : .good
 
             if let chordID = note.chordID {
                 guard !visitedChords.contains(chordID), let group = track.chords[chordID] else { continue }
                 visitedChords.insert(chordID)
                 guard isOnset else { continue }
-                if let midi {
+                if let chroma {
+                    let chromaMatches = ChordRecognizer.matches(
+                        chroma: chroma,
+                        pitchClasses: group.pitchClasses,
+                        threshold: 0.48
+                    ).matched
+                    let midiMatches = midi.map { group.pitchClasses.contains(($0 % 12 + 12) % 12) } ?? false
+                    guard chromaMatches || midiMatches else { continue }
+                } else if let midi {
                     let pc = (midi % 12 + 12) % 12
                     guard group.pitchClasses.contains(pc) else { continue }
                 }
@@ -174,12 +275,16 @@ struct PlayAlongScorer {
                 }
                 combo += 1
                 maxCombo = max(maxCombo, combo)
+                lastTimingOffsetMs = offsetMs
+                offsetSamplesMs.append(offsetMs)
                 return (group.noteIDs, grade)
             } else {
                 guard let midi, midi == note.midi else { continue }
                 results[note.id] = grade
                 combo += 1
                 maxCombo = max(maxCombo, combo)
+                lastTimingOffsetMs = offsetMs
+                offsetSamplesMs.append(offsetMs)
                 return ([note.id], grade)
             }
         }

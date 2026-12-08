@@ -13,6 +13,9 @@ struct ProgramView: View {
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("guitar.completed.v1") private var storedCompleted = ""
+    @AppStorage("studio.bestChordCPM.v1") private var bestChordCPM = 0
+    @AppStorage("studio.earBest.v1") private var bestEarPercent = 0
+    @State private var warmupSummary = WarmupStore.loadSummary()
     @State private var showSetup = false
     @State private var showCheckin = false
     @State private var showDeleteConfirm = false
@@ -51,6 +54,9 @@ struct ProgramView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
+        .onAppear {
+            warmupSummary = WarmupStore.loadSummary()
+        }
         .sheet(isPresented: $showSetup) {
             if let curriculum {
                 ProgramSetupView(
@@ -203,6 +209,7 @@ struct ProgramView: View {
             }
 
             stagesSection(plan: plan, curriculum: curriculum, twoColumns: useTwoColumns, showRichStages: true)
+            achievementsSection(curriculum: curriculum, columnCount: useTwoColumns ? 4 : 2)
         } else {
             weekStrip(plan: plan)
             behindChip(plan: plan)
@@ -217,7 +224,22 @@ struct ProgramView: View {
             }
             .font(.system(.headline, design: .rounded, weight: .bold))
             .guitarCard()
+
+            achievementsSection(curriculum: curriculum, columnCount: 2)
         }
+    }
+
+    private func achievementsSection(curriculum: Curriculum, columnCount: Int) -> some View {
+        let badges = AchievementEngine.evaluate(
+            completed: completed,
+            curriculum: curriculum,
+            streakDays: warmupSummary.streakDays,
+            longestStreak: warmupSummary.longestStreak,
+            bestChordCPM: bestChordCPM,
+            bestEarPercent: bestEarPercent
+        )
+        let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: columnCount)
+        return AchievementsShelfCard(badges: badges, columns: columns)
     }
 
     @ViewBuilder

@@ -18,17 +18,22 @@ enum GuitarRoute: Hashable {
     case placement
     case session
     case warmup
+    case scaleJam
+    case chordTrainer
+    case metronome
+    case earTrainer
     case imported(UUID)
 }
 
 private enum GuitarTab: String, CaseIterable {
-    case learn, program, library, tune
+    case learn, program, library, studio, tune
 
     var title: String {
         switch self {
         case .learn: "Học"
         case .program: "Lộ trình"
         case .library: "Bài hát"
+        case .studio: "Phòng tập"
         case .tune: "Lên dây"
         }
     }
@@ -38,6 +43,7 @@ private enum GuitarTab: String, CaseIterable {
         case .learn: "graduationcap.fill"
         case .program: "map.fill"
         case .library: "music.note.list"
+        case .studio: "metronome.fill"
         case .tune: "tuningfork"
         }
     }
@@ -337,6 +343,22 @@ struct GuitarRoot: View {
                 )
             }
 
+        case .scaleJam:
+            ScaleJamView(curriculum: curriculum, audio: audio)
+
+        case .chordTrainer:
+            ChordTrainerView(curriculum: curriculum, audio: audio)
+
+        case .metronome:
+            MetronomeView(audio: audio)
+
+        case .earTrainer:
+            EarTrainerView(curriculum: curriculum, audio: audio) { skill, correct, total in
+                var nextTracker = tracker
+                nextTracker.observe(skill: skill, correct: correct, total: total, guess: 0.25)
+                storedSkills = SkillStore.save(nextTracker)
+            }
+
         case .imported(let uuid):
             ImportReviewView(recordID: uuid, store: importedStore, audio: audio, open: openRoute)
         }
@@ -466,6 +488,13 @@ struct GuitarRoot: View {
             LibraryView(store: importedStore, open: openRoute) {
                 showImport = true
             }
+        case .studio:
+            StudioHubView(
+                curriculum: curriculum,
+                completed: completed,
+                warmupSummary: warmupSummary,
+                open: openRoute
+            )
         case .tune:
             TunerView(audio: audio)
         }
@@ -616,20 +645,21 @@ struct GuitarRoot: View {
     }
 
     private var tabBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 4) {
             ForEach(GuitarTab.allCases, id: \.self) { item in
                 let selected = tab == item
                 Button { select(item) } label: {
-                    HStack(spacing: 6) {
+                    HStack(spacing: 5) {
                         Image(systemName: item.icon)
                             .font(.body.weight(.semibold))
                         if selected {
                             Text(item.title)
                                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                                 .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                         }
                     }
-                    .padding(.horizontal, selected ? 18 : 12)
+                    .padding(.horizontal, selected ? 14 : 10)
                     .frame(maxWidth: selected ? .infinity : nil, minHeight: 46)
                     .foregroundStyle(selected ? .white : GuitarTheme.muted)
                     .background {
@@ -727,6 +757,10 @@ struct GuitarRoot: View {
         case "placement": return .placement
         case "session": return .session
         case "warmup": return .warmup
+        case "scaleJam": return .scaleJam
+        case "chordTrainer": return .chordTrainer
+        case "metronome": return .metronome
+        case "earTrainer": return .earTrainer
         default: return nil
         }
     }

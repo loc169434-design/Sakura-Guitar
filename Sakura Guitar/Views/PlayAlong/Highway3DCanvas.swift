@@ -26,6 +26,8 @@ struct Highway3DCanvas: View {
     let results: [Int: HitGrade]
     let nextPendingGroupIndex: Int?
     let laneFlashes: [Int: TimeInterval]
+    let stringVibrations: [Int: TimeInterval]
+    let combo: Int
     let particles: [PlayAlongParticle]
     let judgements: [PlayAlongJudgement]
     let laneColors: [Color]
@@ -44,6 +46,8 @@ struct Highway3DCanvas: View {
         results: [Int: HitGrade],
         nextPendingGroupIndex: Int?,
         laneFlashes: [Int: TimeInterval],
+        stringVibrations: [Int: TimeInterval] = [:],
+        combo: Int = 0,
         particles: [PlayAlongParticle],
         judgements: [PlayAlongJudgement],
         laneColors: [Color],
@@ -59,6 +63,8 @@ struct Highway3DCanvas: View {
         self.results = results
         self.nextPendingGroupIndex = nextPendingGroupIndex
         self.laneFlashes = laneFlashes
+        self.stringVibrations = stringVibrations
+        self.combo = combo
         self.particles = particles
         self.judgements = judgements
         self.laneColors = laneColors
@@ -197,6 +203,22 @@ struct Highway3DCanvas: View {
 
         context.stroke(topPath, with: .color(.white.opacity(0.14)), lineWidth: 1.2)
 
+        if combo >= 10 {
+            let feverColor = combo >= 20 ? GuitarTheme.pink : GuitarTheme.gold
+            let pulse = reduceMotion ? 0.8 : (0.58 + 0.38 * abs(sin(now * 5.2)))
+            var rails = Path()
+            rails.move(to: CGPoint(x: farLeft, y: topY))
+            rails.addLine(to: CGPoint(x: nearLeft, y: bottomY))
+            rails.move(to: CGPoint(x: farRight, y: topY))
+            rails.addLine(to: CGPoint(x: nearRight, y: bottomY))
+            rails.move(to: CGPoint(x: farLeft, y: topY))
+            rails.addLine(to: CGPoint(x: farRight, y: topY))
+
+            context.stroke(rails, with: .color(feverColor.opacity(0.16 * pulse)), lineWidth: 10)
+            context.stroke(rails, with: .color(feverColor.opacity(0.42 * pulse)), lineWidth: 4.5)
+            context.stroke(rails, with: .color(feverColor.opacity(0.88 * pulse)), lineWidth: 1.8)
+        }
+
         var bevel = Path()
         bevel.move(to: CGPoint(x: nearLeft, y: bottomY))
         bevel.addLine(to: CGPoint(x: nearRight, y: bottomY))
@@ -277,14 +299,38 @@ struct Highway3DCanvas: View {
             }
 
             var path = Path()
-            path.move(to: CGPoint(x: leftX, y: y))
-            path.addLine(to: CGPoint(x: rightX, y: y))
             let isWound = string >= 4
             let stringColor = isWound
                 ? GuitarTheme.gold.opacity(0.76)
                 : Color(white: 0.88).opacity(0.72)
             let thickness: CGFloat = 1.1 + CGFloat(string - 1) * 0.42
-            context.stroke(path, with: .color(stringColor), lineWidth: thickness)
+
+            if !reduceMotion, let hitAt = stringVibrations[string], now - hitAt >= 0, now - hitAt < 0.32 {
+                let dt = now - hitAt
+                let progress = dt / 0.32
+                let decay = (1.0 - progress) * (1.0 - progress)
+                let amp = CGFloat(5.4 * decay) * s
+                let oscillation = sin(dt * 92.0 + Double(string) * 0.7)
+                let steps = 28
+                for step in 0...steps {
+                    let u = CGFloat(step) / CGFloat(steps)
+                    let x = leftX + (rightX - leftX) * u
+                    let standing = sin(u * .pi) * 0.82 + sin(u * .pi * 2.0) * 0.30
+                    let dy = CGFloat(oscillation) * amp * standing
+                    let pt = CGPoint(x: x, y: y + dy)
+                    if step == 0 {
+                        path.move(to: pt)
+                    } else {
+                        path.addLine(to: pt)
+                    }
+                }
+                context.stroke(path, with: .color(GuitarTheme.mint.opacity(0.45 * decay)), lineWidth: thickness + 3.2)
+                context.stroke(path, with: .color(Color.white.opacity(0.92 * decay)), lineWidth: thickness + 0.5)
+            } else {
+                path.move(to: CGPoint(x: leftX, y: y))
+                path.addLine(to: CGPoint(x: rightX, y: y))
+                context.stroke(path, with: .color(stringColor), lineWidth: thickness)
+            }
         }
     }
 

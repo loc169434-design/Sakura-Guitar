@@ -160,6 +160,25 @@ struct TheoryVisual: View {
                 ChordDiagramView(shape: fBarre, size: isWide ? 210 : 170)
             }
 
+        case "pentatonicBox":
+            FretboardView(
+                frets: 4...8,
+                highlights: [
+                    FretHighlight(string: 6, fret: 5, label: "A", color: GuitarTheme.gold),
+                    FretHighlight(string: 6, fret: 8, label: "C", color: GuitarTheme.mint),
+                    FretHighlight(string: 5, fret: 5, label: "D", color: GuitarTheme.mint),
+                    FretHighlight(string: 5, fret: 7, label: "E", color: GuitarTheme.mint),
+                    FretHighlight(string: 4, fret: 5, label: "G", color: GuitarTheme.mint),
+                    FretHighlight(string: 4, fret: 7, label: "A", color: GuitarTheme.gold),
+                    FretHighlight(string: 3, fret: 5, label: "C", color: GuitarTheme.mint),
+                    FretHighlight(string: 3, fret: 7, label: "D", color: GuitarTheme.mint),
+                    FretHighlight(string: 2, fret: 5, label: "E", color: GuitarTheme.mint),
+                    FretHighlight(string: 2, fret: 8, label: "G", color: GuitarTheme.mint),
+                    FretHighlight(string: 1, fret: 5, label: "A", color: GuitarTheme.gold),
+                    FretHighlight(string: 1, fret: 8, label: "C", color: GuitarTheme.mint),
+                ]
+            )
+
         default:
             EmptyView()
         }

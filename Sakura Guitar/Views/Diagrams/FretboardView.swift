@@ -5,6 +5,7 @@ struct FretHighlight: Identifiable {
     let fret: Int
     var label: String?
     var color: Color = GuitarTheme.mint
+    var textColor: Color = GuitarTheme.onMint
 
     var id: String { "\(string)-\(fret)-\(label ?? "")" }
 }
@@ -133,7 +134,7 @@ struct FretboardView: View {
                 if let label = highlight.label, !label.isEmpty {
                     Text(label)
                         .font(.system(size: max(10, circleSize * 0.48), weight: .bold, design: .rounded))
-                        .foregroundStyle(GuitarTheme.onMint)
+                        .foregroundStyle(highlight.textColor)
                 }
             }
         }

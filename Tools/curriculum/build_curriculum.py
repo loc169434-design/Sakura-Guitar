@@ -74,6 +74,9 @@ def build_chords() -> list[dict]:
         ("F", [None, None, 3, 2, 1, 1], [0, 0, 3, 2, 1, 1], 4, {"fret": 1, "from": 1, "to": 2}),
         ("F·chặn", [1, 3, 3, 2, 1, 1], [1, 3, 4, 2, 1, 1], 6, {"fret": 1, "from": 1, "to": 6}),
         ("Bm", [None, 2, 4, 4, 3, 2], [0, 1, 3, 4, 2, 1], 5, {"fret": 2, "from": 1, "to": 5}),
+        ("Cadd9", [None, 3, 2, 0, 3, 3], [0, 2, 1, 0, 3, 4], 5, None),
+        ("B7", [None, 2, 1, 2, 0, 2], [0, 2, 1, 3, 0, 4], 5, None),
+        ("F#m", [2, 4, 4, 2, 2, 2], [1, 3, 4, 1, 1, 1], 6, {"fret": 2, "from": 1, "to": 6}),
     ]
     return [
         {"name": n, "frets": fr, "fingers": fg, "root": r, "barre": b}
@@ -933,6 +936,56 @@ def build_lessons() -> list[dict]:
                 "source": "https://imslp.org/wiki/Adelita_(T%C3%A1rrega,_Francisco)",
             },
         ),
+        make_lesson(
+            "barre-f-c-am-g", "Vòng Pop với F chặn", "Hợp âm", "lead-barre", ["openChords", "chordChanges", "strumming"], 9, 84, [4, 4],
+            "Xoay nhẹ cạnh ngón trỏ chặn phím 1 cho hợp âm F·chặn, giữ nhịp quạt Pop đều đặn khi chuyển sang C, Am, G.",
+            style_strum_events(["F·chặn", "C", "Am", "G"], "pop", [4, 4], repeats=2),
+        ),
+        make_lesson(
+            "barre-bm-g-d-a", "Chinh phục Bm chặn phím 2", "Hợp âm", "lead-barre", ["openChords", "chordChanges", "strumming"], 10, 80, [4, 4],
+            "Chặn ngón trỏ từ dây 5 xuống dây 1 ở phím 2 cho Bm, bấm gọn ngón 2–3–4 trước khi quạt chuyển sang G, D, A.",
+            style_strum_events(["Bm", "G", "D", "A"], "pop", [4, 4], repeats=2),
+        ),
+        make_lesson(
+            "scale-am-pentatonic", "Pentatonic Thứ (Hộp phím 5)", "Luyện ngón", "lead-barre", ["fretNotes", "melody"], 10, 76, [4, 4],
+            "Giữ ngón trỏ ở phím 5, áp út phím 7 và út phím 8; đi lên xuống đều hộp Am Pentatonic.",
+            melody_events(
+                "A2/4@6 C3/4@6 D3/4@5 E3/4@5 | "
+                "G3/4@4 A3/4@4 C4/4@3 D4/4@3 | "
+                "E4/4@2 G4/4@2 A4/4@1 C5/4@1 | "
+                "C5/4@1 A4/4@1 G4/4@2 E4/4@2 | "
+                "D4/4@3 C4/4@3 A3/4@4 G3/4@4 | "
+                "E3/8@5 D3/8@5 C3/8@6 A2/8@6 A2/2@6",
+                [4, 4],
+            ),
+        ),
+        make_lesson(
+            "scale-c-major-open", "Âm giai Đô trưởng thế bấm đầu", "Luyện ngón", "lead-barre", ["fretNotes", "melody"], 11, 80, [4, 4],
+            "Đi đều các nốt tự nhiên C–D–E–F–G–A–B–C ở 3 phím đầu, giữ tiếng vang liền mạch.",
+            melody_events(
+                "C3/4 D3/4 E3/4 F3/4 | "
+                "G3/4 A3/4 B3/4 C4/4 | "
+                "C4/4 B3/4 A3/4 G3/4 | "
+                "F3/8 E3/8 D3/4 C3/2",
+                [4, 4],
+            ),
+        ),
+        make_lesson(
+            "lead-blues-riff", "Riff Blues & Solo Pentatonic", "Fingerstyle", "lead-barre", ["fretNotes", "melody", "fingerpicking"], 12, 84, [4, 4],
+            "Kết hợp nốt blue Eb (phím 8 dây 3) ở hộp Am Pentatonic với nốt bass A tạo câu solo Blues.",
+            poly_events(
+                "A2@6:p+C4@3:i/4 D4@3:i/8 Eb4@3:m/8 D4@3:m/8 C4@3:i/8 A3@4:i/4 | "
+                "A2:p+A3@4:i/4 C4@3:i/8 D4@3:i/8 E4@2:m/8 G4@2:m/8 A4@1:a/4 | "
+                "D3:p+A4@1:a/4 G4@2:m/8 E4@2:m/8 D4@3:i/4 C4@3:i/4 | "
+                "A2:p+E4@2:m/8 D4@3:i/8 C4@3:i/8 A3@4:i/8 G3@4:i/4 A3@4:i/4 | "
+                "E2:p+G4@2:m/8 E4@2:m/8 Eb4@3:i/8 D4@3:i/8 C4@3:i/8 A3@4:i/8 G3@4:i/4 | "
+                "D3:p+C4@3:i/4 D4@3:i/8 Eb4@3:i/8 D4@3:i/8 C4@3:i/8 A3@4:i/4 | "
+                "A2@6:p+A3@4:i/4 C4@3:i/8 E4@2:m/8 G4@2:m/8 A4@1:a/8 C5@1:a/4 | "
+                "A2:p+A4@1:a/4 G4@2:m/8 E4@2:m/8 C4@3:i/4 A2:p+A3@4:i/4",
+                [4, 4],
+                max_fret=8,
+            ),
+        ),
     ])
     for item in lessons:
         validate_lesson(item)
@@ -1065,6 +1118,24 @@ def build_theory() -> list[dict]:
                 {"visual": "pimaHand", "caption": "Bossa Nova gảy bass bằng ngón p kết hợp nhấc đều ba dây dưới bằng i–m–a."},
             ],
         },
+        {
+            "id": "th-barre-power",
+            "unit": "lead-barre",
+            "title": "Bí quyết bấm hợp âm chặn",
+            "slides": [
+                {"visual": "barre", "caption": "Xoay nhẹ cạnh ngón trỏ sát thanh phím để ép đều 6 dây."},
+                {"visual": "handPosition", "caption": "Ngón cái tì giữa lưng cần đàn làm điểm tựa lực cho ngón trỏ."},
+            ],
+        },
+        {
+            "id": "th-pentatonic-box",
+            "unit": "lead-barre",
+            "title": "Hộp Am Pentatonic (Phím 5)",
+            "slides": [
+                {"visual": "pentatonicBox", "caption": "5 nốt A–C–D–E–G lặp lại gọn trong vùng phím 5–8."},
+                {"visual": "fretNumbers", "caption": "Điểm vàng là nốt chủ âm A — điểm dừng an toàn khi solo."},
+            ],
+        },
     ]
 
 
@@ -1082,6 +1153,7 @@ def build_drills() -> list[dict]:
         {"id": "q-rhythm-1", "unit": "reading", "title": "Đếm phách nốt nhạc", "quiz": "rhythmCount", "params": {"values": ["whole", "half", "quarter", "eighthPair", "dottedHalf"]}, "skill": "rhythm"},
         {"id": "q-staff-1", "unit": "reading", "title": "Đọc nốt khuông nhạc", "quiz": "staffNote", "params": {"minMidi": 52, "maxMidi": 65, "naturalOnly": True}, "skill": "sheetReading"},
         {"id": "q-staff-tab", "unit": "reading", "title": "Khuông nhạc → Tab", "quiz": "staffToTab", "params": {"minMidi": 52, "maxMidi": 67}, "skill": "sheetReading"},
+        {"id": "q-barre-lead", "unit": "lead-barre", "title": "Nhận diện hợp âm chặn & mở rộng", "quiz": "chordName", "params": {"chords": ["F·chặn", "Bm", "F#m", "B7", "Cadd9", "Am"]}, "skill": "openChords"},
         {"id": "q-final-mix", "unit": "reading", "title": "Tổng hợp đọc nhạc", "quiz": "mixed", "params": {}, "skill": "tabReading"},
     ]
 
@@ -1161,6 +1233,16 @@ def build_units() -> list[dict]:
                 "song-fur-elise", "song-lagrima", "song-adelita", "song-romance-intro",
             ],
         },
+        {
+            "id": "lead-barre",
+            "title": "Lead & Chặn",
+            "icon": "bolt.fill",
+            "color": "gold",
+            "items": [
+                "th-barre-power", "barre-f-c-am-g", "barre-bm-g-d-a", "q-barre-lead",
+                "th-pentatonic-box", "scale-am-pentatonic", "scale-c-major-open", "lead-blues-riff",
+            ],
+        },
     ]
 
 
@@ -1174,10 +1256,10 @@ def build_stages() -> list[dict]:
         {"index": 6, "title": "Nhịp", "skills": ["rhythm", "melody"], "items": ["th-rhythm", "q-rhythm-1", "song-twinkle", "song-jingle-bells", "song-auld-lang-syne", "song-first-noel"]},
         {"index": 7, "title": "Fingerstyle 1", "skills": ["fingerpicking"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "song-pachelbel-canon"]},
         {"index": 8, "title": "Đọc khuông", "skills": ["sheetReading"], "items": ["th-staff", "q-staff-1", "q-staff-tab", "song-happy-birthday", "q-find-notes", "song-brahms-lullaby"]},
-        {"index": 9, "title": "Bài hát 1", "skills": ["fingerpicking", "chordChanges", "strumming"], "items": ["q-chords-3", "song-rising-sun", "strum-style-ballad", "strum-style-slow-rock", "song-greensleeves", "song-scarborough-fair"]},
-        {"index": 10, "title": "E · A · Dm", "skills": ["openChords", "strumming"], "items": ["q-chords-4", "strum-am-dm-e", "song-amazing-grace", "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero", "song-silent-night"]},
-        {"index": 11, "title": "Fingerstyle 2", "skills": ["fingerpicking", "melody"], "items": ["fingerstyle-bass-melody", "th-travis", "fs-travis-c-g", "song-londonderry-air", "song-minuet-in-g", "th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova"]},
-        {"index": 12, "title": "Tổng kết", "skills": ["barreChords", "strumming", "fingerpicking"], "items": ["th-barre", "strum-f-barre", "th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco", "song-fur-elise", "song-lagrima", "song-adelita", "song-romance-intro", "q-final-mix"]},
+        {"index": 9, "title": "Bài hát 1", "skills": ["fingerpicking", "chordChanges", "strumming"], "items": ["q-chords-3", "song-rising-sun", "strum-style-ballad", "strum-style-slow-rock", "song-greensleeves", "song-scarborough-fair", "th-barre-power", "barre-f-c-am-g", "q-barre-lead"]},
+        {"index": 10, "title": "E · A · Dm", "skills": ["openChords", "strumming"], "items": ["q-chords-4", "strum-am-dm-e", "song-amazing-grace", "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero", "song-silent-night", "barre-bm-g-d-a", "th-pentatonic-box", "scale-am-pentatonic"]},
+        {"index": 11, "title": "Fingerstyle 2", "skills": ["fingerpicking", "melody"], "items": ["fingerstyle-bass-melody", "th-travis", "fs-travis-c-g", "song-londonderry-air", "song-minuet-in-g", "th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova", "scale-c-major-open"]},
+        {"index": 12, "title": "Tổng kết", "skills": ["barreChords", "strumming", "fingerpicking"], "items": ["th-barre", "strum-f-barre", "th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco", "song-fur-elise", "song-lagrima", "song-adelita", "song-romance-intro", "lead-blues-riff", "q-final-mix"]},
     ]
 
 

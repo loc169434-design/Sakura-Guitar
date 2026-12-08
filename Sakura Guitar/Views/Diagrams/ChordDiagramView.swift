@@ -1,9 +1,26 @@
 import SwiftUI
 
+enum FingerColor {
+    static func fill(for finger: Int?, fallback: Color = GuitarTheme.mint) -> Color {
+        switch finger {
+        case 1: return GuitarTheme.teal
+        case 2: return GuitarTheme.mint
+        case 3: return GuitarTheme.gold
+        case 4: return GuitarTheme.pink
+        default: return fallback
+        }
+    }
+
+    static func foreground(for finger: Int?) -> Color {
+        finger == 4 ? .white : GuitarTheme.onMint
+    }
+}
+
 struct ChordDiagramView: View {
     let shape: ChordShape
     var size: CGFloat = 140
     var accent: Color = GuitarTheme.mint
+    var useFingerColors: Bool = true
 
     private var frettedValues: [Int] {
         shape.frets.compactMap { $0 }.filter { $0 > 0 }
@@ -70,7 +87,10 @@ struct ChordDiagramView: View {
                     let x1 = leftPad + leftCol * colW - barH * 0.45
                     let x2 = leftPad + rightCol * colW + barH * 0.45
                     let rect = CGRect(x: x1, y: y - barH / 2, width: x2 - x1, height: barH)
-                    context.fill(Path(roundedRect: rect, cornerRadius: barH / 2), with: .color(accent))
+                    let barreFinger = zip(shape.frets, shape.fingers)
+                        .first { $0.0 == barre.fret && $0.1 > 0 }?.1 ?? 1
+                    let barreFill = useFingerColors ? FingerColor.fill(for: barreFinger, fallback: accent) : accent
+                    context.fill(Path(roundedRect: rect, cornerRadius: barH / 2), with: .color(barreFill))
                 }
             }
 
@@ -96,13 +116,15 @@ struct ChordDiagramView: View {
                     let rel = fret - baseFret + 1
                     guard (1...5).contains(rel) else { continue }
                     let y = topPad + (CGFloat(rel) - 0.5) * rowH
+                    let dotFill = useFingerColors ? FingerColor.fill(for: finger, fallback: accent) : accent
+                    let dotForeground = useFingerColors ? FingerColor.foreground(for: finger) : GuitarTheme.onMint
                     let circle = Path(ellipseIn: CGRect(x: x - dotSize / 2, y: y - dotSize / 2, width: dotSize, height: dotSize))
-                    context.fill(circle, with: .color(accent))
+                    context.fill(circle, with: .color(dotFill))
                     if finger > 0, size >= 90 {
                         context.draw(
                             Text("\(finger)")
                                 .font(.system(size: max(9, dotSize * 0.56), weight: .bold, design: .rounded))
-                                .foregroundStyle(GuitarTheme.onMint),
+                                .foregroundStyle(dotForeground),
                             at: CGPoint(x: x, y: y)
                         )
                     }
@@ -112,5 +134,33 @@ struct ChordDiagramView: View {
         .frame(width: size, height: height)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Hợp âm \(shape.name)")
+    }
+}
+
+struct FingerLegendRow: View {
+    private let items: [(Int, String)] = [
+        (1, "1 Trỏ"),
+        (2, "2 Giữa"),
+        (3, "3 Áp"),
+        (4, "4 Út"),
+    ]
+
+    var body: some View {
+        HStack(spacing: 8) {
+            ForEach(items, id: \.0) { finger, label in
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(FingerColor.fill(for: finger))
+                        .frame(width: 8, height: 8)
+                    Text(label)
+                        .font(.system(.caption2, design: .rounded, weight: .semibold))
+                        .foregroundStyle(GuitarTheme.muted)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Mã màu ngón: 1 Trỏ, 2 Giữa, 3 Áp, 4 Út")
     }
 }

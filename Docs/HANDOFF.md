@@ -249,6 +249,35 @@
 - Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`85M`**.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận các tab gốc `Học` / `Lộ trình` giữ thanh bên trái trên iPad; mọi màn hình đẩy vào (`playAlong:strum-style-pop`, `playAlong:song-lagrima`, `lesson:strum-style-pop`, `lesson:song-lagrima`, `unit:strum-styles`, `drill:q-chords-1`, `chordLibrary`, `session`, `warmup`) ẩn thanh bên trái, hiển thị `< Quay lại`, lấp đầy khung hình sạch; bóng 3D dịch chuyển (`968.091` px diff trên Pro 13, `914.595` px trên iPhone 17); thanh `topBar` `.pro` trên iPhone giữ `"100%"` và `"Nhịp"` trên 1 dòng.
 
+## Phase 9 — Tổng hợp vật lý đàn Guitar, AI nhận hợp âm đa âm, Phòng tập Studio, Lặp đoạn & Chuyên đề Lead/Chặn (08/12/2026)
+
+### Đã hoàn tất
+- **Tổng hợp Karplus–Strong & AI nhận diện hợp âm đa âm ([PracticeSound.swift](Sakura%20Guitar/Core/PracticeSound.swift), [ChordRecognizer.swift](Sakura%20Guitar/Core/ChordRecognizer.swift), [GuitarAudio.swift](Sakura%20Guitar/Core/GuitarAudio.swift), [AudioDSPChecks.swift](Tests/AudioDSPChecks.swift))**:
+  - `PracticeSound.guitar(...)` nâng cấp lên mô hình dẫn sóng Extended Karplus–Strong (tách pha Thiran, `SplitMix64` định danh, lọc lược vị trí gảy `.acoustic`/`.classical`, cộng hưởng thân đàn biquad 2 tầng `102 Hz` + `215 Hz`), giữ nguyên bất biến kiểm thử `GuitarCoreChecks`; bổ sung `BackingGroove`, `chord(...)`, `interval(...)`, `metronomeLoop(...)` và `backingLoop(...)`.
+  - `ChordRecognizer` (thuần `Foundation` + `Accelerate`) tính phổ lớp cao độ 12-bin chuẩn hoá L2 (`MIDI 40..76`) kèm ước lượng chiều quạt `"d"`/`"u"` hai cửa sổ (`28 ms` / `28 ms`); `GuitarAudio` cập nhật `chroma: ChromaFrame?` trong `PitchCapture` (cả khi `overlap == true`, xoá khi `stop()`) và thêm `playSamples(_:loop:)`.
+  - `AudioDSPChecks` kiểm chứng sai số cao độ `< 8 cent` trên 6 dây buông, trọng tâm phổ `.acoustic > .classical`, nhận diện 8 hợp âm mở (kể cả mẫu giảm tốc 12 kHz & lọc nhiễu trắng/im lặng) và phân biệt quạt xuống/lên.
+- **Tab thứ 5 Phòng tập Studio & Thành tích ([MusicTheoryEngine.swift](Sakura%20Guitar/Core/MusicTheoryEngine.swift), [StudioHubView.swift](Sakura%20Guitar/Views/Studio/StudioHubView.swift), [ScaleJamView.swift](Sakura%20Guitar/Views/Studio/ScaleJamView.swift), [ChordTrainerView.swift](Sakura%20Guitar/Views/Studio/ChordTrainerView.swift), [MetronomeView.swift](Sakura%20Guitar/Views/Studio/MetronomeView.swift), [EarTrainerView.swift](Sakura%20Guitar/Views/Studio/EarTrainerView.swift), [ProgramView.swift](Sakura%20Guitar/Views/Program/ProgramView.swift), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift), [StudioChecks.swift](Tests/StudioChecks.swift), [GuitarCoreChecks.swift](Tests/GuitarCoreChecks.swift))**:
+  - `MusicTheoryEngine` thuần `Foundation` cung cấp 6 âm giai (`ScaleKind`), 4 vùng thế bấm (`FretBoxPosition`), 5 vòng jam (`JamProgression.presets`), 3 chế độ `EarTrainerEngine` và 8 huy hiệu `AchievementEngine`.
+  - `SakuraGuitarApp` bổ sung tab thứ 5 `.studio` (**Phòng tập**) vừa khít 5 tab trên iPhone 393pt và sidebar 5 mục trên iPad, kèm định tuyến `scaleJam`, `chordTrainer`, `metronome`, `earTrainer`.
+  - `StudioHubView` & `ProgramView` hiển thị 4 công cụ Studio và kệ **Thành tích** (`AchievementsShelfCard`, 8 huy hiệu); `ScaleJamView` cho chạm cần đàn 12 phím nghe Karplus–Strong và chạy vòng nền Jam (`Khớp âm giai`, `70–130 BPM`); `ChordTrainerView` đếm ngược 60s chuyển hợp âm (`Micro AI` qua `audio.chroma` & `Chạm tay`); `MetronomeView` có con lắc, `Chạm theo nhịp` 4 lần, `4/4·3/4·2/4·6/8`, chia phách và `Tự tăng tốc`; `EarTrainerView` luyện nghe 8 câu có `ChordDiagramView` đáp án và báo điểm về `SkillTracker`.
+- **Nâng cấp Chơi theo & Hệ thống 4 màu ngón tay ([PlayAlongScorer.swift](Sakura%20Guitar/Core/PlayAlongScorer.swift), [PlayAlongView.swift](Sakura%20Guitar/Views/PlayAlong/PlayAlongView.swift), [Highway3DCanvas.swift](Sakura%20Guitar/Views/PlayAlong/Highway3DCanvas.swift), [ChordDiagramView.swift](Sakura%20Guitar/Views/Diagrams/ChordDiagramView.swift), [FretboardView.swift](Sakura%20Guitar/Views/Diagrams/FretboardView.swift))**:
+  - Mã hoá 4 màu ngón tay (`1 Trỏ = teal`, `2 Giữa = mint`, `3 Áp = gold`, `4 Út = pink`) trên sơ đồ hợp âm, `FretHighlight` và chú thích `FingerLegendRow`.
+  - `PlayAlongScorer` bổ sung `PlayTrack.sliced(bars:)`, `meanOffsetMs`, `lastTimingOffsetMs` và kiểm định hợp âm đa âm qua `ChordRecognizer.matches` (`threshold: 0.48`).
+  - `PlayAlongView` & `Highway3DCanvas` bổ sung trình đơn **Lặp đoạn** (`Cả bài`, `2 ô đầu`, `Nửa đầu`, `Nửa sau`, `Tự tăng tốc 50% → 75% → 100%`), rung dây sin `0.32s` khi chạm nốt, viền sốt combo (`×2`/`×3`), thanh đo nhịp `Sớm ──●── Trễ` và tổng kết độ lệch nhịp `RhythmSummaryBadge`.
+- **Mở rộng giáo trình Lead & Chặn ([build_curriculum.py](Tools/curriculum/build_curriculum.py), [guitar-curriculum.json](Sakura%20Guitar/Resources/guitar-curriculum.json), [TheoryVisual.swift](Sakura%20Guitar/Views/Diagrams/TheoryVisual.swift))**:
+  - Tăng lên **48 bài học**, **16 thẻ lý thuyết**, **14 bài trắc nghiệm**, **18 hợp âm** (thêm `Cadd9`, `B7`, `F#m`), thêm chuyên đề `lead-barre` (**Lead & Chặn**: `th-barre-power`, `th-pentatonic-box`, `barre-f-c-am-g`, `barre-bm-g-d-a`, `scale-am-pentatonic`, `scale-c-major-open`, `lead-blues-riff`, `q-barre-lead`) và minh hoạ `pentatonicBox` (phím 4–8).
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio`
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`, `0` lỗi khả năng bấm / quạt dây trên toàn bộ `48` bài học.
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`.
+- Kích thước gói `.app` (`du -sh "/tmp/sakura-dd-qa/Build/Products/Debug-iphonesimulator/Sakura Guitar.app"`): **`89M`**.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận thanh 5 tab gọn trên iPhone 393pt và sidebar 5 mục trên iPad; `StudioHubView`, `ProgramView` (`Thành tích`), `ScaleJamView`, `ChordTrainerView`, `MetronomeView`, `EarTrainerView`, `unit:lead-barre` (Easy & Pro), 18 hợp âm 4 màu, `pentatonicBox`, và `PlayAlongView` (3D tràn viền + lặp đoạn + viền combo + đo nhịp + 1 dòng top bar Easy/Pro, bóng 3D dịch chuyển `852.587` px trên iPhone và `1.567.028` px trên iPad Pro 13).
+
+
 
 
 
