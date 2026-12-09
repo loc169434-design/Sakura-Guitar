@@ -102,49 +102,68 @@ struct WarmupView: View {
 
     // MARK: - Active Layout
 
-    @ViewBuilder
     private var activeBody: some View {
-        if isRegularWidth {
+        GeometryReader { proxy in
+            let compactHeight = proxy.size.height < 520
+            let leftRailWidth: CGFloat = compactHeight ? min(260, max(210, proxy.size.width * 0.30)) : railWidth
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: compactHeight ? 10 : 16) {
                     regularHeader
-                    HStack(alignment: .top, spacing: 20) {
-                        // Left progress rail
-                        VStack(spacing: 16) {
-                            countdownCard
-                            progressStatsCard
-                            weeklyChartCard
+                    HStack(alignment: .top, spacing: compactHeight ? 14 : 20) {
+                        VStack(spacing: compactHeight ? 10 : 16) {
+                            compactHeight ? AnyView(compactCountdownAndStatsCard) : AnyView(VStack(spacing: 16) {
+                                countdownCard
+                                progressStatsCard
+                                weeklyChartCard
+                            })
                             if isCurrentlyPassing {
                                 Button("Hoàn thành") {
                                     finishRound()
                                 }
-                                .buttonStyle(GuitarButtonStyle(primary: true))
+                                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 46 : 52))
                             }
                         }
-                        .frame(width: railWidth)
+                        .frame(width: leftRailWidth)
 
-                        // Right current prompt workspace
-                        VStack(spacing: 16) {
-                            promptColumn
-                            recentOutcomesCard
+                        VStack(spacing: compactHeight ? 10 : 16) {
+                            promptColumn(compactHeight: compactHeight)
+                            if !compactHeight {
+                                recentOutcomesCard
+                            }
                         }
                         .frame(maxWidth: .infinity)
                     }
                 }
                 .frame(maxWidth: 1400)
-                .padding(.horizontal, 24)
-                .padding(.vertical, 16)
+                .padding(.horizontal, compactHeight ? 16 : 24)
+                .padding(.vertical, compactHeight ? 10 : 16)
                 .frame(maxWidth: .infinity)
             }
-        } else {
-            VStack(spacing: 12) {
-                compactTopBar
-                ScrollView {
-                    promptColumn
-                        .guitarPage()
+        }
+    }
+
+    private var compactCountdownAndStatsCard: some View {
+        BentoCard("Tiến độ", icon: "flame.fill", tint: GuitarTheme.tangerine, padding: 12) {
+            VStack(spacing: 10) {
+                HStack(spacing: 12) {
+                    countdownRing(size: 64, lineWidth: 6, font: .subheadline.weight(.bold))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("\(correctCount)/\(requiredCorrect) đúng")
+                            .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(correctCount >= requiredCorrect ? GuitarTheme.mint : GuitarTheme.ink)
+                        Text("\(sessionPoints) đ · \(answeredCount > 0 ? "\(accuracyPercent)%" : "—")")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.muted)
+                        HStack(spacing: 4) {
+                            StreakFlame(size: 16, lit: currentStreakDays > 0)
+                            Text("\(currentStreakDays) ngày")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.gold)
+                        }
+                    }
+                    Spacer(minLength: 0)
                 }
             }
-            .padding(.top, 8)
         }
     }
 
@@ -153,7 +172,7 @@ struct WarmupView: View {
             closeButton
             Label("Ôn bài cũ", systemImage: "flame.fill")
                 .font(.system(.title2, design: .rounded, weight: .bold))
-                .foregroundStyle(.white)
+                .foregroundStyle(GuitarTheme.ink)
             Spacer()
             if isCurrentlyPassing {
                 Text("Đủ chỉ tiêu")
@@ -253,7 +272,7 @@ struct WarmupView: View {
                 statRow(
                     label: "Câu đúng",
                     value: "\(correctCount)/\(requiredCorrect)",
-                    color: correctCount >= requiredCorrect ? GuitarTheme.mint : .white
+                    color: correctCount >= requiredCorrect ? GuitarTheme.mint : GuitarTheme.ink
                 )
                 statRow(
                     label: "Chính xác",
@@ -355,12 +374,13 @@ struct WarmupView: View {
     }
 
     @ViewBuilder
-    private var promptColumn: some View {
+    private func promptColumn(compactHeight: Bool = false) -> some View {
         if let prompt = currentPrompt {
-            VStack(spacing: 16) {
+            VStack(spacing: compactHeight ? 8 : 16) {
                 HStack {
                     Text(promptTitle(prompt.kind))
-                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .font(.system(compactHeight ? .headline : .title3, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
                     Spacer()
                     if let points = lastPointsAdded, feedback == .correct {
                         Text("+\(points)")
@@ -370,25 +390,23 @@ struct WarmupView: View {
                     }
                 }
 
-                promptVisual(prompt)
-                    .padding(16)
+                promptVisual(prompt, compactHeight: compactHeight)
+                    .padding(compactHeight ? 8 : 16)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(
-                        feedback == .correct ? GuitarTheme.mint.opacity(0.18) : GuitarTheme.surface,
-                        in: RoundedRectangle(cornerRadius: 24)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 24)
-                            .stroke(
-                                feedback == .correct
-                                    ? GuitarTheme.mint
-                                    : (feedback == .wrong ? GuitarTheme.pink : .white.opacity(0.06)),
-                                lineWidth: feedback == .none ? 1 : 2
-                            )
-                    )
+                    .background {
+                        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+                        let fill: Color = feedback == .correct ? GuitarTheme.mintSoft : GuitarTheme.surface
+                        let stroke: Color = feedback == .correct
+                            ? GuitarTheme.primary
+                            : (feedback == .wrong ? GuitarTheme.pink : GuitarTheme.border)
+                        shape.fill(GuitarTheme.lip).offset(y: 3.5)
+                        shape.fill(fill)
+                        shape.stroke(stroke, lineWidth: feedback == .none ? 1.5 : 2)
+                    }
+                    .padding(.bottom, 3.5)
                     .offset(x: shakeOffset)
 
-                answerArea(prompt)
+                answerArea(prompt, compactHeight: compactHeight)
             }
         }
     }
@@ -403,7 +421,7 @@ struct WarmupView: View {
     }
 
     @ViewBuilder
-    private func promptVisual(_ prompt: WarmupPrompt) -> some View {
+    private func promptVisual(_ prompt: WarmupPrompt, compactHeight: Bool = false) -> some View {
         switch prompt.content {
         case .tabToFret(let string, let fret, _):
             TabSnippetView(events: [[(string, fret)]], highlightColor: GuitarTheme.mint)
@@ -415,16 +433,16 @@ struct WarmupView: View {
             TabSnippetView(events: [[(string, fret)]], highlightColor: GuitarTheme.mint)
 
         case .chordName(let shape):
-            ChordDiagramView(shape: shape, size: isRegularWidth ? 200 : 170)
+            ChordDiagramView(shape: shape, size: compactHeight ? 112 : (isRegularWidth ? 185 : 155))
                 .frame(maxWidth: .infinity)
 
         case .strumPattern(let strokes, let rhythmValues, let lessonID):
-            VStack(spacing: 12) {
+            VStack(spacing: compactHeight ? 8 : 12) {
                 RhythmView(values: rhythmValues)
                 HStack(spacing: 10) {
                     Text(TutorScript.strumCount(strokes: strokes))
                         .font(.system(.subheadline, design: .rounded, weight: .semibold))
-                        .foregroundStyle(GuitarTheme.lavender)
+                        .foregroundStyle(GuitarTheme.teal)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
                     Button {
@@ -445,26 +463,26 @@ struct WarmupView: View {
     }
 
     @ViewBuilder
-    private func answerArea(_ prompt: WarmupPrompt) -> some View {
+    private func answerArea(_ prompt: WarmupPrompt, compactHeight: Bool = false) -> some View {
         switch prompt.content {
         case .tabToFret(_, _, let maxFret):
-            FretboardView(frets: 0...maxFret, highlights: tabFretHighlights(prompt)) { s, f in
+            FretboardView(frets: 0...maxFret, highlights: tabFretHighlights(prompt), rowHeight: compactHeight ? 21 : 44) { s, f in
                 guard feedback == .none, tappedFret == nil else { return }
                 handleFretTap(string: s, fret: f, prompt: prompt)
             }
-            .guitarCard()
+            .guitarCard(padding: compactHeight ? 8 : 16)
 
         default:
             let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
             LazyVGrid(columns: columns, spacing: 10) {
                 ForEach(Array(prompt.options.enumerated()), id: \.offset) { idx, title in
-                    optionButton(title, index: idx, prompt: prompt)
+                    optionButton(title, index: idx, prompt: prompt, compactHeight: compactHeight)
                 }
             }
         }
     }
 
-    private func optionButton(_ title: String, index idx: Int, prompt: WarmupPrompt) -> some View {
+    private func optionButton(_ title: String, index idx: Int, prompt: WarmupPrompt, compactHeight: Bool = false) -> some View {
         let isCorrect = idx == prompt.answerIndex
         let isChosen = idx == selectedOption
         let locked = selectedOption != nil
@@ -472,7 +490,7 @@ struct WarmupView: View {
         let bg: Color = if !locked {
             GuitarTheme.surface
         } else if isCorrect {
-            GuitarTheme.mint
+            GuitarTheme.primary
         } else if isChosen {
             GuitarTheme.pink
         } else {
@@ -480,9 +498,9 @@ struct WarmupView: View {
         }
 
         let fg: Color = if locked && (isCorrect || isChosen) {
-            GuitarTheme.onMint
-        } else {
             .white
+        } else {
+            GuitarTheme.ink
         }
 
         return Button {
@@ -492,14 +510,18 @@ struct WarmupView: View {
             Text(title)
                 .font(.system(.headline, design: .rounded, weight: .bold))
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 58)
+                .frame(maxWidth: .infinity, minHeight: compactHeight ? 48 : 58)
                 .padding(.horizontal, 10)
                 .foregroundStyle(fg)
-                .background(bg, in: RoundedRectangle(cornerRadius: 18))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18)
-                        .stroke(.white.opacity(locked ? 0 : 0.08), lineWidth: 1)
-                )
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    shape.fill(GuitarTheme.lipColor(for: bg)).offset(y: 3.5)
+                    shape.fill(bg)
+                    if !locked {
+                        shape.stroke(GuitarTheme.border, lineWidth: 1.5)
+                    }
+                }
+                .padding(.bottom, 3.5)
         }
         .buttonStyle(.plain)
     }
@@ -529,20 +551,12 @@ struct WarmupView: View {
             Spacer(minLength: 12)
 
             Group {
-                if isRegularWidth {
-                    HStack(alignment: .center, spacing: 24) {
-                        resultHeroCard(passed: passed)
-                        resultDetailsCard(passed: passed, summary: summary)
-                    }
-                    .frame(maxWidth: 980)
-                    .padding(.horizontal, 24)
-                } else {
-                    VStack(spacing: 18) {
-                        resultHeroCard(passed: passed)
-                        resultDetailsCard(passed: passed, summary: summary)
-                    }
-                    .guitarPage()
+                HStack(alignment: .center, spacing: 24) {
+                    resultHeroCard(passed: passed)
+                    resultDetailsCard(passed: passed, summary: summary)
                 }
+                .frame(maxWidth: 980)
+                .padding(.horizontal, 24)
             }
 
             Spacer(minLength: 12)

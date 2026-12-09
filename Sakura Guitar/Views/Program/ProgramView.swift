@@ -12,6 +12,7 @@ struct ProgramView: View {
     let onStartSession: (ProgramPlan.Session) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.isPresented) private var isPresented
     @AppStorage("guitar.completed.v1") private var storedCompleted = ""
     @AppStorage("studio.bestChordCPM.v1") private var bestChordCPM = 0
     @AppStorage("studio.earBest.v1") private var bestEarPercent = 0
@@ -54,6 +55,7 @@ struct ProgramView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
         .onAppear {
             warmupSummary = WarmupStore.loadSummary()
         }
@@ -101,32 +103,36 @@ struct ProgramView: View {
 
     private var emptyProgramBody: some View {
         VStack(alignment: .leading, spacing: 18) {
-            Text("Lộ trình")
-                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                .accessibilityAddTraits(.isHeader)
+            HStack(spacing: 12) {
+                if isPresented {
+                    GuitarBackButton()
+                }
+                Text("Lộ trình")
+                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                    .accessibilityAddTraits(.isHeader)
+            }
 
             VStack(alignment: .leading, spacing: 14) {
                 Text("60 – 90 ngày")
                     .font(.system(.caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(GuitarTheme.mint)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 5)
-                    .background(.white.opacity(0.18), in: Capsule())
+                    .background(GuitarTheme.mintSoft, in: Capsule())
 
                 Text("Kiểm tra trình độ")
                     .font(.system(.title, design: .rounded, weight: .bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(GuitarTheme.ink)
 
                 Button {
                     onOpenPlacement()
                 } label: {
                     Label("Bắt đầu", systemImage: "play.fill")
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false))
+                .buttonStyle(GuitarButtonStyle(primary: true))
             }
-            .padding(22)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GuitarTheme.heroGradient, in: RoundedRectangle(cornerRadius: 28))
+            .guitarCard(padding: 22, radius: 24, fill: GuitarTheme.surface, border: GuitarTheme.border, lip: GuitarTheme.lip)
 
             Button("Bỏ qua · bắt đầu từ đầu") {
                 showSetup = true
@@ -144,8 +150,12 @@ struct ProgramView: View {
 
         // Header
         HStack(spacing: 10) {
+            if isPresented {
+                GuitarBackButton()
+            }
             Text("Lộ trình")
                 .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.ink)
                 .accessibilityAddTraits(.isHeader)
             Spacer()
 
@@ -155,6 +165,7 @@ struct ProgramView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(GuitarTheme.surface, in: Capsule())
+                .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
 
             Text(levelTitle)
                 .font(.system(.caption, design: .rounded, weight: .bold))
@@ -208,14 +219,14 @@ struct ProgramView: View {
                 }
             }
 
-            stagesSection(plan: plan, curriculum: curriculum, twoColumns: useTwoColumns, showRichStages: true)
+            stagesSection(plan: plan, curriculum: curriculum, columnCount: useTwoColumns ? 3 : 2, showRichStages: true)
             achievementsSection(curriculum: curriculum, columnCount: useTwoColumns ? 4 : 2)
         } else {
             weekStrip(plan: plan)
             behindChip(plan: plan)
             checkinCard(plan: plan)
             todayHero(plan: plan, curriculum: curriculum)
-            stagesSection(plan: plan, curriculum: curriculum, twoColumns: false, showRichStages: false)
+            stagesSection(plan: plan, curriculum: curriculum, columnCount: 2, showRichStages: false)
 
             // Skill bars (collapsed by default)
             DisclosureGroup("Kỹ năng", isExpanded: $skillsExpanded) {
@@ -385,7 +396,7 @@ struct ProgramView: View {
                                         .overlay {
                                             if isToday {
                                                 RoundedRectangle(cornerRadius: 3.5, style: .continuous)
-                                                    .stroke(.white, lineWidth: 1.5)
+                                                    .stroke(GuitarTheme.ink, lineWidth: 1.5)
                                             }
                                         }
                                         .frame(maxWidth: 16, minHeight: 14, maxHeight: 14)
@@ -428,58 +439,99 @@ struct ProgramView: View {
         }
     }
 
-    private func stagesSection(plan: ProgramPlan, curriculum: Curriculum, twoColumns: Bool, showRichStages: Bool) -> some View {
+    private func stagesSection(plan: ProgramPlan, curriculum: Curriculum, columnCount: Int, showRichStages: Bool) -> some View {
         let currentStage = plan.currentStageIndex(curriculum: curriculum)
         let currentStageObj = curriculum.stages.first(where: { $0.index == currentStage })
+        let gridCols = Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: max(1, columnCount))
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             Text("12 chặng")
                 .font(.system(.title2, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.ink)
 
-            if showRichStages {
-                BentoCard("Hành trình 12 chặng", icon: "flag.checkered", tint: GuitarTheme.lavender) {
-                    if let currentStageObj {
-                        stageTipBanner(stage: currentStageObj)
-                    }
+            if showRichStages, let currentStageObj {
+                stageTipBanner(stage: currentStageObj)
+            }
 
-                    if twoColumns {
-                        let half = (curriculum.stages.count + 1) / 2
-                        let leftStages = Array(curriculum.stages.prefix(half))
-                        let rightStages = Array(curriculum.stages.dropFirst(half))
-                        HStack(alignment: .top, spacing: 18) {
-                            VStack(spacing: 0) {
-                                ForEach(leftStages) { stage in
-                                    richStageRow(stage: stage, plan: plan, currentStage: currentStage)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-
-                            VStack(spacing: 0) {
-                                ForEach(rightStages) { stage in
-                                    richStageRow(stage: stage, plan: plan, currentStage: currentStage)
-                                }
-                            }
-                            .frame(maxWidth: .infinity)
-                        }
-                    } else {
-                        VStack(spacing: 0) {
-                            ForEach(curriculum.stages) { stage in
-                                richStageRow(stage: stage, plan: plan, currentStage: currentStage)
-                            }
-                        }
-                    }
-                }
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(curriculum.stages) { stage in
-                        let isSkipped = stage.index < plan.startStage
-                        let isDone = !isSkipped && stage.index < currentStage
-                        let isCurrent = !isSkipped && stage.index == currentStage
-                        stageRow(stage: stage, isSkipped: isSkipped, isDone: isDone, isCurrent: isCurrent)
-                    }
+            LazyVGrid(columns: gridCols, spacing: 12) {
+                ForEach(curriculum.stages) { stage in
+                    stageGridCard(stage: stage, plan: plan, currentStage: currentStage)
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func stageGridCard(stage: ProgramStage, plan: ProgramPlan, currentStage: Int) -> some View {
+        let isSkipped = stage.index < plan.startStage
+        let isDone = !isSkipped && stage.index < currentStage
+        let isCurrent = !isSkipped && stage.index == currentStage
+        let total = max(1, stage.items.count)
+        let doneCount = (isDone || isSkipped)
+            ? total
+            : stage.items.filter { completed.contains($0) || plan.history[$0] != nil }.count
+        let progress = Double(doneCount) / Double(total)
+
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                if isDone {
+                    Image(systemName: "checkmark")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(GuitarTheme.mint, in: Circle())
+                } else if isCurrent {
+                    Text("\(stage.index)")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .frame(width: 32, height: 32)
+                        .background(GuitarTheme.primary, in: Circle())
+                } else {
+                    Text("\(stage.index)")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.muted)
+                        .frame(width: 32, height: 32)
+                        .background(GuitarTheme.raised, in: Circle())
+                }
+
+                Spacer(minLength: 0)
+
+                if isSkipped {
+                    Text("Đã vượt")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(GuitarTheme.muted)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(GuitarTheme.raised, in: Capsule())
+                } else {
+                    Text("\(doneCount)/\(stage.items.count)")
+                        .font(.caption2.weight(.bold).monospacedDigit())
+                        .foregroundStyle(isDone || isCurrent ? GuitarTheme.mint : GuitarTheme.muted)
+                }
+            }
+
+            Text(stage.title)
+                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(isSkipped ? GuitarTheme.muted : GuitarTheme.ink)
+                .lineLimit(1)
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(GuitarTheme.raised)
+                    Capsule()
+                        .fill(isDone ? GuitarTheme.mint : (isCurrent ? GuitarTheme.primary : GuitarTheme.lip))
+                        .frame(width: proxy.size.width * progress)
+                }
+            }
+            .frame(height: 6)
+        }
+        .guitarCard(
+            padding: 12,
+            radius: 18,
+            fill: isCurrent ? GuitarTheme.mintSoft.opacity(0.45) : GuitarTheme.surface,
+            border: isCurrent ? GuitarTheme.primary : GuitarTheme.border,
+            lip: isCurrent ? GuitarTheme.primaryDeep : GuitarTheme.lip
+        )
     }
 
     private func stageTipBanner(stage: ProgramStage) -> some View {
@@ -622,7 +674,7 @@ struct ProgramView: View {
                             .font(.caption.weight(.bold))
                             .minimumScaleFactor(0.75)
                             .lineLimit(1)
-                            .foregroundStyle(isToday ? .white : (isScheduled ? .white : GuitarTheme.muted))
+                            .foregroundStyle(isToday ? .white : (isScheduled ? GuitarTheme.ink : GuitarTheme.muted))
                     }
                 }
                 .frame(maxWidth: 38, maxHeight: 38)
@@ -641,14 +693,14 @@ struct ProgramView: View {
                 HStack {
                     Text("Buổi hôm nay")
                         .font(.system(.title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(GuitarTheme.ink)
                     Spacer()
                     Button {
                         onStartSession(session)
                     } label: {
                         Image(systemName: "play.fill")
                     }
-                    .buttonStyle(CircleIconButtonStyle(fill: .white, foreground: GuitarTheme.primaryDeep, size: 58))
+                    .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.primary, foreground: .white, size: 58))
                     .accessibilityLabel("Bắt đầu buổi học")
                 }
 
@@ -659,11 +711,11 @@ struct ProgramView: View {
                                 Image(systemName: icon(for: item))
                                     .font(.caption.weight(.bold))
                                     .foregroundStyle(GuitarTheme.mint)
-                                    .frame(width: 24, height: 24)
-                                    .background(.white.opacity(0.14), in: Circle())
+                                    .frame(width: 26, height: 26)
+                                    .background(GuitarTheme.mintSoft, in: Circle())
                                 Text(item.title)
                                     .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                    .foregroundStyle(.white)
+                                    .foregroundStyle(GuitarTheme.ink)
                             }
                         }
                     }
@@ -673,26 +725,24 @@ struct ProgramView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("Hôm nay nghỉ")
                             .font(.system(.title2, design: .rounded, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(GuitarTheme.ink)
                         Text("Giữ sức cho buổi tiếp theo")
                             .font(.caption)
-                            .foregroundStyle(.white.opacity(0.8))
+                            .foregroundStyle(GuitarTheme.muted)
                     }
                     Spacer()
                     Button("Tập thêm") {
                         makeUpToday = true
                     }
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.primaryDeep)
+                    .foregroundStyle(.white)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
-                    .background(.white, in: Capsule())
+                    .background(GuitarTheme.primary, in: Capsule())
                 }
             }
         }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GuitarTheme.heroGradient, in: RoundedRectangle(cornerRadius: 28))
+        .guitarCard(padding: 20, radius: 24, fill: GuitarTheme.surface, border: GuitarTheme.border, lip: GuitarTheme.lip)
     }
 
     private func stageRow(stage: ProgramStage, isSkipped: Bool, isDone: Bool, isCurrent: Bool) -> some View {
@@ -731,7 +781,7 @@ struct ProgramView: View {
 
             Text(stage.title)
                 .font(.system(.headline, design: .rounded, weight: .bold))
-                .foregroundStyle(isSkipped ? GuitarTheme.muted : .white)
+                .foregroundStyle(isSkipped ? GuitarTheme.muted : GuitarTheme.ink)
 
             Spacer()
 

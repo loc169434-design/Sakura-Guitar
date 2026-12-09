@@ -67,19 +67,19 @@ struct ImportReviewView: View {
                     .frame(maxWidth: 1400)
 
                     GeometryReader { proxy in
-                        let isSideBySide = GuitarTheme.isWide(horizontalSizeClass) && proxy.size.width >= 600
+                        let isSideBySide = proxy.size.width > proxy.size.height && proxy.size.width >= 600
                         Group {
                             if isSideBySide {
                                 HStack(alignment: .top, spacing: 18) {
                                     VStack(spacing: 10) {
-                                        imageOverlayArea(record: record, height: max(280, proxy.size.height - (record.warnings.isEmpty ? 36 : 90)))
+                                        imageOverlayArea(record: record, height: max(200, proxy.size.height - (record.warnings.isEmpty ? 30 : 80)))
                                         if !record.warnings.isEmpty {
                                             warningsSection(record.warnings)
                                         }
                                     }
                                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-                                    VStack(spacing: 14) {
+                                    VStack(spacing: 12) {
                                         controlsBar
                                         scoreCard(lesson: record.lesson)
                                         Spacer(minLength: 4)
@@ -137,7 +137,8 @@ struct ImportReviewView: View {
             beginEditing(event, lesson: lesson)
         }
         .frame(height: notation == .tab ? 180 : 162)
-        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .background(GuitarTheme.ivoryPaper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.5))
         .padding(.horizontal, 14)
     }
 

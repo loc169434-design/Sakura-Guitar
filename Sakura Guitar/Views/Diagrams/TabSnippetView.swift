@@ -28,13 +28,13 @@ struct TabSnippetView: View {
                 var line = Path()
                 line.move(to: CGPoint(x: labelW, y: y))
                 line.addLine(to: CGPoint(x: size.width - rightPad, y: y))
-                context.stroke(line, with: .color(.white.opacity(0.28)), lineWidth: 1.1)
+                context.stroke(line, with: .color(GuitarTheme.ink.opacity(0.35)), lineWidth: 1.1)
 
                 if showLabels {
                     context.draw(
                         Text(stringLabels[string - 1])
                             .font(.caption.weight(.bold).monospaced())
-                            .foregroundStyle(GuitarTheme.muted),
+                            .foregroundStyle(GuitarTheme.ink.opacity(0.75)),
                         at: CGPoint(x: 10 * scale, y: y)
                     )
                 }
@@ -49,7 +49,7 @@ struct TabSnippetView: View {
                     let pillW = 24 * scale
                     let pillH = 18 * scale
                     let pill = CGRect(x: x - pillW / 2, y: y - pillH / 2, width: pillW, height: pillH)
-                    context.fill(Path(roundedRect: pill, cornerRadius: 5 * scale), with: .color(GuitarTheme.surface))
+                    context.fill(Path(roundedRect: pill, cornerRadius: 5 * scale), with: .color(GuitarTheme.ivoryPaper))
                     context.draw(
                         Text("\(note.fret)")
                             .font(.system(size: 15 * scale, weight: .bold, design: .rounded).monospacedDigit())
@@ -60,6 +60,8 @@ struct TabSnippetView: View {
             }
         }
         .frame(height: effectiveHeight)
+        .background(GuitarTheme.ivoryPaper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.2))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Tab guitar")
     }

@@ -43,7 +43,6 @@ struct WeeklyCheckinView: View {
             .navigationTitle("Kiểm tra tuần")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(GuitarTheme.background, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Đóng") {
@@ -54,7 +53,6 @@ struct WeeklyCheckinView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
         .onAppear { buildQuestions() }
         .onDisappear { audio.stop() }
         .onChange(of: audio.reading) { _, reading in
@@ -92,8 +90,10 @@ struct WeeklyCheckinView: View {
                         } label: {
                             Text(title)
                                 .font(.system(.headline, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.ink)
                                 .frame(maxWidth: .infinity, minHeight: 56)
                                 .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 18))
+                                .overlay(RoundedRectangle(cornerRadius: 18).stroke(GuitarTheme.border, lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
                     }
@@ -135,9 +135,10 @@ struct WeeklyCheckinView: View {
             VStack(spacing: 8) {
                 Text("Ước tính tuần")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white.opacity(0.8))
+                    .foregroundStyle(GuitarTheme.muted)
                 Text(levelName)
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
                 Text("\(correctCount)/\(max(1, questions.count)) đúng")
                     .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
                     .foregroundStyle(GuitarTheme.mint)
@@ -145,6 +146,7 @@ struct WeeklyCheckinView: View {
             .padding(22)
             .frame(maxWidth: .infinity)
             .background(GuitarTheme.heroGradient, in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(GuitarTheme.border, lineWidth: 1.5))
 
             if let jump = offerStageJump {
                 Button("Lên trình → chặng \(jump)") {

@@ -6,31 +6,34 @@ struct SongCreditsView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text("Nguồn bài hát")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .accessibilityAddTraits(.isHeader)
+                HStack(spacing: 12) {
+                    GuitarBackButton()
+                    Text("Nguồn bài hát")
+                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                }
 
                 if lessons.isEmpty {
                     GuitarNotice(message: "Chưa có dữ liệu nguồn bài hát.", icon: "music.note")
                         .guitarCard()
                 } else {
-                    ForEach(lessons) { lesson in
-                        if let credit = lesson.credit {
-                            creditCard(lesson: lesson, credit: credit)
+                    LazyVGrid(columns: GuitarTheme.twoColumnGrid(spacing: 12), spacing: 12) {
+                        ForEach(lessons) { lesson in
+                            if let credit = lesson.credit {
+                                creditCard(lesson: lesson, credit: credit)
+                            }
                         }
                     }
                 }
             }
-            .guitarPage()
+            .guitarWidePage(isRegular: true, maxWidth: 1120)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .navigationTitle("")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar(.visible, for: .navigationBar)
-        .toolbarBackground(GuitarTheme.background, for: .navigationBar)
-        .toolbarBackground(.visible, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbar(.hidden, for: .navigationBar)
+        .preferredColorScheme(.light)
     }
 
     private func creditCard(lesson: GuitarLesson, credit: LessonCredit) -> some View {
@@ -57,7 +60,7 @@ struct SongCreditsView: View {
 
             HStack {
                 Text("Soạn: \(credit.arranger)")
-                    .font(.caption)
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(GuitarTheme.muted)
 
                 Spacer(minLength: 8)
@@ -71,11 +74,11 @@ struct SongCreditsView: View {
                             .padding(.vertical, 6)
                             .background(GuitarTheme.raised, in: Capsule())
                     }
-                    .frame(minHeight: 44)
+                    .frame(minHeight: 40)
                 }
             }
         }
-        .guitarCard()
+        .guitarCard(padding: 14, radius: 18)
     }
 
     private func licenseLabel(_ license: String) -> String {

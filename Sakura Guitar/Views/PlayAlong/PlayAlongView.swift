@@ -146,12 +146,12 @@ struct PlayAlongView: View {
     @State private var demoMode: Bool
 
     private static let laneColors: [Color] = [
-        GuitarTheme.pink,
-        GuitarTheme.gold,
-        GuitarTheme.mint,
-        GuitarTheme.teal,
-        GuitarTheme.lavender,
-        GuitarTheme.primary,
+        GuitarTheme.color(0x66C242), // Green
+        GuitarTheme.color(0x2294E6), // Sky Blue
+        GuitarTheme.color(0xF59322), // Tangerine
+        GuitarTheme.color(0x9B51E0), // Berry
+        GuitarTheme.color(0xF24E6E), // Coral
+        GuitarTheme.color(0xEAB308), // Gold
     ]
 
     init(lesson: GuitarLesson, audio: GuitarAudio, chords: [ChordShape], onFinish: @escaping (PlayAlongResult) -> Void, onClose: (() -> Void)? = nil) {
@@ -188,87 +188,47 @@ struct PlayAlongView: View {
     var body: some View {
         GeometryReader { proxy in
             let isLandscape = proxy.size.width > proxy.size.height
+            let isCompactHeight = proxy.size.height < 520
 
             if uiMode == .easy {
-                if isLandscape {
-                    ZStack(alignment: .top) {
-                        HStack(spacing: 12) {
-                            highway3DView
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .ignoresSafeArea(edges: [.top, .leading])
+                ZStack {
+                    highway3DView
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea()
 
-                            easyHelperPanel(isLandscape: true)
-                                .frame(width: min(280, proxy.size.width * 0.30))
-                                .padding(.top, 64)
-                                .padding(.trailing, 16)
-                                .padding(.bottom, 10)
-                        }
-
-                        LinearGradient(
-                            colors: [GuitarTheme.background.opacity(0.82), .clear],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                        .frame(height: 82)
-                        .ignoresSafeArea(edges: .top)
-                        .allowsHitTesting(false)
-
-                        VStack(alignment: .trailing, spacing: 8) {
-                            easyTopBar(compactWidth: proxy.size.width < 460)
+                    VStack(spacing: 0) {
+                        VStack(alignment: .trailing, spacing: 6) {
+                            easyTopBar(compactWidth: isCompactHeight || proxy.size.width < 520)
                             easyStatusBadges
-                                .padding(.trailing, 16)
+                                .padding(.trailing, 14)
                         }
                         .frame(width: proxy.size.width, alignment: .topTrailing)
-                    }
-                } else {
-                    VStack(spacing: 0) {
-                        ZStack(alignment: .top) {
-                            highway3DView
-                                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                .ignoresSafeArea(edges: [.top, .horizontal])
 
-                            LinearGradient(
-                                colors: [GuitarTheme.background.opacity(0.82), .clear],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
-                            .frame(height: 88)
-                            .ignoresSafeArea(edges: .top)
-                            .allowsHitTesting(false)
+                        Spacer(minLength: 4)
 
-                            VStack(alignment: .trailing, spacing: 8) {
-                                easyTopBar(compactWidth: proxy.size.width < 460)
-                                easyStatusBadges
-                                    .padding(.trailing, 16)
-                            }
-                            .frame(width: proxy.size.width, alignment: .topTrailing)
-                        }
-
-                        easyHelperPanel(isLandscape: false)
-                            .frame(maxWidth: 1360)
-                            .padding(.horizontal, 16)
-                            .padding(.top, 8)
-                            .padding(.bottom, 10)
+                        bottomSimplyDock(isCompactHeight: isCompactHeight)
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, isCompactHeight ? 6 : 12)
                     }
                 }
             } else {
-                VStack(spacing: 10) {
+                VStack(spacing: isCompactHeight ? 6 : 10) {
                     topBar
 
                     if isLandscape {
                         HStack(spacing: 12) {
                             highwayView
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            bottomPanel
-                                .frame(width: min(360, proxy.size.width * 0.40))
+                            bottomPanel(isCompactHeight: isCompactHeight)
+                                .frame(width: min(330, proxy.size.width * 0.34))
                         }
-                        .padding(.horizontal, 16)
-                        .padding(.bottom, 10)
+                        .padding(.horizontal, 14)
+                        .padding(.bottom, isCompactHeight ? 6 : 12)
                     } else {
                         highwayView
                             .frame(maxHeight: .infinity)
                             .padding(.horizontal, 16)
-                        bottomPanel
+                        bottomPanel(isCompactHeight: isCompactHeight)
                             .padding(.horizontal, 16)
                             .padding(.bottom, 8)
                     }
@@ -277,12 +237,8 @@ struct PlayAlongView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(
-            LinearGradient(
-                colors: [GuitarTheme.background, GuitarTheme.color(0x1C1042)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea()
+            (uiMode == .easy ? GuitarTheme.meadowBottom : GuitarTheme.background)
+                .ignoresSafeArea()
         )
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
@@ -351,28 +307,15 @@ struct PlayAlongView: View {
                 closePlayAlong()
             }
 
-            Button {
-                togglePause()
-            } label: {
-                Image(systemName: isPaused ? "play.fill" : "pause.fill")
-            }
-            .buttonStyle(CircleIconButtonStyle(
-                fill: isPaused ? GuitarTheme.mint : GuitarTheme.primary,
-                foreground: isPaused ? GuitarTheme.onMint : .white,
-                size: compactWidth ? 44 : 48
-            ))
-            .disabled(countdown != nil)
-            .opacity(countdown != nil ? 0.45 : 1)
-            .accessibilityLabel(isPaused ? "Tiếp tục" : "Tạm dừng")
-
-            Spacer(minLength: 2)
+            Spacer(minLength: 4)
 
             if isViewOnly {
                 Image(systemName: "mic.slash.fill")
-                    .font(.system(size: compactWidth ? 14 : 16, weight: .bold))
+                    .font(.system(size: compactWidth ? 14 : 15, weight: .bold))
                     .foregroundStyle(GuitarTheme.gold)
-                    .frame(width: compactWidth ? 38 : 44, height: 44)
+                    .frame(width: 40, height: 40)
                     .background(GuitarTheme.surface, in: Circle())
+                    .overlay(Circle().stroke(GuitarTheme.border, lineWidth: 1.5))
                     .accessibilityLabel("Chưa có micro")
             }
 
@@ -384,19 +327,24 @@ struct PlayAlongView: View {
                 scorer.speed = nextSpeed
             } label: {
                 HStack(spacing: 4) {
-                    if !compactWidth || !isViewOnly {
-                        Image(systemName: "tortoise.fill")
-                    }
+                    Image(systemName: "tortoise.fill")
                     Text("\(Int((clock.speed * 100).rounded()))%")
                         .monospacedDigit()
                 }
                 .font(.system(compactWidth ? .caption : .subheadline, design: .rounded, weight: .bold))
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .foregroundStyle(clock.speed < 1.0 ? GuitarTheme.gold : .white)
+                .foregroundStyle(clock.speed < 1.0 ? GuitarTheme.gold : GuitarTheme.ink)
                 .padding(.horizontal, compactWidth ? 10 : 12)
-                .frame(minHeight: 44)
-                .background(GuitarTheme.surface, in: Capsule())
+                .frame(minHeight: 40)
+                .background {
+                    ZStack {
+                        Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
+                        Capsule().fill(GuitarTheme.surface)
+                        Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                    }
+                }
+                .padding(.bottom, 2.5)
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
@@ -404,23 +352,24 @@ struct PlayAlongView: View {
 
             EasyModeToggleButton()
         }
-        .padding(.horizontal, compactWidth ? 12 : 16)
-        .padding(.top, 6)
+        .padding(.horizontal, 14)
+        .padding(.top, compactWidth ? 4 : 8)
     }
 
     private var topBar: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: 8) {
             GuitarBackButton {
                 closePlayAlong()
             }
 
             Text(lesson.title)
                 .font(.system(.headline, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.ink)
                 .lineLimit(1)
                 .truncationMode(.tail)
                 .frame(minWidth: 0, alignment: .leading)
 
-            Spacer(minLength: 2)
+            Spacer(minLength: 4)
 
             loopMenu(compact: true)
 
@@ -431,11 +380,19 @@ struct PlayAlongView: View {
             } label: {
                 Text("\(Int((clock.speed * 100).rounded()))%")
                     .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(clock.speed < 1.0 ? GuitarTheme.gold : GuitarTheme.ink)
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, 9)
-                    .frame(minHeight: 44)
-                    .background(GuitarTheme.surface, in: Capsule())
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 40)
+                    .background {
+                        ZStack {
+                            Capsule().fill(GuitarTheme.lip).offset(y: 2)
+                            Capsule().fill(GuitarTheme.surface)
+                            Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                        }
+                    }
+                    .padding(.bottom, 2)
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
@@ -446,14 +403,24 @@ struct PlayAlongView: View {
                 clock.waitMode = next
                 scorer.waitMode = next
             } label: {
-                Text(clock.waitMode ? "Chờ" : "Nhịp")
+                let active = clock.waitMode
+                Text(active ? "Chờ" : "Nhịp")
                     .font(.system(.caption, design: .rounded, weight: .bold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
-                    .foregroundStyle(clock.waitMode ? GuitarTheme.onMint : .white)
-                    .padding(.horizontal, 9)
-                    .frame(minHeight: 44)
-                    .background(clock.waitMode ? GuitarTheme.mint : GuitarTheme.surface, in: Capsule())
+                    .foregroundStyle(active ? GuitarTheme.onMint : GuitarTheme.ink)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: 40)
+                    .background {
+                        ZStack {
+                            Capsule().fill(active ? GuitarTheme.primaryDeep : GuitarTheme.lip).offset(y: 2)
+                            Capsule().fill(active ? GuitarTheme.primary : GuitarTheme.surface)
+                            if !active {
+                                Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                            }
+                        }
+                    }
+                    .padding(.bottom, 2)
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
@@ -466,14 +433,15 @@ struct PlayAlongView: View {
                     .fixedSize(horizontal: true, vertical: false)
                     .foregroundStyle(GuitarTheme.gold)
                     .padding(.horizontal, 8)
-                    .frame(minHeight: 44)
+                    .frame(minHeight: 40)
                     .background(GuitarTheme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
                     .fixedSize(horizontal: true, vertical: false)
             } else {
                 Circle()
-                    .fill((audio.mode == .listening || demoMode) ? GuitarTheme.mint : GuitarTheme.muted)
+                    .fill((audio.mode == .listening || demoMode) ? GuitarTheme.primary : GuitarTheme.muted.opacity(0.45))
                     .frame(width: 10, height: 10)
-                    .padding(.horizontal, 1)
+                    .padding(.horizontal, 2)
                     .accessibilityLabel((audio.mode == .listening || demoMode) ? "Đang nghe" : "Micro tắt")
             }
 
@@ -540,10 +508,19 @@ struct PlayAlongView: View {
             .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .bold))
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .foregroundStyle(isActive ? GuitarTheme.onMint : .white)
-            .padding(.horizontal, compact ? 9 : 11)
-            .frame(minHeight: 44)
-            .background(isActive ? GuitarTheme.mint : GuitarTheme.surface, in: Capsule())
+            .foregroundStyle(isActive ? GuitarTheme.onMint : GuitarTheme.ink)
+            .padding(.horizontal, compact ? 10 : 12)
+            .frame(minHeight: 40)
+            .background {
+                ZStack {
+                    Capsule().fill(isActive ? GuitarTheme.primaryDeep : GuitarTheme.lip).offset(y: 2.5)
+                    Capsule().fill(isActive ? GuitarTheme.primary : GuitarTheme.surface)
+                    if !isActive {
+                        Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                    }
+                }
+            }
+            .padding(.bottom, 2.5)
         }
         .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel("Lặp đoạn")
@@ -558,7 +535,7 @@ struct PlayAlongView: View {
                     .foregroundStyle(GuitarTheme.onMint)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(GuitarTheme.mint, in: Capsule())
+                    .background(GuitarTheme.primary, in: Capsule())
                     .transition(.opacity)
             }
 
@@ -576,26 +553,27 @@ struct PlayAlongView: View {
         let isFever20 = scorer.combo >= 20
         let isFever10 = scorer.combo >= 10
         let multiplier = isFever20 ? "×3" : (isFever10 ? "×2" : nil)
-        let flameColor = isFever20 ? GuitarTheme.pink : GuitarTheme.gold
+        let flameColor = isFever20 ? GuitarTheme.pink : GuitarTheme.tangerine
 
         return HStack(spacing: 4) {
             Image(systemName: "flame.fill")
                 .foregroundStyle(flameColor)
             Text("\(scorer.combo)")
                 .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                .foregroundStyle(.white)
+                .foregroundStyle(GuitarTheme.ink)
             if let multiplier {
                 Text(multiplier)
                     .font(.system(.caption, design: .rounded, weight: .black))
-                    .foregroundStyle(isFever20 ? .white : GuitarTheme.onMint)
+                    .foregroundStyle(isFever20 ? .white : GuitarTheme.ink)
                     .padding(.horizontal, 6)
                     .padding(.vertical, 2)
-                    .background(flameColor, in: Capsule())
+                    .background(isFever20 ? GuitarTheme.pink : GuitarTheme.starGold, in: Capsule())
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(GuitarTheme.primaryDeep.opacity(0.88), in: Capsule())
+        .background(GuitarTheme.surface.opacity(0.95), in: Capsule())
+        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
     }
 
     private var highway3DView: some View {
@@ -629,7 +607,8 @@ struct PlayAlongView: View {
                     judgements: easyJudgements,
                     laneColors: Self.laneColors,
                     isPausedOrWaiting: waiting,
-                    reduceMotion: reduceMotion
+                    reduceMotion: reduceMotion,
+                    showMinimap: false
                 )
                 .id(timelineNow * 0)
             }
@@ -639,86 +618,133 @@ struct PlayAlongView: View {
                     .font(.system(size: 72, weight: .bold, design: .rounded))
                     .foregroundStyle(.white)
                     .frame(width: 112, height: 112)
-                    .background(GuitarTheme.primary.opacity(0.92), in: Circle())
-                    .shadow(color: GuitarTheme.primary.opacity(0.6), radius: 20)
+                    .background(GuitarTheme.primary.opacity(0.95), in: Circle())
+                    .overlay(Circle().stroke(.white, lineWidth: 3))
+                    .shadow(color: Color.black.opacity(0.22), radius: 14)
             }
         }
     }
 
-    private func easyHelperPanel(isLandscape: Bool) -> some View {
+    private func bottomSimplyDock(isCompactHeight: Bool) -> some View {
         let pending = scorer.nextPendingNotes
-        let neededFrets = pending.map(\.fret)
-        let minFret = (neededFrets.min() ?? 0) <= 4 ? 0 : max(0, (neededFrets.min() ?? 0) - 1)
-        let maxFret = max(minFret + 4, neededFrets.max() ?? 4)
-        let highlights = pending.map { note in
-            FretHighlight(
-                string: note.string,
-                fret: note.fret,
-                label: note.finger.map(String.init) ?? "\(note.fret)",
-                color: FingerColor.fill(for: note.finger),
-                textColor: FingerColor.foreground(for: note.finger)
-            )
-        }
         let nextChordName = pending.first?.chordID.flatMap { activeTrack.chords[$0]?.name }.flatMap { $0.isEmpty ? nil : $0 }
         let nextChord = nextChordName.flatMap { name in chords.first(where: { $0.name == name }) }
 
-        return Group {
-            if let nextChord {
-                if isLandscape {
-                    VStack(spacing: 10) {
-                        Spacer(minLength: 0)
-                        HStack(spacing: 8) {
-                            Text(nextChord.name)
-                                .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                                .foregroundStyle(GuitarTheme.mint)
-                            if let stroke = pending.first?.stroke {
-                                Image(systemName: stroke == "d" ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
-                                    .font(.title2.weight(.bold))
-                                    .foregroundStyle(stroke == "d" ? GuitarTheme.mint : GuitarTheme.pink)
-                            }
+        return HStack(spacing: isCompactHeight ? 10 : 14) {
+            Button {
+                togglePause()
+            } label: {
+                Image(systemName: isPaused ? "play.fill" : "pause.fill")
+            }
+            .buttonStyle(CircleIconButtonStyle(
+                fill: isPaused ? GuitarTheme.primary : GuitarTheme.surface,
+                foreground: isPaused ? .white : GuitarTheme.ink,
+                size: isCompactHeight ? 46 : 56
+            ))
+            .disabled(countdown != nil)
+            .opacity(countdown != nil ? 0.45 : 1)
+            .accessibilityLabel(isPaused ? "Tiếp tục" : "Tạm dừng")
+
+            TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: showResult)) { _ in
+                let beat = countdown == nil
+                    ? clock.currentBeat(at: CACurrentMediaTime(), pendingBeat: scorer.nextPendingBeat)
+                    : 0.0
+                PlayAlongMiniMapPill(
+                    groups: highwayGroups,
+                    totalBeats: activeTrack.totalBeats,
+                    currentBeat: beat,
+                    results: scorer.results,
+                    laneColors: Self.laneColors,
+                    height: isCompactHeight ? 26 : 32
+                )
+            }
+            .frame(maxWidth: .infinity)
+
+            nextGuideDock(
+                nextChord: nextChord,
+                pending: pending,
+                isCompactHeight: isCompactHeight
+            )
+        }
+    }
+
+    @ViewBuilder
+    private func nextGuideDock(nextChord: ChordShape?, pending: [PlayNote], isCompactHeight: Bool) -> some View {
+        if let nextChord {
+            HStack(spacing: 8) {
+                ChordDiagramView(shape: nextChord, size: isCompactHeight ? 42 : 54)
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Text(nextChord.name)
+                            .font(.system(isCompactHeight ? .headline : .title3, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                        if let stroke = pending.first?.stroke {
+                            Image(systemName: stroke == "d" ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundStyle(stroke == "d" ? GuitarTheme.mint : GuitarTheme.pink)
                         }
-                        ChordDiagramView(shape: nextChord, size: 120)
-                        FingerLegendRow()
-                        Spacer(minLength: 0)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .guitarCard()
-                } else {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 18) {
-                            ChordDiagramView(shape: nextChord, size: 112)
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(nextChord.name)
-                                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                                    .foregroundStyle(GuitarTheme.mint)
-                                if let stroke = pending.first?.stroke {
-                                    Label(
-                                        stroke == "d" ? "Quạt xuống" : "Quạt lên",
-                                        systemImage: stroke == "d" ? "arrow.down" : "arrow.up"
-                                    )
-                                    .font(.system(.headline, design: .rounded, weight: .bold))
-                                    .foregroundStyle(stroke == "d" ? GuitarTheme.mint : GuitarTheme.pink)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                        }
-                        FingerLegendRow()
-                    }
-                    .guitarCard()
+                    compactFingerDotsRow
                 }
-            } else {
-                VStack(spacing: 8) {
-                    FretboardView(
-                        frets: minFret...maxFret,
-                        highlights: highlights,
-                        rowHeight: isLandscape ? 34 : 28
-                    )
-                    .frame(maxWidth: .infinity)
-                    FingerLegendRow()
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                ZStack {
+                    shape.fill(GuitarTheme.lip).offset(y: 2.5)
+                    shape.fill(GuitarTheme.surface)
+                    shape.stroke(GuitarTheme.border, lineWidth: 1.5)
                 }
-                .guitarCard()
+            }
+            .padding(.bottom, 2.5)
+            .fixedSize(horizontal: true, vertical: false)
+        } else if let first = pending.first {
+            HStack(spacing: 8) {
+                if let finger = first.finger, finger > 0 {
+                    Text("\(finger)")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(FingerColor.foreground(for: finger))
+                        .frame(width: 28, height: 28)
+                        .background(FingerColor.fill(for: finger), in: Circle())
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Dây \(first.string) · Phím \(first.fret)")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.ink)
+                    compactFingerDotsRow
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+            .background {
+                let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                ZStack {
+                    shape.fill(GuitarTheme.lip).offset(y: 2.5)
+                    shape.fill(GuitarTheme.surface)
+                    shape.stroke(GuitarTheme.border, lineWidth: 1.5)
+                }
+            }
+            .padding(.bottom, 2.5)
+            .fixedSize(horizontal: true, vertical: false)
+        }
+    }
+
+    private var compactFingerDotsRow: some View {
+        HStack(spacing: 5) {
+            ForEach(1...4, id: \.self) { finger in
+                HStack(spacing: 2) {
+                    Circle()
+                        .fill(FingerColor.fill(for: finger))
+                        .frame(width: 7, height: 7)
+                    Text("\(finger)")
+                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.muted)
+                }
             }
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Mã màu ngón 1 đến 4")
     }
 
     private var highwayView: some View {
@@ -736,8 +762,8 @@ struct PlayAlongView: View {
                 .onGeometryChange(for: CGSize.self) { $0.size } action: { highwaySize = $0 }
                 .id(now * 0) // keep TimelineView active cleanly
             }
-            .background(GuitarTheme.surface.opacity(0.65), in: RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).stroke(.white.opacity(0.08), lineWidth: 1))
+            .background(GuitarTheme.rosewood, in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(GuitarTheme.mapleEdge, lineWidth: 2))
             .clipShape(RoundedRectangle(cornerRadius: 24))
 
             if scorer.combo >= 5 && !showResult {
@@ -752,7 +778,7 @@ struct PlayAlongView: View {
                     .foregroundStyle(GuitarTheme.onMint)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(GuitarTheme.mint, in: Capsule())
+                    .background(GuitarTheme.primary, in: Capsule())
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .padding(.top, 12)
             }
@@ -763,8 +789,9 @@ struct PlayAlongView: View {
                         .font(.system(size: 72, weight: .bold, design: .rounded))
                         .foregroundStyle(.white)
                         .frame(width: 112, height: 112)
-                        .background(GuitarTheme.primary.opacity(0.92), in: Circle())
-                        .shadow(color: GuitarTheme.primary.opacity(0.6), radius: 20)
+                        .background(GuitarTheme.primary.opacity(0.95), in: Circle())
+                        .overlay(Circle().stroke(.white, lineWidth: 2.5))
+                        .shadow(color: Color.black.opacity(0.25), radius: 14)
 
                     if !bar1Strokes.isEmpty {
                         Label(
@@ -772,26 +799,26 @@ struct PlayAlongView: View {
                             systemImage: VoiceTutor.shared.isSpeaking ? "speaker.wave.2.fill" : "music.quarternote.3"
                         )
                         .font(.system(.caption, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(GuitarTheme.ink)
                         .padding(.horizontal, 14)
                         .padding(.vertical, 7)
-                        .background(GuitarTheme.background.opacity(0.88), in: Capsule())
-                        .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                        .background(GuitarTheme.surface.opacity(0.95), in: Capsule())
+                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
                     } else if VoiceTutor.shared.isSpeaking {
                         Label("Gia sư đang hướng dẫn", systemImage: "speaker.wave.2.fill")
                             .font(.system(.caption, design: .rounded, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(GuitarTheme.ink)
                             .padding(.horizontal, 14)
                             .padding(.vertical, 7)
-                            .background(GuitarTheme.background.opacity(0.88), in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                            .background(GuitarTheme.surface.opacity(0.95), in: Capsule())
+                            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
                     }
                 }
             }
         }
     }
 
-    private var bottomPanel: some View {
+    private func bottomPanel(isCompactHeight: Bool) -> some View {
         let pending = scorer.nextPendingNotes
         let neededFrets = pending.map(\.fret)
         let minFret = (neededFrets.min() ?? 0) <= 4 ? 0 : max(0, (neededFrets.min() ?? 0) - 1)
@@ -811,33 +838,41 @@ struct PlayAlongView: View {
         let resolved = scorer.results.count
         let total = max(1, activeTrack.notes.count)
 
-        return VStack(spacing: 10) {
+        return VStack(spacing: isCompactHeight ? 8 : 12) {
             VStack(spacing: 8) {
-                HStack(spacing: 12) {
-                    FretboardView(frets: minFret...maxFret, highlights: highlights, rowHeight: 26)
-                        .frame(maxWidth: .infinity)
-
-                    if let nextChord {
-                        VStack(spacing: 4) {
+                if let nextChord {
+                    HStack(spacing: 10) {
+                        ChordDiagramView(shape: nextChord, size: isCompactHeight ? 72 : 90)
+                        VStack(alignment: .leading, spacing: 4) {
                             Text(nextChord.name)
-                                .font(.system(.headline, design: .rounded, weight: .bold))
-                                .foregroundStyle(GuitarTheme.mint)
-                            ChordDiagramView(shape: nextChord, size: 78)
+                                .font(.system(.title2, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.ink)
+                            if let stroke = pending.first?.stroke {
+                                Label(
+                                    stroke == "d" ? "Quạt xuống" : "Quạt lên",
+                                    systemImage: stroke == "d" ? "arrow.down" : "arrow.up"
+                                )
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(stroke == "d" ? GuitarTheme.mint : GuitarTheme.pink)
+                            }
                         }
-                        .padding(8)
-                        .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 16))
+                        Spacer(minLength: 0)
                     }
                 }
+
+                FretboardView(frets: minFret...maxFret, highlights: highlights, rowHeight: isCompactHeight ? 22 : 26)
+                    .frame(maxWidth: .infinity)
+
                 FingerLegendRow()
             }
-            .guitarCard()
+            .guitarCard(padding: isCompactHeight ? 10 : 14)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(GuitarTheme.raised)
                         Capsule()
-                            .fill(GuitarTheme.mint)
+                            .fill(GuitarTheme.primary)
                             .frame(width: proxy.size.width * CGFloat(resolved) / CGFloat(total))
                     }
                 }
@@ -851,6 +886,7 @@ struct PlayAlongView: View {
                     .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
                     .foregroundStyle(GuitarTheme.mint)
             }
+            .padding(.horizontal, 4)
         }
     }
 
@@ -864,22 +900,25 @@ struct PlayAlongView: View {
         let pxPerBeat = min(size.width / 1.5, max(88, size.width / 4.6, capW * 1.15 / minGap))
         let visibleBeats = Double((size.width - hitX) / pxPerBeat) + 1.0
 
-        // 6 horizontal lanes (string 1 at top, below headerH)
+        // Warm maple header strip + dark rosewood neck lanes
+        context.fill(Path(CGRect(x: 0, y: 0, width: size.width, height: headerH)), with: .color(GuitarTheme.rosewoodDeep))
+
         for lane in 0..<6 {
             let color = Self.laneColors[lane]
             let rect = CGRect(x: 0, y: headerH + CGFloat(lane) * laneH, width: size.width, height: laneH)
-            context.fill(Path(rect), with: .color(color.opacity(0.14)))
+            context.fill(Path(rect), with: .color(color.opacity(0.08)))
 
             if !reduceMotion, let flashAt = laneFlashes[lane + 1], now - flashAt < 0.25 {
                 let alpha = 0.35 * (1 - (now - flashAt) / 0.25)
-                context.fill(Path(rect), with: .color(Color.red.opacity(alpha)))
+                context.fill(Path(rect), with: .color(GuitarTheme.pink.opacity(alpha)))
             }
 
             let y = headerH + (CGFloat(lane) + 0.5) * laneH
+            let stringColor = lane >= 3 ? GuitarTheme.color(0xD9A55B).opacity(0.82) : Color(white: 0.90).opacity(0.80)
             var stringLine = Path()
             stringLine.move(to: CGPoint(x: 0, y: y))
             stringLine.addLine(to: CGPoint(x: size.width, y: y))
-            context.stroke(stringLine, with: .color(color.opacity(0.60)), lineWidth: 1.0 + CGFloat(lane) * 0.35)
+            context.stroke(stringLine, with: .color(stringColor), lineWidth: 1.0 + CGFloat(lane) * 0.35)
         }
 
         // Beat & bar lines
@@ -893,25 +932,23 @@ struct PlayAlongView: View {
             var line = Path()
             line.move(to: CGPoint(x: x, y: headerH))
             line.addLine(to: CGPoint(x: x, y: size.height))
-            context.stroke(line, with: .color(.white.opacity(isBar ? 0.26 : 0.08)), lineWidth: isBar ? 1.5 : 1)
+            context.stroke(line, with: .color(.white.opacity(isBar ? 0.34 : 0.10)), lineWidth: isBar ? 1.5 : 1)
             if isBar {
                 context.draw(
                     Text("\(beatIdx / bpb + 1)")
                         .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.55)),
+                        .foregroundStyle(GuitarTheme.mapleEdge),
                     at: CGPoint(x: x + 8, y: headerH * 0.5)
                 )
             }
         }
 
-        // Hit line with glow
+        // Hit line without software blur
         var hitPath = Path()
         hitPath.move(to: CGPoint(x: hitX, y: headerH))
         hitPath.addLine(to: CGPoint(x: hitX, y: size.height))
-        var glow = context
-        glow.addFilter(.blur(radius: 6))
-        glow.stroke(hitPath, with: .color(GuitarTheme.mint.opacity(0.75)), lineWidth: 5)
-        context.stroke(hitPath, with: .color(GuitarTheme.mint), lineWidth: 2.5)
+        context.stroke(hitPath, with: .color(GuitarTheme.primary.opacity(0.28)), lineWidth: 10)
+        context.stroke(hitPath, with: .color(GuitarTheme.primary), lineWidth: 3)
 
         // Chord brackets and badges in visible window
         var previousChordName: String?
@@ -1283,48 +1320,50 @@ struct PlayAlongView: View {
 
     private var resultSheet: some View {
         let summary = scorer.summary
-        return VStack(spacing: 18) {
+        return VStack(spacing: 14) {
             HStack(spacing: 10) {
                 ForEach(0..<3, id: \.self) { i in
                     Image(systemName: i < summary.stars ? "star.fill" : "star")
-                        .font(.system(size: 34))
-                        .foregroundStyle(i < summary.stars ? GuitarTheme.gold : GuitarTheme.muted.opacity(0.4))
+                        .font(.system(size: 32, weight: .bold))
+                        .foregroundStyle(i < summary.stars ? GuitarTheme.starGold : GuitarTheme.lip)
                 }
             }
 
             Text("\(Int((summary.accuracy * 100).rounded()))%")
-                .font(.system(size: 52, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 46, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(GuitarTheme.mint)
 
             if summary.perfect + summary.good > 0 {
                 RhythmSummaryBadge(meanOffsetMs: summary.meanOffsetMs)
             }
 
-            HStack(spacing: 16) {
-                statPill("Perfect", value: summary.perfect, color: GuitarTheme.mint)
+            HStack(spacing: 12) {
+                statPill("Tuyệt", value: summary.perfect, color: GuitarTheme.mint)
                 statPill("Tốt", value: summary.good, color: GuitarTheme.gold)
                 statPill("Lỡ", value: summary.miss, color: GuitarTheme.pink)
             }
 
             HStack(spacing: 12) {
-                Button("Lại") {
+                Button("Chơi lại") {
                     VoiceTutor.shared.stop()
                     startRun()
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false))
+                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
 
-                Button("Xong") {
+                Button("Tiếp tục") {
                     showResult = false
                     closePlayAlong()
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: 48))
             }
         }
-        .padding(22)
+        .padding(20)
+        .frame(maxWidth: 520)
+        .guitarCard()
+        .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
     }
 
     private func closePlayAlong() {
@@ -1335,7 +1374,7 @@ struct PlayAlongView: View {
     }
 
     private func statPill(_ label: String, value: Int, color: Color) -> some View {
-        VStack(spacing: 4) {
+        VStack(spacing: 3) {
             Text("\(value)")
                 .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
                 .foregroundStyle(color)
@@ -1344,8 +1383,8 @@ struct PlayAlongView: View {
                 .foregroundStyle(GuitarTheme.muted)
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 10)
-        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.vertical, 8)
+        .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
     }
 }
 
@@ -1358,13 +1397,13 @@ private struct EasyPlayAlongResultSheet: View {
     @State private var revealedStars = 0
 
     var body: some View {
-        VStack(spacing: 26) {
-            HStack(spacing: 16) {
+        VStack(spacing: 16) {
+            HStack(spacing: 14) {
                 ForEach(0..<3, id: \.self) { index in
                     let lit = index < summary.stars && index < revealedStars
                     Image(systemName: index < summary.stars ? "star.fill" : "star")
-                        .font(.system(size: 52, weight: .bold))
-                        .foregroundStyle(lit ? GuitarTheme.gold : GuitarTheme.muted.opacity(0.35))
+                        .font(.system(size: 42, weight: .bold))
+                        .foregroundStyle(lit ? GuitarTheme.starGold : GuitarTheme.lip)
                         .scaleEffect(lit ? 1.0 : (index < summary.stars ? 0.55 : 1.0))
                         .animation(
                             reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.58).delay(Double(index) * 0.14),
@@ -1374,34 +1413,34 @@ private struct EasyPlayAlongResultSheet: View {
             }
 
             Text("\(Int((summary.accuracy * 100).rounded()))%")
-                .font(.system(size: 64, weight: .bold, design: .rounded).monospacedDigit())
+                .font(.system(size: 52, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(GuitarTheme.mint)
 
             if summary.perfect + summary.good > 0 {
                 RhythmSummaryBadge(meanOffsetMs: summary.meanOffsetMs)
             }
 
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 Button(action: onReplay) {
-                    Label("Lại", systemImage: "arrow.counterclockwise")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                        .frame(maxWidth: .infinity, minHeight: 52)
+                    Label("Chơi lại", systemImage: "arrow.counterclockwise")
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false))
+                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 50))
 
                 Button(action: onDone) {
-                    Label("Xong", systemImage: "checkmark")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                        .frame(maxWidth: .infinity, minHeight: 52)
+                    Label("Tiếp tục", systemImage: "checkmark")
+                        .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: 50))
             }
         }
-        .padding(24)
+        .padding(22)
+        .frame(maxWidth: 500)
+        .guitarCard()
+        .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
-        .preferredColorScheme(.dark)
         .onAppear {
             if reduceMotion {
                 revealedStars = summary.stars
@@ -1412,6 +1451,55 @@ private struct EasyPlayAlongResultSheet: View {
                 }
             }
         }
+    }
+}
+
+private struct PlayAlongMiniMapPill: View {
+    let groups: [HighwayGroup]
+    let totalBeats: Double
+    let currentBeat: Double
+    let results: [Int: HitGrade]
+    let laneColors: [Color]
+    let height: CGFloat
+
+    var body: some View {
+        Canvas { context, size in
+            let pill = Path(roundedRect: CGRect(origin: .zero, size: size), cornerRadius: size.height / 2)
+            context.fill(pill, with: .color(GuitarTheme.ink.opacity(0.90)))
+            context.stroke(pill, with: .color(Color.white.opacity(0.25)), lineWidth: 1.5)
+
+            let padX: CGFloat = 10
+            let w = max(20, size.width - padX * 2)
+            let denom = max(1.0, totalBeats)
+            let progress = min(1.0, max(0.0, currentBeat / denom))
+
+            let trackRect = CGRect(x: padX, y: size.height * 0.34, width: w, height: size.height * 0.32)
+            context.fill(Path(roundedRect: trackRect, cornerRadius: 4), with: .color(Color.white.opacity(0.14)))
+
+            let fillRect = CGRect(x: padX, y: size.height * 0.34, width: w * CGFloat(progress), height: size.height * 0.32)
+            context.fill(Path(roundedRect: fillRect, cornerRadius: 4), with: .color(GuitarTheme.primary.opacity(0.55)))
+
+            for group in groups {
+                let frac = min(1.0, max(0.0, group.beat / denom))
+                let segX = padX + w * CGFloat(frac)
+                let grade = group.noteIDs.first.flatMap { results[$0] }
+                let color: Color
+                switch grade {
+                case .perfect, .good: color = GuitarTheme.primary
+                case .miss: color = Color.white.opacity(0.32)
+                case nil: color = laneColors[group.colorIndex % max(1, laneColors.count)]
+                }
+                let tick = CGRect(x: segX - 2, y: 4, width: 4, height: max(6, size.height - 8))
+                context.fill(Path(roundedRect: tick, cornerRadius: 2), with: .color(color))
+            }
+
+            let cursorX = padX + w * CGFloat(progress)
+            let cursor = CGRect(x: cursorX - 3, y: 3, width: 6, height: max(8, size.height - 6))
+            context.fill(Path(roundedRect: cursor, cornerRadius: 3), with: .color(.white))
+        }
+        .frame(height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Tiến độ bài nhạc")
     }
 }
 
@@ -1441,11 +1529,11 @@ private struct TimingMeterPill: View {
                 let dotX = clampedFraction * (trackW - 8) + 4
                 ZStack {
                     Capsule()
-                        .fill(Color.white.opacity(0.20))
+                        .fill(GuitarTheme.ink.opacity(0.18))
                         .frame(width: trackW, height: 3)
                         .position(x: trackW * 0.5, y: midY)
                     Rectangle()
-                        .fill(Color.white.opacity(0.45))
+                        .fill(GuitarTheme.ink.opacity(0.45))
                         .frame(width: 1.5, height: 8)
                         .position(x: trackW * 0.5, y: midY)
                     Circle()
@@ -1461,7 +1549,8 @@ private struct TimingMeterPill: View {
         }
         .padding(.horizontal, 9)
         .padding(.vertical, 5)
-        .background(GuitarTheme.surface.opacity(0.92), in: Capsule())
+        .background(GuitarTheme.surface.opacity(0.95), in: Capsule())
+        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.2))
         .lineLimit(1)
         .fixedSize(horizontal: true, vertical: false)
     }

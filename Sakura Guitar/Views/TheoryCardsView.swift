@@ -15,60 +15,105 @@ struct TheoryCardsView: View {
     }
 
     var body: some View {
-        let horizPad: CGFloat = isWide ? 24 : 18
+        GeometryReader { proxy in
+            let isCompactHeight = proxy.size.height < 500
+            let horizPad: CGFloat = isWide ? 28 : 16
+            let maxW: CGFloat = isWide ? 1140 : .infinity
 
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
-                GuitarBackButton {
-                    if let onClose { onClose() } else { dismiss() }
-                }
-
-                Text(card.title)
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .lineLimit(1)
-
-                Spacer()
-
-                Text("\(page + 1)/\(max(1, card.slides.count))")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                    .foregroundStyle(GuitarTheme.muted)
-            }
-            .padding(.horizontal, horizPad)
-            .padding(.top, 8)
-
-            TabView(selection: $page) {
-                ForEach(Array(card.slides.enumerated()), id: \.offset) { idx, slide in
-                    VStack(spacing: 20) {
-                        Spacer(minLength: 0)
-                        TheoryVisual(name: slide.visual, chords: chords)
-                            .guitarCard()
-                        Text(slide.caption)
-                            .font(.system(.title3, design: .rounded, weight: .bold))
-                            .multilineTextAlignment(.center)
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                        Spacer(minLength: 0)
+            VStack(spacing: isCompactHeight ? 8 : 14) {
+                HStack(spacing: 12) {
+                    GuitarBackButton {
+                        if let onClose { onClose() } else { dismiss() }
                     }
-                    .padding(.horizontal, horizPad)
-                    .tag(idx)
-                }
-            }
-            .tabViewStyle(.page(indexDisplayMode: .always))
 
-            Button(page + 1 < card.slides.count ? "Tiếp" : "Xong") {
-                if page + 1 < card.slides.count {
-                    withAnimation { page += 1 }
-                } else {
-                    onComplete()
-                    if let onClose { onClose() } else { dismiss() }
+                    Text(card.title)
+                        .font(.system(isCompactHeight ? .headline : .title3, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
+                        .lineLimit(1)
+
+                    Spacer(minLength: 8)
+
+                    if card.slides.count > 1 {
+                        HStack(spacing: 6) {
+                            ForEach(0..<card.slides.count, id: \.self) { idx in
+                                Capsule()
+                                    .fill(idx == page ? GuitarTheme.primary : GuitarTheme.lip)
+                                    .frame(width: idx == page ? 20 : 8, height: 8)
+                                    .animation(.spring(response: 0.25, dampingFraction: 0.8), value: page)
+                            }
+                        }
+                    }
+
+                    Text("\(page + 1)/\(max(1, card.slides.count))")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.muted)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(GuitarTheme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
                 }
+                .frame(maxWidth: maxW)
+                .padding(.horizontal, horizPad)
+                .padding(.top, isCompactHeight ? 6 : 12)
+
+                TabView(selection: $page) {
+                    ForEach(Array(card.slides.enumerated()), id: \.offset) { idx, slide in
+                        HStack(alignment: .center, spacing: isCompactHeight ? 16 : 24) {
+                            // Left half: Large TheoryVisual illustration
+                            VStack {
+                                Spacer(minLength: 0)
+                                TheoryVisual(name: slide.visual, chords: chords)
+                                    .frame(maxWidth: .infinity)
+                                Spacer(minLength: 0)
+                            }
+                            .guitarCard(padding: isCompactHeight ? 14 : 22, radius: 22)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                            // Right half: Friendly 1-2 sentence caption + 3D Green action button
+                            VStack(alignment: .leading, spacing: isCompactHeight ? 14 : 20) {
+                                Spacer(minLength: 0)
+
+                                Text(slide.caption)
+                                    .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
+                                    .foregroundStyle(GuitarTheme.ink)
+                                    .fixedSize(horizontal: false, vertical: true)
+
+                                Spacer(minLength: 0)
+
+                                let isLast = idx + 1 >= card.slides.count
+                                Button {
+                                    if !isLast {
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                            page = idx + 1
+                                        }
+                                    } else {
+                                        onComplete()
+                                        if let onClose { onClose() } else { dismiss() }
+                                    }
+                                } label: {
+                                    Text(isLast ? "Hiểu rồi! ✓" : "Tiếp theo →")
+                                }
+                                .buttonStyle(
+                                    GuitarButtonStyle(
+                                        primary: true,
+                                        minHeight: isCompactHeight ? 50 : 60,
+                                        radius: 18
+                                    )
+                                )
+                            }
+                            .guitarCard(padding: isCompactHeight ? 16 : 24, radius: 22)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        }
+                        .frame(maxWidth: maxW, maxHeight: .infinity)
+                        .padding(.horizontal, horizPad)
+                        .padding(.bottom, isCompactHeight ? 10 : 18)
+                        .tag(idx)
+                    }
+                }
+                .tabViewStyle(.page(indexDisplayMode: .never))
             }
-            .buttonStyle(GuitarButtonStyle(primary: true))
-            .padding(.horizontal, horizPad)
-            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(maxWidth: isWide ? 980 : GuitarTheme.readableMaxWidth)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

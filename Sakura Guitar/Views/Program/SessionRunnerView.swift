@@ -87,11 +87,14 @@ struct SessionRunnerView: View {
                                 advanceToNext()
                             }
                             .font(.system(.caption, design: .rounded, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 12)
+                            .foregroundStyle(GuitarTheme.ink)
+                            .padding(.horizontal, 14)
                             .frame(minHeight: 44)
-                            .background(GuitarTheme.surface.opacity(0.92), in: Capsule())
-                            .overlay(Capsule().stroke(.white.opacity(0.14), lineWidth: 1))
+                            .background {
+                                Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
+                                Capsule().fill(GuitarTheme.surface)
+                                Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                            }
                             .padding(.trailing, 16)
                             .padding(.bottom, 16)
                         }
@@ -165,17 +168,18 @@ struct SessionRunnerView: View {
         return Group {
             if isRegularWidth {
                 HStack(alignment: .center, spacing: 28) {
-                    VStack(spacing: 18) {
+                    VStack(spacing: 16) {
                         ZStack {
                             Circle()
-                                .fill(GuitarTheme.mint.opacity(0.18))
-                                .frame(width: 140, height: 140)
+                                .fill(GuitarTheme.mintSoft)
+                                .frame(width: 120, height: 120)
                             Image(systemName: "sparkles")
-                                .font(.system(size: 56, weight: .bold))
+                                .font(.system(size: 52, weight: .bold))
                                 .foregroundStyle(GuitarTheme.mint)
                         }
                         Text("Xong buổi!")
                             .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
                         Text("\(count) bài · \(Int((meanAcc * 100).rounded()))%")
                             .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.mint)
@@ -191,6 +195,7 @@ struct SessionRunnerView: View {
                                         HStack {
                                             Text(listed.title)
                                                 .font(.subheadline.weight(.semibold))
+                                                .foregroundStyle(GuitarTheme.ink)
                                                 .lineLimit(1)
                                             Spacer()
                                             if let score = scores[itemID] {
@@ -216,31 +221,32 @@ struct SessionRunnerView: View {
                 .padding(24)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                VStack(spacing: 22) {
-                    Spacer()
-                    ZStack {
-                        Circle()
-                            .fill(GuitarTheme.mint.opacity(0.18))
-                            .frame(width: 140, height: 140)
-                        Image(systemName: "sparkles")
-                            .font(.system(size: 56, weight: .bold))
+                HStack(alignment: .center, spacing: 24) {
+                    VStack(spacing: 12) {
+                        ZStack {
+                            Circle()
+                                .fill(GuitarTheme.mintSoft)
+                                .frame(width: 96, height: 96)
+                            Image(systemName: "sparkles")
+                                .font(.system(size: 42, weight: .bold))
+                                .foregroundStyle(GuitarTheme.mint)
+                        }
+                        Text("Xong buổi!")
+                            .font(.system(.title, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                        Text("\(count) bài · \(Int((meanAcc * 100).rounded()))%")
+                            .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.mint)
                     }
-
-                    Text("Xong buổi!")
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-
-                    Text("\(count) bài · \(Int((meanAcc * 100).rounded()))%")
-                        .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.mint)
-
-                    Spacer()
+                    .frame(maxWidth: .infinity)
+                    .guitarCard()
 
                     Button("Hoàn thành") {
                         onFinish(scores)
                         dismiss()
                     }
                     .buttonStyle(GuitarButtonStyle(primary: true))
+                    .frame(maxWidth: 260)
                 }
                 .guitarPage()
             }

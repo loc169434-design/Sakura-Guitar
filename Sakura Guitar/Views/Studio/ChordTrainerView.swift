@@ -77,19 +77,33 @@ struct ChordTrainerView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                topBar
+        GeometryReader { proxy in
+            let isCompactHeight = proxy.size.height < 500
+            let maxW: CGFloat = isWide ? 1260 : .infinity
+            let horizPad: CGFloat = isWide ? 24 : 14
 
-                presetSelectorCard
+            VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
+                topBar(isCompactHeight: isCompactHeight)
+
+                if selectedPresetID == "custom", let chords = curriculum?.chords, !chords.isEmpty {
+                    customChordBar(chords: chords)
+                }
 
                 if let doneCount = finishedCount {
-                    resultCard(count: doneCount)
+                    Spacer(minLength: 0)
+                    resultCard(count: doneCount, isCompactHeight: isCompactHeight)
+                        .frame(maxWidth: isWide ? 760 : 680)
+                        .frame(maxWidth: .infinity)
+                    Spacer(minLength: 0)
                 } else {
-                    arcadeWorkspace
+                    threeColumnWorkspace(isCompactHeight: isCompactHeight)
+                        .frame(maxHeight: .infinity)
                 }
             }
-            .guitarWidePage(isRegular: isWide, maxWidth: isWide ? 1280 : 680)
+            .frame(maxWidth: maxW, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, horizPad)
+            .padding(.vertical, isCompactHeight ? 8 : 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
@@ -116,52 +130,28 @@ struct ChordTrainerView: View {
         }
     }
 
-    private var topBar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 12) {
-                GuitarBackButton {
-                    stopRound()
-                    dismiss()
-                }
-
-                if isWide {
-                    titleBlock
-                }
-
-                Spacer(minLength: 8)
-
-                Picker("Chế độ", selection: $useMic) {
-                    Text("Micro AI").tag(true)
-                    Text("Chạm tay").tag(false)
-                }
-                .pickerStyle(.segmented)
-                .frame(width: isWide ? 200 : 164)
-                .disabled(isRunning)
+    private func topBar(isCompactHeight: Bool) -> some View {
+        HStack(spacing: 10) {
+            GuitarBackButton {
+                stopRound()
+                dismiss()
             }
 
-            if !isWide {
-                titleBlock
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Đổi hợp âm 60s")
+                    .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                    .lineLimit(1)
+                    .accessibilityAddTraits(.isHeader)
+                Text("Kỷ lục: \(records[selectedPresetID] ?? 0) · Tốt nhất: \(overallBestCPM)/phút")
+                    .font(.caption2.weight(.bold).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.mint)
+                    .lineLimit(1)
             }
-        }
-    }
+            .fixedSize(horizontal: true, vertical: false)
 
-    private var titleBlock: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text("Chuyển hợp âm 60s")
-                .font(.system(.title2, design: .rounded, weight: .bold))
-                .lineLimit(1)
-                .accessibilityAddTraits(.isHeader)
-            Text("Kỷ lục: \(records[selectedPresetID] ?? 0) lần · Tốt nhất: \(overallBestCPM)/phút")
-                .font(.caption.weight(.semibold).monospacedDigit())
-                .foregroundStyle(GuitarTheme.mint)
-                .lineLimit(1)
-        }
-    }
-
-    private var presetSelectorCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
+                HStack(spacing: 6) {
                     ForEach(presets) { preset in
                         let selected = selectedPresetID == preset.id
                         Button {
@@ -171,141 +161,183 @@ struct ChordTrainerView: View {
                             stepIndex = 0
                             switches = 0
                         } label: {
-                            HStack(spacing: 6) {
+                            HStack(spacing: 5) {
                                 Text(preset.title)
-                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .font(.system(.caption, design: .rounded, weight: .bold))
                                 if let best = records[preset.id], best > 0 {
                                     Text("\(best)")
                                         .font(.caption2.weight(.bold).monospacedDigit())
-                                        .foregroundStyle(selected ? GuitarTheme.onMint : GuitarTheme.mint)
-                                        .padding(.horizontal, 6)
+                                        .foregroundStyle(selected ? GuitarTheme.mint : GuitarTheme.muted)
+                                        .padding(.horizontal, 5)
                                         .padding(.vertical, 2)
-                                        .background(selected ? .white.opacity(0.85) : GuitarTheme.surface, in: Capsule())
+                                        .background(selected ? .white : GuitarTheme.raised, in: Capsule())
                                 }
                             }
-                            .foregroundStyle(selected ? .white : GuitarTheme.muted)
-                            .padding(.horizontal, 14)
-                            .frame(minHeight: 40)
+                            .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 36)
                             .background(selected ? GuitarTheme.primary : GuitarTheme.surface, in: Capsule())
+                            .overlay(
+                                Capsule()
+                                    .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
+                            )
                         }
                         .buttonStyle(.plain)
                     }
                 }
             }
-
-            if selectedPresetID == "custom", let chords = curriculum?.chords, !chords.isEmpty {
-                HStack(spacing: 12) {
-                    Picker("Hợp âm 1", selection: $customChordA) {
-                        ForEach(chords) { chord in
-                            Text(chord.name).tag(chord.name)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .tint(GuitarTheme.mint)
-
-                    Image(systemName: "arrow.left.arrow.right")
-                        .foregroundStyle(GuitarTheme.muted)
-
-                    Picker("Hợp âm 2", selection: $customChordB) {
-                        ForEach(chords) { chord in
-                            Text(chord.name).tag(chord.name)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .tint(GuitarTheme.teal)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            }
         }
     }
 
-    @ViewBuilder
-    private var arcadeWorkspace: some View {
-        let statsRow = HStack(spacing: 14) {
-            BentoCard {
-                HStack(spacing: 14) {
+    private func customChordBar(chords: [ChordShape]) -> some View {
+        HStack(spacing: 12) {
+            Text("Tuỳ chọn:")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(GuitarTheme.muted)
+            Picker("Hợp âm 1", selection: $customChordA) {
+                ForEach(chords) { chord in
+                    Text(chord.name).tag(chord.name)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(GuitarTheme.mint)
+
+            Image(systemName: "arrow.left.arrow.right")
+                .foregroundStyle(GuitarTheme.muted)
+
+            Picker("Hợp âm 2", selection: $customChordB) {
+                ForEach(chords) { chord in
+                    Text(chord.name).tag(chord.name)
+                }
+            }
+            .pickerStyle(.menu)
+            .tint(GuitarTheme.teal)
+
+            Spacer()
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 6)
+        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.5))
+    }
+
+    private func threeColumnWorkspace(isCompactHeight: Bool) -> some View {
+        let diagramSize: CGFloat = isCompactHeight ? 124 : 184
+        let spacing: CGFloat = isCompactHeight ? 12 : 18
+
+        return HStack(alignment: .center, spacing: spacing) {
+            // Left: Target wooden ChordDiagramView with green border
+            targetCard(
+                title: "Mục tiêu",
+                name: currentTargetName,
+                shape: currentShape,
+                diagramSize: diagramSize,
+                highlight: true,
+                isCompactHeight: isCompactHeight
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            // Center: Next wooden ChordDiagramView
+            targetCard(
+                title: "Tiếp theo",
+                name: nextTargetName,
+                shape: nextShape,
+                diagramSize: diagramSize,
+                highlight: false,
+                isCompactHeight: isCompactHeight
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+            // Right: 60s ring + Micro / Chạm tay switch + 3D Green action button
+            VStack(spacing: isCompactHeight ? 10 : 16) {
+                HStack(spacing: 12) {
                     ZStack {
                         Circle()
                             .stroke(GuitarTheme.raised, lineWidth: 7)
                         Circle()
                             .trim(from: 0, to: remainingSeconds / 60.0)
-                            .stroke(remainingSeconds <= 10 ? GuitarTheme.pink : GuitarTheme.mint, style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                            .stroke(remainingSeconds <= 10 ? GuitarTheme.pink : GuitarTheme.primary, style: StrokeStyle(lineWidth: 7, lineCap: .round))
                             .rotationEffect(.degrees(-90))
                         Text("\(Int(ceil(remainingSeconds)))s")
-                            .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
+                            .font(.system(isCompactHeight ? .headline : .title3, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.ink)
                     }
-                    .frame(width: 72, height: 72)
+                    .frame(width: isCompactHeight ? 62 : 76, height: isCompactHeight ? 62 : 76)
 
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("\(switches) lần chuyển")
-                            .font(.system(.title2, design: .rounded, weight: .bold).monospacedDigit())
-                        Text("Nhịp hiện tại: \(liveCPM)/phút")
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("\(switches) lần")
+                            .font(.system(isCompactHeight ? .title3 : .title2, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.ink)
+                        Text("\(liveCPM)/phút")
                             .font(.caption.weight(.semibold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.muted)
-                        StarRow(filled: stars(for: switches), size: 16)
+                        StarRow(filled: stars(for: switches), size: isCompactHeight ? 14 : 16)
                     }
                     Spacer(minLength: 0)
                 }
-            }
-        }
 
-        let diagramCards = HStack(spacing: 14) {
-            targetCard(title: "Mục tiêu", name: currentTargetName, shape: currentShape, highlight: true)
-            targetCard(title: "Tiếp theo", name: nextTargetName, shape: nextShape, highlight: false)
-        }
-
-        if useMic && audio.permissionDenied {
-            GuitarNotice(message: "Chưa có micro — bạn có thể bấm nút bên dưới hoặc chuyển sang Chạm tay.", icon: "mic.slash.fill")
-        }
-
-        if isWide {
-            HStack(alignment: .top, spacing: 18) {
-                VStack(spacing: 14) {
-                    diagramCards
+                Picker("Chế độ", selection: $useMic) {
+                    Text("Micro").tag(true)
+                    Text("Chạm tay").tag(false)
                 }
-                .frame(maxWidth: .infinity)
+                .pickerStyle(.segmented)
+                .disabled(isRunning)
 
-                VStack(spacing: 14) {
-                    statsRow
-                    controlButtons
+                if useMic && audio.permissionDenied {
+                    GuitarNotice(message: "Bật micro hoặc chọn Chạm tay.", icon: "mic.slash.fill", tint: GuitarTheme.warning)
                 }
-                .frame(width: 340)
+
+                Spacer(minLength: 0)
+
+                controlButtons(isCompactHeight: isCompactHeight)
             }
-        } else {
-            statsRow
-            diagramCards
-            controlButtons
+            .guitarCard(padding: isCompactHeight ? 14 : 20, radius: 22)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
-    private func targetCard(title: String, name: String, shape: ChordShape?, highlight: Bool) -> some View {
-        VStack(spacing: 10) {
-            Text(title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(highlight ? GuitarTheme.onMint : GuitarTheme.muted)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 4)
-                .background(highlight ? GuitarTheme.mint : GuitarTheme.raised, in: Capsule())
+    private func targetCard(
+        title: String,
+        name: String,
+        shape: ChordShape?,
+        diagramSize: CGFloat,
+        highlight: Bool,
+        isCompactHeight: Bool
+    ) -> some View {
+        VStack(spacing: isCompactHeight ? 6 : 12) {
+            HStack {
+                Text(title)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(highlight ? .white : GuitarTheme.muted)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 4)
+                    .background(highlight ? GuitarTheme.primary : GuitarTheme.raised, in: Capsule())
 
-            Text(name)
-                .font(.system(.title, design: .rounded, weight: .bold))
-                .foregroundStyle(highlight ? .white : GuitarTheme.muted)
+                Spacer()
+
+                Text(name)
+                    .font(.system(isCompactHeight ? .title2 : .largeTitle, design: .rounded, weight: .bold))
+                    .foregroundStyle(highlight ? GuitarTheme.ink : GuitarTheme.muted)
+            }
+
+            Spacer(minLength: 0)
 
             if let shape {
-                ChordDiagramView(shape: shape, size: isWide ? 164 : 126)
-                    .opacity(highlight ? 1.0 : 0.65)
+                ChordDiagramView(shape: shape, size: diagramSize)
+                    .opacity(highlight ? 1.0 : 0.72)
             }
+
+            Spacer(minLength: 0)
         }
-        .padding(16)
-        .frame(maxWidth: .infinity, minHeight: isWide ? 270 : 210)
-        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(highlight ? GuitarTheme.mint : .white.opacity(0.06), lineWidth: highlight ? 2 : 1)
+        .guitarCard(
+            padding: isCompactHeight ? 12 : 18,
+            radius: 22,
+            fill: GuitarTheme.surface,
+            border: highlight ? GuitarTheme.primary : GuitarTheme.border,
+            lip: highlight ? GuitarTheme.primaryDeep.opacity(0.45) : GuitarTheme.lip,
+            lipHeight: 3.5
         )
-        .contentShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
         .onTapGesture {
             if highlight && isRunning {
                 advanceSwitch(playTone: !useMic)
@@ -314,51 +346,53 @@ struct ChordTrainerView: View {
     }
 
     @ViewBuilder
-    private var controlButtons: some View {
+    private func controlButtons(isCompactHeight: Bool) -> some View {
+        let minH: CGFloat = isCompactHeight ? 50 : 62
         if isRunning {
-            Button {
-                advanceSwitch(playTone: !useMic)
-            } label: {
-                Label("Đã chuyển (+1)", systemImage: "hand.tap.fill")
-                    .frame(maxWidth: .infinity, minHeight: 64)
-            }
-            .buttonStyle(GuitarButtonStyle(primary: true))
+            VStack(spacing: 8) {
+                Button {
+                    advanceSwitch(playTone: !useMic)
+                } label: {
+                    Label("Đã chuyển (+1)", systemImage: "hand.tap.fill")
+                }
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
 
-            Button("Dừng") {
-                stopRound()
+                Button("Dừng") {
+                    stopRound()
+                }
+                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: isCompactHeight ? 42 : 48))
             }
-            .buttonStyle(GuitarButtonStyle(primary: false))
         } else {
             Button {
                 startRound()
             } label: {
                 Label("Bắt đầu 60s", systemImage: "play.fill")
-                    .frame(maxWidth: .infinity, minHeight: 64)
             }
-            .buttonStyle(GuitarButtonStyle(primary: true))
+            .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
         }
     }
 
-    private func resultCard(count: Int) -> some View {
-        BentoCard("Kết quả 60s", icon: "trophy.fill", tint: GuitarTheme.gold) {
-            VStack(spacing: 14) {
-                StarRow(filled: stars(for: count), size: 32)
-                Text("\(count) lần/phút")
-                    .font(.system(size: 40, weight: .bold, design: .rounded).monospacedDigit())
-                    .foregroundStyle(GuitarTheme.mint)
-                Text("Mục tiêu sao: 15 · 25 · 40")
-                    .font(.caption.weight(.semibold).monospacedDigit())
-                    .foregroundStyle(GuitarTheme.muted)
-
-                HStack(spacing: 12) {
-                    Button("Chơi lại") {
-                        startRound()
-                    }
-                    .buttonStyle(GuitarButtonStyle(primary: true))
+    private func resultCard(count: Int, isCompactHeight: Bool) -> some View {
+        BentoCard("Kết quả 60s", icon: "trophy.fill", tint: GuitarTheme.starGold, padding: isCompactHeight ? 16 : 22) {
+            HStack(spacing: 24) {
+                VStack(alignment: .leading, spacing: 8) {
+                    StarRow(filled: stars(for: count), size: isCompactHeight ? 28 : 34)
+                    Text("\(count) lần/phút")
+                        .font(.system(size: isCompactHeight ? 34 : 44, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.mint)
+                    Text("Mục tiêu sao: 15 · 25 · 40")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.muted)
                 }
+
+                Spacer(minLength: 8)
+
+                Button("Chơi lại") {
+                    startRound()
+                }
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 50 : 56))
+                .frame(maxWidth: 220)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
         }
     }
 

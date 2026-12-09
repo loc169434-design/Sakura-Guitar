@@ -34,22 +34,31 @@ struct FretboardView: View {
                 let boardH = rowH * 6
 
                 ZStack(alignment: .topLeading) {
-                    // Fretboard wood & wires
+                    // Handcrafted rosewood fretboard & metallic fret wires
                     Canvas { context, _ in
                         let boardRect = CGRect(x: labelW, y: 0, width: proxy.size.width - labelW, height: boardH)
-                        context.fill(Path(roundedRect: boardRect, cornerRadius: 10), with: .color(GuitarTheme.color(0x2B1A12)))
+                        let boardPath = Path(roundedRect: boardRect, cornerRadius: 10)
+                        context.fill(
+                            boardPath,
+                            with: .linearGradient(
+                                Gradient(colors: [GuitarTheme.rosewood, GuitarTheme.rosewoodDeep]),
+                                startPoint: CGPoint(x: labelW, y: 0),
+                                endPoint: CGPoint(x: labelW, y: boardH)
+                            )
+                        )
+                        context.stroke(boardPath, with: .color(GuitarTheme.mapleEdge), lineWidth: 1.8)
 
                         let showNut = frets.lowerBound == 0
                         for (idx, fret) in frets.enumerated() {
                             let x = labelW + CGFloat(idx + 1) * cellW
                             if fret == 0 && showNut {
-                                let nutRect = CGRect(x: x - 3, y: 0, width: 6, height: boardH)
-                                context.fill(Path(nutRect), with: .color(GuitarTheme.color(0xF5EFE2)))
+                                let nutRect = CGRect(x: x - 3, y: 1, width: 6, height: boardH - 2)
+                                context.fill(Path(nutRect), with: .color(GuitarTheme.color(0xFAF3E3)))
                             } else {
                                 var wire = Path()
-                                wire.move(to: CGPoint(x: x, y: 0))
-                                wire.addLine(to: CGPoint(x: x, y: boardH))
-                                context.stroke(wire, with: .color(.white.opacity(0.22)), lineWidth: 1.5)
+                                wire.move(to: CGPoint(x: x, y: 1))
+                                wire.addLine(to: CGPoint(x: x, y: boardH - 1))
+                                context.stroke(wire, with: .color(GuitarTheme.color(0xC9CED6).opacity(0.45)), lineWidth: 1.6)
                             }
 
                             if inlayFrets.contains(fret) {
@@ -57,29 +66,32 @@ struct FretboardView: View {
                                 if fret == 12 {
                                     for yFrac in [0.3, 0.7] {
                                         let r = CGRect(x: dotX - 4, y: boardH * yFrac - 4, width: 8, height: 8)
-                                        context.fill(Path(ellipseIn: r), with: .color(.white.opacity(0.22)))
+                                        context.fill(Path(ellipseIn: r), with: .color(.white.opacity(0.32)))
                                     }
                                 } else {
                                     let r = CGRect(x: dotX - 4, y: boardH * 0.5 - 4, width: 8, height: 8)
-                                    context.fill(Path(ellipseIn: r), with: .color(.white.opacity(0.22)))
+                                    context.fill(Path(ellipseIn: r), with: .color(.white.opacity(0.32)))
                                 }
                             }
                         }
 
-                        // 6 strings, string 1 at top (tab convention)
+                        // 6 strings: 1-3 silver treble, 4-6 golden bronze bass (dark ink labels outside wood)
                         let widths: [CGFloat] = [1.0, 1.2, 1.5, 1.8, 2.2, 2.6]
                         for string in 1...6 {
                             let y = (CGFloat(string - 1) + 0.5) * rowH
                             var line = Path()
                             line.move(to: CGPoint(x: labelW, y: y))
                             line.addLine(to: CGPoint(x: proxy.size.width, y: y))
-                            context.stroke(line, with: .color(GuitarTheme.color(0xD8D4E8).opacity(0.55)), lineWidth: widths[string - 1])
+                            let stringColor = string >= 4
+                                ? GuitarTheme.color(0xD9A55B).opacity(0.86)
+                                : Color(white: 0.88).opacity(0.82)
+                            context.stroke(line, with: .color(stringColor), lineWidth: widths[string - 1])
 
                             let noteLabel = string == 1 ? "e" : Pitch.letter(tuning[6 - string])
                             context.draw(
                                 Text(noteLabel)
                                     .font(.caption.weight(.bold).monospaced())
-                                    .foregroundStyle(GuitarTheme.muted),
+                                    .foregroundStyle(GuitarTheme.ink),
                                 at: CGPoint(x: labelW * 0.45, y: y)
                             )
                         }
@@ -111,8 +123,8 @@ struct FretboardView: View {
                     Color.clear.frame(width: labelW)
                     ForEach(Array(frets), id: \.self) { fret in
                         Text("\(fret)")
-                            .font(.caption2.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(GuitarTheme.muted)
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.ink.opacity(0.72))
                             .frame(width: cellW)
                     }
                 }

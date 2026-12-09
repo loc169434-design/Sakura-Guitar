@@ -153,49 +153,55 @@ struct PlacementTestView: View {
     }
 
     private var introView: some View {
-        VStack(spacing: 22) {
-            Spacer()
-            ZStack {
-                Circle()
-                    .fill(GuitarTheme.heroGradient)
-                    .frame(width: 120, height: 120)
-                Image(systemName: "guitars.fill")
-                    .font(.system(size: 52, weight: .bold))
-                    .foregroundStyle(.white)
-            }
-            .accessibilityHidden(true)
+        GeometryReader { proxy in
+            let compactHeight = proxy.size.height < 420
+            HStack(alignment: .center, spacing: 24) {
+                VStack(spacing: compactHeight ? 12 : 18) {
+                    ZStack {
+                        Circle()
+                            .fill(GuitarTheme.primary)
+                            .frame(width: compactHeight ? 92 : 120, height: compactHeight ? 92 : 120)
+                        Image(systemName: "guitars.fill")
+                            .font(.system(size: compactHeight ? 40 : 52, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    .accessibilityHidden(true)
 
-            VStack(spacing: 8) {
-                Text("Xếp lộ trình riêng")
-                    .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                    .multilineTextAlignment(.center)
-                Text("~5 phút")
-                    .font(.system(.headline, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.mint)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
-                    .background(GuitarTheme.mint.opacity(0.16), in: Capsule())
-            }
-
-            Spacer()
-
-            VStack(spacing: 10) {
-                Button("Bắt đầu") {
-                    phase = .selfReport(0)
+                    VStack(spacing: 6) {
+                        Text("Xếp lộ trình riêng")
+                            .font(.system(compactHeight ? .title : .largeTitle, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .multilineTextAlignment(.center)
+                        Text("~5 phút")
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.mint)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 6)
+                            .background(GuitarTheme.mintSoft, in: Capsule())
+                    }
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true))
+                .frame(maxWidth: .infinity)
+                .guitarCard(padding: compactHeight ? 18 : 26)
 
-                Button("Bỏ qua (Mới bắt đầu)") {
-                    dismiss()
-                    onSkipToSetup()
+                VStack(spacing: 12) {
+                    Button("Bắt đầu") {
+                        phase = .selfReport(0)
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 54 : 62))
+
+                    Button("Bỏ qua (Mới bắt đầu)") {
+                        dismiss()
+                        onSkipToSetup()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compactHeight ? 48 : 54))
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false))
+                .frame(maxWidth: compactHeight ? 300 : 340)
             }
-        }
             .frame(maxWidth: placementMaxWidth)
             .padding(.horizontal, isRegularWidth ? 28 : 20)
             .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
     }
 
     private func selfReportView(step: Int) -> some View {
@@ -231,10 +237,16 @@ struct PlacementTestView: View {
                     } label: {
                         Text(label)
                             .font(.system(.headline, design: .rounded, weight: .bold))
-                            .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+                            .foregroundStyle(GuitarTheme.ink)
+                            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
                             .padding(.horizontal, 18)
-                            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 20))
-                            .overlay(RoundedRectangle(cornerRadius: 20).stroke(.white.opacity(0.08), lineWidth: 1))
+                            .background {
+                                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                shape.fill(GuitarTheme.lip).offset(y: 3)
+                                shape.fill(GuitarTheme.surface)
+                                shape.stroke(GuitarTheme.border, lineWidth: 1.5)
+                            }
+                            .padding(.bottom, 3)
                     }
                     .buttonStyle(.plain)
                 }
@@ -264,11 +276,17 @@ struct PlacementTestView: View {
                             } label: {
                                 Text(option)
                                     .font(.system(.headline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(GuitarTheme.ink)
                                     .multilineTextAlignment(.center)
-                                    .frame(maxWidth: .infinity, minHeight: 58)
+                                    .frame(maxWidth: .infinity, minHeight: 54)
                                     .padding(.horizontal, 10)
-                                    .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 18))
-                                    .overlay(RoundedRectangle(cornerRadius: 18).stroke(.white.opacity(0.08), lineWidth: 1))
+                                    .background {
+                                        let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                        shape.fill(GuitarTheme.lip).offset(y: 3)
+                                        shape.fill(GuitarTheme.surface)
+                                        shape.stroke(GuitarTheme.border, lineWidth: 1.5)
+                                    }
+                                    .padding(.bottom, 3)
                             }
                             .buttonStyle(.plain)
                         }
@@ -498,10 +516,10 @@ struct PlacementTestView: View {
                 VStack(spacing: 8) {
                     Text("Ước tính trình độ")
                         .font(.system(.caption, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white.opacity(0.8))
+                        .foregroundStyle(GuitarTheme.muted)
                     Text(levelTitle)
                         .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white)
+                        .foregroundStyle(GuitarTheme.ink)
                     Text("Gợi ý: \(recommendedDays) ngày")
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.onMint)
@@ -509,9 +527,7 @@ struct PlacementTestView: View {
                         .padding(.vertical, 6)
                         .background(GuitarTheme.mint, in: Capsule())
                 }
-                .padding(22)
-                .frame(maxWidth: .infinity)
-                .background(GuitarTheme.heroGradient, in: RoundedRectangle(cornerRadius: 28))
+                .guitarCard(padding: 22, radius: 24)
 
                 VStack(spacing: 12) {
                     ForEach(skillRows, id: \.0) { key, title in

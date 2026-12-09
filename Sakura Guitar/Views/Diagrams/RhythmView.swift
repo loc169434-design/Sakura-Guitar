@@ -2,7 +2,7 @@ import SwiftUI
 
 struct RhythmView: View {
     let values: [String]
-    var color: Color = .white
+    var color: Color = GuitarTheme.ink
     var height: CGFloat? = nil
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -66,6 +66,8 @@ struct RhythmView: View {
             }
         }
         .frame(height: effectiveHeight)
+        .background(GuitarTheme.ivoryPaper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.2))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Hình nốt nhịp")
     }

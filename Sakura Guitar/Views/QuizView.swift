@@ -1,20 +1,23 @@
 import SwiftUI
+import UIKit
 
 struct QuizPromptView: View {
     let prompt: QuizPrompt
+    var compact: Bool = false
 
     var body: some View {
         switch prompt {
         case .fretboard(let string, let fret):
             FretboardView(
                 frets: 0...max(4, fret),
-                highlights: [FretHighlight(string: string, fret: fret, label: "?", color: GuitarTheme.mint)]
+                highlights: [FretHighlight(string: string, fret: fret, label: "?", color: GuitarTheme.primary)],
+                rowHeight: compact ? 24 : 34
             )
 
         case .fretTarget(let note, let string):
-            VStack(spacing: 10) {
+            VStack(spacing: compact ? 6 : 10) {
                 Text(note)
-                    .font(.system(size: 64, weight: .bold, design: .rounded))
+                    .font(.system(size: compact ? 48 : 64, weight: .bold, design: .rounded))
                     .foregroundStyle(GuitarTheme.mint)
                 Text("Dây \(string)")
                     .font(.system(.headline, design: .rounded, weight: .bold))
@@ -24,7 +27,7 @@ struct QuizPromptView: View {
                     .background(GuitarTheme.primary, in: Capsule())
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 12)
+            .padding(.vertical, compact ? 4 : 10)
 
         case .tab(let string, let fret):
             TabSnippetView(events: [[(string, fret)]])
@@ -33,25 +36,25 @@ struct QuizPromptView: View {
             StaffNoteView(writtenMidi: writtenMidi)
 
         case .chord(let shape):
-            ChordDiagramView(shape: shape, size: 170)
+            ChordDiagramView(shape: shape, size: compact ? 126 : 176)
                 .frame(maxWidth: .infinity)
 
         case .rhythm(let values):
             RhythmView(values: values)
 
         case .string(let target):
-            VStack(spacing: 10) {
+            VStack(spacing: compact ? 6 : 10) {
                 ForEach(1...6, id: \.self) { string in
                     let isTarget = string == target
                     HStack(spacing: 12) {
                         Text("\(string)")
                             .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(isTarget ? GuitarTheme.onMint : GuitarTheme.muted)
-                            .frame(width: 26, height: 26)
-                            .background(isTarget ? GuitarTheme.mint : GuitarTheme.raised, in: Circle())
+                            .foregroundStyle(isTarget ? .white : GuitarTheme.ink)
+                            .frame(width: compact ? 22 : 26, height: compact ? 22 : 26)
+                            .background(isTarget ? GuitarTheme.primary : GuitarTheme.raised, in: Circle())
                         Rectangle()
-                            .fill(isTarget ? GuitarTheme.mint : GuitarTheme.muted.opacity(0.35))
-                            .frame(height: 0.7 + CGFloat(string) * 0.45)
+                            .fill(isTarget ? GuitarTheme.primary : GuitarTheme.border)
+                            .frame(height: 0.9 + CGFloat(string) * 0.45)
                     }
                 }
             }
@@ -83,50 +86,70 @@ struct QuizView: View {
         GuitarTheme.isWide(horizontalSizeClass)
     }
 
-    private var contentMaxWidth: CGFloat {
-        isWide ? 980 : GuitarTheme.readableMaxWidth
-    }
-
     var body: some View {
-        VStack(spacing: 16) {
-            topBar
+        GeometryReader { proxy in
+            let isCompactHeight = proxy.size.height < 500
+            let maxW: CGFloat = isWide ? 1140 : .infinity
+            let horizPad: CGFloat = isWide ? 28 : 16
 
-            if finished {
-                Spacer(minLength: 0)
-                resultCard
-                Spacer(minLength: 0)
-            } else if questions.indices.contains(index) {
-                let question = questions[index]
-                ScrollView {
-                    VStack(spacing: 16) {
-                        HStack {
-                            Text(promptTitle(question.kind))
-                                .font(.system(.title3, design: .rounded, weight: .bold))
-                            Spacer()
-                            if showPlusOne {
-                                Text("+1")
-                                    .font(.system(.headline, design: .rounded, weight: .bold))
-                                    .foregroundStyle(GuitarTheme.mint)
-                                    .transition(.scale.combined(with: .opacity))
+            VStack(spacing: isCompactHeight ? 10 : 16) {
+                topBar(horizPad: horizPad)
+
+                if finished {
+                    Spacer(minLength: 0)
+                    resultCard(isCompactHeight: isCompactHeight)
+                        .frame(maxWidth: isWide ? 760 : 680)
+                        .padding(.horizontal, horizPad)
+                    Spacer(minLength: 0)
+                } else if questions.indices.contains(index) {
+                    let question = questions[index]
+                    HStack(alignment: .center, spacing: isCompactHeight ? 16 : 24) {
+                        // Left column (~46%): Visual prompt + clear bold question text
+                        VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
+                            HStack(spacing: 8) {
+                                Text(promptTitle(question.kind))
+                                    .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
+                                    .foregroundStyle(GuitarTheme.ink)
+                                    .lineLimit(2)
+
+                                Spacer(minLength: 4)
+
+                                if showPlusOne {
+                                    Text("+1")
+                                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 10)
+                                        .padding(.vertical, 4)
+                                        .background(GuitarTheme.primary, in: Capsule())
+                                        .transition(.scale.combined(with: .opacity))
+                                }
                             }
+
+                            Spacer(minLength: 0)
+
+                            QuizPromptView(prompt: question.prompt, compact: isCompactHeight)
+                                .frame(maxWidth: .infinity)
+
+                            Spacer(minLength: 0)
                         }
+                        .guitarCard(padding: isCompactHeight ? 14 : 20, radius: 22)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(width: (min(maxW, proxy.size.width) - horizPad * 2 - (isCompactHeight ? 16 : 24)) * 0.46)
+                        .offset(x: shakeOffset)
 
-                        QuizPromptView(prompt: question.prompt)
-                            .guitarCard()
-                            .offset(x: shakeOffset)
-
-                        answerArea(question)
+                        // Right column (~54%): 2x2 tactile 3D answer buttons or interactive fretboard
+                        answerArea(question, isCompactHeight: isCompactHeight)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
-                    .frame(maxWidth: contentMaxWidth)
-                    .padding(.horizontal, isWide ? 24 : 18)
-                    .padding(.vertical, 14)
-                    .frame(maxWidth: .infinity)
+                    .frame(maxWidth: maxW, maxHeight: .infinity)
+                    .padding(.horizontal, horizPad)
+                    .padding(.bottom, isCompactHeight ? 10 : 18)
                 }
             }
+            .padding(.top, isCompactHeight ? 6 : 12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.top, 8)
         .foregroundStyle(GuitarTheme.ink)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: successTrigger)
@@ -136,67 +159,104 @@ struct QuizView: View {
         .onDisappear { advanceTask?.cancel() }
     }
 
-    private var topBar: some View {
-        HStack(spacing: 12) {
+    private func topBar(horizPad: CGFloat) -> some View {
+        HStack(spacing: 14) {
             GuitarBackButton {
                 if let onClose { onClose() } else { dismiss() }
             }
 
-            HStack(spacing: 4) {
+            HStack(spacing: 5) {
                 let total = max(1, questions.count)
                 ForEach(0..<total, id: \.self) { step in
                     Capsule()
-                        .fill(step < index ? GuitarTheme.mint : (step == index && !finished ? GuitarTheme.primary : GuitarTheme.raised))
-                        .frame(height: 8)
+                        .fill(step < index ? GuitarTheme.primary : (step == index && !finished ? GuitarTheme.sky : GuitarTheme.raised))
+                        .frame(height: 11)
+                        .overlay(
+                            Capsule()
+                                .stroke(step >= index ? GuitarTheme.border : .clear, lineWidth: 1)
+                        )
                 }
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Tiến độ")
             .accessibilityValue("\(min(index + 1, max(1, questions.count))) trên \(max(1, questions.count))")
+
+            Text("\(min(index + 1, max(1, questions.count)))/\(max(1, questions.count))")
+                .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                .foregroundStyle(GuitarTheme.muted)
+                .fixedSize()
         }
-        .frame(maxWidth: contentMaxWidth)
-        .padding(.horizontal, isWide ? 24 : 18)
+        .frame(maxWidth: isWide ? 1140 : .infinity)
+        .padding(.horizontal, horizPad)
     }
 
     @ViewBuilder
-    private func answerArea(_ question: QuizQuestion) -> some View {
+    private func answerArea(_ question: QuizQuestion, isCompactHeight: Bool) -> some View {
         if question.kind == .noteToFret {
             let maxFret = drill.params.maxFret ?? 3
             let highlights = noteToFretHighlights(question)
-            FretboardView(frets: 0...maxFret, highlights: highlights) { s, f in
-                guard tappedPosition == nil else { return }
-                handleFretTap(string: s, fret: f, question: question)
-            }
-            .guitarCard()
-        } else {
-            let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
-            LazyVGrid(columns: columns, spacing: 10) {
-                ForEach(Array(question.options.enumerated()), id: \.offset) { idx, option in
-                    optionButton(option, index: idx, question: question)
+            VStack(spacing: isCompactHeight ? 6 : 10) {
+                Text("Chạm đúng dây & phím trên cần đàn")
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.muted)
+                Spacer(minLength: 0)
+                FretboardView(
+                    frets: 0...maxFret,
+                    highlights: highlights,
+                    rowHeight: isCompactHeight ? 28 : 42
+                ) { s, f in
+                    guard tappedPosition == nil else { return }
+                    handleFretTap(string: s, fret: f, question: question)
                 }
+                Spacer(minLength: 0)
+            }
+            .guitarCard(padding: isCompactHeight ? 12 : 18, radius: 22)
+        } else {
+            let spacing: CGFloat = isCompactHeight ? 10 : 14
+            let cols = [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)]
+            VStack(spacing: spacing) {
+                Spacer(minLength: 0)
+                LazyVGrid(columns: cols, spacing: spacing) {
+                    ForEach(Array(question.options.enumerated()), id: \.offset) { idx, option in
+                        optionButton(option, index: idx, question: question, isCompactHeight: isCompactHeight)
+                    }
+                }
+                Spacer(minLength: 0)
             }
         }
     }
 
-    private func optionButton(_ title: String, index idx: Int, question: QuizQuestion) -> some View {
+    private func optionButton(_ title: String, index idx: Int, question: QuizQuestion, isCompactHeight: Bool) -> some View {
         let isCorrect = idx == question.answerIndex
         let isChosen = idx == selectedOption
         let locked = selectedOption != nil
 
-        let bg: Color = if !locked {
+        let fill: Color = if !locked {
             GuitarTheme.surface
         } else if isCorrect {
-            GuitarTheme.mint
+            GuitarTheme.primary
         } else if isChosen {
             GuitarTheme.pink
         } else {
-            GuitarTheme.surface
+            GuitarTheme.raised
         }
 
-        let fg: Color = if locked && (isCorrect || isChosen) {
-            GuitarTheme.onMint
+        let lip: Color = if !locked {
+            GuitarTheme.lip
+        } else if isCorrect {
+            GuitarTheme.primaryDeep
+        } else if isChosen {
+            GuitarTheme.lipColor(for: GuitarTheme.pink)
         } else {
+            GuitarTheme.lip
+        }
+
+        let fg: Color = if !locked {
+            GuitarTheme.ink
+        } else if isCorrect || isChosen {
             .white
+        } else {
+            GuitarTheme.muted
         }
 
         return Button {
@@ -204,29 +264,35 @@ struct QuizView: View {
             handleOptionTap(idx, question: question)
         } label: {
             Text(title)
-                .font(.system(.headline, design: .rounded, weight: .bold))
+                .font(.system(isCompactHeight ? .headline : .title3, design: .rounded, weight: .bold))
                 .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 58)
-                .padding(.horizontal, 10)
-                .foregroundStyle(fg)
-                .background(bg, in: RoundedRectangle(cornerRadius: 18))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 18)
-                        .stroke(.white.opacity(locked ? 0 : 0.08), lineWidth: 1)
-                )
+                .lineLimit(2)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 84 : 124)
+                .padding(.horizontal, 12)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(
+            GuitarButtonStyle(
+                primary: locked && (isCorrect || isChosen),
+                fill: fill,
+                lip: lip,
+                foreground: fg,
+                minHeight: isCompactHeight ? 84 : 124,
+                radius: 20
+            )
+        )
+        .disabled(locked)
     }
 
     private func noteToFretHighlights(_ question: QuizQuestion) -> [FretHighlight] {
         guard let tapped = tappedPosition, let answer = question.answerPosition else { return [] }
         let isCorrect = tapped.0 == answer.string && tapped.1 == answer.fret
         if isCorrect {
-            return [FretHighlight(string: tapped.0, fret: tapped.1, label: "✓", color: GuitarTheme.mint)]
+            return [FretHighlight(string: tapped.0, fret: tapped.1, label: "✓", color: GuitarTheme.primary, textColor: .white)]
         }
         return [
-            FretHighlight(string: tapped.0, fret: tapped.1, label: "×", color: GuitarTheme.pink),
-            FretHighlight(string: answer.string, fret: answer.fret, label: "✓", color: GuitarTheme.mint),
+            FretHighlight(string: tapped.0, fret: tapped.1, label: "×", color: GuitarTheme.pink, textColor: .white),
+            FretHighlight(string: answer.string, fret: answer.fret, label: "✓", color: GuitarTheme.primary, textColor: .white),
         ]
     }
 
@@ -246,16 +312,20 @@ struct QuizView: View {
         if correct {
             correctCount += 1
             successTrigger += 1
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
             withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6)) {
                 showPlusOne = true
             }
-        } else if !reduceMotion {
-            withAnimation(.default) { shakeOffset = -10 }
-            Task {
-                try? await Task.sleep(for: .milliseconds(90))
-                withAnimation(.default) { shakeOffset = 8 }
-                try? await Task.sleep(for: .milliseconds(90))
-                withAnimation(.default) { shakeOffset = 0 }
+        } else {
+            UINotificationFeedbackGenerator().notificationOccurred(.error)
+            if !reduceMotion {
+                withAnimation(.default) { shakeOffset = -10 }
+                Task {
+                    try? await Task.sleep(for: .milliseconds(90))
+                    withAnimation(.default) { shakeOffset = 8 }
+                    try? await Task.sleep(for: .milliseconds(90))
+                    withAnimation(.default) { shakeOffset = 0 }
+                }
             }
         }
 
@@ -275,50 +345,48 @@ struct QuizView: View {
         }
     }
 
-    private var resultCard: some View {
+    private func resultCard(isCompactHeight: Bool) -> some View {
         let total = max(1, questions.count)
         let ratio = Double(correctCount) / Double(total)
         let stars = ratio >= 0.9 ? 3 : (ratio >= 0.75 ? 2 : (ratio >= 0.5 ? 1 : 0))
 
-        return VStack(spacing: 20) {
-            HStack(spacing: 10) {
-                ForEach(0..<3, id: \.self) { i in
-                    Image(systemName: i < stars ? "star.fill" : "star")
-                        .font(.system(size: 34))
-                        .foregroundStyle(i < stars ? GuitarTheme.gold : GuitarTheme.muted.opacity(0.4))
-                }
-            }
-
+        return HStack(spacing: isCompactHeight ? 20 : 28) {
             ZStack {
                 Circle()
                     .stroke(GuitarTheme.raised, lineWidth: 12)
-                    .frame(width: 132, height: 132)
+                    .frame(width: isCompactHeight ? 112 : 138, height: isCompactHeight ? 112 : 138)
                 Circle()
                     .trim(from: 0, to: ratio)
-                    .stroke(GuitarTheme.mint, style: StrokeStyle(lineWidth: 12, lineCap: .round))
+                    .stroke(GuitarTheme.primary, style: StrokeStyle(lineWidth: 12, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                    .frame(width: 132, height: 132)
+                    .frame(width: isCompactHeight ? 112 : 138, height: isCompactHeight ? 112 : 138)
                 Text("\(correctCount)/\(total)")
-                    .font(.system(.title, design: .rounded, weight: .bold).monospacedDigit())
+                    .font(.system(isCompactHeight ? .title2 : .title, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.ink)
             }
 
-            HStack(spacing: 12) {
-                Button("Lại") {
-                    generate()
-                }
-                .buttonStyle(GuitarButtonStyle(primary: false))
+            VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 14) {
+                StarRow(filled: stars, size: isCompactHeight ? 30 : 36)
 
-                Button("Xong") {
-                    if let onClose { onClose() } else { dismiss() }
+                Text(stars >= 2 ? "Xuất sắc!" : "Hoàn thành!")
+                    .font(.system(isCompactHeight ? .title2 : .title, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+
+                HStack(spacing: 12) {
+                    Button("Làm lại") {
+                        generate()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: isCompactHeight ? 46 : 52))
+
+                    Button("Tiếp tục") {
+                        if let onClose { onClose() } else { dismiss() }
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 46 : 52))
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true))
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .guitarCard()
-        .frame(maxWidth: contentMaxWidth)
-        .padding(.horizontal, isWide ? 24 : 18)
-        .padding(.vertical, 14)
-        .frame(maxWidth: .infinity)
+        .guitarCard(padding: isCompactHeight ? 18 : 26, radius: 24)
     }
 
     private func generate() {

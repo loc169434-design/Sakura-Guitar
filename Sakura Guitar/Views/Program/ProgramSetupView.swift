@@ -100,7 +100,6 @@ struct ProgramSetupView: View {
             .navigationTitle("Lập lịch học")
             .navigationBarTitleDisplayMode(.inline)
             .toolbarBackground(GuitarTheme.background, for: .navigationBar)
-            .toolbarColorScheme(.dark, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Huỷ") { dismiss() }
@@ -108,7 +107,6 @@ struct ProgramSetupView: View {
                 }
             }
         }
-        .preferredColorScheme(.dark)
     }
 
     private var progressDots: some View {
@@ -139,7 +137,7 @@ struct ProgramSetupView: View {
                         VStack(alignment: .leading, spacing: 6) {
                             Text(label)
                                 .font(.system(.headline, design: .rounded, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(GuitarTheme.ink)
                             if days == recommended {
                                 Text("Gợi ý")
                                     .font(.system(.caption2, design: .rounded, weight: .bold))
@@ -152,14 +150,14 @@ struct ProgramSetupView: View {
                         Spacer()
                         Image(systemName: selected ? "checkmark.circle.fill" : "circle")
                             .font(.title2)
-                            .foregroundStyle(selected ? GuitarTheme.mint : GuitarTheme.muted)
+                            .foregroundStyle(selected ? GuitarTheme.primary : GuitarTheme.muted)
                     }
                     .padding(18)
-                    .background(selected ? GuitarTheme.primary.opacity(0.28) : GuitarTheme.surface,
+                    .background(selected ? GuitarTheme.mintSoft : GuitarTheme.surface,
                                 in: RoundedRectangle(cornerRadius: 22))
                     .overlay(
                         RoundedRectangle(cornerRadius: 22)
-                            .stroke(selected ? GuitarTheme.mint : .white.opacity(0.08), lineWidth: selected ? 2 : 1)
+                            .stroke(selected ? GuitarTheme.primary : GuitarTheme.border, lineWidth: selected ? 2 : 1.5)
                     )
                 }
                 .buttonStyle(.plain)
@@ -189,8 +187,8 @@ struct ProgramSetupView: View {
                         Text(label)
                             .font(.system(.subheadline, design: .rounded, weight: .bold))
                             .frame(maxWidth: .infinity, minHeight: 46)
-                            .foregroundStyle(on ? GuitarTheme.onMint : .white)
-                            .background(on ? GuitarTheme.mint : GuitarTheme.raised, in: Circle())
+                            .foregroundStyle(on ? GuitarTheme.onMint : GuitarTheme.ink)
+                            .background(on ? GuitarTheme.primary : GuitarTheme.raised, in: Circle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(on ? .isSelected : [])
@@ -217,13 +215,13 @@ struct ProgramSetupView: View {
                             Text("phút")
                                 .font(.caption.weight(.bold))
                         }
-                        .frame(maxWidth: .infinity, minHeight: 90)
-                        .foregroundStyle(selected ? GuitarTheme.onMint : .white)
-                        .background(selected ? GuitarTheme.mint : GuitarTheme.surface,
+                        .frame(maxWidth: .infinity, minHeight: 84)
+                        .foregroundStyle(selected ? GuitarTheme.onMint : GuitarTheme.ink)
+                        .background(selected ? GuitarTheme.primary : GuitarTheme.surface,
                                     in: RoundedRectangle(cornerRadius: 22))
                         .overlay(
                             RoundedRectangle(cornerRadius: 22)
-                                .stroke(.white.opacity(selected ? 0 : 0.08), lineWidth: 1)
+                                .stroke(selected ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1.5)
                         )
                     }
                     .buttonStyle(.plain)

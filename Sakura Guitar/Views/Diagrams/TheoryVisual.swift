@@ -23,11 +23,11 @@ struct TheoryVisual: View {
                             .frame(width: 26, height: 26)
                             .background(GuitarTheme.mint, in: Circle())
                         Rectangle()
-                            .fill(GuitarTheme.color(0xD8D4E8).opacity(0.65))
+                            .fill(string >= 4 ? GuitarTheme.color(0xD9A55B).opacity(0.85) : GuitarTheme.ink.opacity(0.35))
                             .frame(height: 0.7 + CGFloat(string) * 0.45)
                         Text(letter)
                             .font(.system(.headline, design: .rounded, weight: .bold))
-                            .foregroundStyle(.white)
+                            .foregroundStyle(GuitarTheme.ink)
                             .frame(width: 24)
                     }
                 }
@@ -37,10 +37,10 @@ struct TheoryVisual: View {
             FretboardView(
                 frets: 0...4,
                 highlights: [
-                    FretHighlight(string: 1, fret: 1, label: "1", color: GuitarTheme.mint),
-                    FretHighlight(string: 1, fret: 2, label: "2", color: GuitarTheme.teal),
-                    FretHighlight(string: 1, fret: 3, label: "3", color: GuitarTheme.lavender),
-                    FretHighlight(string: 1, fret: 4, label: "4", color: GuitarTheme.pink),
+                    FretHighlight(string: 1, fret: 1, label: "1", color: FingerColor.fill(for: 1), textColor: FingerColor.foreground(for: 1)),
+                    FretHighlight(string: 1, fret: 2, label: "2", color: FingerColor.fill(for: 2), textColor: FingerColor.foreground(for: 2)),
+                    FretHighlight(string: 1, fret: 3, label: "3", color: FingerColor.fill(for: 3), textColor: FingerColor.foreground(for: 3)),
+                    FretHighlight(string: 1, fret: 4, label: "4", color: FingerColor.fill(for: 4), textColor: FingerColor.foreground(for: 4)),
                 ]
             )
 
@@ -48,10 +48,10 @@ struct TheoryVisual: View {
             FretboardView(
                 frets: 0...5,
                 highlights: [
-                    FretHighlight(string: 2, fret: 0, label: "B", color: GuitarTheme.raised),
-                    FretHighlight(string: 2, fret: 1, label: "C", color: GuitarTheme.mint),
-                    FretHighlight(string: 2, fret: 3, label: "D", color: GuitarTheme.mint),
-                    FretHighlight(string: 2, fret: 5, label: "E", color: GuitarTheme.pink),
+                    FretHighlight(string: 2, fret: 0, label: "B", color: GuitarTheme.raised, textColor: GuitarTheme.ink),
+                    FretHighlight(string: 2, fret: 1, label: "C", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 2, fret: 3, label: "D", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 2, fret: 5, label: "E", color: GuitarTheme.pink, textColor: .white),
                 ]
             )
 
@@ -164,18 +164,18 @@ struct TheoryVisual: View {
             FretboardView(
                 frets: 4...8,
                 highlights: [
-                    FretHighlight(string: 6, fret: 5, label: "A", color: GuitarTheme.gold),
-                    FretHighlight(string: 6, fret: 8, label: "C", color: GuitarTheme.mint),
-                    FretHighlight(string: 5, fret: 5, label: "D", color: GuitarTheme.mint),
-                    FretHighlight(string: 5, fret: 7, label: "E", color: GuitarTheme.mint),
-                    FretHighlight(string: 4, fret: 5, label: "G", color: GuitarTheme.mint),
-                    FretHighlight(string: 4, fret: 7, label: "A", color: GuitarTheme.gold),
-                    FretHighlight(string: 3, fret: 5, label: "C", color: GuitarTheme.mint),
-                    FretHighlight(string: 3, fret: 7, label: "D", color: GuitarTheme.mint),
-                    FretHighlight(string: 2, fret: 5, label: "E", color: GuitarTheme.mint),
-                    FretHighlight(string: 2, fret: 8, label: "G", color: GuitarTheme.mint),
-                    FretHighlight(string: 1, fret: 5, label: "A", color: GuitarTheme.gold),
-                    FretHighlight(string: 1, fret: 8, label: "C", color: GuitarTheme.mint),
+                    FretHighlight(string: 6, fret: 5, label: "A", color: GuitarTheme.starGold, textColor: GuitarTheme.ink),
+                    FretHighlight(string: 6, fret: 8, label: "C", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 5, fret: 5, label: "D", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 5, fret: 7, label: "E", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 4, fret: 5, label: "G", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 4, fret: 7, label: "A", color: GuitarTheme.starGold, textColor: GuitarTheme.ink),
+                    FretHighlight(string: 3, fret: 5, label: "C", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 3, fret: 7, label: "D", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 2, fret: 5, label: "E", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 2, fret: 8, label: "G", color: GuitarTheme.primary, textColor: .white),
+                    FretHighlight(string: 1, fret: 5, label: "A", color: GuitarTheme.starGold, textColor: GuitarTheme.ink),
+                    FretHighlight(string: 1, fret: 8, label: "C", color: GuitarTheme.primary, textColor: .white),
                 ]
             )
 

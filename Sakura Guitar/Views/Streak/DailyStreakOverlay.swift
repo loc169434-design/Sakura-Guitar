@@ -37,61 +37,75 @@ struct DailyStreakOverlay: View {
 
     var body: some View {
         ZStack {
-            GuitarTheme.background.opacity(0.88)
+            Color.black.opacity(0.35)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { onDismiss() }
 
-            VStack(spacing: 20) {
-                heroFlameSection
+            GeometryReader { proxy in
+                let compactHeight = proxy.size.height < 480
+                HStack(alignment: .center, spacing: compactHeight ? 20 : 28) {
+                    VStack(spacing: compactHeight ? 8 : 14) {
+                        heroFlameSection(compactHeight: compactHeight)
 
-                if let milestone = summary.milestone, displayLit {
-                    Label("Cột mốc \(milestone) ngày", systemImage: "sparkles")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.onMint)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 7)
-                        .background(
-                            LinearGradient(
-                                colors: [GuitarTheme.gold, GuitarTheme.mint],
-                                startPoint: .leading,
-                                endPoint: .trailing
-                            ),
-                            in: Capsule()
-                        )
-                        .transition(.scale.combined(with: .opacity))
+                        if let milestone = summary.milestone, displayLit {
+                            Label("Cột mốc \(milestone) ngày", systemImage: "sparkles")
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 6)
+                                .background(
+                                    LinearGradient(
+                                        colors: [GuitarTheme.tangerine, GuitarTheme.primary],
+                                        startPoint: .leading,
+                                        endPoint: .trailing
+                                    ),
+                                    in: Capsule()
+                                )
+                                .transition(.scale.combined(with: .opacity))
+                        }
+
+                        VStack(spacing: 2) {
+                            Text("\(displayStreak)")
+                                .font(.system(size: compactHeight ? 44 : 56, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(displayLit ? GuitarTheme.tangerine : GuitarTheme.muted)
+                                .contentTransition(.numericText())
+
+                            Text(displayLit ? "Giữ lửa thành công!" : "Ôn bài để giữ lửa")
+                                .font(.system(compactHeight ? .headline : .title3, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .multilineTextAlignment(.center)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+
+                    VStack(spacing: compactHeight ? 12 : 18) {
+                        weekFlameRow
+
+                        if summary.longestStreak > 0 {
+                            Text("Kỷ lục: \(summary.longestStreak) ngày")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.muted)
+                        }
+
+                        actionButtons(compactHeight: compactHeight)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-
-                VStack(spacing: 4) {
-                    Text("\(displayStreak)")
-                        .font(.system(size: 56, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(displayLit ? GuitarTheme.gold : GuitarTheme.muted)
-                        .contentTransition(.numericText())
-
-                    Text(displayLit ? "Giữ lửa thành công" : "Ôn bài để giữ lửa")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white)
-                        .multilineTextAlignment(.center)
+                .padding(compactHeight ? 20 : 28)
+                .frame(maxWidth: compactHeight ? 680 : 760)
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
+                    ZStack {
+                        shape.fill(GuitarTheme.lip).offset(y: 4)
+                        shape.fill(GuitarTheme.surface)
+                        shape.stroke(GuitarTheme.border, lineWidth: 1.5)
+                    }
                 }
-
-                weekFlameRow
-
-                if summary.longestStreak > 0 {
-                    Text("Kỷ lục: \(summary.longestStreak) ngày")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.muted)
-                }
-
-                actionButtons
+                .padding(.bottom, 4)
+                .padding(.horizontal, 20)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
-            .padding(24)
-            .frame(maxWidth: 520)
-            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 30))
-            .overlay(
-                RoundedRectangle(cornerRadius: 30)
-                    .stroke(.white.opacity(0.08), lineWidth: 1)
-            )
-            .padding(.horizontal, 20)
         }
         .foregroundStyle(GuitarTheme.ink)
         .sensoryFeedback(.success, trigger: igniteTrigger)
@@ -100,35 +114,36 @@ struct DailyStreakOverlay: View {
         }
     }
 
-    private var heroFlameSection: some View {
-        ZStack {
+    private func heroFlameSection(compactHeight: Bool) -> some View {
+        let flameSize: CGFloat = compactHeight ? 104 : 140
+        return ZStack {
             if showBurst && !reduceMotion {
                 sparkBurstRing
             }
 
             if summary.milestone != nil && displayLit {
                 Circle()
-                    .stroke(GuitarTheme.gold.opacity(0.32), lineWidth: 2)
-                    .frame(width: 176, height: 176)
+                    .stroke(GuitarTheme.tangerine.opacity(0.35), lineWidth: 2)
+                    .frame(width: flameSize + 24, height: flameSize + 24)
             }
 
-            StreakFlame(size: 148, lit: displayLit)
+            StreakFlame(size: flameSize, lit: displayLit)
                 .scaleEffect(displayLit && showBurst && !reduceMotion ? 1.08 : 1.0)
         }
-        .frame(height: 170)
+        .frame(height: flameSize + 16)
     }
 
     private var sparkBurstRing: some View {
         ZStack {
             Circle()
-                .stroke(GuitarTheme.gold.opacity(Double(max(0, 1 - burstProgress)) * 0.75), lineWidth: 4)
-                .frame(width: 110 + burstProgress * 95, height: 110 + burstProgress * 95)
+                .stroke(GuitarTheme.tangerine.opacity(Double(max(0, 1 - burstProgress)) * 0.75), lineWidth: 4)
+                .frame(width: 96 + burstProgress * 82, height: 96 + burstProgress * 82)
 
             ForEach(0..<10, id: \.self) { idx in
                 let angle = Double(idx) * (.pi * 2.0 / 10.0)
-                let dist = 48 + burstProgress * 66
+                let dist = 42 + burstProgress * 58
                 Circle()
-                    .fill(idx.isMultiple(of: 2) ? GuitarTheme.gold : GuitarTheme.mint)
+                    .fill(idx.isMultiple(of: 2) ? GuitarTheme.tangerine : GuitarTheme.primary)
                     .frame(width: 7, height: 7)
                     .offset(x: cos(angle) * dist, y: sin(angle) * dist)
                     .opacity(Double(max(0, 1 - burstProgress)))
@@ -138,46 +153,47 @@ struct DailyStreakOverlay: View {
     }
 
     private var weekFlameRow: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             ForEach(Array(sevenDayEntries.enumerated()), id: \.offset) { _, entry in
-                VStack(spacing: 6) {
-                    StreakFlame(size: 28, lit: entry.lit)
+                VStack(spacing: 5) {
+                    StreakFlame(size: 26, lit: entry.lit)
                     Text(entry.label)
                         .font(.system(.caption2, design: .rounded, weight: entry.isToday ? .bold : .semibold))
-                        .foregroundStyle(entry.isToday ? .white : GuitarTheme.muted)
+                        .foregroundStyle(entry.isToday ? GuitarTheme.ink : GuitarTheme.muted)
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(
-                    entry.isToday ? GuitarTheme.raised : GuitarTheme.background.opacity(0.45),
-                    in: RoundedRectangle(cornerRadius: 14)
+                    entry.isToday ? GuitarTheme.mintSoft : GuitarTheme.raised.opacity(0.6),
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 14)
-                        .stroke(entry.isToday ? (entry.lit ? GuitarTheme.gold.opacity(0.6) : GuitarTheme.primary.opacity(0.55)) : .clear, lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .stroke(entry.isToday ? (entry.lit ? GuitarTheme.tangerine : GuitarTheme.primary) : GuitarTheme.border, lineWidth: entry.isToday ? 1.5 : 1)
                 )
             }
         }
     }
 
     @ViewBuilder
-    private var actionButtons: some View {
+    private func actionButtons(compactHeight: Bool) -> some View {
+        let minH: CGFloat = compactHeight ? 48 : 56
         if displayLit {
-            Button("Tiếp tục") {
+            Button("Bắt đầu tập!") {
                 onDismiss()
             }
-            .buttonStyle(GuitarButtonStyle(primary: true))
+            .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
         } else {
             VStack(spacing: 10) {
                 Button("Ôn ngay") {
                     onPractice()
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
 
                 Button("Để sau") {
                     onDismiss()
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false))
+                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compactHeight ? 44 : 50))
             }
         }
     }
@@ -201,13 +217,9 @@ struct DailyStreakOverlay: View {
                         burstProgress = 1
                     }
                     igniteTrigger += 1
+                    try? await Task.sleep(for: .milliseconds(800))
+                    showBurst = false
                 }
-            }
-        } else if summary.milestone != nil && summary.activeToday && !reduceMotion {
-            showBurst = true
-            burstProgress = 0
-            withAnimation(.easeOut(duration: 0.85)) {
-                burstProgress = 1
             }
         }
     }

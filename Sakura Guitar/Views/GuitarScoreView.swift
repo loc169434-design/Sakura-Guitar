@@ -40,6 +40,11 @@ struct GuitarScoreView: View {
             }
         }
         .frame(height: height)
+        .background(GuitarTheme.ivoryPaper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(GuitarTheme.border, lineWidth: 1.5)
+        )
         .accessibilityLabel(notation == .tab ? "Tab ô nhịp \(bar + 1)" : "Khuông nhạc ô nhịp \(bar + 1)")
     }
 
@@ -97,23 +102,25 @@ struct GuitarScoreView: View {
         return Button { select(event) } label: {
             ZStack(alignment: .topLeading) {
                 RoundedRectangle(cornerRadius: 9)
-                    .fill(selected ? GuitarTheme.mint.opacity(0.15) : .clear)
+                    .fill(selected ? GuitarTheme.sky.opacity(0.22) : .clear)
                 if notation == .tab {
                     if let chord = event.chord {
-                        Text(chord).font(.caption.weight(.semibold))
+                        Text(chord)
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(GuitarTheme.ink)
                             .position(x: width / 2, y: 11)
                     }
                     ForEach(event.notes, id: \.string) { note in
                         Text(note.pluck == "x" ? "x" : "\(note.fret)")
                             .font(.body.weight(.semibold).monospacedDigit())
-                            .foregroundStyle(selected ? GuitarTheme.action : GuitarTheme.ink)
+                            .foregroundStyle(selected ? GuitarTheme.mint : GuitarTheme.ink)
                             .padding(.horizontal, 4)
-                            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 4))
+                            .background(GuitarTheme.ivoryPaper, in: RoundedRectangle(cornerRadius: 4))
                             .position(x: width / 2, y: tabY(note.string))
                         if let pluck = note.pluck, pluck != "x" {
                             Text(pluck)
                                 .font(.caption2.italic().monospaced())
-                                .foregroundStyle(GuitarTheme.lavender)
+                                .foregroundStyle(GuitarTheme.teal)
                                 .position(x: width / 2 + 14, y: tabY(note.string) - 9)
                         }
                     }
@@ -153,7 +160,7 @@ struct GuitarScoreView: View {
                 }
                 let head = Path(ellipseIn: CGRect(x: x - 5.5, y: y - 3.8, width: 11, height: 7.6))
                 if beats >= 2 {
-                    context.fill(head, with: .color(GuitarTheme.surface))
+                    context.fill(head, with: .color(GuitarTheme.ivoryPaper))
                     context.stroke(head, with: .color(headColor), lineWidth: 1.7)
                 } else {
                     context.fill(head, with: .color(headColor))
@@ -198,7 +205,7 @@ struct GuitarScoreView: View {
         drawLine(context, from: CGPoint(x: center - 8, y: y), to: CGPoint(x: center + 8, y: y), opacity: 0.9)
     }
 
-    private func drawLine(_ context: GraphicsContext, from start: CGPoint, to end: CGPoint, opacity: Double = 0.42) {
+    private func drawLine(_ context: GraphicsContext, from start: CGPoint, to end: CGPoint, opacity: Double = 0.45) {
         var path = Path()
         path.move(to: start)
         path.addLine(to: end)

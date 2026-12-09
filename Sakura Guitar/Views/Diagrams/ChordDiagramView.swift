@@ -3,16 +3,20 @@ import SwiftUI
 enum FingerColor {
     static func fill(for finger: Int?, fallback: Color = GuitarTheme.mint) -> Color {
         switch finger {
-        case 1: return GuitarTheme.teal
-        case 2: return GuitarTheme.mint
-        case 3: return GuitarTheme.gold
-        case 4: return GuitarTheme.pink
+        case 1: return GuitarTheme.fingerColors[0] // Sky Blue #38BDF8
+        case 2: return GuitarTheme.fingerColors[1] // Leaf Green #22C55E
+        case 3: return GuitarTheme.fingerColors[2] // Sunbeam Gold #FACC15
+        case 4: return GuitarTheme.fingerColors[3] // Coral Rose #FB7185
         default: return fallback
         }
     }
 
     static func foreground(for finger: Int?) -> Color {
-        finger == 4 ? .white : GuitarTheme.onMint
+        switch finger {
+        case 1, 3: return GuitarTheme.ink
+        case 2, 4: return .white
+        default: return .white
+        }
     }
 }
 
@@ -45,35 +49,63 @@ struct ChordDiagramView: View {
             let colW = gridW / 5
             let rowH = gridH / 5
 
-            // Nut or base fret label
+            // Rosewood fingerboard backing with warm maple border
+            let woodRect = CGRect(x: leftPad - 4, y: topPad, width: gridW + 8, height: gridH)
+            let woodPath = Path(roundedRect: woodRect, cornerRadius: 6)
+            context.fill(
+                woodPath,
+                with: .linearGradient(
+                    Gradient(colors: [GuitarTheme.rosewood, GuitarTheme.rosewoodDeep]),
+                    startPoint: CGPoint(x: leftPad, y: topPad),
+                    endPoint: CGPoint(x: leftPad, y: topPad + gridH)
+                )
+            )
+            context.stroke(woodPath, with: .color(GuitarTheme.mapleEdge), lineWidth: 1.5)
+
+            // Mother-of-pearl inlay dots on frets 3, 5, 7, 9
+            for row in 1...5 {
+                let actualFret = baseFret + row - 1
+                if [3, 5, 7, 9].contains(actualFret) {
+                    let y = topPad + (CGFloat(row) - 0.5) * rowH
+                    let r = max(2.2, size * 0.022)
+                    context.fill(
+                        Path(ellipseIn: CGRect(x: leftPad + gridW / 2 - r, y: y - r, width: r * 2, height: r * 2)),
+                        with: .color(Color.white.opacity(0.28))
+                    )
+                }
+            }
+
+            // Ivory bone nut or crisp dark base fret label
             if baseFret == 1 {
-                let nutRect = CGRect(x: leftPad, y: topPad - 3, width: gridW, height: 5)
-                context.fill(Path(nutRect), with: .color(.white.opacity(0.9)))
+                let nutRect = CGRect(x: leftPad - 4, y: topPad - 3, width: gridW + 8, height: 5.5)
+                context.fill(Path(roundedRect: nutRect, cornerRadius: 2), with: .color(GuitarTheme.color(0xFAF3E3)))
+                context.stroke(Path(roundedRect: nutRect, cornerRadius: 2), with: .color(GuitarTheme.lip), lineWidth: 0.7)
             } else {
                 context.draw(
                     Text("\(baseFret)fr")
-                        .font(.system(size: max(9, size * 0.085), weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.muted),
-                    at: CGPoint(x: leftPad * 0.45, y: topPad + rowH * 0.5)
+                        .font(.system(size: max(9, size * 0.088), weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.ink),
+                    at: CGPoint(x: leftPad * 0.42, y: topPad + rowH * 0.5)
                 )
             }
 
-            // 6 vertical strings (left = string 6, right = string 1)
+            // 6 vertical strings (left 0..2 = bronze bass strings 6..4, right 3..5 = silver treble 3..1)
             for col in 0..<6 {
                 let x = leftPad + CGFloat(col) * colW
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: topPad))
                 line.addLine(to: CGPoint(x: x, y: topPad + gridH))
-                context.stroke(line, with: .color(.white.opacity(0.32)), lineWidth: max(1, 2.0 - CGFloat(col) * 0.18))
+                let stringTint = col < 3 ? GuitarTheme.color(0xD9A55B).opacity(0.86) : Color(white: 0.88).opacity(0.82)
+                context.stroke(line, with: .color(stringTint), lineWidth: max(1, 2.1 - CGFloat(col) * 0.18))
             }
 
-            // 6 horizontal fret lines
+            // 6 horizontal silver fret wires
             for row in 0...5 {
                 let y = topPad + CGFloat(row) * rowH
                 var line = Path()
-                line.move(to: CGPoint(x: leftPad, y: y))
-                line.addLine(to: CGPoint(x: leftPad + gridW, y: y))
-                context.stroke(line, with: .color(.white.opacity(row == 0 ? 0.45 : 0.22)), lineWidth: 1.2)
+                line.move(to: CGPoint(x: leftPad - 3, y: y))
+                line.addLine(to: CGPoint(x: leftPad + gridW + 3, y: y))
+                context.stroke(line, with: .color(GuitarTheme.color(0xC9CED6).opacity(row == 0 ? 0.72 : 0.45)), lineWidth: 1.2)
             }
 
             // Barre capsule if present
@@ -104,14 +136,14 @@ struct ChordDiagramView: View {
                 if fret == nil {
                     context.draw(
                         Text("×")
-                            .font(.system(size: max(10, size * 0.10), weight: .bold))
+                            .font(.system(size: max(10, size * 0.105), weight: .heavy))
                             .foregroundStyle(GuitarTheme.muted),
-                        at: CGPoint(x: x, y: topPad * 0.45)
+                        at: CGPoint(x: x, y: topPad * 0.42)
                     )
                 } else if fret == 0 {
-                    let r = max(3, size * 0.032)
-                    let circle = Path(ellipseIn: CGRect(x: x - r, y: topPad * 0.45 - r, width: r * 2, height: r * 2))
-                    context.stroke(circle, with: .color(accent), lineWidth: 1.5)
+                    let r = max(3.2, size * 0.034)
+                    let circle = Path(ellipseIn: CGRect(x: x - r, y: topPad * 0.42 - r, width: r * 2, height: r * 2))
+                    context.stroke(circle, with: .color(GuitarTheme.mint), lineWidth: 1.8)
                 } else if let fret {
                     let rel = fret - baseFret + 1
                     guard (1...5).contains(rel) else { continue }

@@ -33,6 +33,7 @@ struct Highway3DCanvas: View {
     let laneColors: [Color]
     let isPausedOrWaiting: Bool
     let reduceMotion: Bool
+    var showMinimap: Bool = false
 
     private let groupBeats: [Double]
 
@@ -52,7 +53,8 @@ struct Highway3DCanvas: View {
         judgements: [PlayAlongJudgement],
         laneColors: [Color],
         isPausedOrWaiting: Bool,
-        reduceMotion: Bool
+        reduceMotion: Bool,
+        showMinimap: Bool = false
     ) {
         self.groups = groups
         self.beatsPerBar = beatsPerBar
@@ -70,6 +72,7 @@ struct Highway3DCanvas: View {
         self.laneColors = laneColors
         self.isPausedOrWaiting = isPausedOrWaiting
         self.reduceMotion = reduceMotion
+        self.showMinimap = showMinimap
         self.groupBeats = groups.map(\.beat)
     }
 
@@ -77,7 +80,7 @@ struct Highway3DCanvas: View {
         Canvas { context, size in
             guard size.width > 20, size.height > 40 else { return }
 
-            let pxPerBeat = min(size.width / 1.4, max(82, size.width / 4.4, 28 / max(0.25, minGap)))
+            let pxPerBeat = min(size.width / 1.4, max(86, size.width / 4.4, 30 / max(0.25, minGap)))
             let proj = HighwayProjection(size: size, pxPerBeat: pxPerBeat)
             let visibleBeats = Double((size.width - proj.hitX) / (proj.farScale * pxPerBeat)) + 1.5
 
@@ -97,12 +100,14 @@ struct Highway3DCanvas: View {
             drawHitLine(&context, proj: proj)
             drawBlocks(&context, proj: proj, visibleBeats: visibleBeats, resolved: resolved)
             drawFutureArcsAndBall(&context, proj: proj)
-            drawMinimap(&context, size: size)
+            if showMinimap {
+                drawMinimap(&context, size: size)
+            }
             drawParticlesAndJudgements(&context, proj: proj, resolved: resolved)
         }
     }
 
-    // MARK: - Sky & Stars
+    // MARK: - Sunny Meadow Daylight Stage
 
     private func drawSkyAndStars(_ context: inout GraphicsContext, size: CGSize, proj: HighwayProjection) {
         let skyRect = CGRect(origin: .zero, size: size)
@@ -110,9 +115,9 @@ struct Highway3DCanvas: View {
             Path(skyRect),
             with: .linearGradient(
                 Gradient(colors: [
-                    GuitarTheme.color(0x0B061D),
-                    GuitarTheme.color(0x1C1044),
-                    GuitarTheme.color(0x11092B),
+                    GuitarTheme.meadowTop,
+                    GuitarTheme.meadowMid,
+                    GuitarTheme.meadowBottom,
                 ]),
                 startPoint: .zero,
                 endPoint: CGPoint(x: 0, y: size.height)
@@ -120,34 +125,34 @@ struct Highway3DCanvas: View {
         )
 
         let horizonY = size.height * proj.boardTop
-        let horizonGlow = CGRect(x: 0, y: horizonY - 40, width: size.width, height: 80)
+        let horizonGlow = CGRect(x: 0, y: horizonY - 36, width: size.width, height: 72)
         context.fill(
             Path(horizonGlow),
             with: .linearGradient(
-                Gradient(colors: [.clear, GuitarTheme.primary.opacity(0.24), .clear]),
+                Gradient(colors: [.clear, Color.white.opacity(0.28), .clear]),
                 startPoint: CGPoint(x: 0, y: horizonGlow.minY),
                 endPoint: CGPoint(x: 0, y: horizonGlow.maxY)
             )
         )
 
         let driftBase = reduceMotion ? 0 : now
-        for i in 0..<28 {
+        for i in 0..<24 {
             let fx = CGFloat((i * 73 + 19) % 100) / 100.0
             let fy = CGFloat((i * 41 + 7) % 100) / 100.0
-            let speed = 0.008 + CGFloat(i % 4) * 0.004
+            let speed = 0.006 + CGFloat(i % 4) * 0.003
             let shiftedX = (fx - CGFloat(driftBase) * speed).truncatingRemainder(dividingBy: 1.0)
             let x = (shiftedX < 0 ? shiftedX + 1.0 : shiftedX) * size.width
-            let y = 10 + fy * max(20, horizonY - 22)
-            let radius: CGFloat = i % 5 == 0 ? 1.8 : 1.1
+            let y = 12 + fy * max(20, horizonY - 24)
+            let radius: CGFloat = i % 4 == 0 ? 2.6 : 1.6
             let twinkle = reduceMotion ? 0.55 : (0.35 + 0.45 * abs(sin(now * (0.9 + Double(i % 3) * 0.4) + Double(i))))
             context.fill(
                 Path(ellipseIn: CGRect(x: x - radius, y: y - radius, width: radius * 2, height: radius * 2)),
-                with: .color(Color.white.opacity(twinkle * 0.65))
+                with: .color(Color.white.opacity(twinkle * 0.72))
             )
         }
     }
 
-    // MARK: - Fretboard Slab
+    // MARK: - Handcrafted Rosewood Fretboard Slab
 
     private struct BoardSlab {
         let farLeft: CGFloat
@@ -181,31 +186,52 @@ struct Highway3DCanvas: View {
             topPath,
             with: .linearGradient(
                 Gradient(colors: [
-                    GuitarTheme.color(0x281A52),
-                    GuitarTheme.color(0x1E1240),
+                    GuitarTheme.color(0x34241D),
+                    GuitarTheme.color(0x241813),
                 ]),
                 startPoint: CGPoint(x: proj.vanishX, y: topY),
                 endPoint: CGPoint(x: proj.vanishX, y: bottomY)
             )
         )
 
-        // Darker extruded front edge of fretboard
-        let frontEdgeH: CGFloat = 11
+        // Subtle warm rosewood grain lines
+        for idx in 1...4 {
+            let t = CGFloat(idx) / 5.0
+            let y = topY + (bottomY - topY) * t
+            let lx = farLeft + (nearLeft - farLeft) * t
+            let rx = farRight + (nearRight - farRight) * t
+            var grain = Path()
+            grain.move(to: CGPoint(x: lx, y: y))
+            grain.addLine(to: CGPoint(x: rx, y: y))
+            context.stroke(grain, with: .color(Color.black.opacity(0.18)), lineWidth: 1)
+        }
+
+        // Solid dark-wood 3D front lip
+        let frontEdgeH: CGFloat = 12
         let frontRect = CGRect(x: nearLeft, y: bottomY, width: nearRight - nearLeft, height: frontEdgeH)
         context.fill(
             Path(frontRect),
             with: .linearGradient(
-                Gradient(colors: [GuitarTheme.color(0x140B30), GuitarTheme.color(0x0B051B)]),
+                Gradient(colors: [GuitarTheme.color(0x18100C), GuitarTheme.color(0x100A07)]),
                 startPoint: CGPoint(x: nearLeft, y: bottomY),
                 endPoint: CGPoint(x: nearLeft, y: bottomY + frontEdgeH)
             )
         )
 
-        context.stroke(topPath, with: .color(.white.opacity(0.14)), lineWidth: 1.2)
+        // Warm maple top & bottom edge binding
+        var topBinding = Path()
+        topBinding.move(to: CGPoint(x: farLeft, y: topY))
+        topBinding.addLine(to: CGPoint(x: farRight, y: topY))
+        context.stroke(topBinding, with: .color(GuitarTheme.mapleEdge.opacity(0.92)), lineWidth: 2.4)
+
+        var bottomBinding = Path()
+        bottomBinding.move(to: CGPoint(x: nearLeft, y: bottomY))
+        bottomBinding.addLine(to: CGPoint(x: nearRight, y: bottomY))
+        context.stroke(bottomBinding, with: .color(GuitarTheme.mapleEdge.opacity(0.95)), lineWidth: 2.8)
 
         if combo >= 10 {
-            let feverColor = combo >= 20 ? GuitarTheme.pink : GuitarTheme.gold
-            let pulse = reduceMotion ? 0.8 : (0.58 + 0.38 * abs(sin(now * 5.2)))
+            let feverColor = combo >= 20 ? GuitarTheme.tangerine : GuitarTheme.starGold
+            let pulse = reduceMotion ? 0.85 : (0.62 + 0.36 * abs(sin(now * 5.2)))
             var rails = Path()
             rails.move(to: CGPoint(x: farLeft, y: topY))
             rails.addLine(to: CGPoint(x: nearLeft, y: bottomY))
@@ -214,15 +240,10 @@ struct Highway3DCanvas: View {
             rails.move(to: CGPoint(x: farLeft, y: topY))
             rails.addLine(to: CGPoint(x: farRight, y: topY))
 
-            context.stroke(rails, with: .color(feverColor.opacity(0.16 * pulse)), lineWidth: 10)
-            context.stroke(rails, with: .color(feverColor.opacity(0.42 * pulse)), lineWidth: 4.5)
-            context.stroke(rails, with: .color(feverColor.opacity(0.88 * pulse)), lineWidth: 1.8)
+            context.stroke(rails, with: .color(feverColor.opacity(0.22 * pulse)), lineWidth: 10)
+            context.stroke(rails, with: .color(feverColor.opacity(0.55 * pulse)), lineWidth: 4.5)
+            context.stroke(rails, with: .color(feverColor.opacity(0.95 * pulse)), lineWidth: 2.0)
         }
-
-        var bevel = Path()
-        bevel.move(to: CGPoint(x: nearLeft, y: bottomY))
-        bevel.addLine(to: CGPoint(x: nearRight, y: bottomY))
-        context.stroke(bevel, with: .color(.white.opacity(0.22)), lineWidth: 1.5)
 
         return BoardSlab(
             farLeft: farLeft,
@@ -254,24 +275,32 @@ struct Highway3DCanvas: View {
             guard pNear.x >= slab.nearLeft - 4 && pNear.x <= slab.nearRight + 4 else { continue }
 
             let isBar = beatIdx % bpb == 0
+            if isBar {
+                // Faint vertical bar guide lines in the sunny sky
+                var skyGuide = Path()
+                skyGuide.move(to: CGPoint(x: pFar.x, y: 18))
+                skyGuide.addLine(to: CGPoint(x: pFar.x, y: slab.topY - 2))
+                context.stroke(skyGuide, with: .color(Color.white.opacity(0.32)), lineWidth: 1.2)
+            }
+
             var line = Path()
             line.move(to: CGPoint(x: pFar.x, y: slab.topY))
             line.addLine(to: CGPoint(x: pNear.x, y: slab.bottomY))
             context.stroke(
                 line,
-                with: .color(.white.opacity(isBar ? 0.28 : 0.08)),
-                lineWidth: isBar ? 1.6 : 1.0
+                with: .color(isBar ? GuitarTheme.color(0xC9CED6).opacity(0.52) : Color.white.opacity(0.12)),
+                lineWidth: isBar ? 1.8 : 1.0
             )
 
             if isBar {
                 let barNumber = beatIdx / bpb + 1
                 let label = resolved(
                     "bar_\(barNumber)",
-                    Text("\(barNumber)")
+                    Text("Ô nhịp \(barNumber)")
                         .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white.opacity(0.58))
+                        .foregroundStyle(GuitarTheme.ink.opacity(0.68))
                 )
-                context.draw(label, at: CGPoint(x: pFar.x + 8, y: slab.topY - 10))
+                context.draw(label, at: CGPoint(x: pFar.x + 28, y: max(14, slab.topY - 22)))
             }
         }
     }
@@ -295,14 +324,14 @@ struct Highway3DCanvas: View {
                 let alpha = 0.34 * (1 - (now - flashAt) / 0.28)
                 let bandH = 14 * s
                 let rect = CGRect(x: leftX, y: y - bandH / 2, width: rightX - leftX, height: bandH)
-                context.fill(Path(rect), with: .color(Color.red.opacity(alpha)))
+                context.fill(Path(rect), with: .color(GuitarTheme.pink.opacity(alpha)))
             }
 
             var path = Path()
             let isWound = string >= 4
             let stringColor = isWound
-                ? GuitarTheme.gold.opacity(0.76)
-                : Color(white: 0.88).opacity(0.72)
+                ? GuitarTheme.color(0xD9A55B).opacity(0.86)
+                : Color(white: 0.90).opacity(0.84)
             let thickness: CGFloat = 1.1 + CGFloat(string - 1) * 0.42
 
             if !reduceMotion, let hitAt = stringVibrations[string], now - hitAt >= 0, now - hitAt < 0.32 {
@@ -324,8 +353,8 @@ struct Highway3DCanvas: View {
                         path.addLine(to: pt)
                     }
                 }
-                context.stroke(path, with: .color(GuitarTheme.mint.opacity(0.45 * decay)), lineWidth: thickness + 3.2)
-                context.stroke(path, with: .color(Color.white.opacity(0.92 * decay)), lineWidth: thickness + 0.5)
+                context.stroke(path, with: .color(GuitarTheme.primary.opacity(0.45 * decay)), lineWidth: thickness + 3.2)
+                context.stroke(path, with: .color(Color.white.opacity(0.95 * decay)), lineWidth: thickness + 0.6)
             } else {
                 path.move(to: CGPoint(x: leftX, y: y))
                 path.addLine(to: CGPoint(x: rightX, y: y))
@@ -344,16 +373,16 @@ struct Highway3DCanvas: View {
         hitPath.move(to: pTop)
         hitPath.addLine(to: pBottom)
 
-        context.stroke(hitPath, with: .color(GuitarTheme.mint.opacity(0.20)), lineWidth: 12)
-        context.stroke(hitPath, with: .color(GuitarTheme.mint.opacity(0.45)), lineWidth: 6)
-        context.stroke(hitPath, with: .color(GuitarTheme.mint), lineWidth: 2.8)
+        context.stroke(hitPath, with: .color(GuitarTheme.primary.opacity(0.24)), lineWidth: 12)
+        context.stroke(hitPath, with: .color(GuitarTheme.primary.opacity(0.55)), lineWidth: 5.5)
+        context.stroke(hitPath, with: .color(Color.white.opacity(0.95)), lineWidth: 2.6)
 
         for string in 1...6 {
             let p = proj.point(beat: currentBeat, currentBeat: currentBeat, string: string)
-            let r: CGFloat = 3.2 * proj.scale(string: string)
+            let r: CGFloat = 3.4 * proj.scale(string: string)
             context.fill(
                 Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                with: .color(GuitarTheme.mint.opacity(0.85))
+                with: .color(GuitarTheme.primary)
             )
         }
     }
@@ -503,10 +532,10 @@ struct Highway3DCanvas: View {
         let center = proj.point(beat: beat, currentBeat: currentBeat, depth: dCenter)
         let s = proj.scale(depth: dCenter)
         let topY = center.y - 13 * s
-        let textColor = (grade == .perfect || grade == .good ? GuitarTheme.onMint : Color.white).opacity(alpha)
-        let fontSize = Int((14 * s).rounded())
+        let textColor = Color.white.opacity(alpha)
+        let fontSize = max(14, Int((15 * s).rounded()))
         let text = resolved(
-            "single_\(label)_\(fontSize)_\(grade == .perfect || grade == .good ? "m" : "w")_\(Int((alpha * 10).rounded()))",
+            "single_\(label)_\(fontSize)_\(Int((alpha * 10).rounded()))",
             Text(label)
                 .font(.system(size: CGFloat(fontSize), weight: .heavy, design: .rounded).monospacedDigit())
                 .foregroundStyle(textColor)
@@ -528,7 +557,7 @@ struct Highway3DCanvas: View {
         let dTop = max(-0.07, proj.depth(forString: minS) - 0.068)
         let dBot = min(1.07, proj.depth(forString: maxS) + 0.068)
         let slotPx = proj.pxPerBeat * CGFloat(max(0.25, minGap))
-        let halfW: CGFloat = min(22, max(13, slotPx * 0.40))
+        let halfW: CGFloat = min(24, max(14, slotPx * 0.42))
 
         drawExtrudedSlab(
             &context,
@@ -548,7 +577,7 @@ struct Highway3DCanvas: View {
         let sMid = proj.scale(depth: dMid)
         let topFaceCenterY = midPt.y - 14 * sMid
 
-        let nameSize = Int((16 * sMid).rounded())
+        let nameSize = max(16, Int((18 * sMid).rounded()))
         let nameKey = "chord_\(group.label)_\(nameSize)_\(Int((alpha * 10).rounded()))"
         let nameText = resolved(
             nameKey,
@@ -645,7 +674,7 @@ struct Highway3DCanvas: View {
             context.fill(rightFace, with: .color(Color.black.opacity(0.28 * alpha)))
         }
 
-        // Top face (lighter)
+        // Top face with glossy bevel and subtle chevron highlight
         var topFace = Path()
         topFace.move(to: tl)
         topFace.addLine(to: tr)
@@ -653,14 +682,26 @@ struct Highway3DCanvas: View {
         topFace.addLine(to: bl)
         topFace.closeSubpath()
         context.fill(topFace, with: .color(fillColor.opacity(alpha)))
-        context.fill(topFace, with: .color(Color.white.opacity(0.16 * alpha)))
+        context.fill(topFace, with: .color(Color.white.opacity(0.14 * alpha)))
+
+        // Subtle lighter top highlight stripe for glossy candy-matte feel
+        let stripeTL = CGPoint(x: tl.x + 2, y: tl.y + 1)
+        let stripeTR = CGPoint(x: tr.x - 2, y: tr.y + 1)
+        let stripeMidL = CGPoint(x: tl.x + (bl.x - tl.x) * 0.24, y: tl.y + (bl.y - tl.y) * 0.24)
+        let stripeMidR = CGPoint(x: tr.x + (br.x - tr.x) * 0.24, y: tr.y + (br.y - tr.y) * 0.24)
+        var gloss = Path()
+        gloss.move(to: stripeTL)
+        gloss.addLine(to: stripeTR)
+        gloss.addLine(to: stripeMidR)
+        gloss.addLine(to: stripeMidL)
+        gloss.closeSubpath()
+        context.fill(gloss, with: .color(Color.white.opacity(0.18 * alpha)))
 
         if isNextPending {
-            context.stroke(topFace, with: .color(GuitarTheme.mint.opacity(0.32)), lineWidth: 7)
-            context.stroke(topFace, with: .color(GuitarTheme.mint.opacity(0.70)), lineWidth: 3.5)
-            context.stroke(topFace, with: .color(.white.opacity(0.95)), lineWidth: 1.8)
+            context.stroke(topFace, with: .color(GuitarTheme.starGold.opacity(0.45)), lineWidth: 6.5)
+            context.stroke(topFace, with: .color(Color.white.opacity(0.95)), lineWidth: 2.2)
         } else {
-            context.stroke(topFace, with: .color(.white.opacity(0.22 * alpha)), lineWidth: 1)
+            context.stroke(topFace, with: .color(Color.white.opacity(0.28 * alpha)), lineWidth: 1.2)
         }
     }
 
@@ -702,7 +743,11 @@ struct Highway3DCanvas: View {
                         let s = proj.scale(depth: d)
                         let y = max(12, topFaceY(depth: d) - BounceBall.height(t: u, arc: arc))
                         let r: CGFloat = 2.6 * s
-                        let opacity = max(0.18, 0.55 - Double(idx - startIdx) * 0.14)
+                        let opacity = max(0.35, 0.88 - Double(idx - startIdx) * 0.16)
+                        context.fill(
+                            Path(ellipseIn: CGRect(x: pt.x - r * 1.2, y: y - r * 1.2, width: r * 2.4, height: r * 2.4)),
+                            with: .color(Color.black.opacity(0.14 * opacity))
+                        )
                         context.fill(
                             Path(ellipseIn: CGRect(x: pt.x - r, y: y - r, width: r * 2, height: r * 2)),
                             with: .color(.white.opacity(opacity))
@@ -758,29 +803,24 @@ struct Highway3DCanvas: View {
         let shadowRect = CGRect(x: ballX - shadowW / 2, y: baseTopY - shadowH / 2, width: shadowW, height: shadowH)
         context.fill(Path(ellipseIn: shadowRect), with: .color(.black.opacity(0.42 * Double(shadowScale))))
 
-        // Glowing white ball
-        let outerGlowR = ballRadius * 1.9
-        let innerGlowR = ballRadius * 1.4
+        // Crisp white Simply-Guitar bouncing ball + subtle sunlit halo
+        let outerGlowR = ballRadius * 1.65
         context.fill(
             Path(ellipseIn: CGRect(x: ballX - outerGlowR, y: ballY - outerGlowR, width: outerGlowR * 2, height: outerGlowR * 2)),
-            with: .color(GuitarTheme.mint.opacity(0.18))
-        )
-        context.fill(
-            Path(ellipseIn: CGRect(x: ballX - innerGlowR, y: ballY - innerGlowR, width: innerGlowR * 2, height: innerGlowR * 2)),
-            with: .color(GuitarTheme.mint.opacity(0.34))
+            with: .color(Color.white.opacity(0.34))
         )
 
         let ballRect = CGRect(x: ballX - ballRadius, y: ballY - ballRadius, width: ballRadius * 2, height: ballRadius * 2)
         context.fill(
             Path(ellipseIn: ballRect),
             with: .radialGradient(
-                Gradient(colors: [.white, GuitarTheme.color(0xD8FFF0)]),
+                Gradient(colors: [.white, GuitarTheme.color(0xEFFAF2)]),
                 center: CGPoint(x: ballX - ballRadius * 0.25, y: ballY - ballRadius * 0.25),
                 startRadius: 1,
                 endRadius: ballRadius * 1.2
             )
         )
-        context.stroke(Path(ellipseIn: ballRect), with: .color(GuitarTheme.mint.opacity(0.8)), lineWidth: 1.5)
+        context.stroke(Path(ellipseIn: ballRect), with: .color(GuitarTheme.ink.opacity(0.22)), lineWidth: 1.5)
     }
 
     // MARK: - Bottom Mini-map
@@ -851,12 +891,12 @@ struct Highway3DCanvas: View {
             let origin = proj.point(beat: currentBeat, currentBeat: currentBeat, string: j.string)
             let s = proj.scale(string: j.string)
             let x = origin.x + 48 * s
-            let y = max(proj.laneY(depth: 0.10), origin.y - 24 * s - CGFloat(dt * 24))
+            let skyRowY = proj.laneY(depth: 0) - 24
+            let y = max(24, min(skyRowY, origin.y - 26 * s) - CGFloat(dt * 20))
             let bg = CGRect(x: x - 38, y: y - 13, width: 76, height: 26)
-            context.fill(
-                Path(roundedRect: bg, cornerRadius: 13),
-                with: .color(GuitarTheme.background.opacity(0.84 * alpha))
-            )
+            let pillPath = Path(roundedRect: bg, cornerRadius: 13)
+            context.fill(pillPath, with: .color(Color.white.opacity(0.94 * alpha)))
+            context.stroke(pillPath, with: .color(GuitarTheme.ink.opacity(0.12 * alpha)), lineWidth: 1)
             let label = resolved(
                 "judge_\(j.text)_\(Int((alpha * 10).rounded()))",
                 Text(j.text)

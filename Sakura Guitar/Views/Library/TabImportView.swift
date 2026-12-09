@@ -93,6 +93,7 @@ struct TabImportView: View {
                 .foregroundStyle(GuitarTheme.ink)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.5))
             }
 
             Button {
@@ -106,6 +107,7 @@ struct TabImportView: View {
                 .foregroundStyle(GuitarTheme.ink)
                 .frame(maxWidth: .infinity, minHeight: 50)
                 .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.5))
             }
             .buttonStyle(.plain)
         }
@@ -149,6 +151,7 @@ struct TabImportView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 12)
                 .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.5))
                 .foregroundStyle(GuitarTheme.ink)
         }
     }

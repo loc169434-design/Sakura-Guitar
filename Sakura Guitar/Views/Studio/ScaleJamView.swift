@@ -34,30 +34,36 @@ struct ScaleJamView: View {
     private var fretHighlights: [FretHighlight] {
         positions.map { pos in
             let isTapped = lastTappedNote?.id == pos.id
-            let bg: Color = isTapped ? GuitarTheme.pink : (pos.isRoot ? GuitarTheme.gold : GuitarTheme.mint)
-            let fg: Color = isTapped ? .white : GuitarTheme.onMint
+            let bg: Color = isTapped ? GuitarTheme.pink : (pos.isRoot ? GuitarTheme.tangerine : GuitarTheme.primary)
             return FretHighlight(
                 string: pos.string,
                 fret: pos.fret,
                 label: showDegrees ? pos.degreeLabel : pos.noteName,
                 color: bg,
-                textColor: fg
+                textColor: .white
             )
         }
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                topBar
+        GeometryReader { proxy in
+            let isCompactHeight = proxy.size.height < 500
+            let maxW: CGFloat = isWide ? 1320 : .infinity
+            let horizPad: CGFloat = isWide ? 24 : 14
 
-                theoryControlsCard
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 14) {
+                    topBar(isCompactHeight: isCompactHeight)
 
-                fretboardCard
+                    fretboardCard(isCompactHeight: isCompactHeight)
 
-                jamDockCard
+                    jamBar(isCompactHeight: isCompactHeight)
+                }
+                .frame(maxWidth: maxW, alignment: .leading)
+                .padding(.horizontal, horizPad)
+                .padding(.vertical, isCompactHeight ? 4 : 12)
+                .frame(maxWidth: .infinity)
             }
-            .guitarWidePage(isRegular: isWide, maxWidth: isWide ? 1360 : 680)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
@@ -73,60 +79,50 @@ struct ScaleJamView: View {
         }
     }
 
-    private var topBar: some View {
-        HStack(spacing: 12) {
-            GuitarBackButton {
-                stopAll()
-                dismiss()
-            }
+    private func topBar(isCompactHeight: Bool) -> some View {
+        VStack(alignment: .leading, spacing: isCompactHeight ? 5 : 10) {
+            HStack(spacing: 10) {
+                GuitarBackButton {
+                    stopAll()
+                    dismiss()
+                }
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Âm giai & Jam")
-                    .font(.system(.title2, design: .rounded, weight: .bold))
+                Text("Cần đàn & Nhạc đệm")
+                    .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
-                Text("\(Pitch.names[rootPitchClass]) · \(scale.title)")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(GuitarTheme.mint)
-                    .lineLimit(1)
-            }
 
-            Spacer(minLength: 8)
+                Spacer(minLength: 6)
 
-            Text(instrument.title)
-                .font(.caption.weight(.bold))
-                .foregroundStyle(GuitarTheme.lavender)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 6)
-                .background(GuitarTheme.surface, in: Capsule())
-        }
-    }
-
-    private var theoryControlsCard: some View {
-        BentoCard("Cài đặt âm giai", icon: "tuningfork", tint: GuitarTheme.gold) {
-            VStack(alignment: .leading, spacing: 12) {
-                // Key selector C..B
+                // Key pills C..B
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 5) {
                         ForEach(0..<12, id: \.self) { pitchClass in
                             let selected = rootPitchClass == pitchClass
                             Button {
                                 rootPitchClass = pitchClass
                             } label: {
                                 Text(Pitch.names[pitchClass])
-                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                    .foregroundStyle(selected ? GuitarTheme.onMint : .white)
-                                    .frame(minWidth: 42, minHeight: 38)
-                                    .background(selected ? GuitarTheme.gold : GuitarTheme.raised, in: Capsule())
+                                    .font(.system(.caption, design: .rounded, weight: .bold))
+                                    .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                                    .frame(minWidth: 30, minHeight: isCompactHeight ? 28 : 32)
+                                    .background(selected ? GuitarTheme.tangerine : GuitarTheme.surface, in: Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
+                                    )
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
+            }
 
+            HStack(spacing: 8) {
                 // Scale kind pills
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         ForEach(ScaleKind.allCases) { kind in
                             let selected = scale == kind
                             Button {
@@ -134,184 +130,181 @@ struct ScaleJamView: View {
                             } label: {
                                 Text(kind.title)
                                     .font(.system(.caption, design: .rounded, weight: .bold))
+                                    .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                                    .padding(.horizontal, 10)
+                                    .frame(minHeight: isCompactHeight ? 28 : 30)
+                                    .background(selected ? GuitarTheme.primary : GuitarTheme.surface, in: Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
+                                    )
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        Divider()
+                            .frame(height: 18)
+
+                        ForEach(FretBoxPosition.allCases) { item in
+                            let selected = box == item
+                            Button {
+                                box = item
+                            } label: {
+                                Text(item.title)
+                                    .font(.caption.weight(.bold))
                                     .foregroundStyle(selected ? .white : GuitarTheme.muted)
-                                    .padding(.horizontal, 12)
-                                    .frame(minHeight: 36)
-                                    .background(selected ? GuitarTheme.primary : GuitarTheme.raised, in: Capsule())
+                                    .padding(.horizontal, 10)
+                                    .frame(minHeight: isCompactHeight ? 28 : 30)
+                                    .background(selected ? GuitarTheme.teal : GuitarTheme.surface, in: Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
+                                    )
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
 
-                // Box position + Note/Degree toggle
-                HStack(spacing: 10) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(FretBoxPosition.allCases) { item in
-                                let selected = box == item
-                                Button {
-                                    box = item
-                                } label: {
-                                    Text(item.title)
-                                        .font(.caption.weight(.bold))
-                                        .foregroundStyle(selected ? GuitarTheme.onMint : GuitarTheme.muted)
-                                        .padding(.horizontal, 10)
-                                        .frame(minHeight: 34)
-                                        .background(selected ? GuitarTheme.mint : GuitarTheme.raised, in: Capsule())
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    Picker("Hiển thị", selection: $showDegrees) {
-                        Text("Tên nốt").tag(false)
-                        Text("Bậc").tag(true)
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(width: isWide ? 210 : 150)
+                Picker("Hiển thị", selection: $showDegrees) {
+                    Text("Tên nốt").tag(false)
+                    Text("Bậc").tag(true)
                 }
+                .pickerStyle(.segmented)
+                .frame(width: isWide ? 180 : 140)
             }
         }
     }
 
-    private var fretboardCard: some View {
-        BentoCard("Cần đàn 12 phím", icon: "guitars.fill", tint: GuitarTheme.mint) {
+    private func fretboardCard(isCompactHeight: Bool) -> some View {
+        VStack(alignment: .leading, spacing: isCompactHeight ? 4 : 10) {
             FretboardView(
                 frets: 0...12,
                 highlights: fretHighlights,
-                rowHeight: isWide ? 48 : 38
+                rowHeight: isCompactHeight ? 21 : 44
             ) { string, fret in
                 pluckNote(string: string, fret: fret)
             }
 
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 12) {
-                    legendDot(color: GuitarTheme.gold, label: "Nốt chủ âm")
-                    legendDot(color: GuitarTheme.mint, label: "Nốt âm giai")
-                    if isWide {
-                        Spacer(minLength: 4)
-                        tappedNoteText
-                    }
-                }
-                if !isWide {
-                    tappedNoteText
-                }
+            HStack(spacing: 12) {
+                legendDot(color: GuitarTheme.tangerine, label: "Chủ âm")
+                legendDot(color: GuitarTheme.primary, label: "Âm giai")
+                Spacer(minLength: 4)
+                tappedNoteText
             }
         }
+        .guitarCard(padding: isCompactHeight ? 8 : 16, radius: 20)
     }
 
-    private var jamDockCard: some View {
-        BentoCard("Nhạc nền Jam", icon: "waveform.path", tint: GuitarTheme.teal) {
-            VStack(alignment: .leading, spacing: 14) {
+    private func jamBar(isCompactHeight: Bool) -> some View {
+        VStack(spacing: isCompactHeight ? 6 : 12) {
+            // Live animated bar-by-bar chord progression strip + groove selector
+            HStack(spacing: 10) {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         ForEach(Array(JamProgression.presets.enumerated()), id: \.element.id) { index, preset in
                             let selected = selectedPresetIndex == index
                             Button {
                                 selectedPresetIndex = index
                                 jamTempo = Double(preset.defaultTempo)
                             } label: {
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text(preset.title)
-                                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                        .foregroundStyle(selected ? .white : GuitarTheme.ink)
-                                    Text(preset.subtitle)
-                                        .font(.caption2)
-                                        .foregroundStyle(selected ? .white.opacity(0.85) : GuitarTheme.muted)
-                                }
-                                .padding(.horizontal, 14)
-                                .padding(.vertical, 9)
-                                .background(selected ? GuitarTheme.primary : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                                Text(preset.title)
+                                    .font(.system(.caption, design: .rounded, weight: .bold))
+                                    .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                                    .padding(.horizontal, 12)
+                                    .frame(minHeight: isCompactHeight ? 30 : 34)
+                                    .background(selected ? GuitarTheme.teal : GuitarTheme.raised, in: Capsule())
+                                    .overlay(
+                                        Capsule()
+                                            .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1)
+                                    )
                             }
                             .buttonStyle(.plain)
                         }
                     }
                 }
 
-                // Live animated bar-by-bar chord progression strip
+                Button {
+                    rootPitchClass = currentPreset.recommendedRoot
+                    scale = currentPreset.recommendedScale
+                    jamTempo = Double(currentPreset.defaultTempo)
+                    if isPlayingJam { startJamLoop() }
+                } label: {
+                    Label("Khớp âm giai", systemImage: "wand.and.stars")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(.white)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: isCompactHeight ? 30 : 34)
+                        .background(GuitarTheme.teal, in: Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Bottom 1-row Nhạc nền Jam controls + active chord strip
+            HStack(spacing: 10) {
                 TimelineView(.animation(minimumInterval: 1.0 / 15.0, paused: !isPlayingJam)) { context in
                     let chords = currentPreset.chordNames
                     let barDuration = 4.0 * 60.0 / max(40.0, jamTempo)
                     let elapsed = max(0, context.date.timeIntervalSince(jamStartDate))
                     let activeBar = isPlayingJam ? (Int(floor(elapsed / barDuration)) % max(1, chords.count)) : -1
 
-                    HStack(spacing: 10) {
+                    HStack(spacing: 6) {
                         ForEach(Array(chords.enumerated()), id: \.offset) { barIdx, chordName in
                             let active = barIdx == activeBar
-                            VStack(spacing: 4) {
-                                Text("Ô \(barIdx + 1)")
-                                    .font(.caption2.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(active ? GuitarTheme.onMint : GuitarTheme.muted)
-                                Text(chordName)
-                                    .font(.system(.title3, design: .rounded, weight: .bold))
-                                    .foregroundStyle(active ? GuitarTheme.onMint : .white)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 58)
-                            .background(active ? GuitarTheme.mint : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                                    .stroke(active ? GuitarTheme.mint : .white.opacity(0.06), lineWidth: 1.5)
-                            )
-                            .scaleEffect(active ? 1.03 : 1.0)
+                            Text(chordName)
+                                .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
+                                .foregroundStyle(active ? .white : GuitarTheme.ink)
+                                .frame(minWidth: isCompactHeight ? 40 : 56, minHeight: isCompactHeight ? 34 : 44)
+                                .background(active ? GuitarTheme.primary : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(active ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1.5)
+                                )
                         }
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(spacing: 10) {
-                        Text("Nhịp \(Int(jamTempo)) BPM")
-                            .font(.subheadline.weight(.bold).monospacedDigit())
-                            .lineLimit(1)
-                        Spacer()
-                        Button {
-                            rootPitchClass = currentPreset.recommendedRoot
-                            scale = currentPreset.recommendedScale
-                            jamTempo = Double(currentPreset.defaultTempo)
-                            if isPlayingJam { startJamLoop() }
-                        } label: {
-                            Label("Khớp âm giai", systemImage: "wand.and.stars")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(GuitarTheme.onMint)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, 12)
-                                .padding(.vertical, 7)
-                                .background(GuitarTheme.mint, in: Capsule())
+                HStack(spacing: 6) {
+                    Text("\(Int(jamTempo)) BPM")
+                        .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.ink)
+                        .fixedSize()
+                    Slider(value: $jamTempo, in: 70...130, step: 2) { editing in
+                        if !editing, isPlayingJam {
+                            startJamLoop()
                         }
-                        .buttonStyle(.plain)
                     }
-
-                    HStack(spacing: 12) {
-                        Slider(value: $jamTempo, in: 70...130, step: 2) { editing in
-                            if !editing, isPlayingJam {
-                                startJamLoop()
-                            }
-                        }
-                        .tint(GuitarTheme.teal)
-
-                        Button {
-                            if isPlayingJam {
-                                stopAll()
-                            } else {
-                                startJamLoop()
-                            }
-                        } label: {
-                            Label(isPlayingJam ? "Dừng" : "Chơi Jam", systemImage: isPlayingJam ? "stop.fill" : "play.fill")
-                                .font(.system(.headline, design: .rounded, weight: .bold))
-                                .foregroundStyle(isPlayingJam ? .white : GuitarTheme.onMint)
-                                .lineLimit(1)
-                                .fixedSize(horizontal: true, vertical: false)
-                                .padding(.horizontal, 18)
-                                .frame(minHeight: 50)
-                                .background(isPlayingJam ? GuitarTheme.pink : GuitarTheme.mint, in: Capsule())
-                        }
-                        .buttonStyle(.plain)
-                    }
+                    .tint(GuitarTheme.teal)
+                    .frame(minWidth: 64)
                 }
+
+                Button {
+                    if isPlayingJam {
+                        stopAll()
+                    } else {
+                        startJamLoop()
+                    }
+                } label: {
+                    Label(isPlayingJam ? "Dừng" : "Chơi Jam", systemImage: isPlayingJam ? "stop.fill" : "play.fill")
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .buttonStyle(
+                    GuitarButtonStyle(
+                        primary: true,
+                        fill: isPlayingJam ? GuitarTheme.pink : GuitarTheme.primary,
+                        lip: isPlayingJam ? GuitarTheme.lipColor(for: GuitarTheme.pink) : GuitarTheme.primaryDeep,
+                        foreground: .white,
+                        minHeight: isCompactHeight ? 38 : 48,
+                        radius: 14
+                    )
+                )
+                .frame(width: isCompactHeight ? 156 : 176)
             }
         }
+        .guitarCard(padding: isCompactHeight ? 8 : 14, radius: 20)
     }
 
     @ViewBuilder
@@ -323,7 +316,7 @@ struct ScaleJamView: View {
                 .lineLimit(1)
         } else {
             Text("Chạm phím bất kỳ để nghe đàn")
-                .font(.caption)
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(GuitarTheme.muted)
                 .lineLimit(1)
         }

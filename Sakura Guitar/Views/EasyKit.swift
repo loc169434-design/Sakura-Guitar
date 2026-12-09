@@ -15,15 +15,20 @@ struct TapHint: View {
             Image(systemName: "hand.point.up.left.fill")
                 .font(.caption.weight(.bold))
             Text(text)
-                .font(.caption.weight(.bold))
+                .font(.system(.caption, design: .rounded, weight: .bold))
                 .lineLimit(1)
         }
         .fixedSize(horizontal: true, vertical: false)
-        .foregroundStyle(GuitarTheme.onMint)
+        .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background(GuitarTheme.mint, in: Capsule())
-        .shadow(color: GuitarTheme.mint.opacity(0.35), radius: 8, y: 2)
+        .background {
+            ZStack {
+                Capsule().fill(GuitarTheme.lipColor(for: GuitarTheme.tangerine)).offset(y: 2)
+                Capsule().fill(GuitarTheme.tangerine)
+            }
+        }
+        .padding(.bottom, 2)
         .offset(y: reduceMotion ? 0 : (bouncing ? -4 : 0))
         .onAppear {
             guard !reduceMotion else { return }
@@ -60,36 +65,39 @@ struct PulsingPlayButton: View {
         self.action = action
     }
 
-    private var iconForeground: Color {
-        (tint == GuitarTheme.mint || tint == GuitarTheme.gold) ? GuitarTheme.onMint : .white
-    }
-
     var body: some View {
+        let fg = GuitarTheme.contrastForeground(for: tint)
+        let lip = GuitarTheme.lipColor(for: tint)
+
         Button(action: action) {
             ZStack {
                 if reduceMotion {
                     Circle()
-                        .stroke(tint.opacity(0.3), lineWidth: 3)
+                        .stroke(tint.opacity(0.32), lineWidth: 3)
                         .frame(width: size * 1.16, height: size * 1.16)
                 } else {
                     Circle()
-                        .stroke(tint.opacity(pulseOuter ? 0 : 0.45), lineWidth: 3)
+                        .stroke(tint.opacity(pulseOuter ? 0 : 0.42), lineWidth: 3)
                         .frame(width: size, height: size)
-                        .scaleEffect(pulseOuter ? 1.4 : 1.0)
+                        .scaleEffect(pulseOuter ? 1.38 : 1.0)
                     Circle()
-                        .stroke(tint.opacity(pulseInner ? 0 : 0.45), lineWidth: 3)
+                        .stroke(tint.opacity(pulseInner ? 0 : 0.42), lineWidth: 3)
                         .frame(width: size, height: size)
-                        .scaleEffect(pulseInner ? 1.4 : 1.0)
+                        .scaleEffect(pulseInner ? 1.38 : 1.0)
                 }
+
+                Circle()
+                    .fill(lip)
+                    .frame(width: size, height: size)
+                    .offset(y: 4)
 
                 Circle()
                     .fill(tint)
                     .frame(width: size, height: size)
-                    .shadow(color: tint.opacity(0.45), radius: 12, y: 4)
 
                 Image(systemName: systemImage)
                     .font(.system(size: size * 0.36, weight: .bold))
-                    .foregroundStyle(iconForeground)
+                    .foregroundStyle(fg)
                     .offset(x: systemImage == "play.fill" ? size * 0.03 : 0)
             }
             .frame(width: size * 1.24, height: size * 1.24)
@@ -117,9 +125,9 @@ struct StarRow: View {
     var body: some View {
         HStack(spacing: max(3, size * 0.2)) {
             ForEach(0..<total, id: \.self) { index in
-                Image(systemName: index < filled ? "star.fill" : "star")
+                Image(systemName: "star.fill")
                     .font(.system(size: size, weight: .bold))
-                    .foregroundStyle(index < filled ? GuitarTheme.gold : GuitarTheme.muted.opacity(0.45))
+                    .foregroundStyle(index < filled ? GuitarTheme.starGold : GuitarTheme.lip)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -134,8 +142,12 @@ struct EasyModeToggleButton: View {
         mode == .easy ? .pro : .easy
     }
 
+    private var currentLabel: String {
+        mode == .easy ? "Chế độ: Dễ" : "Chế độ: Tab"
+    }
+
     private var accessibilityText: String {
-        nextMode == .pro ? "Chế độ chuyên nghiệp" : "Chế độ dễ"
+        nextMode == .pro ? "Chuyển sang chế độ Tab" : "Chuyển sang chế độ Dễ"
     }
 
     var body: some View {
@@ -143,9 +155,28 @@ struct EasyModeToggleButton: View {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             mode = nextMode
         } label: {
-            Image(systemName: nextMode.icon)
+            HStack(spacing: 6) {
+                Image(systemName: mode.icon)
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(mode == .easy ? GuitarTheme.mint : GuitarTheme.teal)
+                Text(currentLabel)
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 12)
+            .frame(minHeight: 38)
+            .background {
+                ZStack {
+                    Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
+                    Capsule().fill(GuitarTheme.surface)
+                    Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                }
+            }
+            .padding(.bottom, 2.5)
         }
-        .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.raised, foreground: GuitarTheme.ink, size: 44))
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
         .accessibilityLabel(accessibilityText)
     }
 }

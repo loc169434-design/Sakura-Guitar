@@ -1,8 +1,32 @@
 import AVFoundation
 import SwiftUI
+import UIKit
+
+final class AppOrientationDelegate: NSObject, UIApplicationDelegate {
+    func application(
+        _ application: UIApplication,
+        supportedInterfaceOrientationsFor window: UIWindow?
+    ) -> UIInterfaceOrientationMask {
+        .landscape
+    }
+
+    static func enforceLandscape() {
+        for scene in UIApplication.shared.connectedScenes {
+            guard let windowScene = scene as? UIWindowScene else { continue }
+            for window in windowScene.windows {
+                window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            }
+            if !windowScene.interfaceOrientation.isLandscape {
+                windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
+            }
+        }
+    }
+}
 
 @main
 struct SakuraGuitarApp: App {
+    @UIApplicationDelegateAdaptor(AppOrientationDelegate.self) private var orientationDelegate
+
     var body: some Scene {
         WindowGroup { GuitarRoot() }
     }
@@ -16,6 +40,7 @@ enum GuitarRoute: Hashable {
     case theory(String)
     case chordLibrary
     case placement
+    case program
     case session
     case warmup
     case scaleJam
@@ -28,12 +53,14 @@ enum GuitarRoute: Hashable {
 private enum GuitarTab: String, CaseIterable {
     case learn, program, library, studio, tune
 
+    static let topNavTabs: [GuitarTab] = [.learn, .library, .tune, .studio]
+
     var title: String {
         switch self {
         case .learn: "Học"
         case .program: "Lộ trình"
         case .library: "Bài hát"
-        case .studio: "Phòng tập"
+        case .studio: "Công cụ"
         case .tune: "Lên dây"
         }
     }
@@ -51,7 +78,7 @@ private enum GuitarTab: String, CaseIterable {
 
 struct GuitarRoot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("guitar.completed.v1") private var storedCompleted = ""
     @AppStorage("guitar.skills.v1") private var storedSkills = Data()
@@ -68,9 +95,9 @@ struct GuitarRoot: View {
     @State private var activeSession: ProgramPlan.Session?
     @State private var showProgramSetup: Bool
     @State private var showImport = false
+    @State private var showSettings = false
     @State private var setupLevel = 0
     @State private var demoPlanOverride: ProgramPlan?
-    private let forceSidebar: Bool
 
     init() {
         #if DEBUG
@@ -79,7 +106,6 @@ struct GuitarRoot: View {
         _tab = State(initialValue: GuitarTab(rawValue: startTabName) ?? .learn)
         _splash = State(initialValue: !defaults.bool(forKey: "skipSplash"))
         _showProgramSetup = State(initialValue: defaults.bool(forKey: "openProgramSetup"))
-        forceSidebar = defaults.bool(forKey: "forceSidebar")
 
         if defaults.bool(forKey: "demoProgram") {
             let tenDaysAgo = Calendar.current.date(byAdding: .day, value: -10, to: .now) ?? .now
@@ -96,12 +122,7 @@ struct GuitarRoot: View {
         _splash = State(initialValue: true)
         _showProgramSetup = State(initialValue: false)
         _demoPlanOverride = State(initialValue: nil)
-        forceSidebar = false
         #endif
-    }
-
-    private var useSidebar: Bool {
-        GuitarTheme.isWide(horizontalSizeClass) || forceSidebar
     }
 
     private let curriculum = Curriculum.bundled()
@@ -125,15 +146,9 @@ struct GuitarRoot: View {
 
     var body: some View {
         ZStack {
-            Group {
-                if useSidebar {
-                    iPadLayout
-                } else {
-                    iPhoneLayout
-                }
-            }
-            .tint(GuitarTheme.action)
-            .accessibilityHidden(splash || showDailyFlame)
+            topNavLayout
+                .tint(GuitarTheme.action)
+                .accessibilityHidden(splash || showDailyFlame)
 
             if showDailyFlame, !splash {
                 DailyStreakOverlay(
@@ -154,7 +169,10 @@ struct GuitarRoot: View {
                     .zIndex(2)
             }
         }
-        .preferredColorScheme(.dark)
+        .preferredColorScheme(.light)
+        .sheet(isPresented: $showSettings) {
+            SettingsSheet()
+        }
         .sheet(isPresented: $showProgramSetup) {
             if let curriculum {
                 ProgramSetupView(
@@ -175,6 +193,10 @@ struct GuitarRoot: View {
             }
         }
         .onAppear {
+            AppOrientationDelegate.enforceLandscape()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+                AppOrientationDelegate.enforceLandscape()
+            }
             ProgramReminders.clearExpired(plan: currentPlan)
             #if DEBUG
             if path.isEmpty {
@@ -221,7 +243,10 @@ struct GuitarRoot: View {
         .onChange(of: scenePhase) { _, value in
             // The permission prompt temporarily makes the scene inactive.
             if value == .background || (value == .inactive && audio.mode != .requesting) { audio.stop() }
-            if value == .active { presentDailyFlameIfNeeded() }
+            if value == .active {
+                AppOrientationDelegate.enforceLandscape()
+                presentDailyFlameIfNeeded()
+            }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
@@ -359,6 +384,22 @@ struct GuitarRoot: View {
                 storedSkills = SkillStore.save(nextTracker)
             }
 
+        case .program:
+            ProgramView(
+                curriculum: curriculum,
+                plan: currentPlan,
+                tracker: tracker,
+                lastSnapshot: latestPlacement,
+                audio: audio,
+                onOpenPlacement: { openRoute(.placement) },
+                onSavePlan: savePlan,
+                onUpdateTracker: { storedSkills = SkillStore.save($0) },
+                onStartSession: { session in
+                    activeSession = session
+                    openRoute(.session)
+                }
+            )
+
         case .imported(let uuid):
             ImportReviewView(recordID: uuid, store: importedStore, audio: audio, open: openRoute)
         }
@@ -422,39 +463,21 @@ struct GuitarRoot: View {
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.visible, for: .navigationBar)
         .toolbarBackground(GuitarTheme.background, for: .navigationBar)
-        .toolbarColorScheme(.dark, for: .navigationBar)
+        .toolbarColorScheme(.light, for: .navigationBar)
     }
 
-    private var iPhoneLayout: some View {
+    private var topNavLayout: some View {
         NavigationStack(path: $path) {
             tabContent
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    if path.isEmpty { tabBar }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(GuitarTheme.background.ignoresSafeArea())
+                .safeAreaInset(edge: .top, spacing: 0) {
+                    if path.isEmpty { topNavigationBar }
                 }
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: GuitarRoute.self) { route in
                     routeDestination(route)
                 }
-        }
-    }
-
-    private var iPadLayout: some View {
-        NavigationStack(path: $path) {
-            HStack(spacing: 0) {
-                sidebar
-                    .frame(width: 248)
-                Rectangle()
-                    .fill(.white.opacity(0.06))
-                    .frame(width: 1)
-                    .ignoresSafeArea()
-                tabContent
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-            }
-            .background(GuitarTheme.background.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(for: GuitarRoute.self) { route in
-                routeDestination(route)
-            }
         }
     }
 
@@ -500,193 +523,127 @@ struct GuitarRoot: View {
         }
     }
 
-    private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 10) {
-                Image(systemName: "guitars.fill")
-                    .font(.title3.weight(.bold))
-                    .foregroundStyle(GuitarTheme.mint)
-                    .frame(width: 36, height: 36)
-                    .background(GuitarTheme.primary.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
-                Text("Sakura Guitar")
-                    .font(.system(.title3, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.ink)
-                    .lineLimit(1)
+    private var isCompactLandscape: Bool {
+        verticalSizeClass == .compact
+    }
+
+    private var topNavigationBar: some View {
+        let barHeight: CGFloat = isCompactLandscape ? 50 : 60
+        let tabFont: Font = isCompactLandscape
+            ? .system(.caption, design: .rounded, weight: .bold)
+            : .system(.subheadline, design: .rounded, weight: .bold)
+
+        return HStack(spacing: isCompactLandscape ? 10 : 16) {
+            // Left: Streak + Stars pill
+            Button(action: openStreakOverlay) {
+                HStack(spacing: 7) {
+                    StreakFlame(size: isCompactLandscape ? 18 : 22, lit: warmupSummary.activeToday)
+                    Text("\(warmupSummary.streakDays)")
+                        .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.tangerine : GuitarTheme.muted)
+                    Circle()
+                        .fill(GuitarTheme.border)
+                        .frame(width: 4, height: 4)
+                    Image(systemName: "star.fill")
+                        .font(.system(size: isCompactLandscape ? 12 : 14, weight: .bold))
+                        .foregroundStyle(GuitarTheme.starGold)
+                    Text("\(warmupSummary.points)")
+                        .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.ink)
+                }
+                .padding(.horizontal, isCompactLandscape ? 11 : 14)
+                .frame(height: isCompactLandscape ? 36 : 42)
+                .background {
+                    ZStack {
+                        Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
+                        Capsule().fill(GuitarTheme.surface)
+                        Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                    }
+                }
+                .padding(.bottom, 2.5)
             }
-            .padding(.top, 8)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày, \(warmupSummary.points) sao")
 
-            warmupChip
+            Spacer(minLength: 4)
 
-            VStack(spacing: 6) {
-                ForEach(GuitarTab.allCases, id: \.self) { item in
+            // Center: 4-tab pill selector
+            HStack(spacing: isCompactLandscape ? 4 : 6) {
+                ForEach(GuitarTab.topNavTabs, id: \.self) { item in
                     let selected = tab == item
-                    Button {
-                        selectFromSidebar(item)
-                    } label: {
-                        HStack(spacing: 12) {
+                    Button { select(item) } label: {
+                        HStack(spacing: 6) {
                             Image(systemName: item.icon)
-                                .font(.body.weight(.semibold))
-                                .frame(width: 24)
+                                .font(.system(size: isCompactLandscape ? 13 : 15, weight: .bold))
                             Text(item.title)
-                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .font(tabFont)
                                 .lineLimit(1)
-                            Spacer()
                         }
-                        .padding(.horizontal, 14)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        .foregroundStyle(selected ? .white : GuitarTheme.muted)
+                        .padding(.horizontal, isCompactLandscape ? 12 : 16)
+                        .frame(height: isCompactLandscape ? 34 : 40)
+                        .foregroundStyle(selected ? GuitarTheme.onMint : GuitarTheme.ink.opacity(0.78))
                         .background {
                             if selected {
-                                RoundedRectangle(cornerRadius: 14, style: .continuous)
-                                    .fill(GuitarTheme.primary)
+                                ZStack {
+                                    Capsule().fill(GuitarTheme.primaryDeep).offset(y: 2)
+                                    Capsule().fill(GuitarTheme.primary)
+                                }
                             }
                         }
+                        .padding(.bottom, selected ? 2 : 0)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(item.title)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
+            .padding(4)
+            .background(GuitarTheme.raised, in: Capsule())
+            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
 
-            sidebarTodayCard
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 12)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(GuitarTheme.background.ignoresSafeArea())
-        .toolbar(.hidden, for: .navigationBar)
-    }
-
-    private var warmupChip: some View {
-        Button(action: openStreakOverlay) {
-            HStack(spacing: 10) {
-                StreakFlame(size: 26, lit: warmupSummary.activeToday)
-                Text("\(warmupSummary.streakDays)")
-                    .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
-                    .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.gold : GuitarTheme.muted)
-                Spacer(minLength: 4)
-                Label("\(warmupSummary.points)", systemImage: "star.fill")
-                    .font(.caption.weight(.bold).monospacedDigit())
-                    .foregroundStyle(GuitarTheme.mint)
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(.white.opacity(0.06), lineWidth: 1)
-            )
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày, \(warmupSummary.points) điểm")
-    }
-
-    private var sidebarTodayCard: some View {
-        let nextTarget = LearnGuitarView.continueTarget(in: curriculum, completed: completed)
-
-        return BentoCard("Hôm nay", icon: "sparkles", tint: GuitarTheme.mint, padding: 12) {
-            HStack(spacing: 6) {
-                Image(systemName: warmupSummary.passedToday ? "checkmark.circle.fill" : "bolt.fill")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.gold)
-                Text(warmupSummary.passedToday ? "Đã khởi động" : "Ôn \(warmupSummary.requiredToday) câu")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(warmupSummary.passedToday ? GuitarTheme.mint : GuitarTheme.muted)
-                    .lineLimit(1)
-            }
-
-            if let plan = currentPlan {
-                let dayNum = (plan.dayIndex(on: .now) ?? (plan.length - 1)) + 1
+            // Right: Settings gear pill
+            Button {
+                audio.stop()
+                showSettings = true
+            } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "calendar")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.teal)
-                    Text("Lộ trình · Ngày \(dayNum)/\(plan.length)")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.muted)
-                        .lineLimit(1)
-                }
-            }
-
-            if let nextTarget {
-                Button {
-                    tab = .learn
-                    if !path.isEmpty { path.removeAll() }
-                    openRoute(LearnGuitarView.route(for: nextTarget.item))
-                } label: {
-                    HStack(spacing: 8) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Tiếp tục")
-                                .font(.caption2.weight(.bold))
-                                .foregroundStyle(GuitarTheme.mint)
-                            Text(nextTarget.item.title)
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.white)
-                                .lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
-                        Spacer(minLength: 4)
-                        Image(systemName: "play.fill")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GuitarTheme.onMint)
-                            .frame(width: 28, height: 28)
-                            .background(GuitarTheme.mint, in: Circle())
+                    Image(systemName: "gearshape.fill")
+                        .font(.system(size: isCompactLandscape ? 14 : 16, weight: .bold))
+                    if !isCompactLandscape {
+                        Text("Cài đặt")
+                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .lineLimit(1)
                     }
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .foregroundStyle(GuitarTheme.ink)
+                .padding(.horizontal, isCompactLandscape ? 11 : 14)
+                .frame(height: isCompactLandscape ? 36 : 42)
+                .background {
+                    ZStack {
+                        Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
+                        Capsule().fill(GuitarTheme.surface)
+                        Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                    }
+                }
+                .padding(.bottom, 2.5)
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Cài đặt")
         }
-    }
-
-    private var tabBar: some View {
-        HStack(spacing: 4) {
-            ForEach(GuitarTab.allCases, id: \.self) { item in
-                let selected = tab == item
-                Button { select(item) } label: {
-                    HStack(spacing: 5) {
-                        Image(systemName: item.icon)
-                            .font(.body.weight(.semibold))
-                        if selected {
-                            Text(item.title)
-                                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                .lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                        }
-                    }
-                    .padding(.horizontal, selected ? 14 : 10)
-                    .frame(maxWidth: selected ? .infinity : nil, minHeight: 46)
-                    .foregroundStyle(selected ? .white : GuitarTheme.muted)
-                    .background {
-                        if selected {
-                            Capsule().fill(GuitarTheme.primary)
-                        }
-                    }
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(item.title)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
+        .padding(.horizontal, isCompactLandscape ? 16 : 24)
+        .frame(maxWidth: .infinity, minHeight: barHeight, maxHeight: barHeight)
+        .background(GuitarTheme.background)
+        .overlay(alignment: .bottom) {
+            Rectangle()
+                .fill(GuitarTheme.border)
+                .frame(height: 1)
         }
-        .padding(8)
-        .background(GuitarTheme.surface, in: Capsule())
-        .overlay(Capsule().stroke(.white.opacity(0.06), lineWidth: 1))
-        .padding(.horizontal, 16)
-        .padding(.bottom, 6)
     }
 
     private func select(_ item: GuitarTab) {
         guard item != tab else { return }
-        audio.stop()
-        tab = item
-    }
-
-    private func selectFromSidebar(_ item: GuitarTab) {
         audio.stop()
         tab = item
         if !path.isEmpty {
@@ -755,6 +712,7 @@ struct GuitarRoot: View {
         case "theory": return .theory(arg)
         case "chordLibrary": return .chordLibrary
         case "placement": return .placement
+        case "program": return .program
         case "session": return .session
         case "warmup": return .warmup
         case "scaleJam": return .scaleJam

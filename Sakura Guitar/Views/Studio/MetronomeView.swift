@@ -64,7 +64,7 @@ struct MetronomeView: View {
             case .quarter: "Đơn"
             case .eighth: "Đôi"
             case .triplet: "Liên ba"
-            case .sixteenth: "Chùm bốn"
+            case .sixteenth: "Chùm 4"
             }
         }
     }
@@ -85,7 +85,7 @@ struct MetronomeView: View {
         }
     }
 
-    private var isRegularWidth: Bool {
+    private var isWide: Bool {
         GuitarTheme.isWide(horizontalSizeClass)
     }
 
@@ -116,26 +116,27 @@ struct MetronomeView: View {
     }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
+        GeometryReader { proxy in
+            let isCompactHeight = proxy.size.height < 500
+            let maxW: CGFloat = isWide ? 1240 : .infinity
+            let horizPad: CGFloat = isWide ? 24 : 14
+
+            VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
                 topBar
 
-                if isRegularWidth {
-                    HStack(alignment: .top, spacing: 24) {
-                        stageCard
-                            .frame(maxWidth: .infinity)
-                        controlsColumn
-                            .frame(maxWidth: .infinity)
-                    }
-                } else {
-                    stageCard
-                    controlsColumn
+                HStack(alignment: .center, spacing: isCompactHeight ? 14 : 22) {
+                    stageCard(isCompactHeight: isCompactHeight)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                    controlsCard(isCompactHeight: isCompactHeight)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
+                .frame(maxHeight: .infinity)
             }
-            .frame(maxWidth: isRegularWidth ? 1360 : GuitarTheme.readableMaxWidth)
-            .padding(.horizontal, isRegularWidth ? 28 : 18)
-            .padding(.vertical, 14)
-            .frame(maxWidth: .infinity)
+            .frame(maxWidth: maxW, maxHeight: .infinity, alignment: .topLeading)
+            .padding(.horizontal, horizPad)
+            .padding(.vertical, isCompactHeight ? 8 : 14)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
@@ -158,39 +159,58 @@ struct MetronomeView: View {
                 dismiss()
             }
             Spacer()
+            if let speedBumpNotice {
+                Text(speedBumpNotice)
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 5)
+                    .background(GuitarTheme.primary, in: Capsule())
+            }
         }
         .overlay {
             Text("Máy đếm nhịp")
                 .font(.system(.headline, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.ink)
         }
     }
 
-    private var stageCard: some View {
+    private func stageCard(isCompactHeight: Bool) -> some View {
         TimelineView(.animation(minimumInterval: 1.0 / 60.0, paused: !isRunning)) { timeline in
             let metrics = phaseMetrics(at: timeline.date)
-            VStack(spacing: 18) {
-                beatOrbsRow(activeBeat: metrics.activeBeat, isPlayingActive: isRunning && playbackStartDate != nil)
+            VStack(spacing: isCompactHeight ? 8 : 16) {
+                beatOrbsRow(
+                    activeBeat: metrics.activeBeat,
+                    isPlayingActive: isRunning && playbackStartDate != nil,
+                    isCompactHeight: isCompactHeight
+                )
 
                 pendulumArc(swingAngle: metrics.swingAngle, accentPulse: metrics.activeBeat == 0 && isRunning)
-                    .frame(height: isRegularWidth ? 180 : 148)
+                    .frame(height: isCompactHeight ? 92 : 168)
 
-                VStack(spacing: 6) {
-                    Text("\(tempo)")
-                        .font(.system(size: isRegularWidth ? 78 : 64, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(.white)
-                        .contentTransition(.numericText())
+                HStack(spacing: 16) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(tempo)")
+                            .font(.system(size: isCompactHeight ? 46 : 72, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.ink)
+                            .contentTransition(.numericText())
 
-                    HStack(spacing: 8) {
-                        Text("BPM")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GuitarTheme.muted)
-                        Text(tempoMarking)
-                            .font(.system(.caption, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.onMint)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 4)
-                            .background(GuitarTheme.mint, in: Capsule())
+                        HStack(spacing: 6) {
+                            Text("BPM")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(GuitarTheme.muted)
+                            Text(tempoMarking)
+                                .font(.system(.caption, design: .rounded, weight: .bold))
+                                .foregroundStyle(.white)
+                                .padding(.horizontal, 9)
+                                .padding(.vertical, 3)
+                                .background(GuitarTheme.teal, in: Capsule())
+                        }
                     }
+
+                    Spacer(minLength: 8)
+
+                    playStopControl(isCompactHeight: isCompactHeight)
                 }
 
                 if speedStep != .off {
@@ -208,58 +228,41 @@ struct MetronomeView: View {
                         .foregroundStyle(GuitarTheme.gold)
                     }
                     .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(GuitarTheme.gold.opacity(0.14), in: Capsule())
+                    .padding(.vertical, 5)
+                    .background(GuitarTheme.starGold.opacity(0.18), in: Capsule())
                 }
-
-                if let speedBumpNotice {
-                    Text(speedBumpNotice)
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.onMint)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 5)
-                        .background(GuitarTheme.mint, in: Capsule())
-                }
-
-                playStopControl
             }
-            .padding(22)
-            .frame(maxWidth: .infinity)
-            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(.white.opacity(0.06), lineWidth: 1)
-            )
+            .guitarCard(padding: isCompactHeight ? 14 : 22, radius: 24)
             .onChange(of: metrics.completedBars) { _, newBars in
                 handleCompletedBars(newBars)
             }
         }
     }
 
-    private func beatOrbsRow(activeBeat: Int, isPlayingActive: Bool) -> some View {
-        HStack(spacing: meter.beatsPerBar > 4 ? 10 : 14) {
+    private func beatOrbsRow(activeBeat: Int, isPlayingActive: Bool, isCompactHeight: Bool) -> some View {
+        HStack(spacing: meter.beatsPerBar > 4 ? 8 : 12) {
             ForEach(0..<meter.beatsPerBar, id: \.self) { idx in
                 let lit = isPlayingActive && activeBeat == idx
                 let accent = idx == 0 && accentFirst
-                let fillColor: Color = lit ? (accent ? GuitarTheme.gold : GuitarTheme.mint) : GuitarTheme.raised
-                let size: CGFloat = meter.beatsPerBar > 4 ? 36 : 44
+                let fillColor: Color = lit ? (accent ? GuitarTheme.tangerine : GuitarTheme.primary) : GuitarTheme.raised
+                let size: CGFloat = isCompactHeight ? (meter.beatsPerBar > 4 ? 30 : 36) : (meter.beatsPerBar > 4 ? 38 : 46)
 
                 ZStack {
                     if lit {
                         Circle()
-                            .fill(fillColor.opacity(0.28))
-                            .frame(width: size + 12, height: size + 12)
+                            .fill(fillColor.opacity(0.24))
+                            .frame(width: size + 10, height: size + 10)
                     }
                     Circle()
                         .fill(fillColor)
                         .frame(width: size, height: size)
                         .overlay(
                             Circle()
-                                .stroke(accent ? GuitarTheme.gold.opacity(0.55) : .white.opacity(0.08), lineWidth: 1.5)
+                                .stroke(accent ? GuitarTheme.tangerine.opacity(0.65) : GuitarTheme.border, lineWidth: 1.5)
                         )
                     Text("\(idx + 1)")
                         .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                        .foregroundStyle(lit ? GuitarTheme.onMint : GuitarTheme.muted)
+                        .foregroundStyle(lit ? .white : GuitarTheme.ink)
                 }
                 .animation(.easeOut(duration: 0.12), value: lit)
             }
@@ -270,8 +273,8 @@ struct MetronomeView: View {
 
     private func pendulumArc(swingAngle: Double, accentPulse: Bool) -> some View {
         Canvas { context, size in
-            let pivot = CGPoint(x: size.width * 0.5, y: size.height - 16)
-            let radius = max(70, min(size.width * 0.42, size.height - 32))
+            let pivot = CGPoint(x: size.width * 0.5, y: size.height - 12)
+            let radius = max(54, min(size.width * 0.42, size.height - 24))
             let maxDegrees = 34.0
 
             var track = Path()
@@ -282,14 +285,13 @@ struct MetronomeView: View {
                 endAngle: .degrees(-90 + maxDegrees),
                 clockwise: false
             )
-            context.stroke(track, with: .color(.white.opacity(0.12)), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+            context.stroke(track, with: .color(GuitarTheme.border), style: StrokeStyle(lineWidth: 4, lineCap: .round))
 
-            // Tick marks at left, center, right extremes
             for deg in [-maxDegrees, 0.0, maxDegrees] {
                 let rad = (-90.0 + deg) * .pi / 180.0
                 let p = CGPoint(x: pivot.x + cos(rad) * radius, y: pivot.y + sin(rad) * radius)
                 let dotRect = CGRect(x: p.x - 3, y: p.y - 3, width: 6, height: 6)
-                context.fill(Path(ellipseIn: dotRect), with: .color(deg == 0 ? GuitarTheme.mint.opacity(0.6) : .white.opacity(0.25)))
+                context.fill(Path(ellipseIn: dotRect), with: .color(deg == 0 ? GuitarTheme.primary.opacity(0.7) : GuitarTheme.lip))
             }
 
             let effectiveAngle = reduceMotion ? 0.0 : swingAngle
@@ -302,215 +304,222 @@ struct MetronomeView: View {
             var arm = Path()
             arm.move(to: pivot)
             arm.addLine(to: bobPoint)
-            let armColor = isRunning ? GuitarTheme.mint.opacity(0.85) : GuitarTheme.muted.opacity(0.45)
+            let armColor = isRunning ? GuitarTheme.primary : GuitarTheme.muted.opacity(0.45)
             context.stroke(arm, with: .color(armColor), style: StrokeStyle(lineWidth: 5, lineCap: .round))
 
-            let pivotRect = CGRect(x: pivot.x - 7, y: pivot.y - 7, width: 14, height: 14)
-            context.fill(Path(ellipseIn: pivotRect), with: .color(GuitarTheme.lavender))
+            let pivotRect = CGRect(x: pivot.x - 6, y: pivot.y - 6, width: 12, height: 12)
+            context.fill(Path(ellipseIn: pivotRect), with: .color(GuitarTheme.ink))
 
-            let bobColor = isRunning ? (accentPulse ? GuitarTheme.gold : GuitarTheme.mint) : GuitarTheme.primary
-            let glowRect = CGRect(x: bobPoint.x - 20, y: bobPoint.y - 20, width: 40, height: 40)
-            context.fill(Path(ellipseIn: glowRect), with: .color(bobColor.opacity(isRunning ? 0.25 : 0.14)))
+            let bobColor = isRunning ? (accentPulse ? GuitarTheme.tangerine : GuitarTheme.primary) : GuitarTheme.primary
+            let glowRect = CGRect(x: bobPoint.x - 18, y: bobPoint.y - 18, width: 36, height: 36)
+            context.fill(Path(ellipseIn: glowRect), with: .color(bobColor.opacity(isRunning ? 0.24 : 0.14)))
 
-            let bobRect = CGRect(x: bobPoint.x - 13, y: bobPoint.y - 13, width: 26, height: 26)
+            let bobRect = CGRect(x: bobPoint.x - 12, y: bobPoint.y - 12, width: 24, height: 24)
             context.fill(Path(ellipseIn: bobRect), with: .color(bobColor))
         }
         .accessibilityHidden(true)
     }
 
-    private var playStopControl: some View {
-        HStack(spacing: 16) {
-            if isRunning {
-                Button {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    stopMetronome()
-                } label: {
-                    Label("Dừng", systemImage: "stop.fill")
-                        .font(.system(.title3, design: .rounded, weight: .bold))
-                        .frame(maxWidth: 240, minHeight: 60)
-                        .foregroundStyle(.white)
-                        .background(Capsule().fill(GuitarTheme.pink))
-                }
-                .buttonStyle(.plain)
-            } else {
-                PulsingPlayButton(
-                    size: 76,
-                    systemImage: "play.fill",
-                    tint: GuitarTheme.primary,
-                    accessibilityLabel: "Bắt đầu máy đếm nhịp"
-                ) {
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                    startMetronome()
-                }
+    @ViewBuilder
+    private func playStopControl(isCompactHeight: Bool) -> some View {
+        let size: CGFloat = isCompactHeight ? 58 : 74
+        if isRunning {
+            Button {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                stopMetronome()
+            } label: {
+                Image(systemName: "stop.fill")
+            }
+            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.pink, foreground: .white, size: size))
+            .accessibilityLabel("Dừng máy đếm nhịp")
+        } else {
+            PulsingPlayButton(
+                size: size,
+                systemImage: "play.fill",
+                tint: GuitarTheme.primary,
+                accessibilityLabel: "Bắt đầu máy đếm nhịp"
+            ) {
+                UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+                startMetronome()
             }
         }
     }
 
-    private var controlsColumn: some View {
-        VStack(spacing: 14) {
-            tempoControlCard
-            meterAndSubdivisionCard
-            speedTrainerCard
-
-            if let error = audio.error {
-                GuitarNotice(message: error, icon: "exclamationmark.circle")
+    private func controlsCard(isCompactHeight: Bool) -> some View {
+        VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
+            // -5 / -1 / +1 / +5
+            HStack(spacing: 8) {
+                tempoStepButton(delta: -5, label: "-5", isCompactHeight: isCompactHeight)
+                tempoStepButton(delta: -1, label: "-1", isCompactHeight: isCompactHeight)
+                tempoStepButton(delta: 1, label: "+1", isCompactHeight: isCompactHeight)
+                tempoStepButton(delta: 5, label: "+5", isCompactHeight: isCompactHeight)
             }
-        }
-    }
 
-    private var tempoControlCard: some View {
-        BentoCard("Tốc độ", icon: "metronome.fill", tint: GuitarTheme.primary) {
-            VStack(spacing: 14) {
-                HStack(spacing: 8) {
-                    tempoStepButton(delta: -5, label: "-5")
-                    tempoStepButton(delta: -1, label: "-1")
-                    tempoStepButton(delta: 1, label: "+1")
-                    tempoStepButton(delta: 5, label: "+5")
-                }
-
+            // Slider + Tap Tempo
+            HStack(spacing: 10) {
                 Slider(value: sliderTempo, in: 40...220, step: 1) { editing in
                     if !editing {
                         refreshAudioIfRunning()
                     }
                 }
-                .tint(GuitarTheme.mint)
+                .tint(GuitarTheme.primary)
 
                 Button {
                     recordTapTempo()
                 } label: {
-                    HStack(spacing: 10) {
+                    HStack(spacing: 5) {
                         Image(systemName: "hand.tap.fill")
-                            .font(.headline.weight(.bold))
-                            .foregroundStyle(GuitarTheme.mint)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("Chạm theo nhịp")
-                                .font(.system(.headline, design: .rounded, weight: .bold))
-                                .foregroundStyle(.white)
-                            Text("Gõ 4 nhịp liên tiếp để đặt BPM")
-                                .font(.caption)
-                                .foregroundStyle(GuitarTheme.muted)
-                        }
-                        Spacer()
+                            .foregroundStyle(GuitarTheme.teal)
+                        Text("Chạm theo nhịp")
+                            .lineLimit(1)
                     }
-                    .padding(.horizontal, 16)
-                    .frame(maxWidth: .infinity, minHeight: 54)
-                    .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: isCompactHeight ? 34 : 42)
+                    .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .stroke(.white.opacity(0.08), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(GuitarTheme.border, lineWidth: 1.5)
                     )
                 }
                 .buttonStyle(.plain)
             }
+
+            // Meter + Accent toggle
+            HStack(spacing: 8) {
+                ForEach(MeterOption.allCases) { option in
+                    let selected = option == meter
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        meter = option
+                        refreshAudioIfRunning()
+                    } label: {
+                        Text(option.rawValue)
+                            .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                            .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 34 : 42)
+                            .background(selected ? GuitarTheme.primary : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                    .stroke(selected ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1)
+                            )
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Button {
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                    accentFirst.toggle()
+                    refreshAudioIfRunning()
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: accentFirst ? "checkmark.circle.fill" : "circle")
+                            .font(.caption.weight(.bold))
+                        Text("Nhấn 1")
+                            .lineLimit(1)
+                    }
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(accentFirst ? .white : GuitarTheme.ink)
+                    .fixedSize(horizontal: true, vertical: false)
+                    .padding(.horizontal, 10)
+                    .frame(minHeight: isCompactHeight ? 34 : 42)
+                    .background(accentFirst ? GuitarTheme.tangerine : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .stroke(accentFirst ? .clear : GuitarTheme.border, lineWidth: 1)
+                    )
+                }
+                .buttonStyle(.plain)
+            }
+
+            // Subdivision
+            HStack(spacing: 8) {
+                ForEach(SubdivisionOption.allCases) { option in
+                    let selected = option == subdivision
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        subdivision = option
+                        refreshAudioIfRunning()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text(option.glyph)
+                                .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            Text(option.label)
+                                .font(.caption2.weight(.bold))
+                                .lineLimit(1)
+                        }
+                        .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                        .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 36 : 44)
+                        .background(selected ? GuitarTheme.teal : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            // Speed Trainer
+            VStack(alignment: .leading, spacing: 5) {
+                Label("Tự tăng tốc", systemImage: "bolt.fill")
+                    .font(.caption.weight(.bold))
+                    .foregroundStyle(GuitarTheme.gold)
+
+                HStack(spacing: 8) {
+                    ForEach(SpeedStepOption.allCases) { option in
+                        let selected = option == speedStep
+                        Button {
+                            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                            speedStep = option
+                            lastProcessedStepBar = 0
+                            if isRunning {
+                                playbackStartDate = .now
+                            }
+                        } label: {
+                            Text(option.label)
+                                .font(.system(.caption, design: .rounded, weight: .bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                                .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                                .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 34 : 42)
+                                .padding(.horizontal, 6)
+                                .background(selected ? GuitarTheme.tangerine : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                        .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            if let error = audio.error {
+                GuitarNotice(message: error, icon: "exclamationmark.circle", tint: GuitarTheme.warning)
+            }
         }
+        .guitarCard(padding: isCompactHeight ? 14 : 20, radius: 24)
     }
 
-    private func tempoStepButton(delta: Int, label: String) -> some View {
+    private func tempoStepButton(delta: Int, label: String, isCompactHeight: Bool) -> some View {
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             updateTempo(tempo + delta)
         } label: {
             Text(label)
                 .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .foregroundStyle(GuitarTheme.ink)
+                .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 36 : 44)
+                .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(GuitarTheme.border, lineWidth: 1)
+                )
         }
         .buttonStyle(.plain)
-    }
-
-    private var meterAndSubdivisionCard: some View {
-        BentoCard("Nhịp & Chia phách", icon: "music.note.list", tint: GuitarTheme.mint) {
-            VStack(alignment: .leading, spacing: 14) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Loại nhịp")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.muted)
-                    HStack(spacing: 8) {
-                        ForEach(MeterOption.allCases) { option in
-                            let selected = option == meter
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                meter = option
-                                refreshAudioIfRunning()
-                            } label: {
-                                Text(option.rawValue)
-                                    .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                                    .foregroundStyle(selected ? GuitarTheme.onMint : .white)
-                                    .frame(maxWidth: .infinity, minHeight: 44)
-                                    .background(selected ? GuitarTheme.mint : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Chia phách")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.muted)
-                    HStack(spacing: 8) {
-                        ForEach(SubdivisionOption.allCases) { option in
-                            let selected = option == subdivision
-                            Button {
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                subdivision = option
-                                refreshAudioIfRunning()
-                            } label: {
-                                VStack(spacing: 2) {
-                                    Text(option.glyph)
-                                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                    Text(option.label)
-                                        .font(.caption2.weight(.semibold))
-                                        .lineLimit(1)
-                                }
-                                .foregroundStyle(selected ? GuitarTheme.onMint : .white)
-                                .frame(maxWidth: .infinity, minHeight: 48)
-                                .background(selected ? GuitarTheme.mint : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-
-                Toggle(isOn: $accentFirst) {
-                    Text("Nhấn phách đầu")
-                        .font(.subheadline.weight(.semibold))
-                }
-                .tint(GuitarTheme.mint)
-                .onChange(of: accentFirst) { _, _ in
-                    refreshAudioIfRunning()
-                }
-            }
-        }
-    }
-
-    private var speedTrainerCard: some View {
-        BentoCard("Tự tăng tốc", icon: "gauge.with.dots.needle.67percent", tint: GuitarTheme.gold) {
-            HStack(spacing: 8) {
-                ForEach(SpeedStepOption.allCases) { option in
-                    let selected = option == speedStep
-                    Button {
-                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        speedStep = option
-                        lastProcessedStepBar = 0
-                        if isRunning {
-                            playbackStartDate = .now
-                        }
-                    } label: {
-                        Text(option.label)
-                            .font(.system(.caption, design: .rounded, weight: .bold))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.85)
-                            .foregroundStyle(selected ? GuitarTheme.onMint : .white)
-                            .frame(maxWidth: .infinity, minHeight: 44)
-                            .padding(.horizontal, 6)
-                            .background(selected ? GuitarTheme.gold : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
     }
 
     // MARK: - Timing & Audio
@@ -523,7 +532,6 @@ struct MetronomeView: View {
         let beatSeconds = 60.0 / Double(max(40, tempo))
         let totalBeats = elapsed / beatSeconds
         let activeBeat = Int(floor(totalBeats)) % max(1, meter.beatsPerBar)
-        // Alternate pendulum left/right on every consecutive beat
         let swingAngle = 34.0 * cos(.pi * totalBeats)
         let completedBars = Int(floor(elapsed / max(0.25, barDuration)))
         return (activeBeat, swingAngle, completedBars)

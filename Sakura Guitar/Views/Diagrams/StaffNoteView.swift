@@ -27,14 +27,14 @@ struct StaffNoteView: View {
                 var line = Path()
                 line.move(to: CGPoint(x: leftX, y: y))
                 line.addLine(to: CGPoint(x: rightX, y: y))
-                context.stroke(line, with: .color(.white.opacity(0.35)), lineWidth: 1.3 * scale)
+                context.stroke(line, with: .color(GuitarTheme.ink.opacity(0.45)), lineWidth: 1.3 * scale)
             }
 
             // Treble clef
             context.draw(
                 Text("𝄞")
                     .font(.system(size: 68 * scale))
-                    .foregroundStyle(.white.opacity(0.9)),
+                    .foregroundStyle(GuitarTheme.ink.opacity(0.88)),
                 at: CGPoint(x: leftX + 24 * scale, y: centerY - 2 * scale)
             )
 
@@ -73,6 +73,8 @@ struct StaffNoteView: View {
             }
         }
         .frame(height: effectiveHeight)
+        .background(GuitarTheme.ivoryPaper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.2))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Khuông nhạc, nốt \(Pitch.name(writtenMidi))")
     }
@@ -81,7 +83,7 @@ struct StaffNoteView: View {
         var line = Path()
         line.move(to: CGPoint(x: x - 14 * scale, y: y))
         line.addLine(to: CGPoint(x: x + 14 * scale, y: y))
-        context.stroke(line, with: .color(.white.opacity(0.65)), lineWidth: 1.5 * scale)
+        context.stroke(line, with: .color(GuitarTheme.ink.opacity(0.75)), lineWidth: 1.5 * scale)
     }
 
     static func staffPosition(_ midi: Int) -> Int {

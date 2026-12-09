@@ -43,6 +43,17 @@ struct HeadstockView: View {
         let isSelected = selected == string
         let isTuned = tuned.contains(string)
 
+        let fillColor: Color = isSelected
+            ? GuitarTheme.primary
+            : (isTuned ? GuitarTheme.mintSoft : GuitarTheme.surface)
+        let textColor: Color = isSelected
+            ? .white
+            : (isTuned ? GuitarTheme.mint : GuitarTheme.ink)
+        let strokeColor: Color = isSelected
+            ? GuitarTheme.primaryDeep
+            : (isTuned ? GuitarTheme.primary : GuitarTheme.border)
+        let lipColor: Color = isSelected ? GuitarTheme.primaryDeep : GuitarTheme.lip
+
         Button {
             onSelect(string)
         } label: {
@@ -50,22 +61,22 @@ struct HeadstockView: View {
                 Text(letter)
                     .font(.system(.title3, design: .rounded, weight: .bold))
                     .frame(width: pegSize, height: pegSize)
-                    .foregroundStyle(isSelected ? GuitarTheme.onMint : .white)
-                    .background(isSelected ? GuitarTheme.mint : GuitarTheme.raised, in: Circle())
-                    .overlay(
-                        Circle().stroke(
-                            isSelected ? GuitarTheme.mint : (isTuned ? GuitarTheme.mint : .white.opacity(0.12)),
-                            lineWidth: isTuned && !isSelected ? 2 : 1.5
-                        )
-                    )
-                    .shadow(color: isSelected ? GuitarTheme.mint.opacity(0.45) : .clear, radius: 10)
+                    .foregroundStyle(textColor)
+                    .background {
+                        ZStack {
+                            Circle().fill(lipColor).offset(y: 2.5)
+                            Circle().fill(fillColor)
+                            Circle().stroke(strokeColor, lineWidth: (isTuned || isSelected) ? 2 : 1.5)
+                        }
+                    }
+                    .padding(.bottom, 2.5)
                     .scaleEffect(isSelected ? 1.08 : 1)
 
                 if isTuned && !isSelected {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(GuitarTheme.mint)
-                        .background(GuitarTheme.background, in: Circle())
+                        .foregroundStyle(GuitarTheme.primary)
+                        .background(GuitarTheme.surface, in: Circle())
                         .offset(x: 3, y: -3)
                 }
             }
@@ -117,7 +128,7 @@ struct HeadstockView: View {
                 endPoint: CGPoint(x: cx, y: nutY)
             )
         )
-        context.stroke(outline, with: .color(.white.opacity(0.10)), lineWidth: 1.5)
+        context.stroke(outline, with: .color(GuitarTheme.mapleEdge.opacity(0.65)), lineWidth: 1.8)
 
         // Slots & rollers for classical, or posts for acoustic
         let slotW = hw * 0.16
@@ -190,9 +201,7 @@ struct HeadstockView: View {
             }
 
             if isSelected {
-                var glow = context
-                glow.addFilter(.blur(radius: 4))
-                glow.stroke(path, with: .color(GuitarTheme.mint.opacity(0.8)), lineWidth: widths[idxFromSix] + 3)
+                context.stroke(path, with: .color(GuitarTheme.primary.opacity(0.45)), lineWidth: widths[idxFromSix] + 5)
             }
             context.stroke(path, with: .color(color), lineWidth: widths[idxFromSix])
 
