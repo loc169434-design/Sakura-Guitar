@@ -455,14 +455,20 @@ struct ProgramView: View {
 
             LazyVGrid(columns: gridCols, spacing: 12) {
                 ForEach(curriculum.stages) { stage in
-                    stageGridCard(stage: stage, plan: plan, currentStage: currentStage)
+                    stageGridCard(stage: stage, plan: plan, curriculum: curriculum, currentStage: currentStage, isCompact: !useTwoColumns)
                 }
             }
         }
     }
 
     @ViewBuilder
-    private func stageGridCard(stage: ProgramStage, plan: ProgramPlan, currentStage: Int) -> some View {
+    private func stageGridCard(
+        stage: ProgramStage,
+        plan: ProgramPlan,
+        curriculum: Curriculum,
+        currentStage: Int,
+        isCompact: Bool
+    ) -> some View {
         let isSkipped = stage.index < plan.startStage
         let isDone = !isSkipped && stage.index < currentStage
         let isCurrent = !isSkipped && stage.index == currentStage
@@ -471,8 +477,18 @@ struct ProgramView: View {
             ? total
             : stage.items.filter { completed.contains($0) || plan.history[$0] != nil }.count
         let progress = Double(doneCount) / Double(total)
+        let firstItem = stage.items.compactMap { curriculum.item($0) }.first
+        let stageArt = firstItem.map { LessonArtwork.forItem($0) }
+            ?? LessonArtwork.allAssetNames[(max(0, stage.index - 1)) % LessonArtwork.allAssetNames.count]
 
         VStack(alignment: .leading, spacing: 8) {
+            LessonArtView(
+                assetName: stageArt,
+                height: isCompact ? 68 : 92,
+                cornerRadius: 12,
+                tint: isCurrent ? GuitarTheme.primary : GuitarTheme.teal
+            )
+
             HStack(spacing: 10) {
                 if isDone {
                     Image(systemName: "checkmark")

@@ -136,7 +136,7 @@ struct UnitView: View {
         }
     }
 
-    // MARK: - Easy Mode: Left-to-Right Winding Stepping-Stone Trail
+    // MARK: - Easy Mode: Left-to-Right Illustrated Stepping-Stone Trail
 
     private func easyHorizontalJourney(
         items: [CurriculumItem],
@@ -144,30 +144,31 @@ struct UnitView: View {
         isCompactHeight: Bool,
         viewportSize: CGSize
     ) -> some View {
-        let itemWidth: CGFloat = isCompactHeight ? 148 : 184
+        let itemWidth: CGFloat = isCompactHeight ? 182 : 226
         let itemSpacing: CGFloat = isCompactHeight ? 16 : 24
         let stepPitch = itemWidth + itemSpacing
-        let leadingPad: CGFloat = isCompactHeight ? 36 : 52
-        let trailingPad: CGFloat = isCompactHeight ? 36 : 52
-        let stoneSize: CGFloat = isCompactHeight ? 72 : 92
-        let amplitude: CGFloat = isCompactHeight ? 28 : 56
-        let availableHeight = max(isCompactHeight ? 236 : 380, viewportSize.height - (isCompactHeight ? 58 : 76))
+        let leadingPad: CGFloat = isCompactHeight ? 28 : 48
+        let trailingPad: CGFloat = isCompactHeight ? 28 : 48
+        let artHeight: CGFloat = isCompactHeight ? 88 : 118
+        let approxCardHeight: CGFloat = artHeight + (isCompactHeight ? 72 : 84)
+        let amplitude: CGFloat = isCompactHeight ? 16 : 44
+        let availableHeight = max(isCompactHeight ? 240 : 400, viewportSize.height - (isCompactHeight ? 56 : 76))
+        let baseTop = max(isCompactHeight ? 34 : 46, (availableHeight - approxCardHeight) * 0.44)
+        let cardCenterOffset = approxCardHeight * 0.5
         let totalWidth = max(
             viewportSize.width,
             leadingPad + CGFloat(items.count) * itemWidth + CGFloat(max(0, items.count - 1)) * itemSpacing + trailingPad
         )
-        let stoneAnchorY = availableHeight * 0.44
 
         return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 ZStack(alignment: .topLeading) {
-                    // Winding road connectors between exact stone centers
                     Canvas { ctx, _ in
                         for index in 0..<max(0, items.count - 1) {
                             let x1 = leadingPad + CGFloat(index) * stepPitch + itemWidth * 0.5
-                            let y1 = stoneAnchorY + stoneYOffset(index: index, amplitude: amplitude)
+                            let y1 = baseTop + stoneYOffset(index: index, amplitude: amplitude) + cardCenterOffset
                             let x2 = leadingPad + CGFloat(index + 1) * stepPitch + itemWidth * 0.5
-                            let y2 = stoneAnchorY + stoneYOffset(index: index + 1, amplitude: amplitude)
+                            let y2 = baseTop + stoneYOffset(index: index + 1, amplitude: amplitude) + cardCenterOffset
 
                             var road = Path()
                             road.move(to: CGPoint(x: x1, y: y1))
@@ -200,23 +201,22 @@ struct UnitView: View {
                     }
                     .frame(width: totalWidth, height: availableHeight)
 
-                    // Stepping stones laid out in HStack so ScrollViewReader scrolls to exact node
                     HStack(alignment: .top, spacing: itemSpacing) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             let isDone = completed.contains(item.id)
                             let state: PathNodeState = isDone ? .done : (item.id == nextID ? .current : .upcoming)
                             let dy = stoneYOffset(index: index, amplitude: amplitude)
 
-                            steppingStoneNode(
+                            illustratedSteppingCard(
                                 item: item,
                                 index: index,
                                 state: state,
-                                stoneSize: stoneSize,
+                                artHeight: artHeight,
                                 itemWidth: itemWidth,
                                 isCompactHeight: isCompactHeight
                             )
                             .id(item.id)
-                            .padding(.top, max(8, stoneAnchorY - stoneSize * 0.5 + dy))
+                            .padding(.top, max(28, baseTop + dy))
                         }
                     }
                     .padding(.leading, leadingPad)
@@ -241,102 +241,106 @@ struct UnitView: View {
         CGFloat(sin(Double(index) * 1.35)) * amplitude
     }
 
-    private func steppingStoneNode(
+    private func illustratedSteppingCard(
         item: CurriculumItem,
         index: Int,
         state: PathNodeState,
-        stoneSize: CGFloat,
+        artHeight: CGFloat,
         itemWidth: CGFloat,
         isCompactHeight: Bool
     ) -> some View {
-        let fill: Color
-        let lip: Color
-        let fg: Color
-        let icon: String
+        let isCurrent = state == .current
+        let border = isCurrent ? GuitarTheme.primary : GuitarTheme.border
+        let lip = isCurrent ? GuitarTheme.primaryDeep : GuitarTheme.lip
 
-        switch state {
-        case .done:
-            fill = unitColor
-            lip = GuitarTheme.lipColor(for: unitColor)
-            fg = .white
-            icon = "checkmark"
-        case .current:
-            fill = GuitarTheme.primary
-            lip = GuitarTheme.primaryDeep
-            fg = .white
-            icon = "play.fill"
-        case .upcoming:
-            fill = GuitarTheme.surface
-            lip = GuitarTheme.lip
-            fg = unitColor
-            icon = itemIcon(for: item)
-        }
+        return ZStack(alignment: .top) {
+            Button {
+                openItem(item)
+            } label: {
+                VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 8) {
+                    ZStack(alignment: .topTrailing) {
+                        LessonArtView(
+                            assetName: LessonArtwork.forItem(item),
+                            height: artHeight,
+                            cornerRadius: 13,
+                            tint: unitColor,
+                            fallbackIcon: itemIcon(for: item)
+                        )
 
-        return VStack(spacing: isCompactHeight ? 6 : 8) {
-            ZStack(alignment: .top) {
-                Button {
-                    openItem(item)
-                } label: {
-                    ZStack {
-                        if state == .current {
-                            Circle()
-                                .stroke(GuitarTheme.primary.opacity(0.32), lineWidth: 5)
-                                .frame(width: stoneSize + 16, height: stoneSize + 16)
+                        Group {
+                            switch state {
+                            case .done:
+                                Image(systemName: "checkmark.circle.fill")
+                                    .font(.system(size: isCompactHeight ? 22 : 26, weight: .bold))
+                                    .foregroundStyle(unitColor)
+                                    .background(Circle().fill(.white).padding(2))
+                            case .current:
+                                Image(systemName: "play.fill")
+                                    .font(.system(size: isCompactHeight ? 11 : 13, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(width: isCompactHeight ? 26 : 30, height: isCompactHeight ? 26 : 30)
+                                    .background(GuitarTheme.primary, in: Circle())
+                                    .overlay(Circle().stroke(.white, lineWidth: 2))
+                            case .upcoming:
+                                Text("\(index + 1)")
+                                    .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                    .frame(width: 24, height: 24)
+                                    .background(Color.black.opacity(0.55), in: Circle())
+                            }
                         }
-                        Circle()
-                            .fill(lip)
-                            .frame(width: stoneSize, height: stoneSize)
-                            .offset(y: 5)
-                        Circle()
-                            .fill(fill)
-                            .frame(width: stoneSize, height: stoneSize)
-                        if state == .upcoming {
-                            Circle()
-                                .stroke(GuitarTheme.border, lineWidth: 2)
-                                .frame(width: stoneSize, height: stoneSize)
-                        }
-                        Image(systemName: icon)
-                            .font(.system(size: stoneSize * 0.34, weight: .bold))
-                            .foregroundStyle(fg)
-                            .offset(x: state == .current ? 2 : 0)
+                        .padding(6)
                     }
-                    .padding(.bottom, 5)
+
+                    HStack(spacing: 6) {
+                        if state == .done {
+                            StarRow(filled: 3, size: isCompactHeight ? 12 : 14)
+                        } else {
+                            Text("BƯỚC \(index + 1)")
+                                .font(.system(.caption2, design: .rounded, weight: .bold))
+                                .foregroundStyle(isCurrent ? GuitarTheme.mint : GuitarTheme.muted)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 2)
+                                .background(
+                                    isCurrent ? GuitarTheme.mintSoft : GuitarTheme.raised,
+                                    in: Capsule()
+                                )
+                        }
+                        Spacer(minLength: 0)
+                    }
+
+                    Text(item.title)
+                        .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
+                        .multilineTextAlignment(.leading)
+                        .lineLimit(2)
+                        .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 32 : 38, alignment: .topLeading)
                 }
-                .buttonStyle(TactileCardButtonStyle(radius: stoneSize / 2, lipDepth: 4))
-
-                if state == .current {
-                    TapHint("Bắt đầu!")
-                        .offset(y: -26)
+                .padding(isCompactHeight ? 8 : 10)
+                .frame(width: itemWidth)
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    ZStack {
+                        shape.fill(lip).offset(y: 4)
+                        shape.fill(GuitarTheme.surface)
+                        shape.stroke(border, lineWidth: isCurrent ? 2.5 : 1.5)
+                    }
                 }
+                .padding(.bottom, 4)
             }
+            .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 4))
 
-            if state == .done {
-                StarRow(filled: 3, size: isCompactHeight ? 13 : 16)
-            } else {
-                Text("BƯỚC \(index + 1)")
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(state == .current ? GuitarTheme.mint : GuitarTheme.muted)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(
-                        state == .current ? GuitarTheme.mintSoft : GuitarTheme.raised,
-                        in: Capsule()
-                    )
+            if isCurrent {
+                TapHint("Bắt đầu!")
+                    .offset(y: -26)
             }
-
-            Text(item.title)
-                .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
-                .foregroundStyle(GuitarTheme.ink)
-                .multilineTextAlignment(.center)
-                .lineLimit(2)
-                .frame(width: itemWidth - 12)
         }
         .frame(width: itemWidth)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(item.title), bước \(index + 1)")
     }
 
-    // MARK: - Pro Mode: 3-Column Tactile Landscape Card Grid
+    // MARK: - Pro Mode: 3-Column Tactile Illustrated Grid
 
     private func proLandscapeGrid(
         items: [CurriculumItem],
@@ -372,12 +376,20 @@ struct UnitView: View {
         return Button {
             openItem(item)
         } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 9) {
+                LessonArtView(
+                    assetName: LessonArtwork.forItem(item),
+                    height: isCompactHeight ? 82 : 110,
+                    cornerRadius: 14,
+                    tint: unitColor,
+                    fallbackIcon: itemIcon(for: item)
+                )
+
+                HStack(spacing: 8) {
                     Text("\(index + 1)")
                         .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
                         .foregroundStyle(.white)
-                        .frame(width: 28, height: 28)
+                        .frame(width: 26, height: 26)
                         .background(
                             state == .done ? unitColor : (isCurrent ? GuitarTheme.primary : GuitarTheme.muted),
                             in: Circle()
@@ -420,7 +432,7 @@ struct UnitView: View {
                         .lineLimit(1)
                 }
             }
-            .guitarCard(padding: isCompactHeight ? 12 : 16, radius: 18, border: border, lip: lip)
+            .guitarCard(padding: isCompactHeight ? 11 : 14, radius: 18, border: border, lip: lip)
         }
         .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 3.5))
     }

@@ -186,6 +186,7 @@ struct LibraryView: View {
                                     badge: record.sourceKind == "sheet" ? "SHEET" : "TAB",
                                     tint: GuitarTheme.mint,
                                     isSelected: false,
+                                    thumbnail: thumbnails[record.id],
                                     onTapCard: { open(.imported(record.id)) },
                                     onPlayNow: { open(.playAlong(record.lesson.id)) }
                                 )
@@ -275,6 +276,7 @@ struct LibraryView: View {
                                     badge: record.sourceKind == "sheet" ? "SHEET" : "TAB",
                                     tint: GuitarTheme.mint,
                                     isSelected: isSelected,
+                                    thumbnail: thumbnails[record.id],
                                     onTapCard: { selection = .imported(record.id) },
                                     onPlayNow: { open(.playAlong(record.lesson.id)) }
                                 )
@@ -361,17 +363,38 @@ struct LibraryView: View {
         badge: String,
         tint: Color,
         isSelected: Bool,
+        thumbnail: UIImage? = nil,
         onTapCard: @escaping () -> Void,
         onPlayNow: @escaping () -> Void
     ) -> some View {
         let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+        let coverShape = RoundedRectangle(cornerRadius: 11, style: .continuous)
+        let coverImage = thumbnail ?? UIImage(named: LessonArtwork.forLesson(lesson))
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: lesson.style != nil ? "guitars.fill" : "music.note")
-                    .font(.subheadline.weight(.bold))
-                    .foregroundStyle(tint)
-                    .frame(width: 36, height: 36)
-                    .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                Color.clear
+                    .frame(width: 78, height: 52)
+                    .overlay {
+                        if let coverImage {
+                            Image(uiImage: coverImage)
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            LinearGradient(
+                                colors: [tint.opacity(0.22), GuitarTheme.raised],
+                                startPoint: .topLeading,
+                                endPoint: .bottomTrailing
+                            )
+                            .overlay {
+                                Image(systemName: lesson.style != nil ? "guitars.fill" : "music.note")
+                                    .font(.subheadline.weight(.bold))
+                                    .foregroundStyle(tint)
+                            }
+                        }
+                    }
+                    .clipShape(coverShape)
+                    .overlay(coverShape.stroke(GuitarTheme.border.opacity(0.75), lineWidth: 1))
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(lesson.title)
@@ -514,7 +537,16 @@ struct LibraryView: View {
     private var detailColumn: some View {
         if let selected = selectedContent {
             let lesson = selected.lesson
+            let previewTint = lesson.style != nil ? GuitarTheme.teal : GuitarTheme.track(lesson.track)
             VStack(alignment: .leading, spacing: 14) {
+                LessonArtView(
+                    assetName: LessonArtwork.forLesson(lesson),
+                    height: 128,
+                    cornerRadius: 16,
+                    tint: previewTint,
+                    fallbackIcon: lesson.style != nil ? "guitars.fill" : "music.note"
+                )
+
                 HStack(spacing: 8) {
                     if let record = selected.importedRecord {
                         badgePill(record.sourceKind == "sheet" ? "SHEET" : "TAB", fill: GuitarTheme.mintSoft, text: GuitarTheme.mint)

@@ -302,6 +302,28 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`88M`**.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận lần mở đầu trên iPad Pro 13 vào thẳng chế độ ngang (`UIApplicationSupportsMultipleScenes = false`), 0 ghi đè dark mode, 1 nút `< Quay lại` trên `ProgramView`, mọi màn hình `Học`, `Unit`, `Lesson` (Dễ/Tab), `PlayAlong` 3D (dịch chuyển `4504` px trên iPhone 17 và `1855` px trên iPad Pro 13), `Bài hát`, `Lên dây`, `Công cụ`, `Thư viện hợp âm`, `Lộ trình`, `Ôn bài cũ`, `Trắc nghiệm`, `Lý thuyết` hiển thị rõ nét không chồng chéo.
 
+## Phase 11 — Nano Banana Pro Visual Storytelling Artwork Across Chapters, Lessons, Songs & Tools (09/12/2026)
+
+### Đã hoàn tất
+- **Hệ thống minh hoạ `LessonArtwork` + `LessonArtView` & 18 bộ ảnh Nano Banana Pro ([LessonArtwork.swift](Sakura%20Guitar/Core/LessonArtwork.swift), [LessonArtworkTests.swift](Tests/LessonArtworkTests.swift), [GuitarCoreChecks.swift](Tests/GuitarCoreChecks.swift), [EasyKit.swift](Sakura%20Guitar/Views/EasyKit.swift), `Sakura Guitar/Assets.xcassets/LessonArt/`)**:
+  - Tạo mới `LessonArtwork` thuần `Foundation` ánh xạ toàn bộ 8 chương/tra cứu, 48 bài học, 16 thẻ lý thuyết, 14 bài trắc nghiệm và 4 công cụ Studio tới 18 bộ ảnh 16:9 (`800×450` JPEG q84, tổng `2.18 MB` trong `Assets.xcassets/LessonArt/`, không dùng `provides-namespace`).
+  - `LessonArtworkTests` kiểm định phủ 100% mục học, tồn tại đủ 18 `.imageset` trên đĩa và bất biến **không hai mục liền kề nào trùng ảnh** trên cả 7 chương, 12 bài hát và 9 điệu quạt.
+  - Bổ sung `LessonArtView` (`Color.clear` + `overlay` + `clipShape`) an toàn bố cục trong `EasyKit.swift` để ảnh `.scaledToFill()` không làm phình thẻ.
+- **Minh hoạ Trang chủ, Lộ trình bài học, Luyện tập, Thư viện, Lý thuyết & Phòng tập ([LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), [UnitView.swift](Sakura%20Guitar/Views/UnitView.swift), [LessonPracticeView.swift](Sakura%20Guitar/Views/LessonPracticeView.swift), [ProgramView.swift](Sakura%20Guitar/Views/Program/ProgramView.swift), [LibraryView.swift](Sakura%20Guitar/Views/Library/LibraryView.swift), [TheoryCardsView.swift](Sakura%20Guitar/Views/TheoryCardsView.swift), [StudioHubView.swift](Sakura%20Guitar/Views/Studio/StudioHubView.swift))**:
+  - `LearnGuitarView`: thẻ `BÀI TIẾP THEO` và cả 8 thẻ chương (7 chương + `18 Hợp âm`) nâng cấp thành thẻ minh hoạ Warm Daylight; `UnitView`: từng bước bậc đá ngang và lưới 3 cột Tab đều mang ảnh minh hoạ riêng biệt.
+  - `LessonPracticeView` hiển thị ảnh minh hoạ đầu thẻ hành động (Dễ) và thẻ `Gợi ý` (Tab), vừa khít chiều cao ngang `393pt`; `ProgramView` thêm banner ảnh trên 12 chặng lộ trình.
+  - `LibraryView` thay biểu tượng chung bằng ảnh bìa `78×52` rõ nét (hỗ trợ ảnh quét OMR) kèm ảnh hero `128pt` bên khung xem trước iPad; `TheoryCardsView` ghép sơ đồ lý thuyết trái với minh hoạ trực quan phải; `StudioHubView` hiển thị ảnh riêng cho 4 công cụ (`Đổi hợp âm 60s`, `Máy đếm nhịp`, `Cần đàn & Nhạc đệm`, `Luyện tai nghe`).
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart`
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`90M`** (+2 MB so với Phase 10).
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận ảnh Nano Banana Pro hiển thị đầy đủ trên `LearnGuitarView`, `UnitView`, `LessonPracticeView` (Dễ/Tab), `LibraryView`, `TheoryCardsView`, `StudioHubView` và `ProgramView` không fallback, không trùng ảnh kề nhau, không cắt chữ trên chiều cao ngang 393pt.
+
+
 
 
 

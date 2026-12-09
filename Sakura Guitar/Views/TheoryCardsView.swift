@@ -69,12 +69,20 @@ struct TheoryCardsView: View {
                             .guitarCard(padding: isCompactHeight ? 14 : 22, radius: 22)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                            // Right half: Friendly 1-2 sentence caption + 3D Green action button
-                            VStack(alignment: .leading, spacing: isCompactHeight ? 14 : 20) {
+                            // Right half: Lifelike illustration + short caption + 3D Green action button
+                            VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 18) {
+                                LessonArtView(
+                                    assetName: LessonArtwork.forTheory(card),
+                                    height: isCompactHeight ? 92 : 168,
+                                    cornerRadius: 16,
+                                    tint: GuitarTheme.lavender,
+                                    fallbackIcon: "lightbulb.fill"
+                                )
+
                                 Spacer(minLength: 0)
 
                                 Text(slide.caption)
-                                    .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
+                                    .font(.system(isCompactHeight ? .subheadline : .title2, design: .rounded, weight: .bold))
                                     .foregroundStyle(GuitarTheme.ink)
                                     .fixedSize(horizontal: false, vertical: true)
 
@@ -96,12 +104,12 @@ struct TheoryCardsView: View {
                                 .buttonStyle(
                                     GuitarButtonStyle(
                                         primary: true,
-                                        minHeight: isCompactHeight ? 50 : 60,
+                                        minHeight: isCompactHeight ? 46 : 60,
                                         radius: 18
                                     )
                                 )
                             }
-                            .guitarCard(padding: isCompactHeight ? 16 : 24, radius: 22)
+                            .guitarCard(padding: isCompactHeight ? 14 : 22, radius: 22)
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
                         .frame(maxWidth: maxW, maxHeight: .infinity)

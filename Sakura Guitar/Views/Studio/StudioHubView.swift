@@ -53,6 +53,7 @@ struct StudioHubView: View {
 
         return LazyVGrid(columns: cols, spacing: spacing) {
             toolCard(
+                toolID: "chordTrainer",
                 title: "Đổi hợp âm 60s",
                 subtitle: bestChordCPM > 0 ? "Kỷ lục: \(bestChordCPM) lần/phút" : "Tập chuyển hợp âm nhanh",
                 icon: "arrow.left.arrow.right.circle.fill",
@@ -64,6 +65,7 @@ struct StudioHubView: View {
             }
 
             toolCard(
+                toolID: "metronome",
                 title: "Máy đếm nhịp",
                 subtitle: "40–220 BPM · Tự tăng tốc",
                 icon: "metronome.fill",
@@ -75,6 +77,7 @@ struct StudioHubView: View {
             }
 
             toolCard(
+                toolID: "scaleJam",
                 title: "Cần đàn & Nhạc đệm",
                 subtitle: "6 âm giai · 5 điệu jam",
                 icon: "guitars.fill",
@@ -86,6 +89,7 @@ struct StudioHubView: View {
             }
 
             toolCard(
+                toolID: "earTrainer",
                 title: "Luyện tai nghe",
                 subtitle: bestEarPercent > 0 ? "Kỷ lục: \(bestEarPercent)%" : "Nghe hợp âm & quãng",
                 icon: "ear.fill",
@@ -99,6 +103,7 @@ struct StudioHubView: View {
     }
 
     private func toolCard(
+        toolID: String,
         title: String,
         subtitle: String,
         icon: String,
@@ -108,21 +113,14 @@ struct StudioHubView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: isCompactHeight ? 12 : 16) {
-                Image(systemName: icon)
-                    .font(.system(size: isCompactHeight ? 24 : 30, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: isCompactHeight ? 50 : 62, height: isCompactHeight ? 50 : 62)
-                    .background(tint, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-
-                VStack(alignment: .leading, spacing: 4) {
+            HStack(spacing: isCompactHeight ? 10 : 16) {
+                VStack(alignment: .leading, spacing: isCompactHeight ? 4 : 8) {
                     HStack(spacing: 6) {
-                        Text(title)
-                            .font(.system(isCompactHeight ? .headline : .title3, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                            .lineLimit(1)
-
-                        Spacer(minLength: 4)
+                        Image(systemName: icon)
+                            .font(.system(size: isCompactHeight ? 15 : 20, weight: .bold))
+                            .foregroundStyle(.white)
+                            .frame(width: isCompactHeight ? 30 : 40, height: isCompactHeight ? 30 : 40)
+                            .background(tint, in: RoundedRectangle(cornerRadius: isCompactHeight ? 9 : 12, style: .continuous))
 
                         if let badge {
                             Text(badge)
@@ -135,14 +133,29 @@ struct StudioHubView: View {
                         }
                     }
 
+                    Text(title)
+                        .font(.system(isCompactHeight ? .subheadline : .title3, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
+                        .lineLimit(1)
+
                     Text(subtitle)
-                        .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .semibold))
+                        .font(.system(isCompactHeight ? .caption2 : .subheadline, design: .rounded, weight: .semibold))
                         .foregroundStyle(GuitarTheme.muted)
                         .lineLimit(1)
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                LessonArtView(
+                    assetName: LessonArtwork.forStudioTool(toolID),
+                    height: isCompactHeight ? 58 : 104,
+                    cornerRadius: isCompactHeight ? 12 : 16,
+                    tint: tint,
+                    fallbackIcon: icon
+                )
+                .frame(width: isCompactHeight ? 96 : 168)
             }
             .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 68 : 136, alignment: .leading)
-            .guitarCard(padding: isCompactHeight ? 12 : 22, radius: 22)
+            .guitarCard(padding: isCompactHeight ? 10 : 18, radius: 22)
         }
         .buttonStyle(TactileCardButtonStyle(radius: 22, lipDepth: 3.5))
     }

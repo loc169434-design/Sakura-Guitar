@@ -180,3 +180,41 @@ struct EasyModeToggleButton: View {
         .accessibilityLabel(accessibilityText)
     }
 }
+
+struct LessonArtView: View {
+    let assetName: String
+    var height: CGFloat
+    var cornerRadius: CGFloat = 14
+    var tint: Color = GuitarTheme.primary
+    var fallbackIcon: String = "guitars.fill"
+
+    var body: some View {
+        Color.clear
+            .frame(maxWidth: .infinity)
+            .frame(height: height)
+            .overlay {
+                if let uiImage = UIImage(named: assetName) {
+                    Image(uiImage: uiImage)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    LinearGradient(
+                        colors: [tint.opacity(0.22), GuitarTheme.raised],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    .overlay {
+                        Image(systemName: fallbackIcon)
+                            .font(.system(size: min(36, height * 0.42), weight: .bold))
+                            .foregroundStyle(tint)
+                    }
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .stroke(GuitarTheme.border.opacity(0.75), lineWidth: 1)
+            )
+            .accessibilityHidden(true)
+    }
+}
