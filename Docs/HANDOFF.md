@@ -323,6 +323,29 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`90M`** (+2 MB so với Phase 10).
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận ảnh Nano Banana Pro hiển thị đầy đủ trên `LearnGuitarView`, `UnitView`, `LessonPracticeView` (Dễ/Tab), `LibraryView`, `TheoryCardsView`, `StudioHubView` và `ProgramView` không fallback, không trùng ảnh kề nhau, không cắt chữ trên chiều cao ngang 393pt.
 
+## Phase 12 — Zero-AI Visual Overhaul: Authentic Historical Composer Portraits, Artist Search, Native Vector Covers & Piano-Ecosystem Store Logo (09/12/2026)
+
+### Đã hoàn tất
+- **Xoá hoàn toàn ảnh AI `LessonArt/` & Bộ 19 chân dung nhạc sĩ lịch sử ([GuitarMusic.swift](Sakura%20Guitar/Core/GuitarMusic.swift), [guitar-curriculum.json](Sakura%20Guitar/Resources/guitar-curriculum.json), [LessonArtwork.swift](Sakura%20Guitar/Core/LessonArtwork.swift), [LessonArtworkTests.swift](Tests/LessonArtworkTests.swift), [ContentChecks.swift](Tests/ContentChecks.swift), `Sakura Guitar/Assets.xcassets/Composers/`)**:
+  - Xoá toàn bộ `Sakura Guitar/Assets.xcassets/LessonArt/` (0 ảnh bài học AI còn lại trong repo).
+  - Bổ sung 19 chân dung bảo tàng & ảnh tư liệu Public Domain Wikimedia Commons căn khung mặt `480×480` (`0.93 MB` trong `Assets.xcassets/Composers/`): Beethoven 1804 (*Für Elise 1810*) & 1820 (*Ode to Joy 1824*), Francisco Tárrega 1891/1900, Brahms 1866 (*Wiegenlied 1868*), Robert Burns 1787, Mozart 1780, J.S. Bach 1746, Pachelbel 1680, Franz Xaver Gruber 1846, James Lord Pierpont 1857, Mildred & Patty Hill 1893, John Newton 1772, Fernando Sor, Caravaggio 1596, Vermeer 1672, William Sandys 1823, George Petrie 1855 và ảnh tư liệu Guitar Mỹ 1933 (Library of Congress).
+  - Mở rộng `LessonCredit` (`artist`, `year`, `eraNote`, `portraitAsset`) cho toàn bộ 19 bài hát; thêm `LessonCoverStyle` (8 kiểu phủ 100% chương, bài học, thẻ lý thuyết, trắc nghiệm, công cụ Studio) và kiểm thử tự động trong `LessonArtworkTests`.
+- **Ảnh bìa Vector thuần SwiftUI & Tìm kiếm theo nghệ sĩ ([EasyKit.swift](Sakura%20Guitar/Views/EasyKit.swift), [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), [UnitView.swift](Sakura%20Guitar/Views/UnitView.swift), [LibraryView.swift](Sakura%20Guitar/Views/Library/LibraryView.swift), [SongCreditsView.swift](Sakura%20Guitar/Views/Songs/SongCreditsView.swift), [LessonPracticeView.swift](Sakura%20Guitar/Views/LessonPracticeView.swift), [ProgramView.swift](Sakura%20Guitar/Views/Program/ProgramView.swift), [TheoryCardsView.swift](Sakura%20Guitar/Views/TheoryCardsView.swift), [StudioHubView.swift](Sakura%20Guitar/Views/Studio/StudioHubView.swift))**:
+  - Nâng cấp `LessonArtView` (trong `EasyKit.swift`) dựng 100% đồ hoạ vector sắc nét (cần đàn gỗ, thế bấm, hoa văn lỗ thoát âm + mũi tên quạt, rosette p-i-m-a, khuông nhạc/TAB, công cụ Studio) kèm khung chân dung bảo tàng `ComposerPortraitCover` (có ghi chú `NĂM YYYY` không chạm badge góc trên) và `MasterTrioCover` trên Chương 6.
+  - `LibraryView` bổ sung thanh tìm kiếm theo tên bài/nghệ sĩ/năm, dải lọc `Nghệ sĩ` kèm avatar chân dung tròn, năm sáng tác và hộp lịch sử `eraNote` (đồng bộ sang `SongCreditsView` & `LessonPracticeView`).
+- **Biểu tượng đồng bộ hệ sinh thái `Piano for Free` & Bộ tài nguyên Store (`Sakura Guitar/Assets.xcassets/AppIcon.appiconset/`, [StoreAssets](StoreAssets/))**:
+  - Cập nhật `Guitar.png` & `GuitarDark.png` (`1024×1024`, 24-bit RGB, `hasAlpha: no`) cùng đầy đủ bộ xuất bản trong `StoreAssets/`: `Apple-AppStore/AppIcon-1024x1024-iOS.png` (`1024×1024`, `hasAlpha: no`), `Google-PlayStore/PlayStore-Icon-512x512.png` (`512×512`, `301K`), `Google-PlayStore/PlayStore-FeatureGraphic-1024x500.png` (`1024×500`, `543K`), `Master/SakuraGuitar-Icon-1024x1024.png` và hướng dẫn `README-Store-Upload.md`.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart`
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`93M`**.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận toàn bộ màn hình `Học`, `Unit`, `LibraryView`, `LessonPracticeView`, `TheoryCardsView`, `StudioHubView`, `ProgramView` dùng vector thuần hoặc chân dung Wikimedia đúng thời kỳ sáng tác, tìm/lọc nghệ sĩ chính xác, `contact_sheet.jpg` không cắt đầu, `StoreAssets/` đạt chuẩn Apple/Google.
+
+
 
 
 

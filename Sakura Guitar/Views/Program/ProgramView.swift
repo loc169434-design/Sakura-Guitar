@@ -478,12 +478,12 @@ struct ProgramView: View {
             : stage.items.filter { completed.contains($0) || plan.history[$0] != nil }.count
         let progress = Double(doneCount) / Double(total)
         let firstItem = stage.items.compactMap { curriculum.item($0) }.first
-        let stageArt = firstItem.map { LessonArtwork.forItem($0) }
-            ?? LessonArtwork.allAssetNames[(max(0, stage.index - 1)) % LessonArtwork.allAssetNames.count]
+        let stageCover = firstItem.map { LessonArtwork.coverSpec(forItem: $0) }
+            ?? .fretboardNotes(mode: "openStrings")
 
         VStack(alignment: .leading, spacing: 8) {
             LessonArtView(
-                assetName: stageArt,
+                spec: stageCover,
                 height: isCompact ? 68 : 92,
                 cornerRadius: 12,
                 tint: isCurrent ? GuitarTheme.primary : GuitarTheme.teal

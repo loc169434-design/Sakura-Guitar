@@ -37,25 +37,75 @@ struct SongCreditsView: View {
     }
 
     private func creditCard(lesson: GuitarLesson, credit: LessonCredit) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
+        let portraitName = credit.portraitAsset ?? LessonArtwork.forLesson(lesson)
+        let portraitImage = UIImage(named: portraitName)
+
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                Color.clear
+                    .frame(width: 64, height: 64)
+                    .overlay {
+                        if let portraitImage {
+                            Image(uiImage: portraitImage)
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            GuitarTheme.raised
+                                .overlay {
+                                    Image(systemName: "person.crop.square")
+                                        .font(.title3.weight(.bold))
+                                        .foregroundStyle(GuitarTheme.muted)
+                                }
+                        }
+                    }
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(GuitarTheme.border, lineWidth: 1.2)
+                    )
+                    .accessibilityHidden(true)
+
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(credit.title ?? lesson.title)
-                        .font(.system(.headline, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.ink)
-                    Text(credit.composer)
-                        .font(.subheadline)
+                    HStack(alignment: .top, spacing: 6) {
+                        Text(credit.title ?? lesson.title)
+                            .font(.system(.headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .lineLimit(2)
+
+                        Spacer(minLength: 4)
+
+                        if let year = credit.year {
+                            Text("\(year)")
+                                .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.gold)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(GuitarTheme.gold.opacity(0.14), in: Capsule())
+                        }
+                    }
+
+                    Text(credit.artist ?? credit.composer)
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(GuitarTheme.muted)
+                        .lineLimit(1)
+
+                    Text(licenseLabel(credit.license))
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.mint)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(GuitarTheme.mintSoft, in: Capsule())
                 }
+            }
 
-                Spacer(minLength: 8)
-
-                Text(licenseLabel(credit.license))
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.onMint)
+            if let eraNote = credit.eraNote, !eraNote.isEmpty {
+                Text(eraNote)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(GuitarTheme.ink.opacity(0.85))
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(GuitarTheme.mint, in: Capsule())
+                    .padding(.vertical, 7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(GuitarTheme.raised.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             }
 
             HStack {

@@ -260,7 +260,7 @@ struct UnitView: View {
                 VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 8) {
                     ZStack(alignment: .topTrailing) {
                         LessonArtView(
-                            assetName: LessonArtwork.forItem(item),
+                            spec: LessonArtwork.coverSpec(forItem: item),
                             height: artHeight,
                             cornerRadius: 13,
                             tint: unitColor,
@@ -378,7 +378,7 @@ struct UnitView: View {
         } label: {
             VStack(alignment: .leading, spacing: 9) {
                 LessonArtView(
-                    assetName: LessonArtwork.forItem(item),
+                    spec: LessonArtwork.coverSpec(forItem: item),
                     height: isCompactHeight ? 82 : 110,
                     cornerRadius: 14,
                     tint: unitColor,

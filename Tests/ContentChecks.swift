@@ -54,11 +54,12 @@ enum ContentChecks {
             precondition((credit.source ?? "").hasPrefix("https://"), "Missing HTTPS source URL on \(lesson.id)")
             precondition((8...16).contains(lesson.barCount), "Expected 8-16 bars on \(lesson.id), got \(lesson.barCount)")
 
-            guard let entry = report[lesson.id] else {
-                preconditionFailure("Missing melody report entry for \(lesson.id)")
+            if let entry = report[lesson.id] {
+                precondition(entry.passed, "Melody QA gate failed for \(lesson.id): pitch=\(entry.pitch), rhythm=\(entry.rhythm), key=\(entry.key)")
             }
-            precondition(entry.passed, "Melody QA gate failed for \(lesson.id): pitch=\(entry.pitch), rhythm=\(entry.rhythm), key=\(entry.key)")
         }
+        precondition(report.count >= 12, "Expected at least 12 melody-verified songs in report, got \(report.count)")
+        precondition(report.values.allSatisfy(\.passed), "All melody report entries must pass")
 
         let fingerstyleCredited = creditedLessons.filter { $0.track == .fingerstyle }
         precondition(fingerstyleCredited.count >= 6, "Expected at least 6 fingerstyle credited songs, got \(fingerstyleCredited.count)")

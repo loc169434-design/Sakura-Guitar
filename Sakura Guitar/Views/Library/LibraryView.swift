@@ -29,6 +29,8 @@ struct LibraryView: View {
     @State private var thumbnails: [UUID: UIImage] = [:]
     @State private var curriculum = Curriculum.bundled()
     @State private var filter: LibraryFilter = .all
+    @State private var searchText: String = ""
+    @State private var selectedArtist: String?
     @State private var selection: LibrarySelection?
     @State private var previewNotation: GuitarNotation = .tab
     @State private var containerWidth: CGFloat = 0
@@ -52,26 +54,108 @@ struct LibraryView: View {
         (curriculum?.lessons ?? []).filter { $0.style != nil }
     }
 
-    private var visibleImported: [ImportedTabRecord] {
+    private struct ArtistChipItem: Identifiable, Hashable {
+        let artist: String
+        let assetName: String?
+        let count: Int
+
+        var id: String { artist }
+    }
+
+    private func resolvedArtist(for lesson: GuitarLesson) -> String? {
+        guard let credit = lesson.credit else { return nil }
+        let candidate = (credit.artist?.isEmpty == false ? credit.artist : credit.composer) ?? ""
+        let trimmed = candidate.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    private var baseSongsForFilter: [GuitarLesson] {
         switch filter {
-        case .all, .imported: store.records
-        case .fingerstyle, .strumStyles: []
+        case .all:
+            creditedSongs
+        case .fingerstyle:
+            creditedSongs.filter { $0.track == .fingerstyle || ($0.skills?.contains("fingerpicking") ?? false) }
+        case .strumStyles, .imported:
+            []
+        }
+    }
+
+    private var artistFilters: [ArtistChipItem] {
+        guard filter == .all || filter == .fingerstyle else { return [] }
+        var order: [String] = []
+        var counts: [String: Int] = [:]
+        var assets: [String: String] = [:]
+
+        for song in baseSongsForFilter {
+            guard let artist = resolvedArtist(for: song) else { continue }
+            if counts[artist] == nil {
+                order.append(artist)
+            }
+            counts[artist, default: 0] += 1
+            if assets[artist] == nil {
+                assets[artist] = song.credit?.portraitAsset ?? LessonArtwork.forLesson(song)
+            }
+        }
+
+        let indexed = order.enumerated().map { (idx, artist) in
+            (idx, ArtistChipItem(artist: artist, assetName: assets[artist], count: counts[artist] ?? 0))
+        }
+        return indexed.sorted { lhs, rhs in
+            if lhs.1.count != rhs.1.count {
+                return lhs.1.count > rhs.1.count
+            }
+            return lhs.0 < rhs.0
+        }.map(\.1)
+    }
+
+    private func normalizedSearch(_ text: String) -> String {
+        text.trimmingCharacters(in: .whitespacesAndNewlines)
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
+    }
+
+    private func matchesSearch(_ lesson: GuitarLesson) -> Bool {
+        let query = normalizedSearch(searchText)
+        guard !query.isEmpty else { return true }
+        var fields: [String] = [lesson.title, lesson.detail, lesson.coaching]
+        if let credit = lesson.credit {
+            if let artist = credit.artist { fields.append(artist) }
+            fields.append(credit.composer)
+            if let year = credit.year { fields.append(String(year)) }
+            if let eraNote = credit.eraNote { fields.append(eraNote) }
+        }
+        if let style = lesson.style {
+            fields.append(styleLabel(style))
+            fields.append(style)
+        }
+        return fields.contains { normalizedSearch($0).contains(query) }
+    }
+
+    private var visibleImported: [ImportedTabRecord] {
+        guard selectedArtist == nil else { return [] }
+        switch filter {
+        case .all, .imported:
+            return store.records.filter { matchesSearch($0.lesson) }
+        case .fingerstyle, .strumStyles:
+            return []
         }
     }
 
     private var visibleSongs: [GuitarLesson] {
-        switch filter {
-        case .all: creditedSongs
-        case .fingerstyle:
-            creditedSongs.filter { $0.track == .fingerstyle || ($0.skills?.contains("fingerpicking") ?? false) }
-        case .strumStyles, .imported: []
+        baseSongsForFilter.filter { song in
+            if let selectedArtist, resolvedArtist(for: song) != selectedArtist {
+                return false
+            }
+            return matchesSearch(song)
         }
     }
 
     private var visibleStrums: [GuitarLesson] {
+        guard selectedArtist == nil else { return [] }
         switch filter {
-        case .all, .strumStyles: strumLessons
-        case .fingerstyle, .imported: []
+        case .all, .strumStyles:
+            return strumLessons.filter { matchesSearch($0) }
+        case .fingerstyle, .imported:
+            return []
         }
     }
 
@@ -106,7 +190,7 @@ struct LibraryView: View {
             let showMasterDetail = isWide && proxy.size.width >= 820
 
             VStack(spacing: 0) {
-                header(isCompactHeight: isCompactHeight)
+                header(width: proxy.size.width, isCompactHeight: isCompactHeight)
                 if showMasterDetail {
                     wideMasterDetailBody(width: proxy.size.width)
                 } else {
@@ -127,38 +211,187 @@ struct LibraryView: View {
             reloadThumbnails()
             ensureValidSelection()
         }
-        .onChange(of: filter) { _, _ in
+        .onChange(of: filter) { _, newFilter in
+            if newFilter == .strumStyles || newFilter == .imported {
+                selectedArtist = nil
+            }
+            ensureValidSelection()
+        }
+        .onChange(of: searchText) { _, _ in
+            ensureValidSelection()
+        }
+        .onChange(of: selectedArtist) { _, _ in
             ensureValidSelection()
         }
     }
 
-    private func header(isCompactHeight: Bool) -> some View {
-        HStack(spacing: 12) {
-            filterChips
-
-            Spacer(minLength: 6)
-
-            Button(action: onImport) {
-                Label("Quét Tab từ Ảnh / PDF", systemImage: "camera.fill")
-                    .font(.system(.caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 14)
-                    .frame(minHeight: 38)
-                    .background {
-                        ZStack {
-                            Capsule().fill(GuitarTheme.primaryDeep).offset(y: 2.5)
-                            Capsule().fill(GuitarTheme.primary)
-                        }
-                    }
-                    .padding(.bottom, 2.5)
+    private func header(width: CGFloat, isCompactHeight: Bool) -> some View {
+        VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 8) {
+            if width >= 720 {
+                HStack(spacing: 10) {
+                    filterChips
+                    searchPill(compact: isCompactHeight)
+                        .frame(minWidth: 190, maxWidth: isWide ? 340 : 250)
+                    Spacer(minLength: 4)
+                    scanTabButton(compact: isCompactHeight)
+                }
+            } else {
+                HStack(spacing: 10) {
+                    filterChips
+                    Spacer(minLength: 4)
+                    scanTabButton(compact: true)
+                }
+                searchPill(compact: true)
             }
-            .buttonStyle(.plain)
-            .fixedSize(horizontal: true, vertical: false)
-            .accessibilityLabel("Quét Tab từ Ảnh hoặc PDF")
+
+            if !artistFilters.isEmpty {
+                artistFilterStrip(compact: isCompactHeight)
+            }
         }
         .padding(.horizontal, 16)
         .padding(.top, isCompactHeight ? 6 : 10)
-        .padding(.bottom, 8)
+        .padding(.bottom, isCompactHeight ? 6 : 8)
+    }
+
+    private func scanTabButton(compact: Bool) -> some View {
+        Button(action: onImport) {
+            Label(compact ? "Quét Tab" : "Quét Tab từ Ảnh / PDF", systemImage: "camera.fill")
+                .font(.system(.caption, design: .rounded, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, compact ? 12 : 14)
+                .frame(minHeight: compact ? 34 : 38)
+                .background {
+                    ZStack {
+                        Capsule().fill(GuitarTheme.primaryDeep).offset(y: 2.5)
+                        Capsule().fill(GuitarTheme.primary)
+                    }
+                }
+                .padding(.bottom, 2.5)
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel("Quét Tab từ Ảnh hoặc PDF")
+    }
+
+    private func searchPill(compact: Bool) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "magnifyingglass")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(GuitarTheme.muted)
+
+            TextField("Tìm bài hát, nghệ sĩ, năm (vd: Beethoven, 1810)...", text: $searchText)
+                .font(.system(.caption, design: .rounded, weight: .medium))
+                .foregroundStyle(GuitarTheme.ink)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+                .submitLabel(.search)
+
+            if !searchText.isEmpty {
+                Button {
+                    searchText = ""
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.caption)
+                        .foregroundStyle(GuitarTheme.muted)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Xoá tìm kiếm")
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: compact ? 34 : 38)
+        .background(GuitarTheme.surface, in: Capsule())
+        .overlay(
+            Capsule()
+                .stroke(searchText.isEmpty ? GuitarTheme.border : GuitarTheme.primary, lineWidth: 1.5)
+        )
+    }
+
+    private func artistFilterStrip(compact: Bool) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                HStack(spacing: 5) {
+                    Image(systemName: "person.crop.circle")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(GuitarTheme.gold)
+                    Text("Nghệ sĩ")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.muted)
+                }
+                .padding(.trailing, 2)
+
+                let allActive = selectedArtist == nil
+                Button {
+                    selectedArtist = nil
+                } label: {
+                    Text("Tất cả nghệ sĩ")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(allActive ? GuitarTheme.primaryDeep : GuitarTheme.ink)
+                        .padding(.horizontal, 10)
+                        .frame(height: compact ? 28 : 32)
+                        .background(
+                            allActive ? GuitarTheme.mintSoft : GuitarTheme.surface,
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule()
+                                .stroke(allActive ? GuitarTheme.primary : GuitarTheme.border, lineWidth: 1.3)
+                        )
+                }
+                .buttonStyle(.plain)
+
+                ForEach(artistFilters) { item in
+                    let active = selectedArtist == item.artist
+                    Button {
+                        selectedArtist = active ? nil : item.artist
+                    } label: {
+                        HStack(spacing: 6) {
+                            Color.clear
+                                .frame(width: compact ? 20 : 22, height: compact ? 20 : 22)
+                                .overlay {
+                                    if let assetName = item.assetName, let uiImage = UIImage(named: assetName) {
+                                        Image(uiImage: uiImage)
+                                            .resizable()
+                                            .scaledToFill()
+                                    } else {
+                                        GuitarTheme.raised
+                                    }
+                                }
+                                .clipShape(Circle())
+                                .overlay(Circle().stroke(GuitarTheme.border, lineWidth: 0.8))
+
+                            Text(item.artist)
+                                .font(.system(.caption2, design: .rounded, weight: .bold))
+                                .foregroundStyle(active ? GuitarTheme.primaryDeep : GuitarTheme.ink)
+                                .lineLimit(1)
+
+                            Text("\(item.count)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(active ? GuitarTheme.primaryDeep : GuitarTheme.muted)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 1.5)
+                                .background(
+                                    active ? GuitarTheme.surface.opacity(0.9) : GuitarTheme.raised,
+                                    in: Capsule()
+                                )
+                        }
+                        .padding(.leading, 4)
+                        .padding(.trailing, 9)
+                        .frame(height: compact ? 28 : 32)
+                        .background(
+                            active ? GuitarTheme.mintSoft : GuitarTheme.surface,
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule()
+                                .stroke(active ? GuitarTheme.primary : GuitarTheme.border, lineWidth: 1.3)
+                        )
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(.vertical, 1)
+        }
     }
 
     // MARK: - Landscape Grid (iPhone Landscape / Compact Split)
@@ -244,6 +477,10 @@ struct LibraryView: View {
                             )
                         }
                     }
+                }
+
+                if visibleImported.isEmpty && visibleSongs.isEmpty && visibleStrums.isEmpty && filter != .imported {
+                    emptySearchCard
                 }
             }
             .padding(.horizontal, 16)
@@ -334,15 +571,19 @@ struct LibraryView: View {
                     }
 
                     if visibleImported.isEmpty && visibleSongs.isEmpty && visibleStrums.isEmpty {
-                        VStack(spacing: 10) {
-                            Text("Chưa có bài trong mục này")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(GuitarTheme.muted)
-                            Button("Quét ảnh hoặc PDF", action: onImport)
-                                .buttonStyle(GuitarButtonStyle(primary: false))
+                        if !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedArtist != nil {
+                            emptySearchCard
+                        } else {
+                            VStack(spacing: 10) {
+                                Text("Chưa có bài trong mục này")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(GuitarTheme.muted)
+                                Button("Quét ảnh hoặc PDF", action: onImport)
+                                    .buttonStyle(GuitarButtonStyle(primary: false))
+                            }
+                            .frame(maxWidth: .infinity)
+                            .guitarCard()
                         }
-                        .frame(maxWidth: .infinity)
-                        .guitarCard()
                     }
                 }
                 .padding(.bottom, 24)
@@ -358,6 +599,35 @@ struct LibraryView: View {
         .padding(.horizontal, 16)
     }
 
+    private var emptySearchCard: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "magnifyingglass")
+                .font(.title3.weight(.bold))
+                .foregroundStyle(GuitarTheme.muted)
+            Text("Không tìm thấy bài phù hợp")
+                .font(.subheadline.weight(.bold))
+                .foregroundStyle(GuitarTheme.ink)
+            Button("Xoá bộ lọc") {
+                searchText = ""
+                selectedArtist = nil
+            }
+            .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 38))
+        }
+        .frame(maxWidth: .infinity)
+        .guitarCard()
+    }
+
+    private func songSubtitle(_ lesson: GuitarLesson) -> String {
+        if let credit = lesson.credit {
+            let artist = resolvedArtist(for: lesson) ?? credit.composer
+            if let year = credit.year {
+                return "\(artist) · Năm \(year)"
+            }
+            return artist
+        }
+        return lesson.detail
+    }
+
     private func songCard(
         _ lesson: GuitarLesson,
         badge: String,
@@ -368,40 +638,67 @@ struct LibraryView: View {
         onPlayNow: @escaping () -> Void
     ) -> some View {
         let cardShape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-        let coverShape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        let coverImage = thumbnail ?? UIImage(named: LessonArtwork.forLesson(lesson))
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Color.clear
-                    .frame(width: 78, height: 52)
-                    .overlay {
-                        if let coverImage {
-                            Image(uiImage: coverImage)
+                if let thumbnail {
+                    Color.clear
+                        .frame(width: 78, height: 52)
+                        .overlay {
+                            Image(uiImage: thumbnail)
                                 .resizable()
                                 .scaledToFill()
-                        } else {
-                            LinearGradient(
-                                colors: [tint.opacity(0.22), GuitarTheme.raised],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                            .overlay {
-                                Image(systemName: lesson.style != nil ? "guitars.fill" : "music.note")
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(tint)
+                        }
+                        .clipShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                .stroke(GuitarTheme.border.opacity(0.75), lineWidth: 1)
+                        )
+                        .accessibilityHidden(true)
+                } else if let credit = lesson.credit {
+                    let assetName = credit.portraitAsset ?? LessonArtwork.forLesson(lesson)
+                    Color.clear
+                        .frame(width: 54, height: 54)
+                        .overlay {
+                            if let portrait = UIImage(named: assetName) {
+                                Image(uiImage: portrait)
+                                    .resizable()
+                                    .scaledToFill()
+                            } else {
+                                LinearGradient(
+                                    colors: [tint.opacity(0.22), GuitarTheme.raised],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                                .overlay {
+                                    Image(systemName: "music.note")
+                                        .font(.subheadline.weight(.bold))
+                                        .foregroundStyle(tint)
+                                }
                             }
                         }
-                    }
-                    .clipShape(coverShape)
-                    .overlay(coverShape.stroke(GuitarTheme.border.opacity(0.75), lineWidth: 1))
-                    .accessibilityHidden(true)
+                        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(GuitarTheme.border.opacity(0.85), lineWidth: 1)
+                        )
+                        .accessibilityHidden(true)
+                } else {
+                    LessonArtView(
+                        spec: LessonArtwork.coverSpec(forLesson: lesson),
+                        height: 52,
+                        cornerRadius: 11,
+                        tint: tint,
+                        fallbackIcon: lesson.style != nil ? "guitars.fill" : "music.note"
+                    )
+                    .frame(width: 78)
+                }
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(lesson.title)
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
                         .lineLimit(1)
-                    Text(lesson.credit?.composer ?? lesson.detail)
+                    Text(songSubtitle(lesson))
                         .font(.caption)
                         .foregroundStyle(GuitarTheme.muted)
                         .lineLimit(1)
@@ -539,41 +836,114 @@ struct LibraryView: View {
             let lesson = selected.lesson
             let previewTint = lesson.style != nil ? GuitarTheme.teal : GuitarTheme.track(lesson.track)
             VStack(alignment: .leading, spacing: 14) {
-                LessonArtView(
-                    assetName: LessonArtwork.forLesson(lesson),
-                    height: 128,
-                    cornerRadius: 16,
-                    tint: previewTint,
-                    fallbackIcon: lesson.style != nil ? "guitars.fill" : "music.note"
-                )
+                if let credit = lesson.credit {
+                    let assetName = credit.portraitAsset ?? LessonArtwork.forLesson(lesson)
+                    HStack(alignment: .top, spacing: 14) {
+                        Color.clear
+                            .frame(width: 76, height: 76)
+                            .overlay {
+                                if let portrait = UIImage(named: assetName) {
+                                    Image(uiImage: portrait)
+                                        .resizable()
+                                        .scaledToFill()
+                                } else {
+                                    GuitarTheme.raised
+                                }
+                            }
+                            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                                    .stroke(GuitarTheme.border, lineWidth: 1.5)
+                            )
+                            .shadow(color: GuitarTheme.ink.opacity(0.08), radius: 6, y: 2)
 
-                HStack(spacing: 8) {
-                    if let record = selected.importedRecord {
-                        badgePill(record.sourceKind == "sheet" ? "SHEET" : "TAB", fill: GuitarTheme.mintSoft, text: GuitarTheme.mint)
-                    } else if let style = lesson.style {
-                        badgePill(styleLabel(style), fill: GuitarTheme.teal.opacity(0.14), text: GuitarTheme.teal)
-                    } else {
-                        badgePill(lesson.track.rawValue, fill: GuitarTheme.track(lesson.track).opacity(0.14), text: GuitarTheme.track(lesson.track))
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                badgePill(
+                                    lesson.track.rawValue,
+                                    fill: GuitarTheme.track(lesson.track).opacity(0.14),
+                                    text: GuitarTheme.track(lesson.track)
+                                )
+                                if let year = credit.year {
+                                    badgePill(
+                                        "Sáng tác năm \(year)",
+                                        fill: GuitarTheme.gold.opacity(0.14),
+                                        text: GuitarTheme.color(0xB45309)
+                                    )
+                                }
+                            }
+
+                            Text(lesson.title)
+                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+
+                            Text(credit.artist ?? credit.composer)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(GuitarTheme.muted)
+                                .lineLimit(2)
+                        }
+                        Spacer(minLength: 0)
                     }
 
-                    badgePill("\(lesson.tempo) BPM", fill: GuitarTheme.raised, text: GuitarTheme.ink)
-                    badgePill("\(lesson.barCount) ô nhịp", fill: GuitarTheme.raised, text: GuitarTheme.muted)
-                    Spacer()
-                }
+                    HStack(spacing: 8) {
+                        badgePill("\(lesson.tempo) BPM", fill: GuitarTheme.raised, text: GuitarTheme.ink)
+                        badgePill("\(lesson.barCount) ô nhịp", fill: GuitarTheme.raised, text: GuitarTheme.muted)
+                        Spacer()
+                    }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(lesson.title)
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.ink)
+                    if let eraNote = credit.eraNote, !eraNote.isEmpty {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "building.columns.fill")
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(GuitarTheme.gold)
+                                .padding(.top, 2)
+                            Text(eraNote)
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(GuitarTheme.color(0xFDF8EC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(GuitarTheme.border, lineWidth: 1)
+                        )
+                    }
+                } else {
+                    LessonArtView(
+                        spec: LessonArtwork.coverSpec(forLesson: lesson),
+                        height: 128,
+                        cornerRadius: 16,
+                        tint: previewTint,
+                        fallbackIcon: lesson.style != nil ? "guitars.fill" : "music.note"
+                    )
 
-                    if let credit = lesson.credit {
-                        Text(credit.displayLine)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(GuitarTheme.muted)
-                    } else if !lesson.detail.isEmpty {
-                        Text(lesson.detail)
-                            .font(.subheadline)
-                            .foregroundStyle(GuitarTheme.muted)
+                    HStack(spacing: 8) {
+                        if let record = selected.importedRecord {
+                            badgePill(record.sourceKind == "sheet" ? "SHEET" : "TAB", fill: GuitarTheme.mintSoft, text: GuitarTheme.mint)
+                        } else if let style = lesson.style {
+                            badgePill(styleLabel(style), fill: GuitarTheme.teal.opacity(0.14), text: GuitarTheme.teal)
+                        } else {
+                            badgePill(lesson.track.rawValue, fill: GuitarTheme.track(lesson.track).opacity(0.14), text: GuitarTheme.track(lesson.track))
+                        }
+
+                        badgePill("\(lesson.tempo) BPM", fill: GuitarTheme.raised, text: GuitarTheme.ink)
+                        badgePill("\(lesson.barCount) ô nhịp", fill: GuitarTheme.raised, text: GuitarTheme.muted)
+                        Spacer()
+                    }
+
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(lesson.title)
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+
+                        if !lesson.detail.isEmpty {
+                            Text(lesson.detail)
+                                .font(.subheadline)
+                                .foregroundStyle(GuitarTheme.muted)
+                        }
                     }
                 }
 

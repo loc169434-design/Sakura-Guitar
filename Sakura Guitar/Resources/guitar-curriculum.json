@@ -3025,7 +3025,18 @@
         "tabReading",
         "melody"
       ],
-      "stage": 4
+      "stage": 4,
+      "credit": {
+        "title": "Ode to Joy (Giao hưởng số 9)",
+        "composer": "Ludwig van Beethoven (1770–1827)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://imslp.org/wiki/Symphony_No.9,_Op.125_(Beethoven,_Ludwig_van)",
+        "artist": "Ludwig van Beethoven",
+        "year": 1824,
+        "portraitAsset": "composer_beethoven_1820",
+        "eraNote": "Giao hưởng số 9 (1824) · Chân dung Beethoven năm 1820 bởi J.K. Stieler"
+      }
     },
     {
       "schemaVersion": 2,
@@ -5871,7 +5882,18 @@
         "melody",
         "rhythm"
       ],
-      "stage": 6
+      "stage": 6,
+      "credit": {
+        "title": "Twinkle Twinkle (Biến tấu K. 265)",
+        "composer": "Wolfgang Amadeus Mozart (1756–1791)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://imslp.org/wiki/12_Variations_on_%27Ah,_vous_dirai-je_maman%27,_K.265/300e_(Mozart,_Wolfgang_Amadeus)",
+        "artist": "Wolfgang Amadeus Mozart",
+        "year": 1781,
+        "portraitAsset": "composer_mozart_1780",
+        "eraNote": "12 Biến tấu K. 265 biên soạn năm 1781 · Chân dung Mozart thời kỳ Viên"
+      }
     },
     {
       "schemaVersion": 2,
@@ -6173,7 +6195,18 @@
         "melody",
         "rhythm"
       ],
-      "stage": 6
+      "stage": 6,
+      "credit": {
+        "title": "Jingle Bells (One Horse Open Sleigh)",
+        "composer": "James Lord Pierpont (1822–1893)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://en.wikipedia.org/wiki/Jingle_Bells",
+        "artist": "James Lord Pierpont",
+        "year": 1857,
+        "portraitAsset": "composer_pierpont_1857",
+        "eraNote": "Sáng tác năm 1857 · Ảnh tư liệu nhạc sĩ James Lord Pierpont"
+      }
     },
     {
       "schemaVersion": 2,
@@ -7287,7 +7320,18 @@
         "sheetReading",
         "melody"
       ],
-      "stage": 8
+      "stage": 8,
+      "credit": {
+        "title": "Happy Birthday (Good Morning to All)",
+        "composer": "Mildred J. Hill (1859–1916) & Patty S. Hill (1868–1946)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://en.wikipedia.org/wiki/Happy_Birthday_to_You",
+        "artist": "Mildred & Patty Hill",
+        "year": 1893,
+        "portraitAsset": "composer_hill_1893",
+        "eraNote": "Giai điệu Good Morning to All sáng tác năm 1893 bởi hai chị em nhà Hill"
+      }
     },
     {
       "schemaVersion": 2,
@@ -8528,7 +8572,18 @@
         "fingerpicking",
         "chordChanges"
       ],
-      "stage": 9
+      "stage": 9,
+      "credit": {
+        "title": "House of the Rising Sun",
+        "composer": "Dân gian Mỹ (Traditional)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://en.wikipedia.org/wiki/The_House_of_the_Rising_Sun",
+        "artist": "Dân ca Folk Mỹ",
+        "year": 1933,
+        "portraitAsset": "composer_folk_1933",
+        "eraNote": "Ballad Folk Mỹ thu âm tư liệu năm 1933 · Ảnh tư liệu Thư viện Quốc hội Mỹ"
+      }
     },
     {
       "schemaVersion": 2,
@@ -11444,7 +11499,18 @@
         "chordChanges",
         "strumming"
       ],
-      "stage": 10
+      "stage": 10,
+      "credit": {
+        "title": "Amazing Grace (New Britain)",
+        "composer": "John Newton (1725–1807)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://en.wikipedia.org/wiki/Amazing_Grace",
+        "artist": "John Newton",
+        "year": 1772,
+        "portraitAsset": "composer_newton_1772",
+        "eraNote": "Viết năm 1772 tại Anh · Chân dung lịch sử tác giả John Newton"
+      }
     },
     {
       "schemaVersion": 2,
@@ -14258,7 +14324,18 @@
         "fingerpicking",
         "melody"
       ],
-      "stage": 12
+      "stage": 12,
+      "credit": {
+        "title": "Romance Anónimo (Khúc Guitar Tây Ban Nha)",
+        "composer": "Dân gian Tây Ban Nha / Truyền thống thế kỷ XIX",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://en.wikipedia.org/wiki/Romance_(guitar_piece)",
+        "artist": "Fernando Sor · Tây Ban Nha",
+        "year": 1890,
+        "portraitAsset": "composer_sor_spain",
+        "eraNote": "Khúc Romance Guitar cổ điển Tây Ban Nha thế kỷ XIX · Chân dung danh cầm Fernando Sor"
+      }
     },
     {
       "schemaVersion": 2,
@@ -26447,7 +26524,11 @@
         "composer": "Dân gian (Scotland) · Robert Burns (1759–1796)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://en.wikipedia.org/wiki/Auld_Lang_Syne"
+        "source": "https://en.wikipedia.org/wiki/Auld_Lang_Syne",
+        "artist": "Robert Burns",
+        "year": 1788,
+        "portraitAsset": "composer_burns_1787",
+        "eraNote": "Viết năm 1788 tại Scotland · Chân dung Robert Burns năm 1787 bởi A. Nasmyth"
       }
     },
     {
@@ -26771,7 +26852,11 @@
         "composer": "Dân gian (Anh, xuất bản 1833)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://en.wikipedia.org/wiki/The_First_Noel"
+        "source": "https://en.wikipedia.org/wiki/The_First_Noel",
+        "artist": "William Sandys · Dân ca Anh",
+        "year": 1823,
+        "portraitAsset": "composer_carol_1823",
+        "eraNote": "Dân ca Cornwall xuất bản năm 1823–1833 bởi William Sandys"
       }
     },
     {
@@ -27076,7 +27161,11 @@
         "composer": "Johann Pachelbel (1653–1706)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://imslp.org/wiki/Canon_and_Gigue_in_D_major,_P.37_(Pachelbel,_Johann)"
+        "source": "https://imslp.org/wiki/Canon_and_Gigue_in_D_major,_P.37_(Pachelbel,_Johann)",
+        "artist": "Johann Pachelbel",
+        "year": 1680,
+        "portraitAsset": "composer_pachelbel_1680",
+        "eraNote": "Sáng tác khoảng năm 1680 thời Baroque tại Đức · Tư liệu Johann Pachelbel"
       }
     },
     {
@@ -27400,7 +27489,11 @@
         "composer": "Johannes Brahms (1833–1897)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://imslp.org/wiki/5_Lieder,_Op.49_(Brahms,_Johannes)"
+        "source": "https://imslp.org/wiki/5_Lieder,_Op.49_(Brahms,_Johannes)",
+        "artist": "Johannes Brahms",
+        "year": 1868,
+        "portraitAsset": "composer_brahms_1866",
+        "eraNote": "Wiegenlied Op. 49 số 4 sáng tác năm 1868 · Ảnh Brahms năm 1866 (33 tuổi)"
       }
     },
     {
@@ -28412,7 +28505,11 @@
         "composer": "Dân gian (Anh, thế kỷ XVI)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://en.wikipedia.org/wiki/Greensleeves"
+        "source": "https://en.wikipedia.org/wiki/Greensleeves",
+        "artist": "Dân ca cổ điển Anh",
+        "year": 1580,
+        "portraitAsset": "composer_renaissance_1580",
+        "eraNote": "Giai điệu Anh thời Nữ hoàng Elizabeth năm 1580 · Tranh bảo tàng Người chơi đàn Lute (1596)"
       }
     },
     {
@@ -28959,7 +29056,11 @@
         "composer": "Dân gian (Anh)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://en.wikipedia.org/wiki/Scarborough_Fair_(ballad)"
+        "source": "https://en.wikipedia.org/wiki/Scarborough_Fair_(ballad)",
+        "artist": "Dân ca cổ điển Anh",
+        "year": 1670,
+        "portraitAsset": "composer_vermeer_1672",
+        "eraNote": "Ballad Anh khoảng năm 1670 · Kiệt tác bảo tàng Người chơi Guitar của Vermeer (1672)"
       }
     },
     {
@@ -29688,7 +29789,11 @@
         "composer": "Franz Xaver Gruber (1787–1863)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://en.wikipedia.org/wiki/Silent_Night"
+        "source": "https://en.wikipedia.org/wiki/Silent_Night",
+        "artist": "Franz Xaver Gruber",
+        "year": 1818,
+        "portraitAsset": "composer_gruber_1846",
+        "eraNote": "Đêm Thánh Vô Cùng năm 1818 (viết gốc cho đàn Guitar!) · Chân dung F.X. Gruber"
       }
     },
     {
@@ -30299,7 +30404,11 @@
         "composer": "Dân gian (Ireland, 1855)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://en.wikipedia.org/wiki/Londonderry_Air"
+        "source": "https://en.wikipedia.org/wiki/Londonderry_Air",
+        "artist": "George Petrie · Dân ca Ireland",
+        "year": 1855,
+        "portraitAsset": "composer_petrie_1855",
+        "eraNote": "Giai điệu Danny Boy xuất bản năm 1855 bởi nhà sưu tầm âm nhạc Ireland George Petrie"
       }
     },
     {
@@ -31167,7 +31276,11 @@
         "composer": "Christian Petzold (1677–1733)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://imslp.org/wiki/Notebook_for_Anna_Magdalena_Bach_(Bach,_Johann_Sebastian)"
+        "source": "https://imslp.org/wiki/Notebook_for_Anna_Magdalena_Bach_(Bach,_Johann_Sebastian)",
+        "artist": "J.S. Bach & C. Petzold",
+        "year": 1725,
+        "portraitAsset": "composer_bach_1746",
+        "eraNote": "Sổ tay Anna Magdalena Bach năm 1725 · Chân dung J.S. Bach bởi E.G. Haussmann"
       }
     },
     {
@@ -31797,7 +31910,11 @@
         "composer": "Ludwig van Beethoven (1770–1827)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://imslp.org/wiki/Bagatelle_in_A_minor,_WoO_59_(Beethoven,_Ludwig_van)"
+        "source": "https://imslp.org/wiki/Bagatelle_in_A_minor,_WoO_59_(Beethoven,_Ludwig_van)",
+        "artist": "Ludwig van Beethoven",
+        "year": 1810,
+        "portraitAsset": "composer_beethoven_1804",
+        "eraNote": "Sáng tác năm 1810 (Beethoven 39 tuổi) · Chân dung năm 1804 bởi W.J. Mähler"
       }
     },
     {
@@ -32224,7 +32341,11 @@
         "composer": "Francisco Tárrega (1852–1909)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://imslp.org/wiki/L%C3%A1grima_(T%C3%A1rrega,_Francisco)"
+        "source": "https://imslp.org/wiki/L%C3%A1grima_(T%C3%A1rrega,_Francisco)",
+        "artist": "Francisco Tárrega",
+        "year": 1891,
+        "portraitAsset": "composer_tarrega_1891",
+        "eraNote": "Sáng tác năm 1891 tại London · Ảnh tư liệu gốc danh cầm Francisco Tárrega"
       }
     },
     {
@@ -32667,7 +32788,11 @@
         "composer": "Francisco Tárrega (1852–1909)",
         "arranger": "Sakura Guitar",
         "license": "public-domain",
-        "source": "https://imslp.org/wiki/Adelita_(T%C3%A1rrega,_Francisco)"
+        "source": "https://imslp.org/wiki/Adelita_(T%C3%A1rrega,_Francisco)",
+        "artist": "Francisco Tárrega",
+        "year": 1899,
+        "portraitAsset": "composer_tarrega_1900",
+        "eraNote": "Mazurka sáng tác khoảng năm 1899 · Ảnh chân dung tư liệu Francisco Tárrega"
       }
     },
     {

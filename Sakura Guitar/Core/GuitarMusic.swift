@@ -146,6 +146,32 @@ struct LessonCredit: Codable, Equatable, Hashable {
     let arranger: String
     let license: String
     let source: String?
+    let artist: String?
+    let year: Int?
+    let eraNote: String?
+    let portraitAsset: String?
+
+    init(
+        title: String? = nil,
+        composer: String,
+        arranger: String,
+        license: String,
+        source: String? = nil,
+        artist: String? = nil,
+        year: Int? = nil,
+        eraNote: String? = nil,
+        portraitAsset: String? = nil
+    ) {
+        self.title = title
+        self.composer = composer
+        self.arranger = arranger
+        self.license = license
+        self.source = source
+        self.artist = artist
+        self.year = year
+        self.eraNote = eraNote
+        self.portraitAsset = portraitAsset
+    }
 
     var displayLine: String {
         "\(composer) · Soạn: \(arranger) · \(license == "public-domain" ? "Phạm vi công cộng" : license)"

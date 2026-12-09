@@ -72,7 +72,7 @@ struct TheoryCardsView: View {
                             // Right half: Lifelike illustration + short caption + 3D Green action button
                             VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 18) {
                                 LessonArtView(
-                                    assetName: LessonArtwork.forTheory(card),
+                                    spec: LessonArtwork.coverSpec(forTheory: card),
                                     height: isCompactHeight ? 92 : 168,
                                     cornerRadius: 16,
                                     tint: GuitarTheme.lavender,

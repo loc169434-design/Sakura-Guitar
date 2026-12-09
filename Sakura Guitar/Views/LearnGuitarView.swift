@@ -114,7 +114,7 @@ struct LearnGuitarView: View {
 
                 ZStack(alignment: .topLeading) {
                     LessonArtView(
-                        assetName: LessonArtwork.forItem(target.item),
+                        spec: LessonArtwork.coverSpec(forItem: target.item),
                         height: isCompactHeight ? 78 : 138,
                         cornerRadius: 15,
                         tint: style.tint,
@@ -347,7 +347,7 @@ struct LearnGuitarView: View {
             VStack(alignment: .leading, spacing: compact ? 8 : 10) {
                 ZStack(alignment: .top) {
                     LessonArtView(
-                        assetName: LessonArtwork.forUnit(unit.id),
+                        spec: LessonArtwork.coverSpec(forUnit: unit.id),
                         height: compact ? 98 : 108,
                         cornerRadius: 15,
                         tint: color,
@@ -435,7 +435,7 @@ struct LearnGuitarView: View {
             VStack(alignment: .leading, spacing: compact ? 8 : 10) {
                 ZStack(alignment: .top) {
                     LessonArtView(
-                        assetName: LessonArtwork.forUnit("chord-library"),
+                        spec: LessonArtwork.coverSpec(forUnit: "chord-library"),
                         height: compact ? 98 : 108,
                         cornerRadius: 15,
                         tint: color,

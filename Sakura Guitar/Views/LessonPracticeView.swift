@@ -384,10 +384,10 @@ struct LessonPracticeView: View {
     }
 
     private func easyActionCard(compactHeight: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compactHeight ? 8 : 14) {
+        VStack(alignment: .leading, spacing: compactHeight ? 5 : 14) {
             LessonArtView(
-                assetName: LessonArtwork.forLesson(lesson),
-                height: compactHeight ? 82 : 162,
+                spec: LessonArtwork.coverSpec(forLesson: lesson),
+                height: compactHeight ? 70 : 162,
                 cornerRadius: 16,
                 tint: GuitarTheme.track(lesson.track),
                 fallbackIcon: lesson.track.icon
@@ -401,9 +401,24 @@ struct LessonPracticeView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
+            if let eraNote = lesson.credit?.eraNote, !eraNote.isEmpty {
+                Text("📜 \(eraNote)")
+                    .font(.system(compactHeight ? .caption2 : .caption, design: .rounded, weight: .semibold))
+                    .foregroundStyle(GuitarTheme.gold)
+                    .lineLimit(compactHeight ? 1 : 2)
+                    .truncationMode(.tail)
+                    .padding(.horizontal, compactHeight ? 8 : 10)
+                    .padding(.vertical, compactHeight ? 2 : 5)
+                    .background(GuitarTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(GuitarTheme.border, lineWidth: 1)
+                    )
+            }
+
             Spacer(minLength: 0)
 
-            VStack(spacing: compactHeight ? 8 : 14) {
+            VStack(spacing: compactHeight ? 5 : 14) {
                 HStack {
                     Spacer(minLength: 0)
                     TapHint("Bấm vào đây")
@@ -422,7 +437,7 @@ struct LessonPracticeView: View {
                     Label("VÀO CHƠI ĐÀN", systemImage: "play.fill")
                         .font(.system(compactHeight ? .headline : .title3, design: .rounded, weight: .bold))
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 50 : 80, radius: 18))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 44 : 80, radius: 18))
 
                 Button {
                     VoiceTutor.shared.stop()
@@ -436,7 +451,7 @@ struct LessonPracticeView: View {
                     Label(playing ? "Dừng nghe" : "Nghe đàn mẫu", systemImage: playing ? "stop.fill" : "headphones")
                         .font(.system(compactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compactHeight ? 42 : 64, radius: 18))
+                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compactHeight ? 38 : 64, radius: 18))
             }
 
             if let error = audio.error {
@@ -454,7 +469,7 @@ struct LessonPracticeView: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .guitarCard(padding: compactHeight ? 12 : 22, radius: 22)
+        .guitarCard(padding: compactHeight ? 10 : 22, radius: 22)
     }
 
     // MARK: - Pro Tab / Score Workspace (Landscape on iPhone & iPad)
@@ -719,9 +734,9 @@ struct LessonPracticeView: View {
     }
 
     private var compactCoachingStrip: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 6) {
             LessonArtView(
-                assetName: LessonArtwork.forLesson(lesson),
+                spec: LessonArtwork.coverSpec(forLesson: lesson),
                 height: 74,
                 cornerRadius: 14,
                 tint: GuitarTheme.track(lesson.track),
@@ -731,6 +746,12 @@ struct LessonPracticeView: View {
                 .font(.caption)
                 .foregroundStyle(GuitarTheme.muted)
                 .lineLimit(2)
+            if let eraNote = lesson.credit?.eraNote, !eraNote.isEmpty {
+                Text("📜 \(eraNote)")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(GuitarTheme.gold)
+                    .lineLimit(2)
+            }
             if let creditLine = lesson.credit?.displayLine, !creditLine.isEmpty {
                 Text(creditLine)
                     .font(.caption2)
@@ -745,7 +766,7 @@ struct LessonPracticeView: View {
         BentoCard("Gợi ý", icon: "text.bubble.fill", tint: GuitarTheme.teal) {
             VStack(alignment: .leading, spacing: 10) {
                 LessonArtView(
-                    assetName: LessonArtwork.forLesson(lesson),
+                    spec: LessonArtwork.coverSpec(forLesson: lesson),
                     height: 118,
                     cornerRadius: 14,
                     tint: GuitarTheme.track(lesson.track),
@@ -756,6 +777,20 @@ struct LessonPracticeView: View {
                     .font(.subheadline)
                     .foregroundStyle(GuitarTheme.ink)
                     .fixedSize(horizontal: false, vertical: true)
+
+                if let eraNote = lesson.credit?.eraNote, !eraNote.isEmpty {
+                    Text("📜 \(eraNote)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(GuitarTheme.gold)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(GuitarTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .stroke(GuitarTheme.border, lineWidth: 1)
+                        )
+                }
 
                 if let creditLine = lesson.credit?.displayLine, !creditLine.isEmpty {
                     Label(creditLine, systemImage: "music.quarternote.3")

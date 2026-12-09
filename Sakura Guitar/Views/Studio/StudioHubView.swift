@@ -146,13 +146,13 @@ struct StudioHubView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 LessonArtView(
-                    assetName: LessonArtwork.forStudioTool(toolID),
+                    spec: LessonArtwork.coverSpec(forStudioTool: toolID),
                     height: isCompactHeight ? 58 : 104,
                     cornerRadius: isCompactHeight ? 12 : 16,
                     tint: tint,
                     fallbackIcon: icon
                 )
-                .frame(width: isCompactHeight ? 96 : 168)
+                .frame(width: isCompactHeight ? 114 : 168)
             }
             .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 68 : 136, alignment: .leading)
             .guitarCard(padding: isCompactHeight ? 10 : 18, radius: 22)
