@@ -4,15 +4,15 @@ struct LearnGuitarView: View {
     let curriculum: Curriculum?
     let completed: Set<String>
     var streakSummary: WarmupSummary? = nil
+    var starStore: StarProgressStore = StarProgressStore()
+    var heartsState: HeartsState = HeartsState()
     var onOpenStreak: () -> Void = {}
+    var onOpenSubscription: () -> Void = {}
     let open: (GuitarRoute) -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
-
-    private var continueTarget: (item: CurriculumItem, unitTitle: String)? {
-        Self.continueTarget(in: curriculum, completed: completed)
-    }
+    @State private var selectedTier: DifficultyTier? = nil
 
     static func continueTarget(in curriculum: Curriculum?, completed: Set<String>) -> (item: CurriculumItem, unitTitle: String)? {
         guard let curriculum else { return nil }
@@ -38,6 +38,35 @@ struct LearnGuitarView: View {
         return nil
     }
 
+    static func nextSubLesson(
+        in curriculum: Curriculum?,
+        starStore: StarProgressStore,
+        tier: DifficultyTier? = nil
+    ) -> (subLesson: SubLesson, unitTitle: String)? {
+        guard let curriculum else { return nil }
+        let matchingUnits: [(unit: CourseUnit, subs: [SubLesson])] = curriculum.units.compactMap { unit in
+            let subs = CourseProgression.subLessons(for: unit, in: curriculum)
+                .filter { tier == nil || $0.tier == tier }
+            return subs.isEmpty ? nil : (unit, subs)
+        }
+        // Prefer first unstarted (0-star) sub-lesson
+        for pair in matchingUnits {
+            if let unstarted = pair.subs.first(where: { starStore.stars(for: $0.id) == 0 }) {
+                return (unstarted, pair.unit.title)
+            }
+        }
+        // Otherwise first sub-lesson below 3 stars
+        for pair in matchingUnits {
+            if let improvable = pair.subs.first(where: { starStore.stars(for: $0.id) < 3 }) {
+                return (improvable, pair.unit.title)
+            }
+        }
+        if let first = matchingUnits.first, let sub = first.subs.first {
+            return (sub, first.unit.title)
+        }
+        return nil
+    }
+
     static func route(for item: CurriculumItem) -> GuitarRoute {
         switch item {
         case .lesson(let lesson): .lesson(lesson.id)
@@ -50,10 +79,10 @@ struct LearnGuitarView: View {
         GeometryReader { geo in
             let isCompactHeight = verticalSizeClass == .compact || geo.size.height < 520
             let hPad: CGFloat = isCompactHeight ? 16 : 24
-            let vPad: CGFloat = isCompactHeight ? 8 : 18
+            let vPad: CGFloat = isCompactHeight ? 8 : 16
             let contentWidth = max(320, min(GuitarTheme.canvasMaxWidth, geo.size.width - hPad * 2))
             let leftWidth = isCompactHeight
-                ? min(295, max(240, contentWidth * 0.36))
+                ? min(302, max(246, contentWidth * 0.36))
                 : min(410, max(320, contentWidth * 0.37))
 
             HStack(alignment: .top, spacing: isCompactHeight ? 14 : 22) {
@@ -73,15 +102,15 @@ struct LearnGuitarView: View {
         .toolbar(.hidden, for: .navigationBar)
     }
 
-    // MARK: - Left Zone: Illustrated "Bài tiếp theo" + Quick Pills
+    // MARK: - Left Zone: "BÀI HỌC TIẾP THEO" + 3 Quick Pills
 
     private func leftFocalColumn(isCompactHeight: Bool) -> some View {
-        VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
-            focalContinueCard(isCompactHeight: isCompactHeight)
+        VStack(alignment: .leading, spacing: isCompactHeight ? 7 : 12) {
+            focalSubLessonCard(isCompactHeight: isCompactHeight)
 
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 quickShortcutPill(
-                    title: "Ôn 30 giây",
+                    title: "Ôn 30s",
                     icon: "bolt.fill",
                     tint: GuitarTheme.tangerine,
                     isCompactHeight: isCompactHeight
@@ -97,6 +126,15 @@ struct LearnGuitarView: View {
                 ) {
                     open(.program)
                 }
+
+                quickShortcutPill(
+                    title: isCompactHeight ? "Trình độ" : "Kiểm tra",
+                    icon: "target",
+                    tint: GuitarTheme.lavender,
+                    isCompactHeight: isCompactHeight
+                ) {
+                    open(.placement)
+                }
             }
 
             if !isCompactHeight {
@@ -105,47 +143,59 @@ struct LearnGuitarView: View {
         }
     }
 
-    private func focalContinueCard(isCompactHeight: Bool) -> some View {
-        let target = continueTarget
+    private func focalSubLessonCard(isCompactHeight: Bool) -> some View {
+        let nextPair = Self.nextSubLesson(in: curriculum, starStore: starStore, tier: selectedTier)
 
-        return VStack(alignment: .leading, spacing: isCompactHeight ? 7 : 12) {
-            if let target {
-                let style = itemVisualStyle(target.item)
+        return VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 11) {
+            if let nextPair {
+                let sub = nextPair.subLesson
+                let stars = starStore.stars(for: sub.id)
+                let tierColor = tierBadgeColor(sub.tier)
+                let stepsText = sub.exercises.map(\.shortLabel).prefix(3).joined(separator: " · ")
 
                 ZStack(alignment: .topLeading) {
                     LessonArtView(
-                        spec: LessonArtwork.coverSpec(forItem: target.item),
-                        height: isCompactHeight ? 78 : 138,
+                        spec: sub.coverSpec,
+                        height: isCompactHeight ? 72 : 130,
                         cornerRadius: 15,
-                        tint: style.tint,
-                        fallbackIcon: style.icon
+                        tint: tierColor,
+                        fallbackIcon: "guitars.fill"
                     )
 
-                    Text("BÀI TIẾP THEO")
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.mint)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 4)
-                        .background(GuitarTheme.surface.opacity(0.94), in: Capsule())
-                        .padding(8)
+                    HStack {
+                        Text("BÀI HỌC TIẾP THEO")
+                            .font(.system(.caption2, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.mint)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 4)
+                            .background(GuitarTheme.surface.opacity(0.94), in: Capsule())
+
+                        Spacer()
+
+                        Text(sub.tier.title)
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
+                            .background(tierColor.opacity(0.92), in: Capsule())
+                    }
+                    .padding(7)
                 }
 
-                HStack(alignment: .center, spacing: 10) {
+                HStack(alignment: .center, spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(target.unitTitle)
+                            Text(nextPair.unitTitle)
                                 .font(.system(.caption2, design: .rounded, weight: .bold))
-                                .foregroundStyle(style.tint)
+                                .foregroundStyle(tierColor)
                                 .lineLimit(1)
-                            if let subtitle = itemSubtitle(target.item) {
-                                Text("· \(subtitle)")
-                                    .font(.system(.caption2, design: .rounded, weight: .medium))
-                                    .foregroundStyle(GuitarTheme.muted)
-                                    .lineLimit(1)
-                            }
+                            Text("· \(stepsText)")
+                                .font(.system(.caption2, design: .rounded, weight: .medium))
+                                .foregroundStyle(GuitarTheme.muted)
+                                .lineLimit(1)
                         }
 
-                        Text(target.item.title)
+                        Text(sub.title)
                             .font(.system(isCompactHeight ? .subheadline : .title3, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.ink)
                             .lineLimit(isCompactHeight ? 1 : 2)
@@ -154,30 +204,20 @@ struct LearnGuitarView: View {
 
                     Spacer(minLength: 4)
 
-                    if !isCompactHeight {
-                        Image(systemName: style.icon)
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: 36, height: 36)
-                            .background(style.tint, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
-                    }
-                }
-
-                if !isCompactHeight {
-                    heroPreviewRow(for: target.item)
+                    StarRow(filled: stars, size: isCompactHeight ? 13 : 16)
                 }
 
                 Button {
-                    open(Self.route(for: target.item))
+                    open(.subLesson(sub.id))
                 } label: {
                     HStack(spacing: 8) {
-                        Text("BẮT ĐẦU")
+                        Text("BẮT ĐẦU HỌC")
                             .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
                         Image(systemName: "play.fill")
                             .font(.system(isCompactHeight ? .caption : .subheadline, weight: .bold))
                     }
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 42 : 54, radius: 14))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 42 : 52, radius: 14))
             } else {
                 Text("Sẵn sàng chơi đàn")
                     .font(.system(.title3, design: .rounded, weight: .bold))
@@ -197,7 +237,7 @@ struct LearnGuitarView: View {
                     Text(summary.passedToday ? "Hôm nay đã khởi động ✓" : "Giữ chuỗi \(summary.streakDays) ngày")
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
-                    Text(summary.passedToday ? "Tiếp tục bài mới hoặc ôn hợp âm" : "Ôn nhanh \(summary.requiredToday) câu để thắp lửa")
+                    Text(summary.passedToday ? "Tiếp tục bài mới hoặc lấy 3★ bài cũ" : "Ôn nhanh \(summary.requiredToday) câu để thắp lửa")
                         .font(.caption.weight(.medium))
                         .foregroundStyle(GuitarTheme.muted)
                 }
@@ -208,32 +248,9 @@ struct LearnGuitarView: View {
                     .font(.caption.weight(.bold))
                     .foregroundStyle(GuitarTheme.muted)
             }
-            .guitarCard(padding: 14, radius: 18)
+            .guitarCard(padding: 13, radius: 18)
         }
         .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 3.5))
-    }
-
-    @ViewBuilder
-    private func heroPreviewRow(for item: CurriculumItem) -> some View {
-        if case .lesson(let lesson) = item,
-           let chords = curriculum?.chords,
-           !chords.isEmpty {
-            let names = orderedUniqueChordNames(in: lesson, known: Set(chords.map(\.name)))
-            if !names.isEmpty {
-                HStack(spacing: 8) {
-                    ForEach(Array(names.prefix(4)), id: \.self) { name in
-                        Text(name)
-                            .font(.system(.caption, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 5)
-                            .background(GuitarTheme.raised, in: Capsule())
-                            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
-                    }
-                    Spacer()
-                }
-            }
-        }
     }
 
     private func quickShortcutPill(
@@ -244,23 +261,22 @@ struct LearnGuitarView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 8) {
+            HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
+                    .font(.system(size: isCompactHeight ? 11 : 13, weight: .bold))
                     .foregroundStyle(.white)
-                    .frame(width: isCompactHeight ? 26 : 32, height: isCompactHeight ? 26 : 32)
-                    .background(tint, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                    .frame(width: isCompactHeight ? 24 : 28, height: isCompactHeight ? 24 : 28)
+                    .background(tint, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                 Text(title)
-                    .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
+                    .font(.system(isCompactHeight ? .caption2 : .caption, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.85)
-                Spacer(minLength: 0)
+                    .minimumScaleFactor(0.8)
             }
-            .padding(.horizontal, isCompactHeight ? 10 : 12)
-            .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 42 : 52)
+            .padding(.horizontal, isCompactHeight ? 7 : 9)
+            .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 40 : 48)
             .background {
-                let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
                 ZStack {
                     shape.fill(GuitarTheme.lip).offset(y: 3)
                     shape.fill(GuitarTheme.surface)
@@ -269,58 +285,62 @@ struct LearnGuitarView: View {
             }
             .padding(.bottom, 3)
         }
-        .buttonStyle(TactileCardButtonStyle(radius: 16, lipDepth: 3))
+        .buttonStyle(TactileCardButtonStyle(radius: 14, lipDepth: 3))
     }
 
-    // MARK: - Right Zone: Tactile Illustrated Story Chapter Cards
+    // MARK: - Right Zone: 4 Difficulty Tiers + Tactile Illustrated Story Chapters
 
     private func rightChaptersColumn(isCompactHeight: Bool) -> some View {
-        let units = curriculum?.units ?? []
-        let totalItems = units.reduce(0) { $0 + $1.items.count }
-        let totalDone = units.reduce(0) { acc, unit in
-            acc + unit.items.filter { completed.contains($0) }.count
-        }
+        let units = filteredUnits
+        let totalStars = curriculum.map { starStore.totalStars(in: $0) } ?? (earned: 0, max: 0)
 
-        return VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
-            HStack(spacing: 10) {
+        return VStack(alignment: .leading, spacing: isCompactHeight ? 7 : 11) {
+            HStack(spacing: 8) {
                 Text("Chương học")
                     .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
 
-                Text("\(totalDone)/\(max(1, totalItems)) bài")
-                    .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
-                    .foregroundStyle(GuitarTheme.mint)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(GuitarTheme.mintSoft, in: Capsule())
+                HStack(spacing: 4) {
+                    Image(systemName: "star.fill")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.starGold)
+                    Text("\(totalStars.earned)/\(max(1, totalStars.max))★")
+                        .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.color(0x92400E))
+                }
+                .padding(.horizontal, 9)
+                .padding(.vertical, 4)
+                .background(GuitarTheme.starGold.opacity(0.24), in: Capsule())
 
                 Spacer()
 
                 EasyModeToggleButton()
             }
 
+            difficultyTierBar(isCompactHeight: isCompactHeight)
+
             if isCompactHeight {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 12) {
                         ForEach(Array(units.enumerated()), id: \.element.id) { index, unit in
-                            chapterCard(unit: unit, index: index, compact: true)
-                                .frame(width: 224)
+                            chapterCard(unit: unit, index: unitIndex(unit), compact: true)
+                                .frame(width: 226)
                         }
-                        if let chords = curriculum?.chords, !chords.isEmpty {
+                        if selectedTier == nil, let chords = curriculum?.chords, !chords.isEmpty {
                             chordLibraryChapterCard(chordsCount: chords.count, compact: true)
                                 .frame(width: 210)
                         }
                     }
-                    .padding(.vertical, 4)
+                    .padding(.vertical, 3)
                     .padding(.trailing, 8)
                 }
             } else {
                 ScrollView(showsIndicators: false) {
                     LazyVGrid(columns: chapterGridColumns, spacing: 14) {
-                        ForEach(Array(units.enumerated()), id: \.element.id) { index, unit in
-                            chapterCard(unit: unit, index: index, compact: false)
+                        ForEach(Array(units.enumerated()), id: \.element.id) { _, unit in
+                            chapterCard(unit: unit, index: unitIndex(unit), compact: false)
                         }
-                        if let chords = curriculum?.chords, !chords.isEmpty {
+                        if selectedTier == nil, let chords = curriculum?.chords, !chords.isEmpty {
                             chordLibraryChapterCard(chordsCount: chords.count, compact: false)
                         }
                     }
@@ -330,25 +350,103 @@ struct LearnGuitarView: View {
         }
     }
 
+    private func difficultyTierBar(isCompactHeight: Bool) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                tierChip(
+                    title: "Tất cả",
+                    tint: GuitarTheme.ink,
+                    selected: selectedTier == nil,
+                    compact: isCompactHeight
+                ) {
+                    selectedTier = nil
+                }
+
+                ForEach(DifficultyTier.allCases) { tier in
+                    let color = tierBadgeColor(tier)
+                    tierChip(
+                        title: tier.title,
+                        tint: color,
+                        selected: selectedTier == tier,
+                        compact: isCompactHeight
+                    ) {
+                        selectedTier = tier
+                    }
+                }
+            }
+            .padding(.vertical, 2)
+        }
+    }
+
+    private func tierChip(
+        title: String,
+        tint: Color,
+        selected: Bool,
+        compact: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            action()
+        } label: {
+            Text(title)
+                .font(.system(compact ? .caption2 : .caption, design: .rounded, weight: .bold))
+                .foregroundStyle(selected ? .white : GuitarTheme.ink)
+                .padding(.horizontal, compact ? 10 : 12)
+                .frame(height: compact ? 30 : 34)
+                .background {
+                    let shape = Capsule()
+                    ZStack {
+                        if selected {
+                            shape.fill(GuitarTheme.lipColor(for: tint)).offset(y: 2)
+                            shape.fill(tint)
+                        } else {
+                            shape.fill(GuitarTheme.lip).offset(y: 2)
+                            shape.fill(GuitarTheme.surface)
+                            shape.stroke(GuitarTheme.border, lineWidth: 1.2)
+                        }
+                    }
+                }
+                .padding(.bottom, 2)
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var filteredUnits: [CourseUnit] {
+        let all = curriculum?.units ?? []
+        guard let selectedTier, let curriculum else { return all }
+        return all.filter { unit in
+            if DifficultyTier.tier(forUnitID: unit.id) == selectedTier {
+                return true
+            }
+            return CourseProgression.subLessons(for: unit, in: curriculum).contains { $0.tier == selectedTier }
+        }
+    }
+
+    private func unitIndex(_ unit: CourseUnit) -> Int {
+        curriculum?.units.firstIndex(where: { $0.id == unit.id }) ?? 0
+    }
+
     private var chapterGridColumns: [GridItem] {
         Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3)
     }
 
     private func chapterCard(unit: CourseUnit, index: Int, compact: Bool) -> some View {
         let color = unitColor(unit.color, index: index)
-        let done = unit.items.filter { completed.contains($0) }.count
-        let total = max(1, unit.items.count)
-        let ratio = CGFloat(done) / CGFloat(total)
-        let isCompletedAll = done >= total
+        let tier = DifficultyTier.tier(forUnitID: unit.id)
+        let tierColor = tierBadgeColor(tier)
+        let subs = curriculum.map { CourseProgression.subLessons(for: unit, in: $0) } ?? []
+        let stars = curriculum.map { starStore.unitStars(for: unit, in: $0) } ?? (earned: 0, max: max(1, subs.count * 3))
+        let ratio = CGFloat(stars.earned) / CGFloat(max(1, stars.max))
 
         return Button {
             open(.unit(unit.id))
         } label: {
-            VStack(alignment: .leading, spacing: compact ? 8 : 10) {
+            VStack(alignment: .leading, spacing: compact ? 6 : 9) {
                 ZStack(alignment: .top) {
                     LessonArtView(
                         spec: LessonArtwork.coverSpec(forUnit: unit.id),
-                        height: compact ? 98 : 108,
+                        height: compact ? 84 : 104,
                         cornerRadius: 15,
                         tint: color,
                         fallbackIcon: unit.icon
@@ -358,59 +456,64 @@ struct LearnGuitarView: View {
                         Image(systemName: unit.icon)
                             .font(.system(.caption, design: .rounded, weight: .bold))
                             .foregroundStyle(color)
-                            .frame(width: 28, height: 28)
-                            .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .frame(width: 26, height: 26)
+                            .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
 
                         Spacer()
 
-                        Text("\(done)/\(total)")
-                            .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.black.opacity(0.58), in: Capsule())
+                        HStack(spacing: 3) {
+                            Image(systemName: "star.fill")
+                                .font(.system(size: 10, weight: .bold))
+                                .foregroundStyle(GuitarTheme.starGold)
+                            Text("\(stars.earned)/\(stars.max)")
+                                .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
+                                .foregroundStyle(.white)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3.5)
+                        .background(Color.black.opacity(0.62), in: Capsule())
                     }
-                    .padding(7)
+                    .padding(6)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("CHƯƠNG \(index + 1)")
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                        .foregroundStyle(color)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(color.opacity(0.13), in: Capsule())
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 5) {
+                        Text("CHƯƠNG \(index + 1)")
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(color)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(color.opacity(0.13), in: Capsule())
+
+                        Text(tier.shortTitle)
+                            .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                            .foregroundStyle(tierColor)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(tierColor.opacity(0.14), in: Capsule())
+                    }
 
                     Text(unit.title)
                         .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
                         .lineLimit(1)
-
-                    if uiMode == .pro,
-                       let nextID = unit.items.first(where: { !completed.contains($0) }),
-                       let nextItem = curriculum?.item(nextID) {
-                        Text(nextItem.title)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(GuitarTheme.muted)
-                            .lineLimit(1)
-                    }
                 }
 
-                VStack(alignment: .leading, spacing: 5) {
+                VStack(alignment: .leading, spacing: 4) {
                     GeometryReader { bar in
                         ZStack(alignment: .leading) {
                             Capsule()
                                 .fill(GuitarTheme.raised)
                             Capsule()
                                 .fill(color)
-                                .frame(width: max(done > 0 ? 10 : 0, bar.size.width * min(1, ratio)))
+                                .frame(width: max(stars.earned > 0 ? 10 : 0, bar.size.width * min(1, ratio)))
                         }
                     }
-                    .frame(height: 7)
+                    .frame(height: 6)
 
                     HStack {
-                        Text(isCompletedAll ? "Hoàn thành ✓" : (done > 0 ? "Đang học" : "Bắt đầu"))
+                        Text("\(subs.count) bài · \(unit.items.count) phần")
                             .font(.system(.caption2, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.muted)
                         Spacer()
@@ -420,10 +523,10 @@ struct LearnGuitarView: View {
                     }
                 }
             }
-            .guitarCard(padding: 10, radius: 20)
+            .guitarCard(padding: compact ? 9 : 10, radius: 20)
         }
         .buttonStyle(TactileCardButtonStyle(radius: 20, lipDepth: 3.5))
-        .accessibilityLabel("\(unit.title), \(done) trên \(total) bài")
+        .accessibilityLabel("\(unit.title), \(stars.earned) trên \(stars.max) sao")
     }
 
     private func chordLibraryChapterCard(chordsCount: Int, compact: Bool) -> some View {
@@ -432,11 +535,11 @@ struct LearnGuitarView: View {
         return Button {
             open(.chordLibrary)
         } label: {
-            VStack(alignment: .leading, spacing: compact ? 8 : 10) {
+            VStack(alignment: .leading, spacing: compact ? 6 : 9) {
                 ZStack(alignment: .top) {
                     LessonArtView(
                         spec: LessonArtwork.coverSpec(forUnit: "chord-library"),
-                        height: compact ? 98 : 108,
+                        height: compact ? 84 : 104,
                         cornerRadius: 15,
                         tint: color,
                         fallbackIcon: "square.grid.3x3.fill"
@@ -446,27 +549,27 @@ struct LearnGuitarView: View {
                         Image(systemName: "square.grid.3x3.fill")
                             .font(.system(.caption, design: .rounded, weight: .bold))
                             .foregroundStyle(color)
-                            .frame(width: 28, height: 28)
-                            .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                            .frame(width: 26, height: 26)
+                            .background(.white.opacity(0.95), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
                             .shadow(color: .black.opacity(0.12), radius: 3, y: 1)
 
                         Spacer()
 
-                        Text("\(chordsCount)")
-                            .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
+                        Text("3D")
+                            .font(.system(.caption2, design: .rounded, weight: .bold))
                             .foregroundStyle(.white)
                             .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(Color.black.opacity(0.58), in: Capsule())
+                            .padding(.vertical, 3.5)
+                            .background(Color.black.opacity(0.62), in: Capsule())
                     }
-                    .padding(7)
+                    .padding(6)
                 }
 
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("TRA CỨU")
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("TRA CỨU 3D")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
                         .foregroundStyle(color)
-                        .padding(.horizontal, 8)
+                        .padding(.horizontal, 7)
                         .padding(.vertical, 2)
                         .background(color.opacity(0.13), in: Capsule())
 
@@ -479,7 +582,7 @@ struct LearnGuitarView: View {
                 Spacer(minLength: 2)
 
                 HStack {
-                    Text("Nghe & xem tay bấm")
+                    Text("Bàn tay 3D & nghe thử")
                         .font(.system(.caption2, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.muted)
                     Spacer()
@@ -488,44 +591,20 @@ struct LearnGuitarView: View {
                         .foregroundStyle(color)
                 }
             }
-            .guitarCard(padding: 10, radius: 20)
+            .guitarCard(padding: compact ? 9 : 10, radius: 20)
         }
         .buttonStyle(TactileCardButtonStyle(radius: 20, lipDepth: 3.5))
     }
 
     // MARK: - Helpers
 
-    private func itemVisualStyle(_ item: CurriculumItem) -> (tint: Color, icon: String) {
-        switch item {
-        case .lesson(let lesson):
-            return (GuitarTheme.track(lesson.track), lesson.track.icon)
-        case .drill:
-            return (GuitarTheme.tangerine, "questionmark.circle.fill")
-        case .theory:
-            return (GuitarTheme.lavender, "lightbulb.fill")
+    private func tierBadgeColor(_ tier: DifficultyTier) -> Color {
+        switch tier {
+        case .beginner: return GuitarTheme.primary
+        case .elementary: return GuitarTheme.teal
+        case .intermediate: return GuitarTheme.tangerine
+        case .advanced: return GuitarTheme.lavender
         }
-    }
-
-    private func itemSubtitle(_ item: CurriculumItem) -> String? {
-        switch item {
-        case .lesson(let lesson):
-            return lesson.style?.capitalized ?? lesson.track.rawValue
-        case .drill:
-            return "Trắc nghiệm nhanh"
-        case .theory:
-            return "Kiến thức cốt lõi"
-        }
-    }
-
-    private func orderedUniqueChordNames(in lesson: GuitarLesson, known: Set<String>) -> [String] {
-        var seen = Set<String>()
-        var result: [String] = []
-        for event in lesson.events {
-            guard let chord = event.chord, known.contains(chord), !seen.contains(chord) else { continue }
-            seen.insert(chord)
-            result.append(chord)
-        }
-        return result
     }
 
     private func unitColor(_ key: String, index: Int) -> Color {

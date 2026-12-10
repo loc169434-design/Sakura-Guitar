@@ -40,9 +40,9 @@ struct ChordLibraryView: View {
             let isCompactHeight = proxy.size.height < 520
             let leftCols = Array(
                 repeating: GridItem(.flexible(), spacing: 10),
-                count: proxy.size.width >= 1050 ? 5 : (proxy.size.width >= 780 ? 4 : 3)
+                count: proxy.size.width >= 1080 ? 4 : (proxy.size.width >= 800 ? 3 : 2)
             )
-            let diagramSize: CGFloat = isCompactHeight ? 80 : 104
+            let diagramSize: CGFloat = isCompactHeight ? 78 : 96
 
             VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
                 HStack(spacing: 12) {
@@ -96,7 +96,7 @@ struct ChordLibraryView: View {
 
                     if let chord = activeChord {
                         detailPanel(for: chord, isCompactHeight: isCompactHeight)
-                            .frame(width: min(410, max(280, proxy.size.width * 0.38)))
+                            .frame(width: min(560, max(350, proxy.size.width * 0.50)))
                     }
                 }
             }
@@ -124,9 +124,14 @@ struct ChordLibraryView: View {
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 14) {
                 HStack(spacing: 8) {
-                    Text(shape.name)
-                        .font(.system(isCompactHeight ? .title2 : .largeTitle, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(shape.name)
+                            .font(.system(isCompactHeight ? .title3 : .title, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                        Text(Hand3DPoseEngine.chordDisplayName(shape.name))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GuitarTheme.muted)
+                    }
                     Spacer()
                     Text(instrument.title)
                         .font(.caption.weight(.bold))
@@ -136,8 +141,12 @@ struct ChordLibraryView: View {
                         .background(GuitarTheme.raised, in: Capsule())
                 }
 
-                HStack(alignment: .center, spacing: 14) {
-                    ChordDiagramView(shape: shape, size: isCompactHeight ? 116 : 165)
+                Hand3DCoachView(chord: shape, audio: audio, compact: isCompactHeight)
+                    .id(shape.id)
+                    .frame(height: isCompactHeight ? 215 : 320)
+
+                HStack(alignment: .center, spacing: 12) {
+                    ChordDiagramView(shape: shape, size: isCompactHeight ? 94 : 124)
 
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Nốt trong hợp âm")
@@ -161,6 +170,13 @@ struct ChordLibraryView: View {
                                 )
                             }
                         }
+
+                        Button {
+                            playChord(shape, audio: audio, instrument: instrument)
+                        } label: {
+                            Label("Nghe hợp âm", systemImage: "speaker.wave.2.fill")
+                        }
+                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 38 : 44))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -192,15 +208,8 @@ struct ChordLibraryView: View {
                         }
                     }
                 }
-
-                Button {
-                    playChord(shape, audio: audio, instrument: instrument)
-                } label: {
-                    Label("Nghe hợp âm", systemImage: "speaker.wave.2.fill")
-                }
-                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 44 : 50))
             }
-            .guitarCard(padding: isCompactHeight ? 12 : 18)
+            .guitarCard(padding: isCompactHeight ? 12 : 16)
         }
     }
 

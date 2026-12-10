@@ -1,0 +1,394 @@
+import Foundation
+
+struct Point3D: Equatable, Hashable {
+    let x: Double
+    let y: Double
+    let z: Double
+
+    static let zero = Point3D(x: 0, y: 0, z: 0)
+}
+
+enum StringPluckState: Equatable, Hashable {
+    case muted
+    case open
+    case fretted(fret: Int, finger: Int)
+}
+
+struct FingerPlacementStep: Equatable, Hashable, Identifiable {
+    let id: Int
+    let finger: Int
+    let fingerName: String
+    let string: Int
+    let fret: Int
+    let isBarre: Bool
+    let barreStringRange: ClosedRange<Int>?
+    let instruction: String
+}
+
+struct FingerJointChain: Equatable, Hashable {
+    let finger: Int
+    let isActive: Bool
+    let isBarre: Bool
+    let targetString: Int?
+    let targetFret: Int?
+    let mcp: Point3D
+    let pip: Point3D
+    let dip: Point3D
+    let tip: Point3D
+}
+
+struct Hand3DPose: Equatable, Hashable {
+    let title: String
+    let subtitle: String
+    let chordName: String?
+    let steps: [FingerPlacementStep]
+    let stringStates: [StringPluckState]
+    let thumbNormalizedFret: Double
+    let thumbVerticalOffset: Double
+    let focusFretRange: ClosedRange<Int>
+    let hoveringJoints: [Int: FingerJointChain]
+    let pressedJoints: [Int: FingerJointChain]
+
+    func jointChain(for finger: Int, pressedFingers: Set<Int>) -> FingerJointChain? {
+        if pressedFingers.contains(finger) {
+            return pressedJoints[finger]
+        }
+        return hoveringJoints[finger]
+    }
+}
+
+enum Hand3DPoseEngine {
+    private static let fingerNames: [Int: String] = [
+        1: "Ngón 1 (Trỏ)",
+        2: "Ngón 2 (Giữa)",
+        3: "Ngón 3 (Áp út)",
+        4: "Ngón 4 (Út)",
+    ]
+
+    private static let shortFingerNames: [Int: String] = [
+        1: "Trỏ",
+        2: "Giữa",
+        3: "Áp",
+        4: "Út",
+    ]
+
+    private static let vietnameseChordNames: [String: String] = [
+        "Em": "Mi thứ (Em)",
+        "E": "Mi trưởng (E)",
+        "Am": "La thứ (Am)",
+        "A": "La trưởng (A)",
+        "C": "Đô trưởng (C)",
+        "G": "Son trưởng (G)",
+        "D": "Rê trưởng (D)",
+        "Dm": "Rê thứ (Dm)",
+        "E7": "Mi bảy (E7)",
+        "A7": "La bảy (A7)",
+        "D7": "Rê bảy (D7)",
+        "G7": "Son bảy (G7)",
+        "F": "Pha trưởng (F)",
+        "F·chặn": "Pha trưởng chặn (F)",
+        "Bm": "Si thứ chặn (Bm)",
+        "Cadd9": "Đô mở rộng (Cadd9)",
+        "B7": "Si bảy (B7)",
+        "F#m": "Pha thăng thứ (F#m)",
+    ]
+
+    static func fingerName(_ finger: Int) -> String {
+        fingerNames[finger] ?? "Ngón \(finger)"
+    }
+
+    static func chordDisplayName(_ name: String) -> String {
+        vietnameseChordNames[name] ?? name
+    }
+
+    static func pose(for chord: ChordShape) -> Hand3DPose {
+        var states: [StringPluckState] = []
+        var rawFrets: [(string: Int, fret: Int, finger: Int)] = []
+
+        for index in 0..<6 {
+            let string = 6 - index
+            let fret = index < chord.frets.count ? chord.frets[index] : nil
+            let assignedFinger = index < chord.fingers.count ? chord.fingers[index] : 0
+            if let fret {
+                if fret == 0 {
+                    states.append(.open)
+                } else {
+                    let safeFinger = (1...4).contains(assignedFinger) ? assignedFinger : 1
+                    states.append(.fretted(fret: fret, finger: safeFinger))
+                    rawFrets.append((string: string, fret: fret, finger: safeFinger))
+                }
+            } else {
+                states.append(.muted)
+            }
+        }
+
+        var steps: [FingerPlacementStep] = []
+        var stepCounter = 1
+        var activeSpecByFinger: [Int: (string: Int, fret: Int, isBarre: Bool, barreRange: ClosedRange<Int>?)] = [:]
+
+        if let barre = chord.barre {
+            let range = min(barre.from, barre.to)...max(barre.from, barre.to)
+            let barreInstruction = "Dùng cạnh Ngón 1 (Trỏ) chặn phím \(barre.fret) từ Dây \(range.upperBound) xuống Dây \(range.lowerBound)"
+            steps.append(FingerPlacementStep(
+                id: stepCounter,
+                finger: 1,
+                fingerName: fingerName(1),
+                string: range.upperBound,
+                fret: barre.fret,
+                isBarre: true,
+                barreStringRange: range,
+                instruction: barreInstruction
+            ))
+            activeSpecByFinger[1] = (string: range.upperBound, fret: barre.fret, isBarre: true, barreRange: range)
+            stepCounter += 1
+        }
+
+        let remaining = rawFrets
+            .filter { entry in
+                if let barre = chord.barre, entry.finger == 1 && entry.fret == barre.fret {
+                    return false
+                }
+                return true
+            }
+            .sorted { lhs, rhs in
+                if lhs.finger != rhs.finger { return lhs.finger < rhs.finger }
+                return lhs.string > rhs.string
+            }
+
+        for entry in remaining {
+            let text = "Đặt \(fingerName(entry.finger)) bấm Dây \(entry.string) · Phím \(entry.fret)"
+            steps.append(FingerPlacementStep(
+                id: stepCounter,
+                finger: entry.finger,
+                fingerName: fingerName(entry.finger),
+                string: entry.string,
+                fret: entry.fret,
+                isBarre: false,
+                barreStringRange: nil,
+                instruction: text
+            ))
+            if activeSpecByFinger[entry.finger] == nil {
+                activeSpecByFinger[entry.finger] = (string: entry.string, fret: entry.fret, isBarre: false, barreRange: nil)
+            }
+            stepCounter += 1
+        }
+
+        let displayTitle = chordDisplayName(chord.name)
+        var parts: [String] = steps.map { st in
+            let sName = shortFingerNames[st.finger] ?? "Ngón \(st.finger)"
+            if st.isBarre, let range = st.barreStringRange {
+                return "\(sName) chặn D\(range.upperBound)–\(range.lowerBound) P\(st.fret)"
+            }
+            return "\(sName) dây \(st.string) phím \(st.fret)"
+        }
+        let mutedStrings = (0..<6).compactMap { states[$0] == .muted ? (6 - $0) : nil }
+        if !mutedStrings.isEmpty {
+            let label = mutedStrings.map(String.init).joined(separator: ",")
+            parts.append("Không gảy dây \(label)")
+        }
+        let subtitle = parts.isEmpty
+            ? "\(displayTitle): Gảy nhẹ các dây buông"
+            : "\(displayTitle): " + parts.joined(separator: " · ")
+
+        let pressedFrets = rawFrets.map(\.fret)
+        let avgFret = pressedFrets.isEmpty ? 2.0 : Double(pressedFrets.reduce(0, +)) / Double(pressedFrets.count)
+        let minFret = max(1, (pressedFrets.min() ?? 1) - 1)
+        let maxFret = max(minFret + 4, (pressedFrets.max() ?? 3) + 1)
+        let thumbOffset = chord.barre != nil ? -0.78 : -0.52
+
+        let (hovering, pressed) = buildJointMaps(activeSpecByFinger: activeSpecByFinger, anchorFret: avgFret)
+
+        return Hand3DPose(
+            title: displayTitle,
+            subtitle: subtitle,
+            chordName: chord.name,
+            steps: steps,
+            stringStates: states,
+            thumbNormalizedFret: max(1.1, avgFret),
+            thumbVerticalOffset: thumbOffset,
+            focusFretRange: minFret...maxFret,
+            hoveringJoints: hovering,
+            pressedJoints: pressed
+        )
+    }
+
+    static func pose(for notes: [GuitarNote], title: String = "Thế bấm tay trái") -> Hand3DPose {
+        var states = Array(repeating: StringPluckState.muted, count: 6)
+        var fretted: [(string: Int, fret: Int, finger: Int)] = []
+
+        let pressedFrets = notes.map(\.fret).filter { $0 > 0 }
+        let baseFret = max(1, pressedFrets.min() ?? 1)
+
+        for note in notes where (1...6).contains(note.string) {
+            let index = 6 - note.string
+            if note.fret == 0 {
+                states[index] = .open
+            } else {
+                let finger = note.finger ?? max(1, min(4, note.fret - baseFret + 1))
+                states[index] = .fretted(fret: note.fret, finger: finger)
+                fretted.append((string: note.string, fret: note.fret, finger: finger))
+            }
+        }
+
+        let sorted = fretted.sorted { lhs, rhs in
+            if lhs.finger != rhs.finger { return lhs.finger < rhs.finger }
+            return lhs.string > rhs.string
+        }
+
+        var steps: [FingerPlacementStep] = []
+        var activeSpecByFinger: [Int: (string: Int, fret: Int, isBarre: Bool, barreRange: ClosedRange<Int>?)] = [:]
+        for (idx, entry) in sorted.enumerated() {
+            steps.append(FingerPlacementStep(
+                id: idx + 1,
+                finger: entry.finger,
+                fingerName: fingerName(entry.finger),
+                string: entry.string,
+                fret: entry.fret,
+                isBarre: false,
+                barreStringRange: nil,
+                instruction: "Đặt \(fingerName(entry.finger)) bấm Dây \(entry.string) · Phím \(entry.fret)"
+            ))
+            if activeSpecByFinger[entry.finger] == nil {
+                activeSpecByFinger[entry.finger] = (string: entry.string, fret: entry.fret, isBarre: false, barreRange: nil)
+            }
+        }
+
+        let openStrings = (0..<6).compactMap { states[$0] == .open ? (6 - $0) : nil }
+        let subtitle: String
+        if !steps.isEmpty {
+            subtitle = steps.map {
+                let s = shortFingerNames[$0.finger] ?? "Ngón \($0.finger)"
+                return "\(s) dây \($0.string) phím \($0.fret)"
+            }.joined(separator: " · ")
+        } else if !openStrings.isEmpty {
+            let list = openStrings.map(String.init).joined(separator: ", ")
+            subtitle = "Gảy dây buông \(list) — tay trái thả lỏng tự nhiên cạnh cần đàn"
+        } else {
+            subtitle = "Đặt ngón cái sau cần đàn, 4 ngón tay trái cong tròn phía trên dây"
+        }
+
+        let avgFret = pressedFrets.isEmpty ? 2.0 : Double(pressedFrets.reduce(0, +)) / Double(pressedFrets.count)
+        let minFocus = pressedFrets.isEmpty ? 1 : max(1, (pressedFrets.min() ?? 1) - 1)
+        let maxFocus = pressedFrets.isEmpty ? 5 : max(minFocus + 4, (pressedFrets.max() ?? 4) + 1)
+
+        let (hovering, pressed) = buildJointMaps(activeSpecByFinger: activeSpecByFinger, anchorFret: avgFret)
+
+        return Hand3DPose(
+            title: title,
+            subtitle: subtitle,
+            chordName: nil,
+            steps: steps,
+            stringStates: states,
+            thumbNormalizedFret: max(1.1, avgFret),
+            thumbVerticalOffset: -0.52,
+            focusFretRange: minFocus...maxFocus,
+            hoveringJoints: hovering,
+            pressedJoints: pressed
+        )
+    }
+
+    static func pose(for lesson: GuitarLesson, curriculum: Curriculum) -> Hand3DPose {
+        if let firstChordName = lesson.events.compactMap(\.chord).first,
+           let shape = curriculum.chord(firstChordName) {
+            return pose(for: shape)
+        }
+        if let firstFrettedEvent = lesson.events.first(where: { $0.notes.contains(where: { $0.fret > 0 }) }) {
+            return pose(for: firstFrettedEvent.notes, title: lesson.title)
+        }
+        if let firstEvent = lesson.events.first {
+            return pose(for: firstEvent.notes, title: lesson.title)
+        }
+        return pose(for: [], title: lesson.title)
+    }
+
+    private static func buildJointMaps(
+        activeSpecByFinger: [Int: (string: Int, fret: Int, isBarre: Bool, barreRange: ClosedRange<Int>?)],
+        anchorFret: Double
+    ) -> ([Int: FingerJointChain], [Int: FingerJointChain]) {
+        var hovering: [Int: FingerJointChain] = [:]
+        var pressed: [Int: FingerJointChain] = [:]
+
+        for finger in 1...4 {
+            let spreadOffset = (Double(finger) - 2.5) * 0.52
+            let baseX = max(0.35, anchorFret - 0.30 + spreadOffset)
+            let mcp = Point3D(x: baseX, y: 0.14, z: 0.25)
+
+            if let spec = activeSpecByFinger[finger] {
+                let targetX = Double(spec.fret) - 0.30
+                let targetZ = Double(spec.string)
+
+                if spec.isBarre, let range = spec.barreRange {
+                    let lowZ = Double(range.lowerBound)
+                    let highZ = Double(range.upperBound)
+                    let span = max(1.0, highZ - lowZ)
+                    let barreMcp = Point3D(x: targetX - 0.05, y: 0.12, z: max(0.05, lowZ - 0.55))
+
+                    pressed[finger] = FingerJointChain(
+                        finger: finger,
+                        isActive: true,
+                        isBarre: true,
+                        targetString: spec.string,
+                        targetFret: spec.fret,
+                        mcp: barreMcp,
+                        pip: Point3D(x: targetX, y: 0.10, z: lowZ + span * 0.30),
+                        dip: Point3D(x: targetX, y: 0.08, z: lowZ + span * 0.68),
+                        tip: Point3D(x: targetX, y: 0.06, z: highZ)
+                    )
+                    hovering[finger] = FingerJointChain(
+                        finger: finger,
+                        isActive: true,
+                        isBarre: true,
+                        targetString: spec.string,
+                        targetFret: spec.fret,
+                        mcp: Point3D(x: barreMcp.x, y: 0.16, z: barreMcp.z),
+                        pip: Point3D(x: targetX, y: 0.58, z: lowZ + span * 0.30),
+                        dip: Point3D(x: targetX, y: 0.56, z: lowZ + span * 0.68),
+                        tip: Point3D(x: targetX, y: 0.54, z: highZ)
+                    )
+                } else {
+                    let pipZ = max(0.95, targetZ * 0.48 + 0.55)
+                    let dipZ = max(0.75, targetZ - 0.14)
+                    pressed[finger] = FingerJointChain(
+                        finger: finger,
+                        isActive: true,
+                        isBarre: false,
+                        targetString: spec.string,
+                        targetFret: spec.fret,
+                        mcp: mcp,
+                        pip: Point3D(x: targetX - 0.12, y: 0.82, z: pipZ),
+                        dip: Point3D(x: targetX - 0.06, y: 0.46, z: dipZ),
+                        tip: Point3D(x: targetX, y: 0.06, z: targetZ)
+                    )
+                    hovering[finger] = FingerJointChain(
+                        finger: finger,
+                        isActive: true,
+                        isBarre: false,
+                        targetString: spec.string,
+                        targetFret: spec.fret,
+                        mcp: Point3D(x: mcp.x, y: 0.16, z: mcp.z),
+                        pip: Point3D(x: targetX - 0.12, y: 1.02, z: pipZ),
+                        dip: Point3D(x: targetX - 0.06, y: 0.86, z: dipZ),
+                        tip: Point3D(x: targetX, y: 0.62, z: targetZ)
+                    )
+                }
+            } else {
+                let restZ = Double(min(6, finger + 1))
+                let rest = FingerJointChain(
+                    finger: finger,
+                    isActive: false,
+                    isBarre: false,
+                    targetString: nil,
+                    targetFret: nil,
+                    mcp: Point3D(x: mcp.x, y: 0.15, z: mcp.z),
+                    pip: Point3D(x: baseX, y: 0.92, z: restZ * 0.50),
+                    dip: Point3D(x: baseX, y: 0.80, z: restZ * 0.78),
+                    tip: Point3D(x: baseX, y: 0.64, z: restZ)
+                )
+                hovering[finger] = rest
+                pressed[finger] = rest
+            }
+        }
+
+        return (hovering, pressed)
+    }
+}

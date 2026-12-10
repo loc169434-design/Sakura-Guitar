@@ -4,6 +4,8 @@ import SwiftUI
 struct PlacementTestView: View {
     let curriculum: Curriculum
     let audio: GuitarAudio
+    var finishButtonTitle: ((Int) -> String)? = nil
+    var onBackAction: (() -> Void)? = nil
     let onSkipToSetup: () -> Void
     let onFinish: (_ level: Int, _ features: PlacementFeatures, _ probs: [Double], _ tracker: SkillTracker) -> Void
 
@@ -64,11 +66,15 @@ struct PlacementTestView: View {
     init(
         curriculum: Curriculum,
         audio: GuitarAudio,
+        finishButtonTitle: ((Int) -> String)? = nil,
+        onBackAction: (() -> Void)? = nil,
         onSkipToSetup: @escaping () -> Void,
         onFinish: @escaping (_ level: Int, _ features: PlacementFeatures, _ probs: [Double], _ tracker: SkillTracker) -> Void
     ) {
         self.curriculum = curriculum
         self.audio = audio
+        self.finishButtonTitle = finishButtonTitle
+        self.onBackAction = onBackAction
         self.onSkipToSetup = onSkipToSetup
         self.onFinish = onFinish
         self.quizQuestions = QuizEngine.placementQuestions(bank: curriculum.placement, chords: curriculum.chords)
@@ -139,7 +145,11 @@ struct PlacementTestView: View {
         HStack {
             GuitarBackButton {
                 audio.stop()
-                dismiss()
+                if let onBackAction {
+                    onBackAction()
+                } else {
+                    dismiss()
+                }
             }
             Spacer()
         }
@@ -500,8 +510,10 @@ struct PlacementTestView: View {
     }
 
     private var resultView: some View {
-        let levelTitle = model?.levels[safe: computedLevel] ?? "Mới bắt đầu"
+        let tier = DifficultyTier(rawValue: min(max(0, computedLevel), 3)) ?? .beginner
+        let levelTitle = model?.levels[safe: computedLevel] ?? tier.title
         let recommendedDays = computedLevel == 0 ? 90 : 60
+        let ctaTitle = finishButtonTitle?(computedLevel) ?? "Tạo lộ trình"
         let skillRows: [(String, String)] = [
             ("openStrings", "Dây buông"),
             ("fretNotes", "Bấm nốt"),
@@ -511,59 +523,76 @@ struct PlacementTestView: View {
             ("rhythm", "Nhịp"),
         ]
 
-        return ScrollView {
-            VStack(spacing: 18) {
-                VStack(spacing: 8) {
-                    Text("Ước tính trình độ")
-                        .font(.system(.caption, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.muted)
-                    Text(levelTitle)
-                        .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.ink)
-                    Text("Gợi ý: \(recommendedDays) ngày")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.onMint)
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 6)
-                        .background(GuitarTheme.mint, in: Capsule())
-                }
-                .guitarCard(padding: 22, radius: 24)
+        return GeometryReader { proxy in
+            let compact = proxy.size.height < 520
+            ScrollView {
+                HStack(alignment: .center, spacing: compact ? 14 : 22) {
+                    VStack(spacing: compact ? 8 : 12) {
+                        Text(tier.title.uppercased())
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 5)
+                            .background(GuitarTheme.primary, in: Capsule())
 
-                VStack(spacing: 12) {
-                    ForEach(skillRows, id: \.0) { key, title in
-                        let value = computedTracker.level(for: key)
-                        HStack(spacing: 10) {
-                            Text(title)
-                                .font(.system(.subheadline, design: .rounded, weight: .bold))
-                                .frame(width: 90, alignment: .leading)
-                            GeometryReader { proxy in
-                                ZStack(alignment: .leading) {
-                                    Capsule().fill(GuitarTheme.raised)
-                                    Capsule()
-                                        .fill(GuitarTheme.mint)
-                                        .frame(width: proxy.size.width * value)
+                        Text("Ước tính trình độ")
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.muted)
+
+                        Text(levelTitle)
+                            .font(.system(compact ? .title2 : .largeTitle, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .multilineTextAlignment(.center)
+
+                        Text("Gợi ý: \(recommendedDays) ngày")
+                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.onMint)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(GuitarTheme.mint, in: Capsule())
+
+                        Button(ctaTitle) {
+                            guard let features = computedFeatures else { return }
+                            onFinish(computedLevel, features, computedProbs, computedTracker)
+                        }
+                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 48 : 58))
+                    }
+                    .frame(maxWidth: .infinity)
+                    .guitarCard(padding: compact ? 14 : 22, radius: 22)
+
+                    VStack(spacing: compact ? 8 : 12) {
+                        ForEach(skillRows, id: \.0) { key, title in
+                            let value = computedTracker.level(for: key)
+                            HStack(spacing: 10) {
+                                Text(title)
+                                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(GuitarTheme.ink)
+                                    .frame(width: 90, alignment: .leading)
+                                GeometryReader { barProxy in
+                                    ZStack(alignment: .leading) {
+                                        Capsule().fill(GuitarTheme.raised)
+                                        Capsule()
+                                            .fill(GuitarTheme.mint)
+                                            .frame(width: barProxy.size.width * value)
+                                    }
                                 }
+                                .frame(height: 10)
+                                Text("\(Int((value * 100).rounded()))%")
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(GuitarTheme.muted)
+                                    .frame(width: 38, alignment: .trailing)
                             }
-                            .frame(height: 10)
-                            Text("\(Int((value * 100).rounded()))%")
-                                .font(.caption.weight(.bold).monospacedDigit())
-                                .foregroundStyle(GuitarTheme.muted)
-                                .frame(width: 38, alignment: .trailing)
                         }
                     }
+                    .frame(maxWidth: .infinity)
+                    .guitarCard(padding: compact ? 14 : 20, radius: 22)
                 }
-                .guitarCard()
-
-                Button("Tạo lộ trình") {
-                    guard let features = computedFeatures else { return }
-                    onFinish(computedLevel, features, computedProbs, computedTracker)
-                }
-                .buttonStyle(GuitarButtonStyle(primary: true))
-            }
                 .frame(maxWidth: placementMaxWidth)
-            .padding(.horizontal, isRegularWidth ? 28 : 20)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity)
+                .padding(.horizontal, isRegularWidth ? 28 : 20)
+                .padding(.vertical, 12)
+                .frame(width: proxy.size.width)
+                .frame(minHeight: proxy.size.height, alignment: .center)
+            }
         }
     }
 

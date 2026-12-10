@@ -345,6 +345,28 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`93M`**.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận toàn bộ màn hình `Học`, `Unit`, `LibraryView`, `LessonPracticeView`, `TheoryCardsView`, `StudioHubView`, `ProgramView` dùng vector thuần hoặc chân dung Wikimedia đúng thời kỳ sáng tác, tìm/lọc nghệ sĩ chính xác, `contact_sheet.jpg` không cắt đầu, `StoreAssets/` đạt chuẩn Apple/Google.
 
+## Phase 13 — 3D SceneKit Hand & Tuner Coach, 4-Tier Multi-Exercise SubLessons + Spaced Review, Angry Birds 3-Star Scoring, Subscription Hearts & Placement Onboarding (10/12/2026)
+
+### Đã hoàn tất
+- **Lộ trình 4 Cấp độ, Bài con đa bài tập + Ôn tập xen kẽ, Sao Angry Birds & Tim gói Pro ([CourseProgression.swift](Sakura%20Guitar/Core/CourseProgression.swift), [CourseProgressionTests.swift](Tests/CourseProgressionTests.swift), [GuitarCoreChecks.swift](Tests/GuitarCoreChecks.swift))**:
+  - Thêm `DifficultyTier` (`Cấp 1 · Nhập môn` → `Cấp 4 · Nâng cao`), `SubLesson` & `SubExercise` (`.hand3D`, `.theory`, `.drill`, `.practice`, `.spacedReview` tự động ôn bài cũ cuối mỗi bài con), `StarProgressStore` (chấm `0–3★` ngưỡng `90%/75%/60%`, lưu `guitar.sublessonStars.v1`) và `HeartsState` (`5/5` tim miễn phí, hồi +1 tim mỗi 3 giờ, `Sakura Pro ❤️∞`, lưu `guitar.hearts.v1`).
+- **Mô phỏng Bàn tay 3D SceneKit & Đặt ngón trực quan ([Hand3DPoseEngine.swift](Sakura%20Guitar/Core/Hand3DPoseEngine.swift), [Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift), [Hand3DTests.swift](Tests/Hand3DTests.swift), [ChordLibraryView.swift](Sakura%20Guitar/Views/ChordLibraryView.swift), [LessonPracticeView.swift](Sakura%20Guitar/Views/LessonPracticeView.swift), [TheoryCardsView.swift](Sakura%20Guitar/Views/TheoryCardsView.swift))**:
+  - Dựng cần đàn gỗ hồng mộc/thích 3D kèm 6 dây đồng/bạc, lược đàn ngà và bàn tay trái 3D có khớp ngón `1..4` tô màu, chiếu ngang `SCNCamera.projectionDirection = .horizontal` với 3 góc nhìn (`Góc nhìn của bạn`, `Nghiêng 3D`, `Chính diện`), xoay 360° và hoạt cảnh `Xem đặt từng ngón` phát âm Karplus–Strong.
+  - Tích hợp mặc định vào `SubLessonRunnerView`, `LessonPracticeView` chế độ Dễ (`Bàn tay 3D | Sơ đồ gỗ`), toàn bộ 18 hợp âm trong `ChordLibraryView` và các thẻ kỹ thuật của `TheoryCardsView`.
+- **Huấn luyện viên vặn khoá Tuner, Lộ trình bài con, Trình độ đầu vào & Paywall ([TunerView.swift](Sakura%20Guitar/Views/TunerView.swift), [HeadstockView.swift](Sakura%20Guitar/Views/HeadstockView.swift), [SubLessonRunnerView.swift](Sakura%20Guitar/Views/SubLesson/SubLessonRunnerView.swift), [PlacementOnboardingView.swift](Sakura%20Guitar/Views/Placement/PlacementOnboardingView.swift), [PlacementTestView.swift](Sakura%20Guitar/Views/Placement/PlacementTestView.swift), [SubscriptionPaywallSheet.swift](Sakura%20Guitar/Views/Subscription/SubscriptionPaywallSheet.swift), [SakuraGuitarApp.swift](Sakura%20Guitar/SakuraGuitarApp.swift), [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), [UnitView.swift](Sakura%20Guitar/Views/UnitView.swift), [QuizView.swift](Sakura%20Guitar/Views/QuizView.swift), [StudioHubView.swift](Sakura%20Guitar/Views/Studio/StudioHubView.swift), [LibraryView.swift](Sakura%20Guitar/Views/Library/LibraryView.swift), [SongCreditsView.swift](Sakura%20Guitar/Views/Songs/SongCreditsView.swift), [guitar-curriculum.json](Sakura%20Guitar/Resources/guitar-curriculum.json))**:
+  - `TunerView` + `HeadstockView` thêm chế độ `Hướng dẫn vặn khóa` (vòng sáng củ khoá đang chỉnh, cung xoay `↺/↻`, dải 6 dây chạm nghe mẫu).
+  - Xoá sạch chú thích nguồn ảnh/link thừa (`Chân dung`, `Ảnh tư liệu`, `Tranh bảo tàng`, `Nguồn bản nhạc`) trong `guitar-curriculum.json`, `LibraryView` và `SongCreditsView`.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d` (đủ 21 bộ kiểm thử).
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`98M`**.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận màn hình chào `PlacementOnboardingView`, thanh trên (`🔥 · ⭐ · ❤️ 5/5`), thanh 4 cấp độ trên `Học`, bản đồ sao `SubLesson` trên `UnitView`, bàn tay 3D SceneKit trên `SubLessonRunnerView` / `LessonPracticeView` / `ChordLibraryView` / `TheoryCardsView`, hướng dẫn vặn khoá `TunerView`, và hộp thoại `Sakura Pro` khi `0/5 ❤️`.
+
+
 
 
 

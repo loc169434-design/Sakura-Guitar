@@ -32,8 +32,10 @@ struct StudioHubView: View {
             let horizPad: CGFloat = isWide ? 24 : 16
 
             ScrollView(showsIndicators: false) {
-                VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 18) {
+                VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 16) {
                     toolsGrid(isCompactHeight: isCompactHeight)
+
+                    chordLibraryQuickAccess(isCompactHeight: isCompactHeight)
 
                     achievementsStrip(isCompactHeight: isCompactHeight)
                 }
@@ -158,6 +160,56 @@ struct StudioHubView: View {
             .guitarCard(padding: isCompactHeight ? 10 : 18, radius: 22)
         }
         .buttonStyle(TactileCardButtonStyle(radius: 22, lipDepth: 3.5))
+    }
+
+    private func chordLibraryQuickAccess(isCompactHeight: Bool) -> some View {
+        Button {
+            open(.chordLibrary)
+        } label: {
+            HStack(spacing: isCompactHeight ? 10 : 14) {
+                Text("🖐")
+                    .font(.system(size: isCompactHeight ? 20 : 26))
+                    .frame(width: isCompactHeight ? 36 : 46, height: isCompactHeight ? 36 : 46)
+                    .background(GuitarTheme.sky.opacity(0.16), in: RoundedRectangle(cornerRadius: isCompactHeight ? 10 : 14, style: .continuous))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        Text("Cẩm nang 18 Hợp âm 3D")
+                            .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .lineLimit(1)
+
+                        Text("Xoay 360°")
+                            .font(.caption2.weight(.bold))
+                            .foregroundStyle(GuitarTheme.sky)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 2.5)
+                            .background(GuitarTheme.sky.opacity(0.14), in: Capsule())
+                            .fixedSize()
+                    }
+
+                    Text("Xem bàn tay 3D đặt từng ngón & bấm thử mọi hợp âm")
+                        .font(.system(isCompactHeight ? .caption2 : .subheadline, design: .rounded, weight: .semibold))
+                        .foregroundStyle(GuitarTheme.muted)
+                        .lineLimit(1)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                HStack(spacing: 5) {
+                    Text("Mở 3D")
+                    Image(systemName: "arrow.right")
+                }
+                .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, isCompactHeight ? 12 : 16)
+                .padding(.vertical, isCompactHeight ? 7 : 9)
+                .background(GuitarTheme.sky, in: Capsule())
+                .fixedSize()
+            }
+            .guitarCard(padding: isCompactHeight ? 10 : 14, radius: 18)
+        }
+        .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 3.0))
+        .accessibilityLabel("Cẩm nang 18 Hợp âm 3D")
     }
 
     private func achievementsStrip(isCompactHeight: Bool) -> some View {

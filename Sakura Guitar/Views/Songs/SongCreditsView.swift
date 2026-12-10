@@ -114,18 +114,6 @@ struct SongCreditsView: View {
                     .foregroundStyle(GuitarTheme.muted)
 
                 Spacer(minLength: 8)
-
-                if let source = credit.source, let url = URL(string: source) {
-                    Link(destination: url) {
-                        Label("Nguồn", systemImage: "arrow.up.right.square")
-                            .font(.system(.caption, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.teal)
-                            .padding(.horizontal, 10)
-                            .padding(.vertical, 6)
-                            .background(GuitarTheme.raised, in: Capsule())
-                    }
-                    .frame(minHeight: 40)
-                }
             }
         }
         .guitarCard(padding: 14, radius: 18)

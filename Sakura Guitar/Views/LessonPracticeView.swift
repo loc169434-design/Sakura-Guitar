@@ -25,6 +25,7 @@ struct LessonPracticeView: View {
     @State private var showWarmup: Bool
     @State private var containerWidth: CGFloat = 0
     @State private var activeChordPreview: String?
+    @State private var easyVisualTab = 0 // 0 = Hand 3D, 1 = Wooden Diagrams
     private let warmupCurriculum: Curriculum?
 
     init(lesson: GuitarLesson, audio: GuitarAudio, isComplete: Bool, onComplete: @escaping () -> Void, onPlayAlong: (() -> Void)? = nil) {
@@ -282,56 +283,92 @@ struct LessonPracticeView: View {
     @ViewBuilder
     private func easyShowcaseCard(compactHeight: Bool, cardWidth: CGFloat) -> some View {
         let chords = orderedChords
-        let outerPad: CGFloat = compactHeight ? 12 : 20
+        let outerPad: CGFloat = compactHeight ? 10 : 18
         let innerWidth = max(200, cardWidth - outerPad * 2)
-        VStack(spacing: compactHeight ? 8 : 14) {
-            Spacer(minLength: 0)
-            if !chords.isEmpty {
-                let count = CGFloat(chords.count)
-                let itemSpacing: CGFloat = compactHeight ? 8 : 12
-                let tilePad: CGFloat = compactHeight ? 8 : 12
-                let maxSingleRowSize = floor((innerWidth - tilePad * 2 * count - itemSpacing * max(0, count - 1)) / max(1, count))
-                let targetSize: CGFloat = compactHeight
-                    ? (chords.count >= 4 ? 90 : 112)
-                    : (chords.count >= 4 ? 124 : 168)
-                let chordSize = chords.count <= 4
-                    ? max(66, min(targetSize, maxSingleRowSize))
-                    : (compactHeight ? 88 : 124)
-
-                if chords.count <= 4 {
-                    HStack(spacing: itemSpacing) {
-                        Spacer(minLength: 0)
-                        ForEach(chords) { shape in
-                            tappableChordCard(shape, diagramSize: chordSize, compact: compactHeight)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .frame(maxWidth: .infinity)
-                } else {
-                    let cols = [
-                        GridItem(.adaptive(minimum: chordSize + 24), spacing: itemSpacing)
-                    ]
-                    LazyVGrid(columns: cols, spacing: itemSpacing) {
-                        ForEach(chords) { shape in
-                            tappableChordCard(shape, diagramSize: chordSize, compact: compactHeight)
-                        }
-                    }
+        VStack(spacing: compactHeight ? 6 : 12) {
+            HStack(spacing: 8) {
+                showcaseTogglePill(title: "🖐 Bàn tay 3D", active: easyVisualTab == 0) {
+                    easyVisualTab = 0
                 }
-            } else {
-                FretboardView(
-                    frets: 0...easyMaxFret,
-                    highlights: easyFirstNoteHighlights,
-                    tuning: lesson.tuningMidiByStringFromSixToOne,
-                    rowHeight: compactHeight ? 30 : 52
-                )
+                showcaseTogglePill(title: chords.isEmpty ? "🎸 Cần đàn gỗ" : "🎸 Sơ đồ gỗ", active: easyVisualTab == 1) {
+                    easyVisualTab = 1
+                }
+                Spacer(minLength: 0)
             }
 
-            Spacer(minLength: 0)
+            if easyVisualTab == 0 {
+                Hand3DCoachView(
+                    lesson: lesson,
+                    curriculum: warmupCurriculum,
+                    audio: audio,
+                    compact: compactHeight
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                Spacer(minLength: 0)
+                if !chords.isEmpty {
+                    let count = CGFloat(chords.count)
+                    let itemSpacing: CGFloat = compactHeight ? 8 : 12
+                    let tilePad: CGFloat = compactHeight ? 8 : 12
+                    let maxSingleRowSize = floor((innerWidth - tilePad * 2 * count - itemSpacing * max(0, count - 1)) / max(1, count))
+                    let targetSize: CGFloat = compactHeight
+                        ? (chords.count >= 4 ? 90 : 112)
+                        : (chords.count >= 4 ? 124 : 168)
+                    let chordSize = chords.count <= 4
+                        ? max(66, min(targetSize, maxSingleRowSize))
+                        : (compactHeight ? 88 : 124)
 
-            lessonFingerLegend(compact: compactHeight)
+                    if chords.count <= 4 {
+                        HStack(spacing: itemSpacing) {
+                            Spacer(minLength: 0)
+                            ForEach(chords) { shape in
+                                tappableChordCard(shape, diagramSize: chordSize, compact: compactHeight)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity)
+                    } else {
+                        let cols = [
+                            GridItem(.adaptive(minimum: chordSize + 24), spacing: itemSpacing)
+                        ]
+                        LazyVGrid(columns: cols, spacing: itemSpacing) {
+                            ForEach(chords) { shape in
+                                tappableChordCard(shape, diagramSize: chordSize, compact: compactHeight)
+                            }
+                        }
+                    }
+                } else {
+                    FretboardView(
+                        frets: 0...easyMaxFret,
+                        highlights: easyFirstNoteHighlights,
+                        tuning: lesson.tuningMidiByStringFromSixToOne,
+                        rowHeight: compactHeight ? 30 : 52
+                    )
+                }
+
+                Spacer(minLength: 0)
+
+                lessonFingerLegend(compact: compactHeight)
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .guitarCard(padding: outerPad, radius: 22)
+    }
+
+    private func showcaseTogglePill(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(.caption, design: .rounded, weight: .bold))
+                .foregroundStyle(active ? .white : GuitarTheme.ink)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(active ? GuitarTheme.primary : GuitarTheme.raised, in: Capsule())
+                .overlay(
+                    Capsule()
+                        .stroke(active ? .clear : GuitarTheme.border, lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
     }
 
     private func tappableChordCard(_ shape: ChordShape, diagramSize: CGFloat, compact: Bool) -> some View {

@@ -53,7 +53,9 @@ struct GuitarCoreChecks {
         StudioChecks.run(curriculum)
         LessonArtworkTests.runMappings(curriculum)
         LessonArtworkTests.runAssetsOnDisk()
-        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart")
+        CourseProgressionTests.run(curriculum, rawCurriculumData: data)
+        Hand3DTests.run(curriculum)
+        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d")
     }
 
     private static func checkCatalog(_ data: Data, expectedCount: Int) throws {

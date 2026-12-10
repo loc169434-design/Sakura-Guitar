@@ -982,14 +982,6 @@ struct LibraryView: View {
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1))
                 }
 
-                if let source = lesson.credit?.source, let url = URL(string: source) {
-                    Link(destination: url) {
-                        Label("Nguồn bản nhạc", systemImage: "arrow.up.right.square")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GuitarTheme.teal)
-                    }
-                }
-
                 HStack(spacing: 12) {
                     Button("Luyện") {
                         open(.lesson(lesson.id))

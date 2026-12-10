@@ -4,13 +4,15 @@ struct UnitView: View {
     let unit: CourseUnit
     let curriculum: Curriculum
     let completed: Set<String>
+    var starStore: StarProgressStore = StarProgressStore()
+    var heartsState: HeartsState = HeartsState()
     let onOpen: (GuitarRoute) -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
 
-    private enum PathNodeState {
-        case done, current, upcoming
+    private enum LevelState {
+        case mastered, started, current, upcoming
     }
 
     private var unitColor: Color {
@@ -25,34 +27,35 @@ struct UnitView: View {
     }
 
     var body: some View {
-        let nextID = unit.items.first { !completed.contains($0) }
-        let items = unit.items.compactMap { curriculum.item($0) }
-        let doneCount = unit.items.filter { completed.contains($0) }.count
-        let progress = Double(doneCount) / Double(max(1, unit.items.count))
+        let subLessons = CourseProgression.subLessons(for: unit, in: curriculum)
+        let nextSub = subLessons.first { starStore.stars(for: $0.id) == 0 }
+            ?? subLessons.first { starStore.stars(for: $0.id) < 3 }
+            ?? subLessons.first
+        let unitStars = starStore.unitStars(for: unit, in: curriculum)
+        let progress = Double(unitStars.earned) / Double(max(1, unitStars.max))
 
         GeometryReader { geo in
             let isCompactHeight = verticalSizeClass == .compact || geo.size.height < 520
 
             VStack(spacing: 0) {
                 topBar(
-                    nextID: nextID,
-                    items: items,
-                    doneCount: doneCount,
+                    nextSub: nextSub,
+                    unitStars: unitStars,
                     progress: progress,
                     isCompactHeight: isCompactHeight
                 )
 
                 if uiMode == .easy {
-                    easyHorizontalJourney(
-                        items: items,
-                        nextID: nextID,
+                    easyLevelMap(
+                        subLessons: subLessons,
+                        nextID: nextSub?.id,
                         isCompactHeight: isCompactHeight,
                         viewportSize: geo.size
                     )
                 } else {
-                    proLandscapeGrid(
-                        items: items,
-                        nextID: nextID,
+                    proLevelGrid(
+                        subLessons: subLessons,
+                        nextID: nextSub?.id,
                         isCompactHeight: isCompactHeight,
                         width: geo.size.width
                     )
@@ -67,9 +70,8 @@ struct UnitView: View {
     // MARK: - Top Header Bar
 
     private func topBar(
-        nextID: String?,
-        items: [CurriculumItem],
-        doneCount: Int,
+        nextSub: SubLesson?,
+        unitStars: (earned: Int, max: Int),
         progress: Double,
         isCompactHeight: Bool
     ) -> some View {
@@ -89,11 +91,14 @@ struct UnitView: View {
                         .foregroundStyle(GuitarTheme.ink)
                         .lineLimit(1)
 
-                    HStack(spacing: 8) {
+                    HStack(spacing: 6) {
                         ProgressView(value: progress)
-                            .tint(unitColor)
-                            .frame(width: isCompactHeight ? 90 : 140)
-                        Text("\(doneCount)/\(max(1, unit.items.count))")
+                            .tint(GuitarTheme.starGold)
+                            .frame(width: isCompactHeight ? 84 : 132)
+                        Image(systemName: "star.fill")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(GuitarTheme.starGold)
+                        Text("\(unitStars.earned)/\(max(1, unitStars.max))★")
                             .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.muted)
                     }
@@ -104,9 +109,9 @@ struct UnitView: View {
 
             EasyModeToggleButton()
 
-            if let nextID, let nextItem = items.first(where: { $0.id == nextID }) {
+            if let nextSub {
                 Button {
-                    openItem(nextItem)
+                    openSubLesson(nextSub)
                 } label: {
                     HStack(spacing: 6) {
                         Text("Tiếp tục")
@@ -136,35 +141,35 @@ struct UnitView: View {
         }
     }
 
-    // MARK: - Easy Mode: Left-to-Right Illustrated Stepping-Stone Trail
+    // MARK: - Easy Mode: Angry Birds Horizontal Level Map
 
-    private func easyHorizontalJourney(
-        items: [CurriculumItem],
+    private func easyLevelMap(
+        subLessons: [SubLesson],
         nextID: String?,
         isCompactHeight: Bool,
         viewportSize: CGSize
     ) -> some View {
-        let itemWidth: CGFloat = isCompactHeight ? 182 : 226
+        let itemWidth: CGFloat = isCompactHeight ? 198 : 244
         let itemSpacing: CGFloat = isCompactHeight ? 16 : 24
         let stepPitch = itemWidth + itemSpacing
         let leadingPad: CGFloat = isCompactHeight ? 28 : 48
         let trailingPad: CGFloat = isCompactHeight ? 28 : 48
-        let artHeight: CGFloat = isCompactHeight ? 88 : 118
-        let approxCardHeight: CGFloat = artHeight + (isCompactHeight ? 72 : 84)
-        let amplitude: CGFloat = isCompactHeight ? 16 : 44
+        let artHeight: CGFloat = isCompactHeight ? 78 : 112
+        let approxCardHeight: CGFloat = artHeight + (isCompactHeight ? 94 : 110)
+        let amplitude: CGFloat = isCompactHeight ? 12 : 36
         let availableHeight = max(isCompactHeight ? 240 : 400, viewportSize.height - (isCompactHeight ? 56 : 76))
-        let baseTop = max(isCompactHeight ? 34 : 46, (availableHeight - approxCardHeight) * 0.44)
+        let baseTop = max(isCompactHeight ? 30 : 44, (availableHeight - approxCardHeight) * 0.42)
         let cardCenterOffset = approxCardHeight * 0.5
         let totalWidth = max(
             viewportSize.width,
-            leadingPad + CGFloat(items.count) * itemWidth + CGFloat(max(0, items.count - 1)) * itemSpacing + trailingPad
+            leadingPad + CGFloat(subLessons.count) * itemWidth + CGFloat(max(0, subLessons.count - 1)) * itemSpacing + trailingPad
         )
 
         return ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 ZStack(alignment: .topLeading) {
                     Canvas { ctx, _ in
-                        for index in 0..<max(0, items.count - 1) {
+                        for index in 0..<max(0, subLessons.count - 1) {
                             let x1 = leadingPad + CGFloat(index) * stepPitch + itemWidth * 0.5
                             let y1 = baseTop + stoneYOffset(index: index, amplitude: amplitude) + cardCenterOffset
                             let x2 = leadingPad + CGFloat(index + 1) * stepPitch + itemWidth * 0.5
@@ -179,7 +184,7 @@ struct UnitView: View {
                                 control2: CGPoint(x: midX, y: y2)
                             )
 
-                            let lit = completed.contains(items[index].id)
+                            let lit = starStore.stars(for: subLessons[index].id) > 0
                             if lit {
                                 ctx.stroke(
                                     road,
@@ -202,20 +207,22 @@ struct UnitView: View {
                     .frame(width: totalWidth, height: availableHeight)
 
                     HStack(alignment: .top, spacing: itemSpacing) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                            let isDone = completed.contains(item.id)
-                            let state: PathNodeState = isDone ? .done : (item.id == nextID ? .current : .upcoming)
+                        ForEach(Array(subLessons.enumerated()), id: \.element.id) { index, sub in
+                            let stars = starStore.stars(for: sub.id)
+                            let state: LevelState = stars >= 3
+                                ? .mastered
+                                : (sub.id == nextID ? .current : (stars > 0 ? .started : .upcoming))
                             let dy = stoneYOffset(index: index, amplitude: amplitude)
 
-                            illustratedSteppingCard(
-                                item: item,
-                                index: index,
+                            levelMapCard(
+                                subLesson: sub,
+                                stars: stars,
                                 state: state,
                                 artHeight: artHeight,
                                 itemWidth: itemWidth,
                                 isCompactHeight: isCompactHeight
                             )
-                            .id(item.id)
+                            .id(sub.id)
                             .padding(.top, max(28, baseTop + dy))
                         }
                     }
@@ -226,7 +233,7 @@ struct UnitView: View {
                 .frame(minWidth: totalWidth, minHeight: availableHeight, alignment: .topLeading)
             }
             .onAppear {
-                let anchorID = nextID ?? items.first?.id
+                let anchorID = nextID ?? subLessons.first?.id
                 guard let anchorID else { return }
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
                     withAnimation(.easeOut(duration: 0.25)) {
@@ -241,10 +248,10 @@ struct UnitView: View {
         CGFloat(sin(Double(index) * 1.35)) * amplitude
     }
 
-    private func illustratedSteppingCard(
-        item: CurriculumItem,
-        index: Int,
-        state: PathNodeState,
+    private func levelMapCard(
+        subLesson: SubLesson,
+        stars: Int,
+        state: LevelState,
         artHeight: CGFloat,
         itemWidth: CGFloat,
         isCompactHeight: Bool
@@ -252,69 +259,93 @@ struct UnitView: View {
         let isCurrent = state == .current
         let border = isCurrent ? GuitarTheme.primary : GuitarTheme.border
         let lip = isCurrent ? GuitarTheme.primaryDeep : GuitarTheme.lip
+        let summaryPills = subLesson.exercises.map(\.shortLabel).prefix(3).joined(separator: " + ")
 
         return ZStack(alignment: .top) {
             Button {
-                openItem(item)
+                openSubLesson(subLesson)
             } label: {
-                VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 8) {
+                VStack(alignment: .leading, spacing: isCompactHeight ? 5 : 7) {
                     ZStack(alignment: .topTrailing) {
                         LessonArtView(
-                            spec: LessonArtwork.coverSpec(forItem: item),
+                            spec: subLesson.coverSpec,
                             height: artHeight,
                             cornerRadius: 13,
                             tint: unitColor,
-                            fallbackIcon: itemIcon(for: item)
+                            fallbackIcon: unit.icon
                         )
 
                         Group {
                             switch state {
-                            case .done:
+                            case .mastered:
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: isCompactHeight ? 22 : 26, weight: .bold))
+                                    .font(.system(size: isCompactHeight ? 21 : 25, weight: .bold))
                                     .foregroundStyle(unitColor)
                                     .background(Circle().fill(.white).padding(2))
                             case .current:
                                 Image(systemName: "play.fill")
                                     .font(.system(size: isCompactHeight ? 11 : 13, weight: .bold))
                                     .foregroundStyle(.white)
-                                    .frame(width: isCompactHeight ? 26 : 30, height: isCompactHeight ? 26 : 30)
+                                    .frame(width: isCompactHeight ? 25 : 29, height: isCompactHeight ? 25 : 29)
                                     .background(GuitarTheme.primary, in: Circle())
                                     .overlay(Circle().stroke(.white, lineWidth: 2))
-                            case .upcoming:
-                                Text("\(index + 1)")
+                            case .started, .upcoming:
+                                Text("\(subLesson.indexInUnit)")
                                     .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
                                     .foregroundStyle(.white)
                                     .frame(width: 24, height: 24)
-                                    .background(Color.black.opacity(0.55), in: Circle())
+                                    .background(Color.black.opacity(0.58), in: Circle())
                             }
                         }
                         .padding(6)
                     }
 
-                    HStack(spacing: 6) {
-                        if state == .done {
-                            StarRow(filled: 3, size: isCompactHeight ? 12 : 14)
-                        } else {
-                            Text("BƯỚC \(index + 1)")
-                                .font(.system(.caption2, design: .rounded, weight: .bold))
-                                .foregroundStyle(isCurrent ? GuitarTheme.mint : GuitarTheme.muted)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 2)
-                                .background(
-                                    isCurrent ? GuitarTheme.mintSoft : GuitarTheme.raised,
-                                    in: Capsule()
-                                )
-                        }
+                    HStack(spacing: 5) {
+                        Text("BÀI \(subLesson.indexInUnit)")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(isCurrent ? GuitarTheme.mint : GuitarTheme.ink)
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 2)
+                            .background(
+                                isCurrent ? GuitarTheme.mintSoft : GuitarTheme.raised,
+                                in: Capsule()
+                            )
+
+                        Text(subLesson.tier.shortTitle)
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(unitColor)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(unitColor.opacity(0.13), in: Capsule())
+
                         Spacer(minLength: 0)
                     }
 
-                    Text(item.title)
+                    Text(subLesson.title)
                         .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
                         .multilineTextAlignment(.leading)
                         .lineLimit(2)
-                        .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 32 : 38, alignment: .topLeading)
+                        .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 30 : 36, alignment: .topLeading)
+
+                    // Chunky Angry Birds 3-Star Tray + Exercise count
+                    HStack(spacing: 6) {
+                        StarRow(filled: stars, size: isCompactHeight ? 14 : 17)
+                        Spacer(minLength: 4)
+                        Text("\(subLesson.exercises.count) bước")
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(GuitarTheme.muted)
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 4)
+                    .background(GuitarTheme.raised.opacity(0.75), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+
+                    if !isCompactHeight {
+                        Text(summaryPills)
+                            .font(.caption2.weight(.medium))
+                            .foregroundStyle(GuitarTheme.muted)
+                            .lineLimit(1)
+                    }
                 }
                 .padding(isCompactHeight ? 8 : 10)
                 .frame(width: itemWidth)
@@ -332,18 +363,18 @@ struct UnitView: View {
 
             if isCurrent {
                 TapHint("Bắt đầu!")
-                    .offset(y: -26)
+                    .offset(y: -25)
             }
         }
         .frame(width: itemWidth)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(item.title), bước \(index + 1)")
+        .accessibilityLabel("\(subLesson.title), \(stars) trên 3 sao")
     }
 
-    // MARK: - Pro Mode: 3-Column Tactile Illustrated Grid
+    // MARK: - Pro Mode: 3-Column Angry Birds SubLesson Grid
 
-    private func proLandscapeGrid(
-        items: [CurriculumItem],
+    private func proLevelGrid(
+        subLessons: [SubLesson],
         nextID: String?,
         isCompactHeight: Bool,
         width: CGFloat
@@ -353,120 +384,80 @@ struct UnitView: View {
 
         return ScrollView {
             LazyVGrid(columns: columns, spacing: 14) {
-                ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                    let isDone = completed.contains(item.id)
-                    let state: PathNodeState = isDone ? .done : (item.id == nextID ? .current : .upcoming)
-                    proItemCard(item: item, index: index, state: state, isCompactHeight: isCompactHeight)
+                ForEach(subLessons) { sub in
+                    let stars = starStore.stars(for: sub.id)
+                    let isCurrent = sub.id == nextID
+                    proSubLessonCard(subLesson: sub, stars: stars, isCurrent: isCurrent, isCompactHeight: isCompactHeight)
                 }
             }
             .guitarWidePage(isRegular: true, maxWidth: 1240)
         }
     }
 
-    private func proItemCard(
-        item: CurriculumItem,
-        index: Int,
-        state: PathNodeState,
+    private func proSubLessonCard(
+        subLesson: SubLesson,
+        stars: Int,
+        isCurrent: Bool,
         isCompactHeight: Bool
     ) -> some View {
-        let isCurrent = state == .current
         let border = isCurrent ? GuitarTheme.primary : GuitarTheme.border
         let lip = isCurrent ? GuitarTheme.primaryDeep : GuitarTheme.lip
+        let stepsSummary = subLesson.exercises.map(\.shortLabel).joined(separator: " · ")
 
         return Button {
-            openItem(item)
+            openSubLesson(subLesson)
         } label: {
-            VStack(alignment: .leading, spacing: 9) {
+            VStack(alignment: .leading, spacing: 8) {
                 LessonArtView(
-                    spec: LessonArtwork.coverSpec(forItem: item),
-                    height: isCompactHeight ? 82 : 110,
+                    spec: subLesson.coverSpec,
+                    height: isCompactHeight ? 80 : 108,
                     cornerRadius: 14,
                     tint: unitColor,
-                    fallbackIcon: itemIcon(for: item)
+                    fallbackIcon: unit.icon
                 )
 
-                HStack(spacing: 8) {
-                    Text("\(index + 1)")
-                        .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                HStack(spacing: 6) {
+                    Text("Bài \(subLesson.indexInUnit)")
+                        .font(.system(.caption2, design: .rounded, weight: .bold).monospacedDigit())
                         .foregroundStyle(.white)
-                        .frame(width: 26, height: 26)
-                        .background(
-                            state == .done ? unitColor : (isCurrent ? GuitarTheme.primary : GuitarTheme.muted),
-                            in: Circle()
-                        )
-
-                    Text(kindBadgeTitle(item))
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                        .foregroundStyle(isCurrent ? GuitarTheme.mint : GuitarTheme.muted)
                         .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.vertical, 3)
                         .background(
-                            isCurrent ? GuitarTheme.mintSoft : GuitarTheme.raised,
+                            stars >= 3 ? unitColor : (isCurrent ? GuitarTheme.primary : GuitarTheme.muted),
                             in: Capsule()
                         )
 
+                    Text(subLesson.tier.shortTitle)
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(unitColor)
+                        .padding(.horizontal, 7)
+                        .padding(.vertical, 3)
+                        .background(unitColor.opacity(0.14), in: Capsule())
+
                     Spacer(minLength: 4)
 
-                    if state == .done {
-                        StarRow(filled: 3, size: 13)
-                    } else if isCurrent {
-                        Text("Tiếp theo")
-                            .font(.system(.caption2, design: .rounded, weight: .bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(GuitarTheme.primary, in: Capsule())
-                    }
+                    StarRow(filled: stars, size: 14)
                 }
 
-                Text(item.title)
+                Text(subLesson.title)
                     .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
 
-                if let sub = subtitle(for: item) {
-                    Text(sub)
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(GuitarTheme.muted)
-                        .lineLimit(1)
-                }
+                Text(stepsSummary)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(GuitarTheme.muted)
+                    .lineLimit(1)
             }
             .guitarCard(padding: isCompactHeight ? 11 : 14, radius: 18, border: border, lip: lip)
         }
         .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 3.5))
     }
 
-    // MARK: - Helpers
+    // MARK: - Navigation
 
-    private func itemIcon(for item: CurriculumItem) -> String {
-        switch item {
-        case .lesson(let lesson): return lesson.track.icon
-        case .drill: return "questionmark"
-        case .theory: return "lightbulb.fill"
-        }
-    }
-
-    private func kindBadgeTitle(_ item: CurriculumItem) -> String {
-        switch item {
-        case .lesson(let lesson): return lesson.style?.capitalized ?? lesson.track.rawValue
-        case .drill: return "Trắc nghiệm"
-        case .theory: return "Ghi nhớ"
-        }
-    }
-
-    private func subtitle(for item: CurriculumItem) -> String? {
-        switch item {
-        case .lesson(let lesson):
-            return "\(lesson.tempo) BPM · \(lesson.barCount) ô nhịp"
-        case .drill:
-            return "Trắc nghiệm nhanh"
-        case .theory:
-            return "Thẻ lý thuyết"
-        }
-    }
-
-    private func openItem(_ item: CurriculumItem) {
-        onOpen(LearnGuitarView.route(for: item))
+    private func openSubLesson(_ sub: SubLesson) {
+        onOpen(.subLesson(sub.id))
     }
 }

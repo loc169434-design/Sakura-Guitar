@@ -9,6 +9,7 @@ struct TunerView: View {
     @AppStorage("guitar.referenceA4") private var reference = 440
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.tuner.auto") private var autoMode = true
+    @AppStorage("guitar.tuner.pegCoach") private var pegCoachEnabled = true
     @State private var manualString = 6
     @State private var tunedStrings: Set<Int> = []
     @State private var inTuneStartTime: Date?
@@ -42,6 +43,21 @@ struct TunerView: View {
         targetString.map { tuning.midi(for: $0) }
     }
 
+    private var activeCoachString: Int {
+        targetString ?? manualString
+    }
+
+    private var activeTurnDirection: PegTurnDirection? {
+        if let offset {
+            if abs(offset) <= 5 { return .tuned }
+            return offset < 0 ? .tighten : .loosen
+        }
+        if tunedStrings.contains(activeCoachString) {
+            return .tuned
+        }
+        return nil
+    }
+
     private var offset: Double? {
         guard let reading = audio.reading, let targetMIDI else { return nil }
         let value = Pitch.cents(reading.frequency, from: Pitch.frequency(targetMIDI, reference: reference))
@@ -68,7 +84,9 @@ struct TunerView: View {
         GeometryReader { proxy in
             let isCompactHeight = proxy.size.height < 540
             ScrollView(showsIndicators: false) {
-                VStack(spacing: isCompactHeight ? 10 : 16) {
+                VStack(spacing: isCompactHeight ? 8 : 14) {
+                    coachHeaderBar(isCompactHeight: isCompactHeight)
+
                     landscapeStudioGrid(isCompactHeight: isCompactHeight)
 
                     if !isCompactHeight {
@@ -136,12 +154,66 @@ struct TunerView: View {
         .sensoryFeedback(.success, trigger: tunedStrings.count)
     }
 
+    // MARK: - Beginner Peg Coach Header
+
+    private func coachHeaderBar(isCompactHeight: Bool) -> some View {
+        HStack(spacing: 10) {
+            Button {
+                pegCoachEnabled.toggle()
+            } label: {
+                HStack(spacing: 6) {
+                    Text("🎓")
+                        .font(isCompactHeight ? .caption : .subheadline)
+                    Text("Hướng dẫn vặn khóa")
+                        .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
+                    Image(systemName: pegCoachEnabled ? "checkmark.circle.fill" : "circle")
+                        .font(.caption.weight(.bold))
+                }
+                .foregroundStyle(pegCoachEnabled ? .white : GuitarTheme.ink)
+                .padding(.horizontal, 12)
+                .frame(minHeight: isCompactHeight ? 32 : 36)
+                .background(
+                    pegCoachEnabled ? GuitarTheme.primary : GuitarTheme.surface,
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(pegCoachEnabled ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1.5)
+                )
+            }
+            .buttonStyle(.plain)
+
+            if pegCoachEnabled {
+                let s = activeCoachString
+                let noteName = Pitch.name(tuning.midi(for: s))
+                Text("Đang chỉnh: Dây \(s) (\(noteName)) · \(pegPositionLabel(for: s))")
+                    .font(.system(.caption, design: .rounded, weight: .semibold))
+                    .foregroundStyle(GuitarTheme.ink.opacity(0.85))
+                    .lineLimit(1)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 5)
+                    .background(GuitarTheme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+            }
+
+            Spacer(minLength: 4)
+
+            Text("\(tunedStrings.count)/6 dây chuẩn")
+                .font(.caption.weight(.bold).monospacedDigit())
+                .foregroundStyle(tunedStrings.count == 6 ? GuitarTheme.mint : GuitarTheme.muted)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(tunedStrings.count == 6 ? GuitarTheme.mintSoft : GuitarTheme.surface, in: Capsule())
+                .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+        }
+    }
+
     // MARK: - Landscape Studio 2-Column Layout
 
     private func landscapeStudioGrid(isCompactHeight: Bool) -> some View {
-        HStack(alignment: .top, spacing: isCompactHeight ? 14 : 18) {
-            // Left: Handcrafted Wood Headstock + Instrument Switch
-            VStack(spacing: isCompactHeight ? 8 : 14) {
+        HStack(alignment: .top, spacing: isCompactHeight ? 12 : 18) {
+            // Left: Handcrafted Wood Headstock + Visual Pluck Strip
+            VStack(spacing: isCompactHeight ? 8 : 12) {
                 HStack(spacing: 8) {
                     instrumentSwitch
                     Spacer(minLength: 4)
@@ -154,18 +226,24 @@ struct TunerView: View {
                 HeadstockView(
                     instrument: instrument,
                     tuning: tuning,
-                    selected: targetString,
+                    selected: pegCoachEnabled ? activeCoachString : targetString,
                     tuned: tunedStrings,
+                    turnDirection: activeTurnDirection,
+                    showPegCoach: pegCoachEnabled,
                     onSelect: selectString
                 )
-                .frame(maxHeight: isCompactHeight ? 210 : 320)
+                .frame(maxHeight: isCompactHeight ? (pegCoachEnabled ? 168 : 210) : 280)
                 .frame(maxWidth: .infinity)
+
+                if pegCoachEnabled {
+                    guitarPluckStrip(isCompactHeight: isCompactHeight)
+                }
             }
-            .guitarCard(padding: isCompactHeight ? 12 : 18)
+            .guitarCard(padding: isCompactHeight ? 10 : 16)
             .frame(maxWidth: .infinity)
 
-            // Right: Tactile White Tuner Dial + Guidance + Presets
-            VStack(spacing: isCompactHeight ? 8 : 14) {
+            // Right: Tactile White Tuner Dial + Peg Coach + Controls + Presets
+            VStack(spacing: isCompactHeight ? 8 : 12) {
                 HStack(spacing: 8) {
                     Text(tuning.rawValue)
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
@@ -184,21 +262,20 @@ struct TunerView: View {
                     }
                 }
 
-                Spacer(minLength: 0)
-
                 TunerGauge(
                     heardMIDI: heardMIDI,
-                    targetMIDI: targetMIDI,
+                    targetMIDI: pegCoachEnabled ? tuning.midi(for: activeCoachString) : targetMIDI,
                     offset: offset,
                     statusColor: status.color,
                     reduceMotion: reduceMotion
                 )
 
-                statusLine
-
-                bottomControls
-
-                Spacer(minLength: 0)
+                if pegCoachEnabled {
+                    pegCoachPanel(isCompactHeight: isCompactHeight)
+                } else {
+                    statusLine
+                    bottomControls
+                }
 
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
@@ -222,9 +299,237 @@ struct TunerView: View {
                     }
                 }
             }
-            .guitarCard(padding: isCompactHeight ? 12 : 18)
+            .guitarCard(padding: isCompactHeight ? 10 : 16)
             .frame(maxWidth: .infinity)
         }
+    }
+
+    private func guitarPluckStrip(isCompactHeight: Bool) -> some View {
+        let s = activeCoachString
+        let stringH: CGFloat = isCompactHeight ? 13 : 16
+
+        return VStack(alignment: .leading, spacing: 5) {
+            HStack(spacing: 6) {
+                Image(systemName: "hand.point.right.fill")
+                    .font(.caption2.weight(.bold))
+                    .foregroundStyle(GuitarTheme.tangerine)
+                Text("Gảy dây số \(s) — đếm từ dưới lên")
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if !isCompactHeight {
+                    Text("Chạm dây để nghe mẫu")
+                        .font(.system(size: 10, weight: .semibold))
+                        .foregroundStyle(GuitarTheme.muted)
+                }
+            }
+
+            VStack(spacing: 2) {
+                ForEach((1...6).reversed(), id: \.self) { string in
+                    let isActive = s == string
+                    let isTuned = tunedStrings.contains(string)
+                    let thickness = CGFloat(string) * 0.45 + 0.9
+                    let midi = tuning.midi(for: string)
+                    let baseColor: Color = isActive
+                        ? GuitarTheme.primary
+                        : (instrument == .acoustic && string >= 3 ? GuitarTheme.color(0xD9A55B) : GuitarTheme.color(0xCBD5E1))
+
+                    Button {
+                        selectString(string)
+                    } label: {
+                        HStack(spacing: 8) {
+                            Text("D\(string)")
+                                .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(isActive ? .white : (isTuned ? GuitarTheme.mint : GuitarTheme.muted))
+                                .frame(width: 24, height: stringH)
+                                .background(
+                                    isActive ? GuitarTheme.primary : (isTuned ? GuitarTheme.mintSoft : GuitarTheme.surface),
+                                    in: Capsule()
+                                )
+
+                            ZStack(alignment: .center) {
+                                Rectangle()
+                                    .fill(GuitarTheme.rosewoodDeep.opacity(0.92))
+                                    .frame(height: stringH)
+                                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+
+                                Rectangle()
+                                    .fill(baseColor)
+                                    .frame(height: thickness)
+                                    .shadow(color: isActive ? GuitarTheme.primary.opacity(0.65) : .clear, radius: 3)
+
+                                if isActive {
+                                    Text("👉 Gảy dây \(string) (\(Pitch.name(midi)))")
+                                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 7)
+                                        .padding(.vertical, 1)
+                                        .background(GuitarTheme.primaryDeep.opacity(0.95), in: Capsule())
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+
+                            Text(Pitch.letter(midi))
+                                .font(.system(size: 10, weight: .bold, design: .rounded))
+                                .foregroundStyle(isActive ? GuitarTheme.primaryDeep : GuitarTheme.muted)
+                                .frame(width: 18)
+                        }
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+            .padding(6)
+            .background(GuitarTheme.color(0xFAF6EC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1))
+        }
+    }
+
+    private func pegCoachPanel(isCompactHeight: Bool) -> some View {
+        let s = activeCoachString
+        let noteName = Pitch.name(tuning.midi(for: s))
+        let ccwTighten = PegTurnDirection.isCounterClockwise(string: s, direction: .tighten)
+        let ccwLoosen = PegTurnDirection.isCounterClockwise(string: s, direction: .loosen)
+        let tightenArrow = ccwTighten ? "↺" : "↻"
+        let tightenWords = ccwTighten ? "ngược chiều kim đồng hồ" : "xuôi chiều kim đồng hồ"
+        let loosenArrow = ccwLoosen ? "↺" : "↻"
+        let loosenWords = ccwLoosen ? "ngược chiều kim đồng hồ" : "xuôi chiều kim đồng hồ"
+
+        let turnLine: (text: String, tint: Color, fill: Color) = switch activeTurnDirection {
+        case .tighten:
+            ("\(tightenArrow) Vặn \(tightenWords) để CĂNG dây lên", GuitarTheme.color(0xB45309), GuitarTheme.gold.opacity(0.14))
+        case .loosen:
+            ("\(loosenArrow) Vặn \(loosenWords) để NỚI LỎNG dây", GuitarTheme.pink, GuitarTheme.pink.opacity(0.12))
+        case .tuned:
+            ("✓ Đã chuẩn — Chuyển sang dây tiếp theo →", GuitarTheme.primaryDeep, GuitarTheme.mintSoft)
+        case nil:
+            ("Âm trầm → vặn \(tightenArrow) căng lên · Âm cao → vặn \(loosenArrow) nới xuống", GuitarTheme.teal, GuitarTheme.raised)
+        }
+
+        let listening = !micPaused
+
+        return VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 8) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 6) {
+                    Text("1. Tay phải:")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.tangerine)
+                    Text(stringBodyDescription(for: s, noteName: noteName))
+                        .font(.system(.caption2, design: .rounded, weight: .semibold))
+                        .foregroundStyle(GuitarTheme.ink)
+                        .lineLimit(1)
+                }
+
+                HStack(alignment: .top, spacing: 6) {
+                    Text("2. Tay trái:")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.teal)
+                    Text("Cầm \(pegPositionLabel(for: s)) (\(noteName)) đang sáng trên đầu đàn")
+                        .font(.system(.caption2, design: .rounded, weight: .semibold))
+                        .foregroundStyle(GuitarTheme.ink)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                HStack(spacing: 6) {
+                    Text("3. Xoay khóa:")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(turnLine.tint)
+                    Text(turnLine.text)
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(turnLine.tint)
+                        .lineLimit(2)
+                }
+            }
+            .padding(isCompactHeight ? 8 : 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(turnLine.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(turnLine.tint.opacity(0.35), lineWidth: 1))
+
+            HStack(spacing: 8) {
+                Button {
+                    audio.reference(
+                        midi: tuning.midi(for: s),
+                        a4: reference,
+                        instrument: instrument,
+                        resumeListening: !micPaused
+                    )
+                } label: {
+                    Label("Nghe tiếng mẫu", systemImage: "speaker.wave.2.fill")
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: isCompactHeight ? 34 : 38)
+                        .background(GuitarTheme.primary, in: Capsule())
+                }
+                .buttonStyle(.plain)
+
+                if let next = nextUntunedString(after: s) {
+                    Button {
+                        selectString(next)
+                    } label: {
+                        Text("Dây tiếp: D\(next) →")
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .padding(.horizontal, 10)
+                            .frame(minHeight: isCompactHeight ? 34 : 38)
+                            .background(GuitarTheme.raised, in: Capsule())
+                            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    micPaused.toggle()
+                    if micPaused {
+                        audio.stop()
+                    } else {
+                        audio.listen()
+                    }
+                } label: {
+                    Image(systemName: listening ? "mic.fill" : "mic.slash.fill")
+                }
+                .buttonStyle(CircleIconButtonStyle(
+                    fill: listening ? GuitarTheme.primary : GuitarTheme.surface,
+                    foreground: listening ? .white : GuitarTheme.ink,
+                    size: isCompactHeight ? 36 : 42
+                ))
+                .accessibilityLabel(listening ? "Tắt micro" : "Bật micro")
+            }
+        }
+    }
+
+    private func stringBodyDescription(for string: Int, noteName: String) -> String {
+        switch string {
+        case 6: "Dây 6 (\(noteName)) — Dây to nhất nằm trên cùng"
+        case 5: "Dây 5 (\(noteName)) — Dây thứ 2 từ trên xuống"
+        case 4: "Dây 4 (\(noteName)) — Dây thứ 3 từ trên xuống"
+        case 3: "Dây 3 (\(noteName)) — Dây thứ 3 từ dưới lên"
+        case 2: "Dây 2 (\(noteName)) — Dây thứ 2 từ dưới lên"
+        default: "Dây 1 (\(noteName)) — Dây mảnh nhất nằm dưới cùng"
+        }
+    }
+
+    private func pegPositionLabel(for string: Int) -> String {
+        switch string {
+        case 6: "Khóa dưới-trái"
+        case 5: "Khóa giữa-trái"
+        case 4: "Khóa trên-trái"
+        case 3: "Khóa trên-phải"
+        case 2: "Khóa giữa-phải"
+        default: "Khóa dưới-phải"
+        }
+    }
+
+    private func nextUntunedString(after current: Int) -> Int? {
+        let order = [6, 5, 4, 3, 2, 1]
+        if let idx = order.firstIndex(of: current) {
+            let rotated = Array(order[(idx + 1)...]) + Array(order[..<idx])
+            return rotated.first(where: { !tunedStrings.contains($0) }) ?? rotated.first
+        }
+        return order.first(where: { !tunedStrings.contains($0) })
     }
 
     private var pitchTraceCard: some View {

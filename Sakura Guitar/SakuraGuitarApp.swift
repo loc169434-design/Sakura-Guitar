@@ -36,6 +36,7 @@ enum GuitarRoute: Hashable {
     case lesson(String)
     case playAlong(String)
     case unit(String)
+    case subLesson(String)
     case drill(String)
     case theory(String)
     case chordLibrary
@@ -84,6 +85,8 @@ struct GuitarRoot: View {
     @AppStorage("guitar.skills.v1") private var storedSkills = Data()
     @AppStorage("guitar.program.v1") private var storedProgram = Data()
     @AppStorage("guitar.placement.v1") private var storedPlacement = Data()
+    @AppStorage(StarProgressStore.storageKey) private var storedSubStars = ""
+    @AppStorage(HeartsState.storageKey) private var storedHearts = ""
 
     @State private var audio = GuitarAudio()
     @State private var importedStore = ImportedTabStore()
@@ -96,6 +99,8 @@ struct GuitarRoot: View {
     @State private var showProgramSetup: Bool
     @State private var showImport = false
     @State private var showSettings = false
+    @State private var showPaywall = false
+    @State private var showOnboarding = false
     @State private var setupLevel = 0
     @State private var demoPlanOverride: ProgramPlan?
 
@@ -106,6 +111,27 @@ struct GuitarRoot: View {
         _tab = State(initialValue: GuitarTab(rawValue: startTabName) ?? .learn)
         _splash = State(initialValue: !defaults.bool(forKey: "skipSplash"))
         _showProgramSetup = State(initialValue: defaults.bool(forKey: "openProgramSetup"))
+
+        if defaults.bool(forKey: "zeroHeartsDemo") {
+            var empty = HeartsState()
+            empty.isSubscriber = false
+            empty.hearts = 0
+            empty.lastRegenAnchor = Date().timeIntervalSince1970 - 900
+            defaults.set(empty.encoded(), forKey: HeartsState.storageKey)
+            _showPaywall = State(initialValue: true)
+        }
+
+        let hasOpenRoute = defaults.string(forKey: "openRoute") != nil
+        let hasStartTab = defaults.string(forKey: "startTab") != nil
+        let hasFixture = defaults.string(forKey: "importFixture") != nil
+        let hasPlacement = !(defaults.data(forKey: "guitar.placement.v1")?.isEmpty ?? true)
+        if defaults.bool(forKey: "showOnboarding") {
+            _showOnboarding = State(initialValue: true)
+        } else if defaults.bool(forKey: "skipOnboarding") || hasOpenRoute || hasStartTab || hasFixture || hasPlacement {
+            _showOnboarding = State(initialValue: false)
+        } else {
+            _showOnboarding = State(initialValue: true)
+        }
 
         if defaults.bool(forKey: "demoProgram") {
             let tenDaysAgo = Calendar.current.date(byAdding: .day, value: -10, to: .now) ?? .now
@@ -144,13 +170,37 @@ struct GuitarRoot: View {
         PlacementHistoryStore.loadLatest(from: storedPlacement)
     }
 
+    private var starStore: StarProgressStore {
+        StarProgressStore.load(from: storedSubStars)
+    }
+
+    private var heartsState: HeartsState {
+        var state = HeartsState.load(from: storedHearts)
+        state.refreshRegeneration(now: Date().timeIntervalSince1970)
+        return state
+    }
+
+    private var heartsBinding: Binding<HeartsState> {
+        Binding(
+            get: { heartsState },
+            set: { storedHearts = $0.encoded() }
+        )
+    }
+
+    private var starStoreBinding: Binding<StarProgressStore> {
+        Binding(
+            get: { starStore },
+            set: { storedSubStars = $0.encoded() }
+        )
+    }
+
     var body: some View {
         ZStack {
             topNavLayout
                 .tint(GuitarTheme.action)
-                .accessibilityHidden(splash || showDailyFlame)
+                .accessibilityHidden(splash || showOnboarding || showDailyFlame)
 
-            if showDailyFlame, !splash {
+            if showDailyFlame, !splash, !showOnboarding {
                 DailyStreakOverlay(
                     summary: warmupSummary,
                     onPractice: {
@@ -163,6 +213,41 @@ struct GuitarRoot: View {
                 .zIndex(1)
             }
 
+            if showOnboarding, !splash, let curriculum {
+                PlacementOnboardingView(
+                    curriculum: curriculum,
+                    audio: audio,
+                    onComplete: { level, snapshot, newTracker in
+                        if let snapshot {
+                            storedPlacement = PlacementHistoryStore.saveLatest(snapshot)
+                            PlacementHistoryStore.append(features: snapshot.features, level: snapshot.level)
+                        }
+                        if let newTracker {
+                            storedSkills = SkillStore.save(newTracker)
+                        }
+                        if currentPlan == nil {
+                            let plan = ProgramPlan(length: 90, level: level, weekdays: [2, 4, 6], minutes: 20, now: .now)
+                            savePlan(plan)
+                        }
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                            showOnboarding = false
+                        }
+                        let targetTier = DifficultyTier(rawValue: min(3, max(0, level))) ?? .beginner
+                        if let target = LearnGuitarView.nextSubLesson(in: curriculum, starStore: starStore, tier: targetTier) {
+                            tab = .learn
+                            openRoute(.subLesson(target.subLesson.id))
+                        }
+                    },
+                    onSkip: {
+                        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
+                            showOnboarding = false
+                        }
+                    }
+                )
+                .transition(.opacity)
+                .zIndex(1.5)
+            }
+
             if splash {
                 StudioSplash { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.35)) { splash = false } }
                     .transition(.opacity)
@@ -172,6 +257,9 @@ struct GuitarRoot: View {
         .preferredColorScheme(.light)
         .sheet(isPresented: $showSettings) {
             SettingsSheet()
+        }
+        .sheet(isPresented: $showPaywall) {
+            paywallSheetContent
         }
         .sheet(isPresented: $showProgramSetup) {
             if let curriculum {
@@ -264,6 +352,33 @@ struct GuitarRoot: View {
     }
 
     @ViewBuilder
+    private var paywallSheetContent: some View {
+        let sheet = SubscriptionPaywallSheet(
+            heartsState: heartsState,
+            onActivatePro: { plan in
+                var updated = heartsState
+                updated.activatePro(plan: plan)
+                storedHearts = updated.encoded()
+            },
+            onDeactivateProForTesting: {
+                var updated = heartsState
+                updated.deactivateProForTesting()
+                storedHearts = updated.encoded()
+            },
+            onRefillHeartsForTesting: {
+                var updated = heartsState
+                updated.refillFull()
+                storedHearts = updated.encoded()
+            }
+        )
+        if #available(iOS 18.0, *) {
+            sheet.presentationSizing(.page)
+        } else {
+            sheet
+        }
+    }
+
+    @ViewBuilder
     private func routeDestination(_ route: GuitarRoute) -> some View {
         switch route {
         case .lesson(let id):
@@ -294,7 +409,43 @@ struct GuitarRoot: View {
 
         case .unit(let id):
             if let curriculum, let unit = curriculum.unit(id) {
-                UnitView(unit: unit, curriculum: curriculum, completed: completed, onOpen: openRoute)
+                UnitView(
+                    unit: unit,
+                    curriculum: curriculum,
+                    completed: completed,
+                    starStore: starStore,
+                    heartsState: heartsState,
+                    onOpen: openRoute
+                )
+            }
+
+        case .subLesson(let id):
+            if let curriculum, let sub = CourseProgression.subLesson(id: id, in: curriculum) {
+                SubLessonRunnerView(
+                    subLesson: sub,
+                    curriculum: curriculum,
+                    audio: audio,
+                    heartsState: heartsBinding,
+                    starStore: starStoreBinding,
+                    onMarkItemsCompleted: { ids in
+                        for itemID in ids {
+                            markCompleted(itemID)
+                        }
+                    },
+                    onOpenPaywall: {
+                        showPaywall = true
+                    },
+                    onOpenNextSubLesson: {
+                        let allSubs = CourseProgression.allSubLessons(in: curriculum)
+                        if let idx = allSubs.firstIndex(where: { $0.id == sub.id }), idx + 1 < allSubs.count {
+                            let nextSub = allSubs[idx + 1]
+                            if !path.isEmpty { path.removeLast() }
+                            openRoute(.subLesson(nextSub.id))
+                        } else if !path.isEmpty {
+                            path.removeLast()
+                        }
+                    }
+                )
             }
 
         case .drill(let id):
@@ -489,7 +640,10 @@ struct GuitarRoot: View {
                 curriculum: curriculum,
                 completed: completed,
                 streakSummary: warmupSummary,
+                starStore: starStore,
+                heartsState: heartsState,
                 onOpenStreak: openStreakOverlay,
+                onOpenSubscription: { showPaywall = true },
                 open: openRoute
             )
         case .program:
@@ -533,37 +687,68 @@ struct GuitarRoot: View {
             ? .system(.caption, design: .rounded, weight: .bold)
             : .system(.subheadline, design: .rounded, weight: .bold)
 
-        return HStack(spacing: isCompactLandscape ? 10 : 16) {
-            // Left: Streak + Stars pill
-            Button(action: openStreakOverlay) {
-                HStack(spacing: 7) {
-                    StreakFlame(size: isCompactLandscape ? 18 : 22, lit: warmupSummary.activeToday)
-                    Text("\(warmupSummary.streakDays)")
-                        .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                        .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.tangerine : GuitarTheme.muted)
-                    Circle()
-                        .fill(GuitarTheme.border)
-                        .frame(width: 4, height: 4)
-                    Image(systemName: "star.fill")
-                        .font(.system(size: isCompactLandscape ? 12 : 14, weight: .bold))
-                        .foregroundStyle(GuitarTheme.starGold)
-                    Text("\(warmupSummary.points)")
-                        .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.ink)
-                }
-                .padding(.horizontal, isCompactLandscape ? 11 : 14)
-                .frame(height: isCompactLandscape ? 36 : 42)
-                .background {
-                    ZStack {
-                        Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
-                        Capsule().fill(GuitarTheme.surface)
-                        Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+        let earnedStars = curriculum.map { starStore.totalStars(in: $0).earned } ?? 0
+        let currentHearts = heartsState
+
+        return HStack(spacing: isCompactLandscape ? 8 : 14) {
+            // Left: Streak + Stars + Hearts capsules
+            HStack(spacing: isCompactLandscape ? 6 : 8) {
+                Button(action: openStreakOverlay) {
+                    HStack(spacing: 6) {
+                        StreakFlame(size: isCompactLandscape ? 17 : 20, lit: warmupSummary.activeToday)
+                        Text("\(warmupSummary.streakDays)")
+                            .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.tangerine : GuitarTheme.muted)
+                        Circle()
+                            .fill(GuitarTheme.border)
+                            .frame(width: 4, height: 4)
+                        Image(systemName: "star.fill")
+                            .font(.system(size: isCompactLandscape ? 12 : 13, weight: .bold))
+                            .foregroundStyle(GuitarTheme.starGold)
+                        Text("\(earnedStars)")
+                            .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.ink)
                     }
+                    .padding(.horizontal, isCompactLandscape ? 10 : 12)
+                    .frame(height: isCompactLandscape ? 36 : 42)
+                    .background {
+                        ZStack {
+                            Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
+                            Capsule().fill(GuitarTheme.surface)
+                            Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                        }
+                    }
+                    .padding(.bottom, 2.5)
                 }
-                .padding(.bottom, 2.5)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày, \(earnedStars) sao")
+
+                Button {
+                    audio.stop()
+                    showPaywall = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: currentHearts.isSubscriber ? "crown.fill" : (currentHearts.hearts > 0 ? "heart.fill" : "heart.slash.fill"))
+                            .font(.system(size: isCompactLandscape ? 12 : 13, weight: .bold))
+                            .foregroundStyle(currentHearts.isSubscriber ? GuitarTheme.gold : GuitarTheme.pink)
+                        Text(currentHearts.isSubscriber ? "∞" : "\(currentHearts.hearts)/\(HeartsState.maxFreeHearts)")
+                            .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                            .foregroundStyle(currentHearts.isSubscriber ? GuitarTheme.mint : (currentHearts.hearts == 0 ? GuitarTheme.pink : GuitarTheme.ink))
+                    }
+                    .padding(.horizontal, isCompactLandscape ? 9 : 12)
+                    .frame(height: isCompactLandscape ? 36 : 42)
+                    .background {
+                        ZStack {
+                            Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
+                            Capsule().fill(currentHearts.isSubscriber ? GuitarTheme.mintSoft : GuitarTheme.surface)
+                            Capsule().stroke(currentHearts.hearts == 0 && !currentHearts.isSubscriber ? GuitarTheme.pink : GuitarTheme.border, lineWidth: 1.5)
+                        }
+                    }
+                    .padding(.bottom, 2.5)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(currentHearts.isSubscriber ? "Sakura Pro mạng vô hạn" : "\(currentHearts.hearts) trên \(HeartsState.maxFreeHearts) mạng")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày, \(warmupSummary.points) sao")
 
             Spacer(minLength: 4)
 
@@ -661,7 +846,7 @@ struct GuitarRoot: View {
         #if DEBUG
         if UserDefaults.standard.bool(forKey: "skipDailyFlame") { return }
         #endif
-        guard !splash, path.isEmpty, !showProgramSetup, !showImport, WarmupStore.shouldShowDailyFlame() else { return }
+        guard !splash, !showOnboarding, !showPaywall, path.isEmpty, !showProgramSetup, !showImport, WarmupStore.shouldShowDailyFlame() else { return }
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
             showDailyFlame = true
         }
@@ -683,6 +868,11 @@ struct GuitarRoot: View {
     }
 
     private func openNextLearnHeroRoute() {
+        if let next = LearnGuitarView.nextSubLesson(in: curriculum, starStore: starStore) {
+            tab = .learn
+            openRoute(.subLesson(next.subLesson.id))
+            return
+        }
         guard let target = LearnGuitarView.continueTarget(in: curriculum, completed: completed) else { return }
         tab = .learn
         openRoute(LearnGuitarView.route(for: target.item))
@@ -690,6 +880,10 @@ struct GuitarRoot: View {
 
     private func openRoute(_ route: GuitarRoute) {
         audio.stop()
+        if case .subLesson = route, !heartsState.canStartLesson(now: Date().timeIntervalSince1970) {
+            showPaywall = true
+            return
+        }
         path.append(route)
     }
 
@@ -708,6 +902,7 @@ struct GuitarRoot: View {
         case "lesson": return .lesson(arg)
         case "playAlong": return .playAlong(arg)
         case "unit": return .unit(arg)
+        case "subLesson": return .subLesson(arg)
         case "drill": return .drill(arg)
         case "theory": return .theory(arg)
         case "chordLibrary": return .chordLibrary

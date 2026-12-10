@@ -67,6 +67,11 @@ struct QuizView: View {
     let chords: [ChordShape]
     let onDone: (_ correct: Int, _ total: Int) -> Void
     var onClose: (() -> Void)? = nil
+    var customQuestions: [QuizQuestion]? = nil
+    var badgeTitle: String? = nil
+    var embedded: Bool = false
+    var onMistake: (() -> Bool)? = nil
+    var onFinishWithAccuracy: ((Double) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -106,6 +111,15 @@ struct QuizView: View {
                     HStack(alignment: .center, spacing: isCompactHeight ? 16 : 24) {
                         // Left column (~46%): Visual prompt + clear bold question text
                         VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
+                            if let badgeTitle {
+                                Text(badgeTitle)
+                                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                                    .foregroundStyle(GuitarTheme.sky)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 4)
+                                    .background(GuitarTheme.sky.opacity(0.14), in: Capsule())
+                            }
+
                             HStack(spacing: 8) {
                                 Text(promptTitle(question.kind))
                                     .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
@@ -146,11 +160,15 @@ struct QuizView: View {
                     .padding(.bottom, isCompactHeight ? 10 : 18)
                 }
             }
-            .padding(.top, isCompactHeight ? 6 : 12)
+            .padding(.top, embedded ? 2 : (isCompactHeight ? 6 : 12))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .foregroundStyle(GuitarTheme.ink)
-        .background(GuitarTheme.background.ignoresSafeArea())
+        .background {
+            if !embedded {
+                GuitarTheme.background.ignoresSafeArea()
+            }
+        }
         .toolbar(.hidden, for: .navigationBar)
         .sensoryFeedback(.success, trigger: successTrigger)
         .onAppear {
@@ -161,8 +179,10 @@ struct QuizView: View {
 
     private func topBar(horizPad: CGFloat) -> some View {
         HStack(spacing: 14) {
-            GuitarBackButton {
-                if let onClose { onClose() } else { dismiss() }
+            if !embedded {
+                GuitarBackButton {
+                    if let onClose { onClose() } else { dismiss() }
+                }
             }
 
             HStack(spacing: 5) {
@@ -309,6 +329,7 @@ struct QuizView: View {
     }
 
     private func recordOutcome(_ correct: Bool) {
+        var canAdvance = true
         if correct {
             correctCount += 1
             successTrigger += 1
@@ -318,6 +339,7 @@ struct QuizView: View {
             }
         } else {
             UINotificationFeedbackGenerator().notificationOccurred(.error)
+            canAdvance = onMistake?() ?? true
             if !reduceMotion {
                 withAnimation(.default) { shakeOffset = -10 }
                 Task {
@@ -333,14 +355,23 @@ struct QuizView: View {
         advanceTask = Task {
             try? await Task.sleep(for: .milliseconds(800))
             guard !Task.isCancelled else { return }
+            if !canAdvance {
+                selectedOption = nil
+                tappedPosition = nil
+                return
+            }
             if index + 1 < questions.count {
                 selectedOption = nil
                 tappedPosition = nil
                 showPlusOne = false
                 index += 1
             } else {
-                finished = true
+                let ratio = Double(correctCount) / Double(max(1, questions.count))
                 onDone(correctCount, questions.count)
+                onFinishWithAccuracy?(ratio)
+                if !(embedded && onFinishWithAccuracy != nil) {
+                    finished = true
+                }
             }
         }
     }
@@ -348,7 +379,13 @@ struct QuizView: View {
     private func resultCard(isCompactHeight: Bool) -> some View {
         let total = max(1, questions.count)
         let ratio = Double(correctCount) / Double(total)
-        let stars = ratio >= 0.9 ? 3 : (ratio >= 0.75 ? 2 : (ratio >= 0.5 ? 1 : 0))
+        let stars = StarProgressStore.stars(forAccuracy: ratio)
+        let headline = switch stars {
+        case 3: "3 Sao Vàng! Xuất sắc!"
+        case 2: "2 Sao! Rất tốt!"
+        case 1: "1 Sao! Đạt yêu cầu!"
+        default: "Chưa đạt sao — Thử lại nhé!"
+        }
 
         return HStack(spacing: isCompactHeight ? 20 : 28) {
             ZStack {
@@ -368,7 +405,7 @@ struct QuizView: View {
             VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 14) {
                 StarRow(filled: stars, size: isCompactHeight ? 30 : 36)
 
-                Text(stars >= 2 ? "Xuất sắc!" : "Hoàn thành!")
+                Text(headline)
                     .font(.system(isCompactHeight ? .title2 : .title, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
 
@@ -390,8 +427,12 @@ struct QuizView: View {
     }
 
     private func generate() {
-        var rng = SplitMix64(seed: UInt64.random(in: 1...UInt64.max))
-        questions = QuizEngine.make(drill: drill, chords: chords, count: 8, rng: &rng)
+        if let customQuestions, !customQuestions.isEmpty {
+            questions = customQuestions
+        } else {
+            var rng = SplitMix64(seed: UInt64.random(in: 1...UInt64.max))
+            questions = QuizEngine.make(drill: drill, chords: chords, count: 8, rng: &rng)
+        }
         index = 0
         correctCount = 0
         selectedOption = nil
@@ -412,5 +453,42 @@ struct QuizView: View {
         case .rhythmCount: "Bao nhiêu phách?"
         case .mixed: "Chọn đáp án"
         }
+    }
+}
+
+extension QuizView {
+    init(
+        title: String,
+        questions: [QuizQuestion],
+        chords: [ChordShape],
+        badgeTitle: String? = "🔄 Ôn bài cũ & Bài mới",
+        embedded: Bool = true,
+        onMistake: (() -> Bool)? = nil,
+        onFinishWithAccuracy: ((Double) -> Void)? = nil
+    ) {
+        self.drill = Drill(
+            id: "spaced-review",
+            unit: "",
+            title: title,
+            quiz: "mixed",
+            params: QuizParams(
+                strings: nil,
+                maxFret: 5,
+                naturalOnly: nil,
+                chords: nil,
+                values: nil,
+                minMidi: nil,
+                maxMidi: nil
+            ),
+            skill: "mixed"
+        )
+        self.chords = chords
+        self.onDone = { _, _ in }
+        self.onClose = nil
+        self.customQuestions = questions
+        self.badgeTitle = badgeTitle
+        self.embedded = embedded
+        self.onMistake = onMistake
+        self.onFinishWithAccuracy = onFinishWithAccuracy
     }
 }

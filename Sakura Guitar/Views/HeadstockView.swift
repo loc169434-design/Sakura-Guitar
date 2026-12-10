@@ -1,11 +1,31 @@
 import SwiftUI
 
+enum PegTurnDirection: Equatable {
+    case tighten
+    case loosen
+    case tuned
+
+    static func isCounterClockwise(string: Int, direction: PegTurnDirection) -> Bool {
+        let isLeftBank = string >= 4
+        switch direction {
+        case .tighten: return isLeftBank
+        case .loosen: return !isLeftBank
+        case .tuned: return false
+        }
+    }
+}
+
 struct HeadstockView: View {
     let instrument: GuitarInstrument
     let tuning: Tuning
     let selected: Int?
     let tuned: Set<Int>
+    var turnDirection: PegTurnDirection? = nil
+    var showPegCoach: Bool = false
     let onSelect: (Int) -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var pulseRing = false
 
     private static let leftStrings = [4, 5, 6]
     private static let rightStrings = [3, 2, 1]
@@ -26,14 +46,20 @@ struct HeadstockView: View {
                     let y = size.height * Self.rowFractions[row]
                     let pegSize = min(50, max(36, size.height * 0.19))
                     pegButton(string: Self.leftStrings[row], pegSize: pegSize)
-                        .position(x: cx - size.width * 0.40, y: y)
+                        .position(x: cx - size.width * 0.39, y: y)
                     pegButton(string: Self.rightStrings[row], pegSize: pegSize)
-                        .position(x: cx + size.width * 0.40, y: y)
+                        .position(x: cx + size.width * 0.39, y: y)
                 }
             }
         }
         .frame(maxWidth: 340)
         .aspectRatio(1.22, contentMode: .fit)
+        .onAppear {
+            guard !reduceMotion else { return }
+            withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
+                pulseRing = true
+            }
+        }
     }
 
     @ViewBuilder
@@ -42,6 +68,13 @@ struct HeadstockView: View {
         let letter = Pitch.letter(midi)
         let isSelected = selected == string
         let isTuned = tuned.contains(string)
+
+        let coachTint: Color = switch turnDirection {
+        case .tighten: GuitarTheme.gold
+        case .loosen: GuitarTheme.pink
+        case .tuned: GuitarTheme.primary
+        case nil: GuitarTheme.teal
+        }
 
         let fillColor: Color = isSelected
             ? GuitarTheme.primary
@@ -57,27 +90,60 @@ struct HeadstockView: View {
         Button {
             onSelect(string)
         } label: {
-            ZStack(alignment: .topTrailing) {
-                Text(letter)
-                    .font(.system(.title3, design: .rounded, weight: .bold))
-                    .frame(width: pegSize, height: pegSize)
-                    .foregroundStyle(textColor)
-                    .background {
-                        ZStack {
-                            Circle().fill(lipColor).offset(y: 2.5)
-                            Circle().fill(fillColor)
-                            Circle().stroke(strokeColor, lineWidth: (isTuned || isSelected) ? 2 : 1.5)
+            ZStack {
+                if isSelected && showPegCoach {
+                    Circle()
+                        .stroke(coachTint.opacity(pulseRing ? 0.30 : 0.72), lineWidth: 3)
+                        .frame(width: pegSize * (pulseRing ? 1.46 : 1.24), height: pegSize * (pulseRing ? 1.46 : 1.24))
+
+                    if let turnDirection, turnDirection != .tuned {
+                        let ccw = PegTurnDirection.isCounterClockwise(string: string, direction: turnDirection)
+                        PegRotationArc(counterClockwise: ccw, color: coachTint)
+                            .frame(width: pegSize * 1.42, height: pegSize * 1.42)
+                    }
+                }
+
+                ZStack(alignment: .topTrailing) {
+                    Text(letter)
+                        .font(.system(.title3, design: .rounded, weight: .bold))
+                        .frame(width: pegSize, height: pegSize)
+                        .foregroundStyle(textColor)
+                        .background {
+                            ZStack {
+                                Circle().fill(lipColor).offset(y: 2.5)
+                                Circle().fill(fillColor)
+                                Circle().stroke(strokeColor, lineWidth: (isTuned || isSelected) ? 2 : 1.5)
+                            }
+                        }
+                        .padding(.bottom, 2.5)
+                        .scaleEffect(isSelected ? 1.08 : 1)
+
+                    if isTuned && !isSelected {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundStyle(GuitarTheme.primary)
+                            .background(GuitarTheme.surface, in: Circle())
+                            .offset(x: 3, y: -3)
+                    } else if isSelected && showPegCoach {
+                        if let turnDirection, turnDirection != .tuned {
+                            let ccw = PegTurnDirection.isCounterClockwise(string: string, direction: turnDirection)
+                            Image(systemName: ccw ? "arrow.counterclockwise" : "arrow.clockwise")
+                                .font(.system(size: 11, weight: .black))
+                                .foregroundStyle(.white)
+                                .frame(width: 20, height: 20)
+                                .background(coachTint, in: Circle())
+                                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                                .offset(x: 5, y: -5)
+                        } else if turnDirection == .tuned {
+                            Image(systemName: "checkmark")
+                                .font(.system(size: 10, weight: .black))
+                                .foregroundStyle(.white)
+                                .frame(width: 20, height: 20)
+                                .background(GuitarTheme.primary, in: Circle())
+                                .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                                .offset(x: 5, y: -5)
                         }
                     }
-                    .padding(.bottom, 2.5)
-                    .scaleEffect(isSelected ? 1.08 : 1)
-
-                if isTuned && !isSelected {
-                    Image(systemName: "checkmark.circle.fill")
-                        .font(.system(size: 16, weight: .bold))
-                        .foregroundStyle(GuitarTheme.primary)
-                        .background(GuitarTheme.surface, in: Circle())
-                        .offset(x: 3, y: -3)
                 }
             }
         }
@@ -97,8 +163,8 @@ struct HeadstockView: View {
         // Machine-head shafts / classical tuner keys behind the headstock wood
         for row in 0..<3 {
             let y = h * Self.rowFractions[row]
-            let leftPegX = cx - w * 0.40
-            let rightPegX = cx + w * 0.40
+            let leftPegX = cx - w * 0.39
+            let rightPegX = cx + w * 0.39
             if instrument == .acoustic {
                 drawShaft(&context, from: CGPoint(x: cx - hw * 0.28, y: y), to: CGPoint(x: leftPegX, y: y))
                 drawShaft(&context, from: CGPoint(x: cx + hw * 0.28, y: y), to: CGPoint(x: rightPegX, y: y))
@@ -264,5 +330,69 @@ struct HeadstockView: View {
         }
         let row = Self.rightStrings.firstIndex(of: string) ?? 0
         return CGPoint(x: cx + offset, y: h * Self.rowFractions[row])
+    }
+}
+
+private struct PegRotationArc: View {
+    let counterClockwise: Bool
+    let color: Color
+
+    var body: some View {
+        Canvas { context, size in
+            let center = CGPoint(x: size.width / 2, y: size.height / 2)
+            let radius = min(size.width, size.height) * 0.46
+            let startDeg: Double = counterClockwise ? -30 : -150
+            let endDeg: Double = counterClockwise ? -225 : 45
+            let steps = 28
+
+            var arc = Path()
+            for i in 0...steps {
+                let t = Double(i) / Double(steps)
+                let deg = startDeg + (endDeg - startDeg) * t
+                let rad = deg * .pi / 180
+                let pt = CGPoint(
+                    x: center.x + radius * CGFloat(cos(rad)),
+                    y: center.y + radius * CGFloat(sin(rad))
+                )
+                if i == 0 {
+                    arc.move(to: pt)
+                } else {
+                    arc.addLine(to: pt)
+                }
+            }
+            context.stroke(
+                arc,
+                with: .color(color),
+                style: StrokeStyle(lineWidth: 3, lineCap: .round, lineJoin: .round)
+            )
+
+            let endRad = endDeg * .pi / 180
+            let tip = CGPoint(
+                x: center.x + radius * CGFloat(cos(endRad)),
+                y: center.y + radius * CGFloat(sin(endRad))
+            )
+            // Tangent in screen (y-down) space: increasing angle is CW (+1), decreasing is CCW (-1)
+            let dir: Double = counterClockwise ? -1 : 1
+            let tangent = atan2(dir * cos(endRad), -dir * sin(endRad))
+            let arrowLen: CGFloat = 7
+            var head = Path()
+            head.move(to: tip)
+            head.addLine(to: CGPoint(
+                x: tip.x - arrowLen * CGFloat(cos(tangent - 0.55)),
+                y: tip.y - arrowLen * CGFloat(sin(tangent - 0.55))
+            ))
+            head.move(to: tip)
+            head.addLine(to: CGPoint(
+                x: tip.x - arrowLen * CGFloat(cos(tangent + 0.55)),
+                y: tip.y - arrowLen * CGFloat(sin(tangent + 0.55))
+            ))
+            context.stroke(
+                head,
+                with: .color(color),
+                style: StrokeStyle(lineWidth: 2.8, lineCap: .round, lineJoin: .round)
+            )
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
