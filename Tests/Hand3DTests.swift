@@ -62,7 +62,7 @@ enum Hand3DTests {
         precondition(rig.bones.count == 22, "Expected 22 bones, got \(rig.bones.count)")
         precondition(rig.handMesh.vertexCount == 3682, "Expected 3682 vertices, got \(rig.handMesh.vertexCount)")
         precondition(rig.handMesh.submeshes.count == 6, "Expected 6 hand submeshes, got \(rig.handMesh.submeshes.count)")
-        precondition(rig.stageMeshes.count == 11, "Expected 11 stage meshes, got \(rig.stageMeshes.count)")
+        precondition(rig.stageMeshes.count == 14, "Expected 14 stage meshes, got \(rig.stageMeshes.count)")
         precondition(rig.strings.count == 6, "Expected 6 strings, got \(rig.strings.count)")
         precondition(rig.fretXs.count == 10, "Expected 10 fretXs, got \(rig.fretXs.count)")
 

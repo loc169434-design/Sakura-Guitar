@@ -210,9 +210,14 @@ final class GuitarAudio {
         try session.setActive(true)
         let engine = AVAudioEngine()
         let player = AVAudioPlayerNode()
+        let reverb = AVAudioUnitReverb()
+        reverb.loadFactoryPreset(.smallRoom)
+        reverb.wetDryMix = 10
         self.engine = engine
         engine.attach(player)
-        engine.connect(player, to: engine.mainMixerNode, format: format)
+        engine.attach(reverb)
+        engine.connect(player, to: reverb, format: format)
+        engine.connect(reverb, to: engine.mainMixerNode, format: nil)
         try engine.start()
         player.scheduleBuffer(buffer, at: nil, options: loop ? .loops : [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
             guard !loop, let self else { return }

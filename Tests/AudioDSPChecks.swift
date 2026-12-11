@@ -3,13 +3,21 @@ import Foundation
 
 enum AudioDSPChecks {
     static func run(_ curriculum: Curriculum) {
-        // 1. Karplus-Strong pitch accuracy (< 8 cents) across all 6 open strings & both instruments
+        // 0. Bundled Studio Acoustic & Classical Sample Bank
+        guard let bank = AcousticSampleBank.shared else {
+            preconditionFailure("Expected bundled AcousticSampleBank to load")
+        }
+        precondition(bank.acousticZoneCount == 10, "Expected 10 acoustic zones, got \(bank.acousticZoneCount)")
+        precondition(bank.classicalZoneCount == 12, "Expected 12 classical zones, got \(bank.classicalZoneCount)")
+        precondition(bank.zoneCount == 22, "Expected 22 studio zones, got \(bank.zoneCount)")
+
+        // 1. Studio guitar pitch accuracy (< 8 cents) across all 6 open strings & both instruments
         for instrument in GuitarInstrument.allCases {
             for midi in Tuning.standard.pitches {
                 let samples = PracticeSound.guitar(midi: midi, reference: 440, length: 0.5, instrument: instrument)
                 precondition(samples.count == Int(0.5 * PracticeSound.rate))
                 precondition(samples.allSatisfy { $0.isFinite && abs($0) <= 0.75 })
-                let steady = Array(samples[1_000..<8_000])
+                let steady = Array(samples[5_000..<14_000])
                 guard let reading = PitchDetector.estimate(steady, sampleRate: PracticeSound.rate) else {
                     preconditionFailure("PitchDetector returned nil for \(instrument) MIDI \(midi)")
                 }

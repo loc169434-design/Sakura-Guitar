@@ -137,6 +137,7 @@ struct Hand3DCoachView: View {
                         pressedFingers: pressedFingers,
                         highlightedFinger: highlightedFinger,
                         showColorBands: showColorBands,
+                        instrument: instrument,
                         cameraPreset: cameraPreset,
                         cameraResetToken: cameraResetToken,
                         strumGlowToken: strumGlowToken
@@ -542,6 +543,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
     let pressedFingers: Set<Int>
     let highlightedFinger: Int?
     let showColorBands: Bool
+    let instrument: GuitarInstrument
     let cameraPreset: Hand3DCameraPreset
     let cameraResetToken: Int
     let strumGlowToken: Int
@@ -568,6 +570,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pressedFingers: pressedFingers,
             highlightedFinger: highlightedFinger,
             showColorBands: showColorBands,
+            instrument: instrument,
             cameraPreset: cameraPreset,
             cameraResetToken: cameraResetToken,
             strumGlowToken: strumGlowToken,
@@ -582,6 +585,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pressedFingers: pressedFingers,
             highlightedFinger: highlightedFinger,
             showColorBands: showColorBands,
+            instrument: instrument,
             cameraPreset: cameraPreset,
             cameraResetToken: cameraResetToken,
             strumGlowToken: strumGlowToken,
@@ -599,6 +603,8 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private let armatureRootNode = SCNNode()
         private var boneNodes: [SCNNode] = []
         private var bandMaterials: [Int: SCNMaterial] = [:] // finger 1..4
+        private var pickguardNode: SCNNode?
+        private var stringMaterials: [Int: (isBass: Bool, material: SCNMaterial)] = [:]
         private var pickNode = SCNNode()
         private var pickRestPivot = SCNVector3Zero
 
@@ -616,6 +622,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private var lastPressed: Set<Int> = []
         private var lastHighlighted: Int?
         private var lastShowColorBands = true
+        private var lastInstrument: GuitarInstrument?
         private var lastPreset: Hand3DCameraPreset?
         private var lastResetToken = -1
         private var lastStrumToken = 0
@@ -689,9 +696,10 @@ private struct Hand3DSceneView: UIViewRepresentable {
             scnView.pointOfView = cameraNode
         }
 
-        private func material(named name: String) -> SCNMaterial {
+        private func material(named name: String, doubleSided: Bool = false) -> SCNMaterial {
             let mat = SCNMaterial()
             mat.lightingModel = .physicallyBased
+            mat.isDoubleSided = doubleSided
             switch name {
             case "Mat_Rosewood":
                 mat.diffuse.contents = UIColor(red: 0x3D / 255.0, green: 0x24 / 255.0, blue: 0x1A / 255.0, alpha: 1)
@@ -710,11 +718,18 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 mat.diffuse.contents = UIColor(red: 0xF6 / 255.0, green: 0xF1 / 255.0, blue: 0xE3 / 255.0, alpha: 1)
                 mat.roughness.contents = 0.22
             case "Mat_SpruceTop":
-                mat.diffuse.contents = UIColor(red: 0xE5 / 255.0, green: 0xBA / 255.0, blue: 0x82 / 255.0, alpha: 1)
-                mat.roughness.contents = 0.48
+                mat.diffuse.contents = UIColor(red: 0xDF / 255.0, green: 0xB4 / 255.0, blue: 0x78 / 255.0, alpha: 1)
+                mat.roughness.contents = 0.44
+            case "Mat_IvoryBinding":
+                mat.diffuse.contents = UIColor(red: 0xFA / 255.0, green: 0xF6 / 255.0, blue: 0xEE / 255.0, alpha: 1)
+                mat.roughness.contents = 0.30
+            case "Mat_PickguardTortoise":
+                mat.diffuse.contents = UIColor(red: 0x2C / 255.0, green: 0x15 / 255.0, blue: 0x0E / 255.0, alpha: 1)
+                mat.roughness.contents = 0.22
+                mat.metalness.contents = 0.04
             case "Mat_MahoganyBody":
-                mat.diffuse.contents = UIColor(red: 0x6B / 255.0, green: 0x3A / 255.0, blue: 0x24 / 255.0, alpha: 1)
-                mat.roughness.contents = 0.54
+                mat.diffuse.contents = UIColor(red: 0xBC / 255.0, green: 0x60 / 255.0, blue: 0x26 / 255.0, alpha: 1)
+                mat.roughness.contents = 0.46
             case "Mat_SoundholeDark":
                 mat.diffuse.contents = UIColor(red: 0x16 / 255.0, green: 0x0E / 255.0, blue: 0x0A / 255.0, alpha: 1)
                 mat.roughness.contents = 0.95
@@ -784,9 +799,12 @@ private struct Hand3DSceneView: UIViewRepresentable {
             stageNode.name = "GuitarStage"
             for mesh in meshes {
                 let geo = makeGeometry(positions: mesh.positions, normals: mesh.normals, indices: mesh.indices)
-                geo.materials = [material(named: mesh.material)]
+                geo.materials = [material(named: mesh.material, doubleSided: true)]
                 let node = SCNNode(geometry: geo)
                 node.name = mesh.name
+                if mesh.name == "Guitar_Pickguard" {
+                    pickguardNode = node
+                }
                 stageNode.addChildNode(node)
             }
             scene.rootNode.addChildNode(stageNode)
@@ -801,6 +819,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     : UIColor(red: 0xEC / 255.0, green: 0xEF / 255.0, blue: 0xF5 / 255.0, alpha: 1)
                 mat.metalness.contents = 0.80
                 mat.roughness.contents = str.isBass ? 0.34 : 0.20
+                stringMaterials[str.string] = (isBass: str.isBass, material: mat)
 
                 func makeSeg() -> SCNNode {
                     let geo = SCNCylinder(radius: CGFloat(str.radius), height: 1.0)
@@ -1005,6 +1024,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pressedFingers: Set<Int>,
             highlightedFinger: Int?,
             showColorBands: Bool,
+            instrument: GuitarInstrument,
             cameraPreset: Hand3DCameraPreset,
             cameraResetToken: Int,
             strumGlowToken: Int,
@@ -1014,6 +1034,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let pressedChanged = lastPressed != pressedFingers
             let highlightChanged = lastHighlighted != highlightedFinger
             let bandsChanged = lastShowColorBands != showColorBands
+            let instrumentChanged = lastInstrument != instrument
             let cameraChanged = lastPreset != cameraPreset || lastResetToken != cameraResetToken || poseChanged
             let strumChanged = lastStrumToken != strumGlowToken
 
@@ -1021,12 +1042,17 @@ private struct Hand3DSceneView: UIViewRepresentable {
             lastPressed = pressedFingers
             lastHighlighted = highlightedFinger
             lastShowColorBands = showColorBands
+            lastInstrument = instrument
             lastPreset = cameraPreset
             lastResetToken = cameraResetToken
             lastStrumToken = strumGlowToken
 
             guard let rig else { return }
             let resolved = pose.resolvedRigPose(in: rig, pressedFingers: pressedFingers)
+
+            if instrumentChanged {
+                updateInstrumentStyle(instrument)
+            }
 
             if poseChanged || pressedChanged || highlightChanged || bandsChanged {
                 SCNTransaction.begin()
@@ -1057,6 +1083,29 @@ private struct Hand3DSceneView: UIViewRepresentable {
 
             if strumChanged {
                 triggerStrumGlow(for: pose)
+            }
+        }
+
+        private func updateInstrumentStyle(_ instrument: GuitarInstrument) {
+            let isClassical = (instrument == .classical)
+            pickguardNode?.isHidden = isClassical
+            pickNode.isHidden = isClassical
+
+            for (_, entry) in stringMaterials {
+                let mat = entry.material
+                if entry.isBass {
+                    mat.diffuse.contents = isClassical
+                        ? UIColor(red: 0xD2 / 255.0, green: 0xD0 / 255.0, blue: 0xCA / 255.0, alpha: 1)
+                        : UIColor(red: 0xD8 / 255.0, green: 0x9C / 255.0, blue: 0x4E / 255.0, alpha: 1)
+                    mat.metalness.contents = isClassical ? 0.68 : 0.80
+                    mat.roughness.contents = 0.34
+                } else {
+                    mat.diffuse.contents = isClassical
+                        ? UIColor(red: 0xF5 / 255.0, green: 0xF2 / 255.0, blue: 0xEA / 255.0, alpha: 1)
+                        : UIColor(red: 0xEC / 255.0, green: 0xEF / 255.0, blue: 0xF5 / 255.0, alpha: 1)
+                    mat.metalness.contents = isClassical ? 0.15 : 0.80
+                    mat.roughness.contents = isClassical ? 0.38 : 0.20
+                }
             }
         }
 
@@ -1274,19 +1323,21 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 pose.stringStates[idx] == .muted ? nil : (6 - idx)
             }
 
-            // Animate 3D RightHand_Pick sweep across the soundhole strings
-            let topY: Float = 0.84
-            let botY: Float = -0.96
-            let startPos = SCNVector3(pickRestPivot.x, topY, pickRestPivot.z + 0.06)
-            let endPos = SCNVector3(pickRestPivot.x + 0.18, botY, pickRestPivot.z + 0.04)
-            let prep = SCNAction.move(to: startPos, duration: 0.08)
-            prep.timingMode = .easeOut
-            let sweep = SCNAction.move(to: endPos, duration: 0.22)
-            sweep.timingMode = .easeInEaseOut
-            let returnPivot = SCNAction.move(to: pickRestPivot, duration: 0.26)
-            returnPivot.timingMode = .easeInEaseOut
-            pickNode.removeAllActions()
-            pickNode.runAction(.sequence([prep, sweep, returnPivot]))
+            if !pickNode.isHidden {
+                // Animate 3D RightHand_Pick sweep across the soundhole strings
+                let topY: Float = 0.84
+                let botY: Float = -0.96
+                let startPos = SCNVector3(pickRestPivot.x, topY, pickRestPivot.z + 0.06)
+                let endPos = SCNVector3(pickRestPivot.x + 0.18, botY, pickRestPivot.z + 0.04)
+                let prep = SCNAction.move(to: startPos, duration: 0.08)
+                prep.timingMode = .easeOut
+                let sweep = SCNAction.move(to: endPos, duration: 0.22)
+                sweep.timingMode = .easeInEaseOut
+                let returnPivot = SCNAction.move(to: pickRestPivot, duration: 0.26)
+                returnPivot.timingMode = .easeInEaseOut
+                pickNode.removeAllActions()
+                pickNode.runAction(.sequence([prep, sweep, returnPivot]))
+            }
 
             for (step, string) in activeStrings.enumerated() {
                 guard let rigStr = stringRigs[string],

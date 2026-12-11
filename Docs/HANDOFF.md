@@ -385,6 +385,27 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`99M`**.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận `C` (`side3D`, `tunnelArch`, `playerPOV`), `G`, `F·chặn` (`SCNSkinner` chặn phẳng phím 1), `SubLessonRunnerView`, `LessonPracticeView` Dễ và `TheoryCardsView` hiển thị tự nhiên, đủ 4 nút góc máy + `Đai màu` không cắt chữ.
 
+## Phase 15 — Multi-Sampled Studio Acoustic Steel-String Guitar SoundBank, Room Reverb & Dreadnought 3D Body Upgrade (11/12/2026)
+
+### Đã hoàn tất
+- **Ngân hàng mẫu đàn Guitar Acoustic & Classic thu âm thật ([build_acoustic_bank.py](Tools/build_acoustic_bank.py), [acoustic-guitar-bank.bin](Sakura%20Guitar/Resources/acoustic-guitar-bank.bin), [GeneralUser-GS-LICENSE.txt](Sakura%20Guitar/Resources/GeneralUser-GS-LICENSE.txt))**:
+  - Trích xuất 22 vùng mẫu thu phòng thu từ `GeneralUser-GS.sf2` (10 vùng dây sắt Acoustic `E2..E6`, `id=0` và 12 vùng dây nylon Classic, `id=1`, `406.453` mẫu PCM16, định dạng nhị phân `"SGAB"` v1 dung lượng `795 KB`) kèm giấy phép gốc `GeneralUser-GS-LICENSE.txt`.
+- **Động cơ phát âm đa vùng & Hồi âm phòng thu ([AcousticSampleBank.swift](Sakura%20Guitar/Core/AcousticSampleBank.swift), [PracticeSound.swift](Sakura%20Guitar/Core/PracticeSound.swift), [GuitarAudio.swift](Sakura%20Guitar/Core/GuitarAudio.swift), [AudioDSPChecks.swift](Tests/AudioDSPChecks.swift))**:
+  - Nạp nhị phân thuần `Foundation` (`AcousticSampleBank.shared` hỗ trợ cả `Bundle.main` và chạy test CLI), nội suy bậc 3 Catmull-Rom 4 điểm có nối vòng lặp mượt (`loopStart..<loopEnd`), hiệu chuẩn cao độ `A4 = 440 Hz` sai số `< 8 cents` trên mọi dây và phím đàn, EQ cộng hưởng thùng gỗ Sitka Spruce Dreadnought (`105 Hz`, `220 Hz`, `3.1 kHz` steel / `2.6 kHz` nylon), gảy rải dây trầm tự nhiên và giữ fallback Karplus–Strong nếu thiếu tệp.
+  - Nối `AVAudioPlayerNode` qua `AVAudioUnitReverb` (`.smallRoom`, `wetDryMix = 10%`) → `engine.mainMixerNode` trong `GuitarAudio.start(...)` cho toàn bộ hợp âm, bài học, tuner, mô phỏng tay 3D, khởi động và đệm nhịp.
+- **Nâng cấp Thùng đàn Dreadnought 3D, Viền trắng, Pickguard giọt nước & Chế độ Acoustic/Classic ([SakuraGuitarHandRig.blend](StoreAssets/3D-Source/SakuraGuitarHandRig.blend), [SakuraGuitarHandRig.usdz](StoreAssets/3D-Source/SakuraGuitarHandRig.usdz), [guitar-hand-rig.json](Sakura%20Guitar/Resources/guitar-hand-rig.json), [Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift), [Hand3DTests.swift](Tests/Hand3DTests.swift))**:
+  - Mở rộng `guitar-hand-rig.json` lên `14` `stageMeshes` với `Guitar_BodyBinding` trắng kem (`#FAF6EE`), miếng bảo vệ `Guitar_Pickguard` đồi mồi sẫm (`#2C150E`), ngựa đàn hồng mộc kèm lược xương trắng & 6 chốt dây `Guitar_BridgeSaddle`, mặt Sitka Spruce (`#DFB478`) và hông gỗ gụ (`#BC6026`) hai mặt (`isDoubleSided = true`).
+  - Tự động chuyển hình ảnh theo `@AppStorage("guitar.instrument")`: chế độ `Acoustic` hiện `Guitar_Pickguard`, phím gảy `RightHand_Pick` và dây đồng phosphor; chế độ `Classic` ẩn miếng bảo vệ & phím gảy và chuyển sang dây treble pearl-nylon.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d` (đủ 21 bộ kiểm thử).
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`100M`**, xác nhận có `acoustic-guitar-bank.bin` (`795K`) và `GeneralUser-GS-LICENSE.txt` (`2.3K`) trong bundle.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận `ChordLibraryView` góc `side3D` ở chế độ `Acoustic` (mặt Sitka spruce, viền trắng, pickguard đồi mồi, phím gảy, 22 xương `SCNSkinner`) và `Classic` (ẩn pickguard + phím gảy, dây nylon ngà).
+
 
 
 

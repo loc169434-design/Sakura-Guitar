@@ -55,6 +55,15 @@ struct PracticeSound {
     }
 
     static func guitar(midi: Int, reference: Int, length: Double, instrument: GuitarInstrument = .acoustic) -> [Float] {
+        if let studio = AcousticSampleBank.shared?.renderNote(
+            midi: midi,
+            reference: reference,
+            length: length,
+            instrument: instrument,
+            sampleRate: rate
+        ) {
+            return studio
+        }
         let totalFrames = Int((length * rate).rounded())
         guard totalFrames > 0 else { return [] }
 
@@ -184,6 +193,7 @@ struct PracticeSound {
         let isUp = stroke.lowercased() == "u"
         let ordered = isUp ? activeStrings.reversed() : Array(activeStrings)
         let staggerFrames = Int((0.010 * rate).rounded())
+        let bassBrushFrames = Int((0.032 * rate).rounded())
         var buffer = [Float](repeating: 0, count: totalFrames)
         let baseGain = 0.72 / sqrt(Float(ordered.count))
 
@@ -193,12 +203,18 @@ struct PracticeSound {
             let noteLen = Double(totalFrames - start) / rate
             let noteSamples = guitar(midi: entry.midi, reference: 440, length: noteLen, instrument: instrument)
             let count = min(noteSamples.count, totalFrames - start)
-            // Downstrokes gently lean on bass; upstrokes slightly highlight treble
+            // Downstrokes gently warm the wound bass sweep; upstrokes accentuate top-to-bottom release
             let posFrac = ordered.count > 1 ? Float(step) / Float(ordered.count - 1) : 0.5
-            let tilt: Float = isUp ? (1.06 - 0.14 * posFrac) : (1.08 - 0.16 * posFrac)
+            let tilt: Float = isUp ? (0.94 + 0.16 * posFrac) : (0.94 + 0.28 * posFrac)
             let gain = baseGain * tilt
+            var lpState = 0.0
             for frame in 0..<count {
-                buffer[start + frame] += noteSamples[frame] * gain
+                var s = Double(noteSamples[frame])
+                if !isUp && step < 2 && entry.midi <= 47 && frame < bassBrushFrames {
+                    lpState += 0.035 * (s - lpState)
+                    s = lpState
+                }
+                buffer[start + frame] += Float(s) * gain
             }
         }
 
