@@ -419,11 +419,19 @@ struct ChordTrainerView: View {
     }
 
     private func advanceSwitch(playTone: Bool) {
+        let previousFrets = currentShape?.frets
         switches += 1
         stepIndex += 1
         lastSwitchDate = .now
         if playTone, let shape = currentShape {
-            let pcm = PracticeSound.chord(frets: shape.frets, stroke: "d", length: 0.7, instrument: instrument)
+            let pcm = PracticeSound.chordWithSlide(
+                fromFrets: previousFrets,
+                toFrets: shape.frets,
+                stroke: "d",
+                length: 0.75,
+                instrument: instrument,
+                seed: switches
+            )
             audio.playSamples(pcm)
         }
     }

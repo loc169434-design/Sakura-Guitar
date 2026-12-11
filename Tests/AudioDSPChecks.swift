@@ -7,9 +7,10 @@ enum AudioDSPChecks {
         guard let bank = AcousticSampleBank.shared else {
             preconditionFailure("Expected bundled AcousticSampleBank to load")
         }
-        precondition(bank.acousticZoneCount == 10, "Expected 10 acoustic zones, got \(bank.acousticZoneCount)")
-        precondition(bank.classicalZoneCount == 12, "Expected 12 classical zones, got \(bank.classicalZoneCount)")
-        precondition(bank.zoneCount == 22, "Expected 22 studio zones, got \(bank.zoneCount)")
+        precondition(bank.acousticZoneCount == 17, "Expected 17 acoustic zones, got \(bank.acousticZoneCount)")
+        precondition(bank.classicalZoneCount == 17, "Expected 17 classical zones, got \(bank.classicalZoneCount)")
+        precondition(bank.squeakZoneCount == 6, "Expected 6 squeak zones, got \(bank.squeakZoneCount)")
+        precondition(bank.zoneCount == 40, "Expected 40 studio zones, got \(bank.zoneCount)")
 
         // 1. Studio guitar pitch accuracy (< 8 cents) across all 6 open strings & both instruments
         for instrument in GuitarInstrument.allCases {
@@ -118,6 +119,35 @@ enum AudioDSPChecks {
             let loop = PracticeSound.backingLoop(chordsFrets: progFrets, groove: groove, tempo: 100)
             precondition(!loop.isEmpty && loop.contains { abs($0) > 0.05 } && loop.allSatisfy { $0.isFinite && abs($0) <= 0.90 })
         }
+
+        // 6. Fret-Slide String Squeak checks ("tiếng két két chuyển dây")
+        let cFrets = chordByName["C"]!.frets
+        let gFrets = chordByName["G"]!.frets
+        let cToGSqueak = PracticeSound.fretSlide(fromFrets: cFrets, toFrets: gFrets, instrument: .acoustic)
+        let squeakPeak = cToGSqueak.map(abs).max() ?? 0
+        precondition(!cToGSqueak.isEmpty && cToGSqueak.allSatisfy(\.isFinite), "Expected non-empty acoustic C->G fret squeak")
+        precondition((0.08...0.30).contains(squeakPeak), "Expected squeak peak in 0.08...0.30, got \(squeakPeak)")
+
+        let sameChordSqueak = PracticeSound.fretSlide(fromFrets: cFrets, toFrets: cFrets, instrument: .acoustic)
+        precondition(sameChordSqueak.isEmpty, "Same-chord shift should not produce fret squeak")
+
+        let nylonTrebleOnly = PracticeSound.fretSlide(
+            fromFrets: [nil, nil, nil, nil, nil, 1],
+            toFrets: [nil, nil, nil, nil, nil, 5],
+            instrument: .classical
+        )
+        precondition(nylonTrebleOnly.isEmpty, "Classical nylon treble-only shift should not squeak")
+
+        let classicalBassShift = PracticeSound.fretSlide(
+            fromFrets: [1, nil, nil, nil, nil, nil],
+            toFrets: [5, nil, nil, nil, nil, nil],
+            instrument: .classical
+        )
+        precondition(!classicalBassShift.isEmpty && classicalBassShift.allSatisfy(\.isFinite), "Classical wound bass shift should produce subtle squeak")
+
+        let rawG = PracticeSound.chord(frets: gFrets, instrument: .acoustic)
+        let slideG = PracticeSound.chordWithSlide(fromFrets: cFrets, toFrets: gFrets, instrument: .acoustic)
+        precondition(slideG.count > rawG.count && slideG.allSatisfy(\.isFinite), "chordWithSlide should prepend slide lead-in")
     }
 
     private static func spectralCentroid(_ samples: [Float], sampleRate: Double) -> Double {

@@ -7,6 +7,7 @@ struct ChordLibraryView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @State private var selected: ChordShape?
+    @State private var previousSelectedFrets: [Int?]?
     @State private var sheetChord: ChordShape?
     @State private var containerWidth: CGFloat = 0
 
@@ -66,8 +67,10 @@ struct ChordLibraryView: View {
                             ForEach(chords) { shape in
                                 let isSelected = activeChord?.id == shape.id
                                 Button {
+                                    let prevFrets = previousSelectedFrets
                                     selected = shape
-                                    playChord(shape, audio: audio, instrument: instrument)
+                                    previousSelectedFrets = shape.frets
+                                    playChord(shape, fromFrets: prevFrets, audio: audio, instrument: instrument)
                                 } label: {
                                     VStack(spacing: 6) {
                                         Text(shape.name)
@@ -119,6 +122,9 @@ struct ChordLibraryView: View {
             #endif
             if selected == nil {
                 selected = chords.first
+            }
+            if previousSelectedFrets == nil {
+                previousSelectedFrets = selected?.frets
             }
         }
         .onDisappear { audio.stop() }
@@ -245,29 +251,22 @@ struct ChordLibraryView: View {
 }
 
 @MainActor
-private func playChord(_ shape: ChordShape, audio: GuitarAudio, instrument: GuitarInstrument) {
-    var notes: [GuitarNote] = []
-    for string in (1...6).reversed() {
-        guard let fret = shape.frets[6 - string] else { continue }
-        let finger = shape.fingers[6 - string]
-        notes.append(GuitarNote(string: string, fret: fret, finger: finger > 0 ? finger : nil, pluck: nil))
-    }
-    guard !notes.isEmpty else { return }
-    let event = TabEvent(startTick: 0, durationTick: 1920, notes: notes, chord: shape.name, stroke: "d")
-    let lesson = GuitarLesson(
-        schemaVersion: 2,
-        id: "preview-\(shape.name)",
-        title: shape.name,
-        track: .chords,
-        detail: "",
-        coaching: "",
-        tempo: 60,
-        ticksPerBeat: 480,
-        meter: [4, 4],
-        tuningMidiByStringFromSixToOne: Tuning.standard.pitches,
-        events: [event]
+private func playChord(
+    _ shape: ChordShape,
+    fromFrets: [Int?]? = nil,
+    audio: GuitarAudio,
+    instrument: GuitarInstrument
+) {
+    let samples = PracticeSound.chordWithSlide(
+        fromFrets: fromFrets,
+        toFrets: shape.frets,
+        stroke: "d",
+        length: 1.45,
+        instrument: instrument,
+        seed: shape.name.hashValue
     )
-    audio.play(lesson, tempo: 60, window: 0..<1920, loop: false, metronome: false, instrument: instrument)
+    guard !samples.isEmpty else { return }
+    audio.playSamples(samples)
 }
 
 private struct ChordDetailSheet: View {

@@ -46,6 +46,7 @@ struct Hand3DCoachView: View {
     @State private var isPlayingSequence = false
     @State private var stepBannerText: String?
     @State private var strumGlowToken = 0
+    @State private var previousStepFrets: [Int?]?
     @State private var sequenceTask: Task<Void, Never>?
 
     init(poses: [Hand3DPose], audio: GuitarAudio? = nil, compact: Bool = false) {
@@ -408,9 +409,21 @@ struct Hand3DCoachView: View {
         sequenceTask?.cancel()
         sequenceTask = nil
         isPlayingSequence = false
+        let oldFrets = fretsForPose(currentPose)
         selectedPoseIndex = index
         resetPoseState()
-        playFullPoseSound()
+        let clampedIndex = min(max(0, index), max(0, poses.count - 1))
+        let newFrets = fretsForPose(poses[clampedIndex])
+        strumGlowToken += 1
+        let samples = PracticeSound.chordWithSlide(
+            fromFrets: oldFrets,
+            toFrets: newFrets,
+            stroke: "d",
+            length: 1.5,
+            instrument: instrument,
+            seed: index
+        )
+        activeAudio.playSamples(samples)
     }
 
     private func resetPoseState() {
@@ -418,6 +431,7 @@ struct Hand3DCoachView: View {
         activeStepIndex = nil
         highlightedFinger = nil
         stepBannerText = nil
+        previousStepFrets = nil
     }
 
     private func focusStep(at index: Int) {
@@ -467,6 +481,7 @@ struct Hand3DCoachView: View {
         pressedFingers = []
         activeStepIndex = nil
         highlightedFinger = nil
+        previousStepFrets = nil
         stepBannerText = "Chuẩn bị đặt từng ngón lên cần đàn..."
 
         sequenceTask = Task { @MainActor in
@@ -513,25 +528,60 @@ struct Hand3DCoachView: View {
         return "Quạt từ Dây \(highest) xuống Dây \(lowest) (Không gảy Dây \(mutedLabel))"
     }
 
-    private func playSingleStepNote(_ step: FingerPlacementStep) {
-        let tuning = Tuning.standard.pitches
-        let idx = 6 - step.string
-        guard idx >= 0 && idx < tuning.count else { return }
-        let midi = tuning[idx] + step.fret
-        let samples = PracticeSound.guitar(midi: midi, reference: 440, length: 1.0, instrument: instrument)
-        activeAudio.playSamples(samples)
-    }
-
-    private func playFullPoseSound() {
-        strumGlowToken += 1
-        let frets: [Int?] = currentPose.stringStates.map { state in
+    private func fretsForPose(_ pose: Hand3DPose) -> [Int?] {
+        pose.stringStates.map { state in
             switch state {
             case .muted: nil
             case .open: 0
             case .fretted(let fret, _): fret
             }
         }
-        let samples = PracticeSound.chord(frets: frets, stroke: "d", length: 1.5, instrument: instrument)
+    }
+
+    private func singleStepFrets(string: Int, fret: Int) -> [Int?] {
+        var result: [Int?] = Array(repeating: nil, count: 6)
+        let idx = 6 - string
+        if idx >= 0 && idx < 6 {
+            result[idx] = fret
+        }
+        return result
+    }
+
+    private func playSingleStepNote(_ step: FingerPlacementStep) {
+        let tuning = Tuning.standard.pitches
+        let idx = 6 - step.string
+        guard idx >= 0 && idx < tuning.count else { return }
+        let midi = tuning[idx] + step.fret
+        let noteSamples = PracticeSound.guitar(midi: midi, reference: 440, length: 1.0, instrument: instrument)
+        let toFrets = singleStepFrets(string: step.string, fret: step.fret)
+
+        var output = noteSamples
+        if let prevFrets = previousStepFrets, step.string >= 3 {
+            let prevMax = prevFrets.compactMap { $0 }.max() ?? 0
+            if abs(step.fret - prevMax) >= 2 {
+                let slide = PracticeSound.fretSlide(
+                    fromFrets: prevFrets,
+                    toFrets: toFrets,
+                    instrument: instrument,
+                    seed: step.id
+                )
+                if !slide.isEmpty {
+                    let overlap = min(slide.count, Int((0.018 * PracticeSound.rate).rounded()))
+                    let offset = max(0, slide.count - overlap)
+                    var combined = [Float](repeating: 0, count: offset + noteSamples.count)
+                    for i in 0..<slide.count { combined[i] += slide[i] }
+                    for i in 0..<noteSamples.count { combined[offset + i] += noteSamples[i] }
+                    output = combined
+                }
+            }
+        }
+        previousStepFrets = toFrets
+        activeAudio.playSamples(output)
+    }
+
+    private func playFullPoseSound() {
+        strumGlowToken += 1
+        let samples = PracticeSound.chord(frets: fretsForPose(currentPose), stroke: "d", length: 1.5, instrument: instrument)
         activeAudio.playSamples(samples)
     }
 }
@@ -627,8 +677,8 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private var lastResetToken = -1
         private var lastStrumToken = 0
 
-        private let skinColor = UIColor(red: 0xEE / 255.0, green: 0xC3 / 255.0, blue: 0xA3 / 255.0, alpha: 1)
-        private let fingernailColor = UIColor(red: 0xF9 / 255.0, green: 0xE6 / 255.0, blue: 0xDA / 255.0, alpha: 1)
+        private let skinColor = UIColor(red: 0xDC / 255.0, green: 0x9E / 255.0, blue: 0x76 / 255.0, alpha: 1)
+        private let fingernailColor = UIColor(red: 0xF6 / 255.0, green: 0xE0 / 255.0, blue: 0xD4 / 255.0, alpha: 1)
         private let fingerUIColors: [Int: UIColor] = [
             1: UIColor(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0, alpha: 1),
             2: UIColor(red: 0x22 / 255.0, green: 0xC5 / 255.0, blue: 0x5E / 255.0, alpha: 1),
@@ -654,7 +704,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let keyLight = SCNNode()
             keyLight.light = SCNLight()
             keyLight.light?.type = .directional
-            keyLight.light?.intensity = 960
+            keyLight.light?.intensity = 720
             keyLight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.95, alpha: 1)
             keyLight.position = SCNVector3(3.0, 5.5, 6.8)
             keyLight.look(at: SCNVector3(3.0, 0, 0))
@@ -663,7 +713,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let fillLight = SCNNode()
             fillLight.light = SCNLight()
             fillLight.light?.type = .omni
-            fillLight.light?.intensity = 460
+            fillLight.light?.intensity = 250
             fillLight.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1)
             fillLight.position = SCNVector3(-2.5, -3.5, 5.5)
             scene.rootNode.addChildNode(fillLight)
@@ -671,7 +721,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let backRimLight = SCNNode()
             backRimLight.light = SCNLight()
             backRimLight.light?.type = .directional
-            backRimLight.light?.intensity = 520
+            backRimLight.light?.intensity = 340
             backRimLight.light?.color = UIColor(red: 1.0, green: 0.96, blue: 0.90, alpha: 1)
             backRimLight.position = SCNVector3(2.5, 2.2, -6.5)
             backRimLight.look(at: SCNVector3(2.5, 0, 0))
@@ -680,7 +730,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let ambient = SCNNode()
             ambient.light = SCNLight()
             ambient.light?.type = .ambient
-            ambient.light?.intensity = 440
+            ambient.light?.intensity = 250
             ambient.light?.color = UIColor(red: 0.99, green: 0.97, blue: 0.94, alpha: 1)
             scene.rootNode.addChildNode(ambient)
         }
@@ -743,14 +793,16 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 mat.metalness.contents = 0.08
             case "Mat_HumanSkin":
                 mat.diffuse.contents = skinColor
-                mat.roughness.contents = 0.56
+                mat.roughness.contents = 0.58
+                mat.metalness.contents = 0.0
             case "Mat_Fingernail":
                 mat.diffuse.contents = fingernailColor
-                mat.roughness.contents = 0.22
+                mat.roughness.contents = 0.24
                 mat.metalness.contents = 0.04
             default:
                 mat.diffuse.contents = skinColor
-                mat.roughness.contents = 0.56
+                mat.roughness.contents = 0.58
+                mat.metalness.contents = 0.0
             }
             return mat
         }

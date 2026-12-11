@@ -192,27 +192,39 @@ struct PracticeSound {
 
         let isUp = stroke.lowercased() == "u"
         let ordered = isUp ? activeStrings.reversed() : Array(activeStrings)
-        let staggerFrames = Int((0.010 * rate).rounded())
-        let bassBrushFrames = Int((0.032 * rate).rounded())
+        let baseStepMs = 8.5
+        let totalSpanMs = min(37.0, Double(max(0, ordered.count - 1)) * baseStepMs)
+        let followGapMs = ordered.count > 2 ? (totalSpanMs - baseStepMs) / Double(ordered.count - 2) : baseStepMs
+        let bassBrushFrames = Int((0.022 * rate).rounded())
         var buffer = [Float](repeating: 0, count: totalFrames)
         let baseGain = 0.72 / sqrt(Float(ordered.count))
 
         for (step, entry) in ordered.enumerated() {
-            let start = step * staggerFrames
+            let startSec: Double
+            if isUp {
+                startSec = Double(step) * baseStepMs * 0.001
+            } else if step == 0 {
+                startSec = 0.0
+            } else {
+                startSec = (baseStepMs + Double(step - 1) * followGapMs) * 0.001
+            }
+            let start = Int((startSec * rate).rounded())
             guard start < totalFrames else { continue }
             let noteLen = Double(totalFrames - start) / rate
             let noteSamples = guitar(midi: entry.midi, reference: 440, length: noteLen, instrument: instrument)
             let count = min(noteSamples.count, totalFrames - start)
-            // Downstrokes gently warm the wound bass sweep; upstrokes accentuate top-to-bottom release
+            // Downstrokes soften upper-harmonic pick click on initial bass strings while accentuating treble follow-through
             let posFrac = ordered.count > 1 ? Float(step) / Float(ordered.count - 1) : 0.5
-            let tilt: Float = isUp ? (0.94 + 0.16 * posFrac) : (0.94 + 0.28 * posFrac)
+            let tilt: Float = isUp ? (0.94 + 0.16 * posFrac) : (0.86 + 0.42 * posFrac)
             let gain = baseGain * tilt
-            var lpState = 0.0
+            var midCut = Biquad.peaking(freq: 420.0, q: 0.65, gainDb: -12.0, sampleRate: rate)
+            var hiCut = Biquad.peaking(freq: 1_150.0, q: 0.70, gainDb: -12.0, sampleRate: rate)
             for frame in 0..<count {
                 var s = Double(noteSamples[frame])
-                if !isUp && step < 2 && entry.midi <= 47 && frame < bassBrushFrames {
-                    lpState += 0.035 * (s - lpState)
-                    s = lpState
+                if !isUp && step < 2 && frame < bassBrushFrames {
+                    let shaped = hiCut.process(midCut.process(s))
+                    let w = 1.0 - Double(frame) / Double(bassBrushFrames)
+                    s = shaped * w + s * (1.0 - w)
                 }
                 buffer[start + frame] += Float(s) * gain
             }
@@ -228,6 +240,52 @@ struct PracticeSound {
             for i in buffer.indices { buffer[i] *= scale }
         }
         return buffer
+    }
+
+    static func fretSlide(
+        fromFrets: [Int?]?,
+        toFrets: [Int?],
+        instrument: GuitarInstrument = .acoustic,
+        seed: Int = 0
+    ) -> [Float] {
+        AcousticSampleBank.shared?.renderFretSqueak(
+            fromFrets: fromFrets,
+            toFrets: toFrets,
+            instrument: instrument,
+            seed: seed,
+            sampleRate: rate
+        ) ?? []
+    }
+
+    static func chordWithSlide(
+        fromFrets: [Int?]?,
+        toFrets: [Int?],
+        tuning: [Int] = Tuning.standard.pitches,
+        stroke: String = "d",
+        length: Double = 1.6,
+        instrument: GuitarInstrument = .acoustic,
+        seed: Int = 0
+    ) -> [Float] {
+        let chordAudio = chord(
+            frets: toFrets,
+            tuning: tuning,
+            stroke: stroke,
+            length: length,
+            instrument: instrument
+        )
+        let slide = fretSlide(fromFrets: fromFrets, toFrets: toFrets, instrument: instrument, seed: seed)
+        guard !slide.isEmpty else { return chordAudio }
+
+        let overlap = min(slide.count, Int((0.022 * rate).rounded()))
+        let leadIn = max(0, slide.count - overlap)
+        var out = [Float](repeating: 0, count: leadIn + chordAudio.count)
+        for i in slide.indices {
+            out[i] += slide[i]
+        }
+        for i in chordAudio.indices {
+            out[leadIn + i] += chordAudio[i]
+        }
+        return peakLimit(out, maxPeak: 0.88)
     }
 
     static func interval(
@@ -433,6 +491,21 @@ struct PracticeSound {
                     mixStrum(midis: Array(activeMidis.prefix(4)), start: s, duration: d, up: h.up, gain: h.gain)
                 }
             }
+
+            // Mix real fret-slide squeak across the final ~95 ms before transitioning into the next bar's chord
+            let nextFrets = chordsFrets[(barIndex + 1) % chordsFrets.count]
+            let slide = fretSlide(fromFrets: frets, toFrets: nextFrets, instrument: instrument, seed: barIndex)
+            if !slide.isEmpty {
+                let barEnd = barStart + barFrames
+                let leadWindow = min(slide.count, Int((0.095 * rate).rounded()))
+                let slideStart = barEnd - leadWindow
+                for i in slide.indices {
+                    let dst = slideStart + i
+                    if dst >= 0 && dst < totalFrames {
+                        buffer[dst] += slide[i]
+                    }
+                }
+            }
         }
 
         // Smooth edge fade for seamless looping
@@ -457,11 +530,20 @@ struct PracticeSound {
         return samples.map { $0 * scale }
     }
 
+    private static func fretsArray(for event: TabEvent) -> [Int?] {
+        var frets = [Int?](repeating: nil, count: 6)
+        for note in event.notes where (1...6).contains(note.string) {
+            frets[6 - note.string] = note.fret
+        }
+        return frets
+    }
+
     static func render(lesson: GuitarLesson, tempo: Int, window: Range<Int>, metronome: Bool, instrument: GuitarInstrument = .acoustic) -> Self {
         let ticksPerSecond = Double(lesson.ticksPerBeat * tempo) / 60
         let framesPerTick = rate / ticksPerSecond
         var samples = [Float](repeating: 0, count: Int((Double(window.count) * framesPerTick).rounded()))
         var tones: [Int: [Float]] = [:]
+        var previousFrettedGrip: [Int?]?
 
         func mix(_ sound: [Float], start: Int, duration: Int, gain: Float) {
             let count = min(sound.count, duration, samples.count - start)
@@ -472,9 +554,28 @@ struct PracticeSound {
             }
         }
 
-        for event in lesson.events where window.contains(event.startTick) {
+        let endOffset = Int((0.014 * rate).rounded())
+        for (eventIdx, event) in lesson.events.enumerated() where window.contains(event.startTick) {
             if Task.isCancelled { break }
             let start = Int((Double(event.startTick - window.lowerBound) * framesPerTick).rounded())
+
+            let currentGrip = fretsArray(for: event)
+            if let prev = previousFrettedGrip {
+                let slide = fretSlide(fromFrets: prev, toFrets: currentGrip, instrument: instrument, seed: eventIdx)
+                if !slide.isEmpty {
+                    let slideStart = start + endOffset - slide.count
+                    for i in slide.indices {
+                        let dst = slideStart + i
+                        if dst >= 0 && dst < samples.count {
+                            samples[dst] += slide[i]
+                        }
+                    }
+                }
+            }
+            if currentGrip.contains(where: { ($0 ?? 0) > 0 }) {
+                previousFrettedGrip = currentGrip
+            }
+
             // Fingerstyle bass can ring under later events until the same string is played again.
             for note in event.notes {
                 let midi = note.midi(in: lesson.tuningMidiByStringFromSixToOne)

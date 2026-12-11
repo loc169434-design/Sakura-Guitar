@@ -406,6 +406,26 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`100M`**, xác nhận có `acoustic-guitar-bank.bin` (`795K`) và `GeneralUser-GS-LICENSE.txt` (`2.3K`) trong bundle.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận `ChordLibraryView` góc `side3D` ở chế độ `Acoustic` (mặt Sitka spruce, viền trắng, pickguard đồi mồi, phím gảy, 22 xương `SCNSkinner`) và `Classic` (ẩn pickguard + phím gảy, dây nylon ngà).
 
+## Phase 16 — Unlooped Full-Decay Studio Guitar Recordings, Real Fret-Slide String Squeaks & Supinated Human Hand Poses (11/12/2026)
+
+### Đã hoàn tất
+- **Ngân hàng thu âm không vòng lặp & Tiếng két két chuyển dây thật 44.1 kHz ([build_acoustic_bank.py](Tools/build_acoustic_bank.py), [acoustic-guitar-bank.bin](Sakura%20Guitar/Resources/acoustic-guitar-bank.bin), [GeneralUser-GS-LICENSE.txt](Sakura%20Guitar/Resources/GeneralUser-GS-LICENSE.txt))**:
+  - Nâng cấp `acoustic-guitar-bank.bin` lên `4.51 MB` (`40` vùng mẫu thu thật không vòng lặp `loop_mode == 0`): `17` vùng dây sắt `FluidR3_GM` Acoustic Steel `2.15s` + `17` vùng dây nylon `FreePats CC0-1.0` Spanish Classical `2.15s` + `6` mẫu thu tiếng rít trượt dây quấn (`44.1 kHz`, `id = 2`), kèm ghi nhận bản quyền đầy đủ trong `GeneralUser-GS-LICENSE.txt`.
+- **Động cơ âm thanh một lần & Tự động lồng tiếng trượt phím khi đổi hợp âm ([AcousticSampleBank.swift](Sakura%20Guitar/Core/AcousticSampleBank.swift), [PracticeSound.swift](Sakura%20Guitar/Core/PracticeSound.swift), [AudioDSPChecks.swift](Tests/AudioDSPChecks.swift))**:
+  - Hỗ trợ phát đầy độ ngân tự nhiên (`loopMode == 0`) với sai số cao độ `< 8 cents`, bổ sung `renderFretSqueak(...)`, `PracticeSound.fretSlide(...)` và `PracticeSound.chordWithSlide(...)` (chỉ phát tiếng trượt dây quấn trên dây `6..3` Acoustic / `6..4` Classic khi dịch phím `>= 0.5`, không rít trên dây treble nylon).
+  - Tích hợp tự động vào `PracticeSound.render`, `PracticeSound.backingLoop` (`ScaleJamView`), `ChordLibraryView`, `ChordTrainerView` và `Hand3DCoachView` mỗi khi đổi thế tay hoặc dịch phím `>= 2` ngăn trên dây trầm.
+- **Tư thế bàn tay V9 ngửa cổ tay tự nhiên & Ánh sáng da studio ([SakuraGuitarHandRig.blend](StoreAssets/3D-Source/SakuraGuitarHandRig.blend), [SakuraGuitarHandRig.usdz](StoreAssets/3D-Source/SakuraGuitarHandRig.usdz), [guitar-hand-rig.json](Sakura%20Guitar/Resources/guitar-hand-rig.json), [Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift))**:
+  - Giải lại toàn bộ 18 hợp âm và 231 thế bấm với tư thế V9 ôm cần đàn tự nhiên (cẳng tay chéo về thân đàn, lòng bàn tay đỡ dưới cạnh cần, ngón rảnh khum gọn dưới dây 1) cùng vật liệu da `#DC9E76` (`keyLight = 720`, `fillLight = 250`, `backRimLight = 340`, `ambient = 250`) hết cháy sáng trắng.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d` (đủ 21 bộ kiểm thử).
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`104M`**, xác nhận có `acoustic-guitar-bank.bin` (`4.5M`) và `guitar-hand-rig.json` (`1.2M`) trong bundle.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): kiểm định toàn bộ 8 hợp âm chuẩn (`C, G, E, Em, D, Dm, A, Am`) + `F·chặn` ở góc `front` và `side3D` xác nhận màu da tự nhiên có khối 3D, móng tay, đai màu rõ nét và tư thế V9 chuẩn giải phẫu.
+
 
 
 

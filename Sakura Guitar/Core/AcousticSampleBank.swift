@@ -49,20 +49,13 @@ final class AcousticSampleBank: @unchecked Sendable {
         }
     }
 
-    // Calibrated fine pitch corrections (semitones) measured against A4=440Hz PitchDetector across all 22 SF2 zones
-    private static let calibratedRootOffsetSemitones: [Double] = [
-        // Acoustic steel (z0..z9)
-        0.207, 0.118, 0.116, 0.105, 0.156, 0.030, 0.065, 0.026, 0.053, 0.048,
-        // Classical nylon (z10..z21)
-        0.045, 0.014, 0.032, 0.028, 0.049, 0.049, 0.082, -0.028, 0.060, -0.004, 0.025, 0.025,
-    ]
-
     let zones: [Zone]
     let pcm: [Float]
 
     var zoneCount: Int { zones.count }
     var acousticZoneCount: Int { zones.filter { $0.instrument == 0 }.count }
     var classicalZoneCount: Int { zones.filter { $0.instrument == 1 }.count }
+    var squeakZoneCount: Int { zones.filter { $0.instrument == 2 }.count }
 
     private static let lock = NSLock()
     private static var cached: AcousticSampleBank?
@@ -159,8 +152,9 @@ final class AcousticSampleBank: @unchecked Sendable {
             floatSamples[i] = Float(raw) * scale
         }
 
-        // Trim leading near-silent air before each sample's pluck transient (~2 ms lead-in before 45% peak)
-        self.zones = parsedZones.enumerated().map { i, z in
+        // Only trim leading near-silent air for legacy looped zones; unlooped studio zones are pre-trimmed.
+        self.zones = parsedZones.map { z in
+            guard z.loopMode == 1, z.instrument != 2 else { return z }
             let off = Int(z.pcmOffset)
             let cnt = Int(z.frameCount)
             let limit = min(cnt, max(1, Int(z.loopStart)))
@@ -179,9 +173,6 @@ final class AcousticSampleBank: @unchecked Sendable {
             }
             let leadIn = max(0, Int((0.001 * Double(z.sampleRate)).rounded()))
             let trim = max(0, min(limit - 8, firstHit - leadIn))
-            let fineOffset = i < Self.calibratedRootOffsetSemitones.count
-                ? Float(Self.calibratedRootOffsetSemitones[i])
-                : 0
             return Zone(
                 instrument: z.instrument,
                 keyLow: z.keyLow,
@@ -192,7 +183,7 @@ final class AcousticSampleBank: @unchecked Sendable {
                 frameCount: z.frameCount,
                 loopStart: z.loopStart,
                 loopEnd: z.loopEnd,
-                rootMidi: z.rootMidi + fineOffset,
+                rootMidi: z.rootMidi,
                 decaySec: z.decaySec,
                 gainScale: z.gainScale,
                 attackOffset: trim
@@ -241,7 +232,7 @@ final class AcousticSampleBank: @unchecked Sendable {
             sampleRate: sampleRate
         )
 
-        let gain = Double(zone.gainScale) * 0.62
+        let gain = Double(zone.gainScale) * 0.64
         var output = [Double](repeating: 0, count: totalFrames)
         var pos = Double(zone.attackOffset)
         var inLoop = false
@@ -266,7 +257,8 @@ final class AcousticSampleBank: @unchecked Sendable {
                     loopEntryFrame = frame
                 }
                 pos = Double(loopStart) + (pos - Double(loopStart)).truncatingRemainder(dividingBy: Double(loopLen))
-            } else if !hasLoop && pos >= Double(frameCount - 1) {
+            } else if !hasLoop && pos >= Double(frameCount - 2) {
+                // One-shot unlooped recording ended; remaining frames output 0 cleanly.
                 break
             }
 
@@ -308,6 +300,105 @@ final class AcousticSampleBank: @unchecked Sendable {
 
         let norm = peak > 0.72 ? (0.72 / peak) : 1.0
         return output.map { Float($0 * norm) }
+    }
+
+    func renderFretSqueak(
+        fromFrets: [Int?]?,
+        toFrets: [Int?],
+        instrument: GuitarInstrument,
+        seed: Int = 0,
+        sampleRate: Double = PracticeSound.rate
+    ) -> [Float] {
+        guard let fromFrets, fromFrets.count == 6, toFrets.count == 6, fromFrets != toFrets else {
+            return []
+        }
+
+        // Phosphor-bronze wound strings on acoustic: 6..3 (indices 0..3).
+        // Silver-wound bass strings on classical: 6..4 (indices 0..2); nylon trebles do not squeak.
+        let woundIndices = instrument == .acoustic ? (0...3) : (0...2)
+        let fromFretted: [(index: Int, fret: Int)] = woundIndices.compactMap { idx in
+            guard let fret = fromFrets[idx], fret > 0 else { return nil }
+            return (idx, fret)
+        }
+        let toFretted: [(index: Int, fret: Int)] = woundIndices.compactMap { idx in
+            guard let fret = toFrets[idx], fret > 0 else { return nil }
+            return (idx, fret)
+        }
+        guard !fromFretted.isEmpty, !toFretted.isEmpty else { return [] }
+
+        let fromWoundSet = Set(fromFretted.map { "\($0.index):\($0.fret)" })
+        let toWoundSet = Set(toFretted.map { "\($0.index):\($0.fret)" })
+        guard fromWoundSet != toWoundSet else { return [] }
+
+        let avgFrom = Double(fromFretted.map(\.fret).reduce(0, +)) / Double(fromFretted.count)
+        let avgTo = Double(toFretted.map(\.fret).reduce(0, +)) / Double(toFretted.count)
+        let delta = abs(avgTo - avgFrom)
+        let effectiveShift = max(delta, fromWoundSet != toWoundSet ? 1.4 : 0.0)
+        guard effectiveShift >= 0.5 else { return [] }
+
+        let fromIndexSum = fromFretted.reduce(0) { $0 + $1.index }
+        let toIndexSum = toFretted.reduce(0) { $0 + $1.index }
+        let avgStringIndex = Double(fromIndexSum + toIndexSum) / Double(fromFretted.count + toFretted.count)
+
+        let pool: [Int]
+        if delta < 1.1 && effectiveShift <= 1.55 {
+            pool = [4, 5]
+        } else if avgStringIndex <= 1.35 {
+            pool = [0, 1, 4]
+        } else {
+            pool = [2, 3, 4]
+        }
+        let selectedKey = pool[abs(seed) % pool.count]
+        guard let zone = selectZone(instrument: 2, key: selectedKey) else { return [] }
+
+        let offset = Int(zone.pcmOffset)
+        let frameCount = Int(zone.frameCount)
+        guard frameCount > 16 else { return [] }
+
+        let speed = avgTo > avgFrom ? 1.05 : 0.94
+        let step = (Double(zone.sampleRate) / sampleRate) * speed
+
+        let durationSec = min(0.150, max(0.080, 0.080 + 0.016 * min(4.5, effectiveShift)))
+        let maxAvailable = max(1, Int(floor(Double(frameCount - 2) / step)))
+        let totalFrames = min(max(1, Int((durationSec * sampleRate).rounded())), maxAvailable)
+
+        let fadeInFrames = max(1, Int((0.010 * sampleRate).rounded()))
+        let fadeOutFrames = max(1, Int((0.020 * sampleRate).rounded()))
+
+        var buf = [Double](repeating: 0, count: totalFrames)
+        var pos = 0.0
+        var peak = 0.0
+
+        for frame in 0..<totalFrames {
+            let idx = min(frameCount - 2, max(0, Int(floor(pos))))
+            let t = pos - Double(idx)
+            let t2 = t * t
+            let t3 = t2 * t
+            let y0 = Double(pcm[offset + max(0, idx - 1)])
+            let y1 = Double(pcm[offset + idx])
+            let y2 = Double(pcm[offset + min(frameCount - 1, idx + 1)])
+            let y3 = Double(pcm[offset + min(frameCount - 1, idx + 2)])
+            let interp = 0.5 * (
+                (2.0 * y1)
+                    + (-y0 + y2) * t
+                    + (2.0 * y0 - 5.0 * y1 + 4.0 * y2 - y3) * t2
+                    + (-y0 + 3.0 * y1 - 3.0 * y2 + y3) * t3
+            )
+
+            let inEnv = min(1.0, Double(frame + 1) / Double(fadeInFrames))
+            let outEnv = min(1.0, Double(totalFrames - frame) / Double(fadeOutFrames))
+            let v = interp * inEnv * outEnv
+            buf[frame] = v
+            let a = abs(v)
+            if a > peak { peak = a }
+            pos += step
+        }
+
+        let targetPeak: Double = instrument == .acoustic
+            ? min(0.26, 0.16 + 0.025 * min(4.0, effectiveShift))
+            : min(0.15, 0.10 + 0.015 * min(4.0, effectiveShift))
+        let scale = peak > 1e-6 ? (targetPeak / peak) : 0.0
+        return buf.map { Float($0 * scale) }
     }
 
     private func selectZone(instrument: UInt8, key: Int) -> Zone? {
