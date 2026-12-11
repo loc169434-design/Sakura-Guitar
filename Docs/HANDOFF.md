@@ -366,6 +366,26 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`98M`**.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận màn hình chào `PlacementOnboardingView`, thanh trên (`🔥 · ⭐ · ❤️ 5/5`), thanh 4 cấp độ trên `Học`, bản đồ sao `SubLesson` trên `UnitView`, bàn tay 3D SceneKit trên `SubLessonRunnerView` / `LessonPracticeView` / `ChordLibraryView` / `TheoryCardsView`, hướng dẫn vặn khoá `TunerView`, và hộp thoại `Sakura Pro` khi `0/5 ❤️`.
 
+## Phase 14 — Blender 5.2.2 LTS Skinned 22-Bone 3D Guitarist Hand (SCNSkinner) & C-Profile Acoustic Guitar Stage (11/12/2026)
+
+### Đã hoàn tất
+- **Tài nguyên Blender 5.2.2 LTS & Động học 22 xương thuần Foundation ([SakuraGuitarHandRig.blend](StoreAssets/3D-Source/SakuraGuitarHandRig.blend), [SakuraGuitarHandRig.usdz](StoreAssets/3D-Source/SakuraGuitarHandRig.usdz), [guitar-hand-rig.json](Sakura%20Guitar/Resources/guitar-hand-rig.json), [GuitarHandRigAsset.swift](Sakura%20Guitar/Core/GuitarHandRigAsset.swift), [Hand3DPoseEngine.swift](Sakura%20Guitar/Core/Hand3DPoseEngine.swift), [Hand3DTests.swift](Tests/Hand3DTests.swift))**:
+  - Xuất cảnh studio Blender 5.2.2 LTS (`LeftHand_Mesh` 3.682 đỉnh tứ giác Catmull-Clark, 6 khe vật liệu da/móng/4 đai màu, bộ xương 22 khớp `LeftHand_Armature`, cần đàn gỗ thích chữ C + đầu đàn nghiêng + 6 khoá chrome + lược ngà có rãnh + 9 phím niken logarit + thùng đàn spruce/mahogany hình số 8 + hoa văn rosette + 6 dây 3D + phím gảy san hô `RightHand_Pick`).
+  - Nạp trước hệ toạ độ SceneKit qua `guitar-hand-rig.json` (~1.1 MB) cùng `GuitarHandRigAsset` và `Hand3DPose.resolvedRigPose(in:pressedFingers:)` hỗ trợ đủ 18 hợp âm (`pressed` / `hover` / ngón cái áp cần chữ C) và 231 thế bấm nốt đơn / fingerstyle, kiểm định chặt chẽ trong `Hand3DTests`.
+- **Trình diễn `SCNSkinner` thời gian thực & Góc soi vòm ngón ([Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift), [ChordLibraryView.swift](Sakura%20Guitar/Views/ChordLibraryView.swift))**:
+  - Dựng bàn tay da thật hữu cơ `SCNSkinner` 22 xương uốn mượt `simd_quatf` qua `SCNTransaction`, kèm 11 khối `GuitarStage`, 6 dây 3D lún động `-0.024` khi bấm, hạt đánh dấu buông/tắt tại lược đàn, vòng sáng đích và hoạt cảnh phím gảy `RightHand_Pick` quét dây khi `Gảy thử`.
+  - Hỗ trợ 4 góc máy (`👁 Góc nhìn của bạn`, `📐 Nghiêng 3D`, `🔍 Soi vòm ngón`, `🎯 Chính diện`), nút bật/tắt `🎨 Đai màu`, co nhãn gọn không cắt chữ trên cả `SubLessonRunnerView`, `LessonPracticeView`, `ChordLibraryView` (thêm `-debugChord` / `-debugHandCamera`) và `TheoryCardsView`.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d` (đủ 21 bộ kiểm thử).
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) và `iPad Pro 11-inch (M5)` (`2FBE55C4-6BC0-4F6B-AA0B-83E65981A554`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`99M`**.
+- Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): xác nhận `C` (`side3D`, `tunnelArch`, `playerPOV`), `G`, `F·chặn` (`SCNSkinner` chặn phẳng phím 1), `SubLessonRunnerView`, `LessonPracticeView` Dễ và `TheoryCardsView` hiển thị tự nhiên, đủ 4 nút góc máy + `Đai màu` không cắt chữ.
+
+
 
 
 

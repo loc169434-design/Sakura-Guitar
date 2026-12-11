@@ -110,6 +110,13 @@ struct ChordLibraryView: View {
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onAppear {
+            #if DEBUG
+            if selected == nil,
+               let debugName = UserDefaults.standard.string(forKey: "debugChord"),
+               let match = chords.first(where: { $0.name.caseInsensitiveCompare(debugName) == .orderedSame }) {
+                selected = match
+            }
+            #endif
             if selected == nil {
                 selected = chords.first
             }

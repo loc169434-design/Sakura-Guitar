@@ -41,6 +41,7 @@ struct Hand3DPose: Equatable, Hashable {
     let title: String
     let subtitle: String
     let chordName: String?
+    let gripLookupKey: String?
     let steps: [FingerPlacementStep]
     let stringStates: [StringPluckState]
     let thumbNormalizedFret: Double
@@ -54,6 +55,67 @@ struct Hand3DPose: Equatable, Hashable {
             return pressedJoints[finger]
         }
         return hoveringJoints[finger]
+    }
+
+    func resolvedRigPose(in rig: GuitarHandRigAsset, pressedFingers: Set<Int>) -> ResolvedRigBonePose {
+        let snapshot: RigPoseSnapshot?
+        if let chordName, let exactChord = rig.chordPoses[chordName] {
+            snapshot = exactChord
+        } else if let key = gripLookupKey, let exactGrip = rig.gripPoses[key] {
+            snapshot = exactGrip
+        } else if let primary = steps.first {
+            let pFret = min(9, max(1, primary.fret))
+            let pFinger = max(1, min(4, primary.finger))
+            if let base = rig.gripPoses["\(primary.string):\(pFret):\(pFinger)"] ?? rig.chordPoses["open_idle"] {
+                var pressed = base.pressedBoneOrientations
+                var hover = base.hoverBoneOrientations
+                var targets = base.fingerTargets
+                let baseArmX = base.armaturePosition.first ?? 0
+
+                for step in steps {
+                    let fg = max(1, min(4, step.finger))
+                    let fr = min(9, max(1, step.fret))
+                    guard let single = rig.gripPoses["\(step.string):\(fr):\(fg)"] else { continue }
+                    if let target = single.fingerTargets["\(fg)"] {
+                        targets["\(fg)"] = target
+                    }
+                    let singleArmX = single.armaturePosition.first ?? baseArmX
+                    if abs(singleArmX - baseArmX) <= 0.6 {
+                        for bone in rig.bones where bone.fingerGroup == fg {
+                            let idx = bone.index
+                            if idx >= 0 && idx < single.pressedBoneOrientations.count && idx < pressed.count {
+                                pressed[idx] = single.pressedBoneOrientations[idx]
+                            }
+                            if idx >= 0 && idx < single.hoverBoneOrientations.count && idx < hover.count {
+                                hover[idx] = single.hoverBoneOrientations[idx]
+                            }
+                        }
+                    }
+                }
+
+                snapshot = RigPoseSnapshot(
+                    armaturePosition: base.armaturePosition,
+                    armatureOrientation: base.armatureOrientation,
+                    pressedBoneOrientations: pressed,
+                    hoverBoneOrientations: hover,
+                    fingerTargets: targets
+                )
+            } else {
+                snapshot = rig.chordPoses["open_idle"]
+            }
+        } else {
+            snapshot = rig.chordPoses["open_idle"]
+        }
+
+        if let snapshot {
+            return snapshot.resolving(with: rig.bones, pressedFingers: pressedFingers)
+        }
+        return ResolvedRigBonePose(
+            armaturePosition: [0, 0, 0],
+            armatureOrientation: [0, 0, 0, 1],
+            boneOrientations: rig.bones.map(\.restLocalOrientation),
+            fingerTargets: [:]
+        )
     }
 }
 
@@ -202,6 +264,7 @@ enum Hand3DPoseEngine {
             title: displayTitle,
             subtitle: subtitle,
             chordName: chord.name,
+            gripLookupKey: nil,
             steps: steps,
             stringStates: states,
             thumbNormalizedFret: max(1.1, avgFret),
@@ -273,10 +336,24 @@ enum Hand3DPoseEngine {
 
         let (hovering, pressed) = buildJointMaps(activeSpecByFinger: activeSpecByFinger, anchorFret: avgFret)
 
+        var byString: [Int: (fret: Int, finger: Int)] = [:]
+        for entry in fretted {
+            if byString[entry.string] == nil {
+                byString[entry.string] = (fret: min(9, max(1, entry.fret)), finger: max(1, min(4, entry.finger)))
+            }
+        }
+        let gripLookupKey: String? = byString.isEmpty
+            ? nil
+            : byString.keys.sorted().map { s in
+                let entry = byString[s]!
+                return "\(s):\(entry.fret):\(entry.finger)"
+            }.joined(separator: "|")
+
         return Hand3DPose(
             title: title,
             subtitle: subtitle,
             chordName: nil,
+            gripLookupKey: gripLookupKey,
             steps: steps,
             stringStates: states,
             thumbNormalizedFret: max(1.1, avgFret),

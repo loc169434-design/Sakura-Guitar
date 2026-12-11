@@ -1,9 +1,11 @@
 import SceneKit
 import SwiftUI
+import simd
 
 enum Hand3DCameraPreset: String, CaseIterable, Identifiable {
     case playerPOV
     case side3D
+    case tunnelArch
     case front
 
     var id: Self { self }
@@ -12,6 +14,7 @@ enum Hand3DCameraPreset: String, CaseIterable, Identifiable {
         switch self {
         case .playerPOV: "👁 Góc nhìn của bạn"
         case .side3D: "📐 Nghiêng 3D"
+        case .tunnelArch: "🔍 Soi vòm ngón"
         case .front: "🎯 Chính diện"
         }
     }
@@ -20,6 +23,7 @@ enum Hand3DCameraPreset: String, CaseIterable, Identifiable {
         switch self {
         case .playerPOV: "👁 Góc nhìn"
         case .side3D: "📐 Nghiêng"
+        case .tunnelArch: "🔍 Vòm"
         case .front: "🎯 Thẳng"
         }
     }
@@ -31,9 +35,10 @@ struct Hand3DCoachView: View {
     var compact: Bool
 
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
+    @AppStorage("guitar.hand3d.colorBands") private var showColorBands = true
     @State private var fallbackAudio = GuitarAudio()
     @State private var selectedPoseIndex = 0
-    @State private var cameraPreset: Hand3DCameraPreset = .playerPOV
+    @State private var cameraPreset: Hand3DCameraPreset
     @State private var cameraResetToken = 0
     @State private var pressedFingers: Set<Int> = [1, 2, 3, 4]
     @State private var activeStepIndex: Int?
@@ -47,6 +52,16 @@ struct Hand3DCoachView: View {
         self.poses = poses.isEmpty ? [Hand3DPoseEngine.pose(for: [], title: "Thế bấm tay trái")] : poses
         self.audio = audio
         self.compact = compact
+        #if DEBUG
+        if let raw = UserDefaults.standard.string(forKey: "debugHandCamera"),
+           let debugPreset = Hand3DCameraPreset(rawValue: raw) {
+            _cameraPreset = State(initialValue: debugPreset)
+        } else {
+            _cameraPreset = State(initialValue: .playerPOV)
+        }
+        #else
+        _cameraPreset = State(initialValue: .playerPOV)
+        #endif
     }
 
     init(chord: ChordShape, audio: GuitarAudio? = nil, compact: Bool = false) {
@@ -111,6 +126,9 @@ struct Hand3DCoachView: View {
     var body: some View {
         GeometryReader { proxy in
             let isTight = compact || proxy.size.height < 250 || proxy.size.width < 360
+            let stackChordPills = poses.count > 1 && proxy.size.width < 660
+            let narrowControls = proxy.size.width < 430
+            let useShortCameraLabels = isTight || narrowControls || proxy.size.width < 680
 
             VStack(spacing: isTight ? 6 : 8) {
                 ZStack(alignment: .top) {
@@ -118,6 +136,7 @@ struct Hand3DCoachView: View {
                         pose: currentPose,
                         pressedFingers: pressedFingers,
                         highlightedFinger: highlightedFinger,
+                        showColorBands: showColorBands,
                         cameraPreset: cameraPreset,
                         cameraResetToken: cameraResetToken,
                         strumGlowToken: strumGlowToken
@@ -130,9 +149,7 @@ struct Hand3DCoachView: View {
                             .stroke(GuitarTheme.border, lineWidth: 1.5)
                     )
 
-                    // Top Overlay: Camera Presets (Left) + Chord Switcher (Right or Row 2 when compact)
-                    let stackChordPills = poses.count > 1 && proxy.size.width < 470
-                    let narrowControls = proxy.size.width < 420
+                    // Top Overlay: Camera Presets + Color-Band Toggle + Chord Switcher
                     VStack(alignment: .leading, spacing: 5) {
                         HStack(alignment: .center, spacing: 6) {
                             ScrollView(.horizontal, showsIndicators: false) {
@@ -143,11 +160,12 @@ struct Hand3DCoachView: View {
                                             cameraPreset = preset
                                             cameraResetToken += 1
                                         } label: {
-                                            Text((isTight || stackChordPills) ? preset.shortLabel : preset.label)
-                                                .font(.system(size: isTight ? 10 : 11, weight: .bold, design: .rounded))
+                                            Text(useShortCameraLabels ? preset.shortLabel : preset.label)
+                                                .font(.system(size: narrowControls ? 9.5 : (isTight ? 10 : 11), weight: .bold, design: .rounded))
                                                 .foregroundStyle(active ? .white : GuitarTheme.ink)
                                                 .lineLimit(1)
-                                                .padding(.horizontal, isTight ? 8 : 10)
+                                                .fixedSize(horizontal: true, vertical: false)
+                                                .padding(.horizontal, narrowControls ? 6.5 : (isTight ? 8 : 9))
                                                 .padding(.vertical, 5)
                                                 .background(
                                                     active ? GuitarTheme.primary : GuitarTheme.surface.opacity(0.92),
@@ -163,33 +181,27 @@ struct Hand3DCoachView: View {
                                 }
                             }
 
-                            if !stackChordPills {
-                                Spacer(minLength: 4)
-                                if poses.count > 1 {
-                                    chordSwitcherPills(isTight: isTight)
-                                } else if !isTight {
-                                    Text("Kéo để xoay 360°")
-                                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                                        .foregroundStyle(GuitarTheme.muted)
-                                        .padding(.horizontal, 8)
-                                        .padding(.vertical, 4)
-                                        .background(GuitarTheme.surface.opacity(0.86), in: Capsule())
-                                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
-                                }
+                            colorBandToggle(compactLabels: isTight || narrowControls)
+
+                            if !stackChordPills && poses.count > 1 {
+                                chordSwitcherPills(isTight: isTight)
                             }
                         }
 
                         if stackChordPills {
-                            chordSwitcherPills(isTight: true)
+                            HStack {
+                                chordSwitcherPills(isTight: true)
+                                Spacer(minLength: 0)
+                            }
                         }
 
                         Spacer()
 
-                        // Bottom Overlay Action Row: Step Sequence + Strum
+                        // Bottom Overlay Action Row: 360° Hint + Step Sequence + Strum
                         HStack(spacing: 6) {
-                            if !narrowControls && (poses.count > 1 || isTight) {
-                                Text("360°")
-                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                            if !narrowControls {
+                                Text("Kéo xoay 360°")
+                                    .font(.system(size: 10, weight: .semibold, design: .rounded))
                                     .foregroundStyle(GuitarTheme.muted)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
@@ -254,6 +266,35 @@ struct Hand3DCoachView: View {
             selectedPoseIndex = 0
             resetPoseState()
         }
+    }
+
+    private func colorBandToggle(compactLabels: Bool) -> some View {
+        Button {
+            showColorBands.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "paintpalette.fill")
+                    .font(.system(size: 11, weight: .bold))
+                if !compactLabels {
+                    Text("Đai màu")
+                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                        .lineLimit(1)
+                }
+            }
+            .foregroundStyle(showColorBands ? .white : GuitarTheme.ink)
+            .padding(.horizontal, compactLabels ? 8 : 9)
+            .padding(.vertical, 5)
+            .background(
+                showColorBands ? GuitarTheme.teal : GuitarTheme.surface.opacity(0.92),
+                in: Capsule()
+            )
+            .overlay(
+                Capsule()
+                    .stroke(showColorBands ? GuitarTheme.teal : GuitarTheme.border, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(showColorBands ? "Ẩn đai màu ngón tay" : "Hiện đai màu ngón tay")
     }
 
     private func chordSwitcherPills(isTight: Bool) -> some View {
@@ -494,12 +535,13 @@ struct Hand3DCoachView: View {
     }
 }
 
-// MARK: - SceneKit True 3D Guitar Neck & Articulated Hand Rig
+// MARK: - SceneKit Blender 22-Bone SCNSkinner Hand + C-Profile Acoustic Stage
 
 private struct Hand3DSceneView: UIViewRepresentable {
     let pose: Hand3DPose
     let pressedFingers: Set<Int>
     let highlightedFinger: Int?
+    let showColorBands: Bool
     let cameraPreset: Hand3DCameraPreset
     let cameraResetToken: Int
     let strumGlowToken: Int
@@ -510,13 +552,14 @@ private struct Hand3DSceneView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SCNView {
         let scnView = SCNView()
-        scnView.backgroundColor = UIColor(red: 0xF1 / 255.0, green: 0xEC / 255.0, blue: 0xE1 / 255.0, alpha: 1)
+        let bgColor = UIColor(red: 0xF1 / 255.0, green: 0xEC / 255.0, blue: 0xE1 / 255.0, alpha: 1)
+        scnView.backgroundColor = bgColor
         scnView.antialiasingMode = .multisampling4X
         scnView.allowsCameraControl = true
         scnView.autoenablesDefaultLighting = false
 
         let scene = SCNScene()
-        scene.background.contents = UIColor(red: 0xF1 / 255.0, green: 0xEC / 255.0, blue: 0xE1 / 255.0, alpha: 1)
+        scene.background.contents = bgColor
         scnView.scene = scene
 
         context.coordinator.buildScene(in: scene, scnView: scnView)
@@ -524,6 +567,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pose: pose,
             pressedFingers: pressedFingers,
             highlightedFinger: highlightedFinger,
+            showColorBands: showColorBands,
             cameraPreset: cameraPreset,
             cameraResetToken: cameraResetToken,
             strumGlowToken: strumGlowToken,
@@ -537,6 +581,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pose: pose,
             pressedFingers: pressedFingers,
             highlightedFinger: highlightedFinger,
+            showColorBands: showColorBands,
             cameraPreset: cameraPreset,
             cameraResetToken: cameraResetToken,
             strumGlowToken: strumGlowToken,
@@ -547,52 +592,36 @@ private struct Hand3DSceneView: UIViewRepresentable {
     // MARK: - Coordinator & Rig Builder
 
     final class Coordinator {
-        private let fretPitch: Float = 1.15
-        private let stringSpacing: Float = 0.36
-        private let maxFrets = 7
-
         private weak var scnView: SCNView?
-        private let cameraNode = SCNNode()
-        private var stringNodes: [Int: SCNNode] = [:] // string 1..6
-        private var nutBadgeNodes: [Int: SCNNode] = [:] // string 1..6
-        private var targetHaloNodes: [Int: SCNNode] = [:] // finger 1..4
+        private var rig: GuitarHandRigAsset?
 
-        private var fingerRigs: [Int: FingerRig] = [:] // 1..4
-        private var thumbRig: ThumbRig?
-        private var palmNode = SCNNode()
-        private var wristNode = SCNNode()
-        private var heelBridgeNode = SCNNode()
+        private let cameraNode = SCNNode()
+        private let armatureRootNode = SCNNode()
+        private var boneNodes: [SCNNode] = []
+        private var bandMaterials: [Int: SCNMaterial] = [:] // finger 1..4
+        private var pickNode = SCNNode()
+        private var pickRestPivot = SCNVector3Zero
+
+        private struct StringNodes {
+            let def: RigGuitarString
+            let headstockSeg: SCNNode
+            let upperSeg: SCNNode
+            let lowerSeg: SCNNode
+        }
+        private var stringRigs: [Int: StringNodes] = [:] // string 1..6
+        private var nutBadgeNodes: [Int: SCNNode] = [:]  // string 1..6
+        private var targetHaloNodes: [Int: SCNNode] = [:] // finger 1..4
 
         private var lastPose: Hand3DPose?
         private var lastPressed: Set<Int> = []
         private var lastHighlighted: Int?
+        private var lastShowColorBands = true
         private var lastPreset: Hand3DCameraPreset?
         private var lastResetToken = -1
         private var lastStrumToken = 0
 
-        struct FingerRig {
-            let finger: Int
-            let mcpJoint: SCNNode
-            let pipJoint: SCNNode
-            let dipJoint: SCNNode
-            let tipJoint: SCNNode
-            let tipColorRing: SCNNode
-            let metaSeg: SCNNode
-            let seg1: SCNNode
-            let seg2: SCNNode
-            let seg3: SCNNode
-        }
-
-        struct ThumbRig {
-            let cmcJoint: SCNNode
-            let mcpJoint: SCNNode
-            let tipJoint: SCNNode
-            let seg1: SCNNode
-            let seg2: SCNNode
-        }
-
-        private let skinColor = UIColor(red: 0xF2 / 255.0, green: 0xC6 / 255.0, blue: 0xA0 / 255.0, alpha: 1)
-        private let palmShadeColor = UIColor(red: 0xE6 / 255.0, green: 0xB4 / 255.0, blue: 0x8B / 255.0, alpha: 1)
+        private let skinColor = UIColor(red: 0xEE / 255.0, green: 0xC3 / 255.0, blue: 0xA3 / 255.0, alpha: 1)
+        private let fingernailColor = UIColor(red: 0xF9 / 255.0, green: 0xE6 / 255.0, blue: 0xDA / 255.0, alpha: 1)
         private let fingerUIColors: [Int: UIColor] = [
             1: UIColor(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0, alpha: 1),
             2: UIColor(red: 0x22 / 255.0, green: 0xC5 / 255.0, blue: 0x5E / 255.0, alpha: 1),
@@ -600,54 +629,51 @@ private struct Hand3DSceneView: UIViewRepresentable {
             4: UIColor(red: 0xFB / 255.0, green: 0x71 / 255.0, blue: 0x85 / 255.0, alpha: 1),
         ]
 
-        func worldPoint(_ p: Point3D) -> SCNVector3 {
-            SCNVector3(
-                Float(p.x) * fretPitch,
-                Float(p.z - 3.5) * stringSpacing,
-                Float(p.y)
-            )
-        }
-
         func buildScene(in scene: SCNScene, scnView: SCNView) {
             self.scnView = scnView
+            self.rig = GuitarHandRigAsset.bundled()
 
             setupLights(in: scene)
             setupCamera(in: scene, scnView: scnView)
-            buildGuitarNeck(in: scene)
-            buildHandRig(in: scene)
+
+            guard let rig else { return }
+            buildStageMeshes(rig.stageMeshes, in: scene)
+            buildStringsAndMarkers(rig: rig, in: scene)
+            buildPickMesh(rig.pickMesh, in: scene)
+            buildSkinnedHand(rig: rig, in: scene)
         }
 
         private func setupLights(in scene: SCNScene) {
             let keyLight = SCNNode()
             keyLight.light = SCNLight()
             keyLight.light?.type = .directional
-            keyLight.light?.intensity = 950
-            keyLight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.94, alpha: 1)
-            keyLight.position = SCNVector3(2.5, 5.5, 6.5)
-            keyLight.look(at: SCNVector3(2.5, 0, 0))
+            keyLight.light?.intensity = 960
+            keyLight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.95, alpha: 1)
+            keyLight.position = SCNVector3(3.0, 5.5, 6.8)
+            keyLight.look(at: SCNVector3(3.0, 0, 0))
             scene.rootNode.addChildNode(keyLight)
 
             let fillLight = SCNNode()
             fillLight.light = SCNLight()
             fillLight.light?.type = .omni
-            fillLight.light?.intensity = 420
-            fillLight.light?.color = UIColor(red: 0.95, green: 0.97, blue: 1.0, alpha: 1)
-            fillLight.position = SCNVector3(-2.0, -3.5, 5.0)
+            fillLight.light?.intensity = 460
+            fillLight.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1)
+            fillLight.position = SCNVector3(-2.5, -3.5, 5.5)
             scene.rootNode.addChildNode(fillLight)
 
-            let backLight = SCNNode()
-            backLight.light = SCNLight()
-            backLight.light?.type = .directional
-            backLight.light?.intensity = 520
-            backLight.light?.color = UIColor(red: 1.0, green: 0.96, blue: 0.90, alpha: 1)
-            backLight.position = SCNVector3(2.5, 2.0, -6.0)
-            backLight.look(at: SCNVector3(2.5, 0, 0))
-            scene.rootNode.addChildNode(backLight)
+            let backRimLight = SCNNode()
+            backRimLight.light = SCNLight()
+            backRimLight.light?.type = .directional
+            backRimLight.light?.intensity = 520
+            backRimLight.light?.color = UIColor(red: 1.0, green: 0.96, blue: 0.90, alpha: 1)
+            backRimLight.position = SCNVector3(2.5, 2.2, -6.5)
+            backRimLight.look(at: SCNVector3(2.5, 0, 0))
+            scene.rootNode.addChildNode(backRimLight)
 
             let ambient = SCNNode()
             ambient.light = SCNLight()
             ambient.light?.type = .ambient
-            ambient.light?.intensity = 420
+            ambient.light?.intensity = 440
             ambient.light?.color = UIColor(red: 0.99, green: 0.97, blue: 0.94, alpha: 1)
             scene.rootNode.addChildNode(ambient)
         }
@@ -657,140 +683,165 @@ private struct Hand3DSceneView: UIViewRepresentable {
             cam.projectionDirection = .horizontal
             cam.fieldOfView = 58
             cam.zNear = 0.1
-            cam.zFar = 50
+            cam.zFar = 60
             cameraNode.camera = cam
             scene.rootNode.addChildNode(cameraNode)
             scnView.pointOfView = cameraNode
         }
 
-        private func buildGuitarNeck(in scene: SCNScene) {
-            let neckLength = CGFloat(Float(maxFrets + 1) * fretPitch)
-            let centerX = Float(maxFrets) * fretPitch * 0.5
-            let neckHeight: CGFloat = 2.24
-
-            // 1. Rosewood fingerboard (front face Z = -0.22 .. 0.0)
-            let boardGeo = SCNBox(width: neckLength, height: neckHeight, length: 0.22, chamferRadius: 0.03)
-            let boardMat = SCNMaterial()
-            boardMat.diffuse.contents = UIColor(red: 0x3B / 255.0, green: 0x25 / 255.0, blue: 0x1C / 255.0, alpha: 1)
-            boardMat.roughness.contents = 0.65
-            boardMat.lightingModel = .physicallyBased
-            boardGeo.materials = [boardMat]
-            let boardNode = SCNNode(geometry: boardGeo)
-            boardNode.position = SCNVector3(centerX - 0.15, 0, -0.11)
-            scene.rootNode.addChildNode(boardNode)
-
-            // 2. Curved warm Maple neck back underneath (Z = -0.22 .. -0.66)
-            let backProfile = SCNBox(width: neckLength, height: neckHeight * 0.90, length: 0.44, chamferRadius: 0.22)
-            let mapleMat = SCNMaterial()
-            mapleMat.diffuse.contents = UIColor(red: 0xD4 / 255.0, green: 0xA3 / 255.0, blue: 0x73 / 255.0, alpha: 1)
-            mapleMat.roughness.contents = 0.55
-            mapleMat.lightingModel = .physicallyBased
-            backProfile.materials = [mapleMat]
-            let backNode = SCNNode(geometry: backProfile)
-            backNode.position = SCNVector3(centerX - 0.15, 0, -0.34)
-            scene.rootNode.addChildNode(backNode)
-
-            // Top maple binding strip (shows crisp side edge + fret numbers in Player POV)
-            let bindingGeo = SCNBox(width: neckLength, height: 0.06, length: 0.23, chamferRadius: 0.015)
-            bindingGeo.materials = [mapleMat]
-            let topBinding = SCNNode(geometry: bindingGeo)
-            topBinding.position = SCNVector3(centerX - 0.15, Float(neckHeight * 0.5), -0.115)
-            scene.rootNode.addChildNode(topBinding)
-
-            // 3. Ivory Nut at X = 0
-            let nutGeo = SCNBox(width: 0.12, height: neckHeight + 0.02, length: 0.12, chamferRadius: 0.02)
-            let nutMat = SCNMaterial()
-            nutMat.diffuse.contents = UIColor(red: 0xFB / 255.0, green: 0xF7 / 255.0, blue: 0xEE / 255.0, alpha: 1)
-            nutMat.roughness.contents = 0.4
-            nutGeo.materials = [nutMat]
-            let nutNode = SCNNode(geometry: nutGeo)
-            nutNode.position = SCNVector3(-0.04, 0, 0.02)
-            scene.rootNode.addChildNode(nutNode)
-
-            // Subtle headstock extension left of nut so Player POV looks naturally anchored
-            let headGeo = SCNBox(width: 1.0, height: neckHeight * 1.08, length: 0.20, chamferRadius: 0.05)
-            let headMat = SCNMaterial()
-            headMat.diffuse.contents = UIColor(red: 0x4A / 255.0, green: 0x2B / 255.0, blue: 0x1E / 255.0, alpha: 1)
-            headMat.roughness.contents = 0.5
-            headGeo.materials = [headMat]
-            let headNode = SCNNode(geometry: headGeo)
-            headNode.position = SCNVector3(-0.62, 0, -0.15)
-            scene.rootNode.addChildNode(headNode)
-
-            // 4. Metallic Fret Wires 1..7 + Pearl Inlays + Side Fret Numbers
-            let wireMat = SCNMaterial()
-            wireMat.diffuse.contents = UIColor(red: 0xD8 / 255.0, green: 0xDC / 255.0, blue: 0xE5 / 255.0, alpha: 1)
-            wireMat.metalness.contents = 0.85
-            wireMat.roughness.contents = 0.25
-            wireMat.lightingModel = .physicallyBased
-
-            let pearlMat = SCNMaterial()
-            pearlMat.diffuse.contents = UIColor(red: 0xF4 / 255.0, green: 0xEE / 255.0, blue: 0xDF / 255.0, alpha: 1)
-            pearlMat.roughness.contents = 0.25
-
-            for fret in 1...maxFrets {
-                let fx = Float(fret) * fretPitch
-                let wireGeo = SCNCylinder(radius: 0.022, height: neckHeight)
-                wireGeo.materials = [wireMat]
-                let wireNode = SCNNode(geometry: wireGeo)
-                wireNode.position = SCNVector3(fx, 0, 0.015)
-                scene.rootNode.addChildNode(wireNode)
-
-                // Pearl fret inlay dots at 3, 5, 7
-                if [3, 5, 7].contains(fret) {
-                    let dotGeo = SCNCylinder(radius: 0.085, height: 0.014)
-                    dotGeo.materials = [pearlMat]
-                    let dotNode = SCNNode(geometry: dotGeo)
-                    dotNode.eulerAngles.x = .pi / 2
-                    dotNode.position = SCNVector3((Float(fret) - 0.5) * fretPitch, 0, 0.005)
-                    scene.rootNode.addChildNode(dotNode)
-                }
-
-                // Side fret marker dot along top edge for frets 1, 3, 5, 7
-                if [1, 3, 5, 7].contains(fret) {
-                    let markerGeo = SCNSphere(radius: 0.032)
-                    markerGeo.materials = [pearlMat]
-                    let marker = SCNNode(geometry: markerGeo)
-                    marker.position = SCNVector3((Float(fret) - 0.5) * fretPitch, Float(neckHeight * 0.5 + 0.03), -0.09)
-                    scene.rootNode.addChildNode(marker)
-                }
+        private func material(named name: String) -> SCNMaterial {
+            let mat = SCNMaterial()
+            mat.lightingModel = .physicallyBased
+            switch name {
+            case "Mat_Rosewood":
+                mat.diffuse.contents = UIColor(red: 0x3D / 255.0, green: 0x24 / 255.0, blue: 0x1A / 255.0, alpha: 1)
+                mat.roughness.contents = 0.62
+            case "Mat_MapleNeck":
+                mat.diffuse.contents = UIColor(red: 0xD7 / 255.0, green: 0xA8 / 255.0, blue: 0x76 / 255.0, alpha: 1)
+                mat.roughness.contents = 0.52
+            case "Mat_BoneNut":
+                mat.diffuse.contents = UIColor(red: 0xFA / 255.0, green: 0xF5 / 255.0, blue: 0xEA / 255.0, alpha: 1)
+                mat.roughness.contents = 0.38
+            case "Mat_NickelFret":
+                mat.diffuse.contents = UIColor(red: 0xDC / 255.0, green: 0xE1 / 255.0, blue: 0xEA / 255.0, alpha: 1)
+                mat.metalness.contents = 0.88
+                mat.roughness.contents = 0.22
+            case "Mat_PearlInlay":
+                mat.diffuse.contents = UIColor(red: 0xF6 / 255.0, green: 0xF1 / 255.0, blue: 0xE3 / 255.0, alpha: 1)
+                mat.roughness.contents = 0.22
+            case "Mat_SpruceTop":
+                mat.diffuse.contents = UIColor(red: 0xE5 / 255.0, green: 0xBA / 255.0, blue: 0x82 / 255.0, alpha: 1)
+                mat.roughness.contents = 0.48
+            case "Mat_MahoganyBody":
+                mat.diffuse.contents = UIColor(red: 0x6B / 255.0, green: 0x3A / 255.0, blue: 0x24 / 255.0, alpha: 1)
+                mat.roughness.contents = 0.54
+            case "Mat_SoundholeDark":
+                mat.diffuse.contents = UIColor(red: 0x16 / 255.0, green: 0x0E / 255.0, blue: 0x0A / 255.0, alpha: 1)
+                mat.roughness.contents = 0.95
+            case "Mat_RosetteGold":
+                mat.diffuse.contents = UIColor(red: 0xD4 / 255.0, green: 0x9B / 255.0, blue: 0x4B / 255.0, alpha: 1)
+                mat.metalness.contents = 0.55
+                mat.roughness.contents = 0.32
+            case "Mat_CoralPick":
+                mat.diffuse.contents = UIColor(red: 0xF4 / 255.0, green: 0x5D / 255.0, blue: 0x79 / 255.0, alpha: 1)
+                mat.roughness.contents = 0.34
+                mat.metalness.contents = 0.08
+            case "Mat_HumanSkin":
+                mat.diffuse.contents = skinColor
+                mat.roughness.contents = 0.56
+            case "Mat_Fingernail":
+                mat.diffuse.contents = fingernailColor
+                mat.roughness.contents = 0.22
+                mat.metalness.contents = 0.04
+            default:
+                mat.diffuse.contents = skinColor
+                mat.roughness.contents = 0.56
             }
+            return mat
+        }
 
-            // 5. 6 Cylindrical 3D Strings (String 6 top +Y -> String 1 bottom -Y)
-            let stringRadii: [Int: CGFloat] = [6: 0.034, 5: 0.029, 4: 0.024, 3: 0.019, 2: 0.015, 1: 0.012]
-            for string in 1...6 {
-                let isBass = string >= 4
-                let strMat = SCNMaterial()
-                strMat.diffuse.contents = isBass
+        private func makeGeometry(
+            positions: [Float],
+            normals: [Float],
+            indices: [Int32]
+        ) -> SCNGeometry {
+            let vertCount = positions.count / 3
+            let posData = positions.withUnsafeBytes { Data($0) }
+            let nrmData = normals.withUnsafeBytes { Data($0) }
+            let idxData = indices.withUnsafeBytes { Data($0) }
+
+            let posSource = SCNGeometrySource(
+                data: posData,
+                semantic: .vertex,
+                vectorCount: vertCount,
+                usesFloatComponents: true,
+                componentsPerVector: 3,
+                bytesPerComponent: 4,
+                dataOffset: 0,
+                dataStride: 12
+            )
+            let nrmSource = SCNGeometrySource(
+                data: nrmData,
+                semantic: .normal,
+                vectorCount: normals.count / 3,
+                usesFloatComponents: true,
+                componentsPerVector: 3,
+                bytesPerComponent: 4,
+                dataOffset: 0,
+                dataStride: 12
+            )
+            let element = SCNGeometryElement(
+                data: idxData,
+                primitiveType: .triangles,
+                primitiveCount: indices.count / 3,
+                bytesPerIndex: 4
+            )
+            return SCNGeometry(sources: [posSource, nrmSource], elements: [element])
+        }
+
+        private func buildStageMeshes(_ meshes: [RigStaticMesh], in scene: SCNScene) {
+            let stageNode = SCNNode()
+            stageNode.name = "GuitarStage"
+            for mesh in meshes {
+                let geo = makeGeometry(positions: mesh.positions, normals: mesh.normals, indices: mesh.indices)
+                geo.materials = [material(named: mesh.material)]
+                let node = SCNNode(geometry: geo)
+                node.name = mesh.name
+                stageNode.addChildNode(node)
+            }
+            scene.rootNode.addChildNode(stageNode)
+        }
+
+        private func buildStringsAndMarkers(rig: GuitarHandRigAsset, in scene: SCNScene) {
+            for str in rig.strings {
+                let mat = SCNMaterial()
+                mat.lightingModel = .physicallyBased
+                mat.diffuse.contents = str.isBass
                     ? UIColor(red: 0xD8 / 255.0, green: 0x9C / 255.0, blue: 0x4E / 255.0, alpha: 1)
                     : UIColor(red: 0xEC / 255.0, green: 0xEF / 255.0, blue: 0xF5 / 255.0, alpha: 1)
-                strMat.metalness.contents = 0.78
-                strMat.roughness.contents = isBass ? 0.35 : 0.2
-                strMat.lightingModel = .physicallyBased
+                mat.metalness.contents = 0.80
+                mat.roughness.contents = str.isBass ? 0.34 : 0.20
 
-                let strGeo = SCNCylinder(radius: stringRadii[string] ?? 0.02, height: neckLength + 0.5)
-                strGeo.materials = [strMat]
-                let strNode = SCNNode(geometry: strGeo)
-                strNode.eulerAngles.z = .pi / 2
-                let sy = Float(Double(string) - 3.5) * stringSpacing
-                strNode.position = SCNVector3(centerX - 0.25, sy, 0.06)
-                scene.rootNode.addChildNode(strNode)
-                stringNodes[string] = strNode
+                func makeSeg() -> SCNNode {
+                    let geo = SCNCylinder(radius: CGFloat(str.radius), height: 1.0)
+                    geo.materials = [mat]
+                    let n = SCNNode(geometry: geo)
+                    scene.rootNode.addChildNode(n)
+                    return n
+                }
 
-                // Open/Muted indicator dot just left of the nut
-                let badgeGeo = SCNSphere(radius: 0.062)
-                let badgeMat = SCNMaterial()
-                badgeMat.diffuse.contents = UIColor.clear
-                badgeGeo.materials = [badgeMat]
-                let badgeNode = SCNNode(geometry: badgeGeo)
-                badgeNode.position = SCNVector3(-0.22, sy, 0.08)
-                scene.rootNode.addChildNode(badgeNode)
-                nutBadgeNodes[string] = badgeNode
+                let headSeg = makeSeg()
+                let upperSeg = makeSeg()
+                let lowerSeg = makeSeg()
+
+                let pHead = vec3(str.headstockPoint)
+                let pNut = vec3(str.nutPoint)
+                let pBridge = vec3(str.bridgePoint)
+                alignSegment(headSeg, from: pHead, to: pNut)
+                alignSegment(upperSeg, from: pNut, to: pBridge)
+                lowerSeg.isHidden = true
+
+                stringRigs[str.string] = StringNodes(
+                    def: str,
+                    headstockSeg: headSeg,
+                    upperSeg: upperSeg,
+                    lowerSeg: lowerSeg
+                )
+
+                // Open / Muted indicator bead left of the Nut
+                let beadGeo = SCNSphere(radius: 0.068)
+                let beadMat = SCNMaterial()
+                beadMat.lightingModel = .physicallyBased
+                beadGeo.materials = [beadMat]
+                let beadNode = SCNNode(geometry: beadGeo)
+                beadNode.position = SCNVector3(pNut.x - 0.24, pNut.y, pNut.z + 0.025)
+                beadNode.isHidden = true
+                scene.rootNode.addChildNode(beadNode)
+                nutBadgeNodes[str.string] = beadNode
             }
 
-            // 6. Glowing Target Halos for Fingers 1..4
             for finger in 1...4 {
-                let ringGeo = SCNTorus(ringRadius: 0.145, pipeRadius: 0.026)
+                let ringGeo = SCNTorus(ringRadius: 0.145, pipeRadius: 0.024)
                 let ringMat = SCNMaterial()
                 let color = fingerUIColors[finger] ?? .systemBlue
                 ringMat.diffuse.contents = color
@@ -804,112 +855,156 @@ private struct Hand3DSceneView: UIViewRepresentable {
             }
         }
 
-        private func buildHandRig(in scene: SCNScene) {
-            let skinMat = SCNMaterial()
-            skinMat.diffuse.contents = skinColor
-            skinMat.roughness.contents = 0.62
-            skinMat.lightingModel = .physicallyBased
+        private func buildPickMesh(_ pick: RigPickMesh, in scene: SCNScene) {
+            let geo = makeGeometry(positions: pick.positions, normals: pick.normals, indices: pick.indices)
+            geo.materials = [material(named: pick.material)]
+            pickNode = SCNNode(geometry: geo)
+            pickNode.name = pick.name
+            pickRestPivot = vec3(pick.pivot)
+            pickNode.position = pickRestPivot
+            scene.rootNode.addChildNode(pickNode)
+        }
 
-            let palmMat = SCNMaterial()
-            palmMat.diffuse.contents = palmShadeColor
-            palmMat.roughness.contents = 0.68
-            palmMat.lightingModel = .physicallyBased
+        private func buildSkinnedHand(rig: GuitarHandRigAsset, in scene: SCNScene) {
+            armatureRootNode.name = "LeftHandArmature"
+            scene.rootNode.addChildNode(armatureRootNode)
 
-            // Palm body (positioned smoothly below MCP knuckles)
-            let palmGeo = SCNBox(width: 2.35, height: 1.35, length: 0.48, chamferRadius: 0.24)
-            palmGeo.materials = [palmMat]
-            palmNode = SCNNode(geometry: palmGeo)
-            scene.rootNode.addChildNode(palmNode)
+            boneNodes.removeAll(keepingCapacity: true)
+            boneNodes.reserveCapacity(rig.bones.count)
 
-            // Heel bridge connecting thumb base smoothly into palm
-            let heelGeo = SCNSphere(radius: 0.42)
-            heelGeo.materials = [palmMat]
-            heelBridgeNode = SCNNode(geometry: heelGeo)
-            scene.rootNode.addChildNode(heelBridgeNode)
+            var inverseBindTransforms: [NSValue] = []
+            inverseBindTransforms.reserveCapacity(rig.bones.count)
 
-            // Wrist + Forearm stub extending down below palm
-            let wristGeo = SCNCylinder(radius: 0.56, height: 1.95)
-            wristGeo.materials = [palmMat]
-            wristNode = SCNNode(geometry: wristGeo)
-            scene.rootNode.addChildNode(wristNode)
-
-            // 4 Articulated 3-Joint Fingers
-            let fingerRadii: [Int: (base: CGFloat, mid: CGFloat, tip: CGFloat)] = [
-                1: (0.145, 0.130, 0.115),
-                2: (0.150, 0.132, 0.118),
-                3: (0.142, 0.125, 0.112),
-                4: (0.125, 0.112, 0.098),
-            ]
-
-            for finger in 1...4 {
-                let rad = fingerRadii[finger] ?? (0.14, 0.125, 0.11)
-                let mcp = makeJointSphere(radius: rad.base * 1.02, material: skinMat)
-                let pip = makeJointSphere(radius: rad.mid * 1.02, material: skinMat)
-                let dip = makeJointSphere(radius: rad.tip * 1.02, material: skinMat)
-                let tip = makeJointSphere(radius: rad.tip * 1.08, material: skinMat)
-
-                // Color-coded 3D fingernail/tip ring matching GuitarTheme.fingerColors
-                let ringMat = SCNMaterial()
-                let uiColor = fingerUIColors[finger] ?? .systemBlue
-                ringMat.diffuse.contents = uiColor
-                ringMat.emission.contents = uiColor.withAlphaComponent(0.35)
-                ringMat.roughness.contents = 0.3
-                let capGeo = SCNTorus(ringRadius: rad.tip * 0.96, pipeRadius: 0.028)
-                capGeo.materials = [ringMat]
-                let capNode = SCNNode(geometry: capGeo)
-                tip.addChildNode(capNode)
-
-                let metaSeg = makeSegmentNode(radius: rad.base * 1.12, material: palmMat)
-                let seg1 = makeSegmentNode(radius: rad.base, material: skinMat)
-                let seg2 = makeSegmentNode(radius: rad.mid, material: skinMat)
-                let seg3 = makeSegmentNode(radius: rad.tip, material: skinMat)
-
-                for n in [mcp, pip, dip, tip, metaSeg, seg1, seg2, seg3] {
-                    scene.rootNode.addChildNode(n)
-                }
-
-                fingerRigs[finger] = FingerRig(
-                    finger: finger,
-                    mcpJoint: mcp,
-                    pipJoint: pip,
-                    dipJoint: dip,
-                    tipJoint: tip,
-                    tipColorRing: capNode,
-                    metaSeg: metaSeg,
-                    seg1: seg1,
-                    seg2: seg2,
-                    seg3: seg3
+            for bone in rig.bones {
+                let node = SCNNode()
+                node.name = bone.name
+                node.simdPosition = SIMD3<Float>(
+                    bone.restLocalPosition[0],
+                    bone.restLocalPosition[1],
+                    bone.restLocalPosition[2]
                 )
+                node.simdOrientation = simd_quatf(
+                    ix: bone.restLocalOrientation[0],
+                    iy: bone.restLocalOrientation[1],
+                    iz: bone.restLocalOrientation[2],
+                    r: bone.restLocalOrientation[3]
+                )
+
+                if bone.parentIndex < 0 {
+                    armatureRootNode.addChildNode(node)
+                } else if bone.parentIndex < boneNodes.count {
+                    boneNodes[bone.parentIndex].addChildNode(node)
+                }
+                boneNodes.append(node)
+
+                let m = bone.inverseBindColumnMajor
+                let simdMat = simd_float4x4(columns: (
+                    SIMD4<Float>(m[0], m[1], m[2], m[3]),
+                    SIMD4<Float>(m[4], m[5], m[6], m[7]),
+                    SIMD4<Float>(m[8], m[9], m[10], m[11]),
+                    SIMD4<Float>(m[12], m[13], m[14], m[15])
+                ))
+                inverseBindTransforms.append(NSValue(scnMatrix4: SCNMatrix4(simdMat)))
             }
 
-            // Articulated Thumb (CMC -> MCP -> Tip behind maple neck)
-            let tCmc = makeJointSphere(radius: 0.21, material: palmMat)
-            let tMcp = makeJointSphere(radius: 0.175, material: skinMat)
-            let tTip = makeJointSphere(radius: 0.165, material: skinMat)
-            let tSeg1 = makeSegmentNode(radius: 0.185, material: palmMat)
-            let tSeg2 = makeSegmentNode(radius: 0.165, material: skinMat)
-            for n in [tCmc, tMcp, tTip, tSeg1, tSeg2] {
-                scene.rootNode.addChildNode(n)
+            let mesh = rig.handMesh
+            let posData = mesh.positions.withUnsafeBytes { Data($0) }
+            let nrmData = mesh.normals.withUnsafeBytes { Data($0) }
+            let posSource = SCNGeometrySource(
+                data: posData,
+                semantic: .vertex,
+                vectorCount: mesh.vertexCount,
+                usesFloatComponents: true,
+                componentsPerVector: 3,
+                bytesPerComponent: 4,
+                dataOffset: 0,
+                dataStride: 12
+            )
+            let nrmSource = SCNGeometrySource(
+                data: nrmData,
+                semantic: .normal,
+                vectorCount: mesh.vertexCount,
+                usesFloatComponents: true,
+                componentsPerVector: 3,
+                bytesPerComponent: 4,
+                dataOffset: 0,
+                dataStride: 12
+            )
+
+            var elements: [SCNGeometryElement] = []
+            var materials: [SCNMaterial] = []
+            for sub in mesh.submeshes {
+                let idxData = sub.indices.withUnsafeBytes { Data($0) }
+                let elem = SCNGeometryElement(
+                    data: idxData,
+                    primitiveType: .triangles,
+                    primitiveCount: sub.indices.count / 3,
+                    bytesPerIndex: 4
+                )
+                elements.append(elem)
+
+                let mat = material(named: sub.material)
+                switch sub.material {
+                case "Mat_Band1_Sky": bandMaterials[1] = mat
+                case "Mat_Band2_Green": bandMaterials[2] = mat
+                case "Mat_Band3_Gold": bandMaterials[3] = mat
+                case "Mat_Band4_Coral": bandMaterials[4] = mat
+                default: break
+                }
+                materials.append(mat)
             }
-            thumbRig = ThumbRig(cmcJoint: tCmc, mcpJoint: tMcp, tipJoint: tTip, seg1: tSeg1, seg2: tSeg2)
+
+            let baseGeo = SCNGeometry(sources: [posSource, nrmSource], elements: elements)
+            baseGeo.materials = materials
+            // Prevent SceneKit frustum culling when the skinned hand moves down the neck to higher frets
+            baseGeo.boundingBox = (min: SCNVector3(-5, -6, -6), max: SCNVector3(22, 6, 6))
+
+            let weightsData = mesh.boneWeights.withUnsafeBytes { Data($0) }
+            let indicesData = mesh.boneIndices.withUnsafeBytes { Data($0) }
+            let boneWeightsSource = SCNGeometrySource(
+                data: weightsData,
+                semantic: .boneWeights,
+                vectorCount: mesh.vertexCount,
+                usesFloatComponents: true,
+                componentsPerVector: 4,
+                bytesPerComponent: 4,
+                dataOffset: 0,
+                dataStride: 16
+            )
+            let boneIndicesSource = SCNGeometrySource(
+                data: indicesData,
+                semantic: .boneIndices,
+                vectorCount: mesh.vertexCount,
+                usesFloatComponents: false,
+                componentsPerVector: 4,
+                bytesPerComponent: 2,
+                dataOffset: 0,
+                dataStride: 8
+            )
+
+            let skinner = SCNSkinner(
+                baseGeometry: baseGeo,
+                bones: boneNodes,
+                boneInverseBindTransforms: inverseBindTransforms,
+                boneWeights: boneWeightsSource,
+                boneIndices: boneIndicesSource
+            )
+            skinner.baseGeometryBindTransform = SCNMatrix4Identity
+            skinner.skeleton = armatureRootNode
+
+            let handNode = SCNNode(geometry: baseGeo)
+            handNode.name = "SkinnedLeftHand"
+            handNode.skinner = skinner
+            scene.rootNode.addChildNode(handNode)
         }
 
-        private func makeJointSphere(radius: CGFloat, material: SCNMaterial) -> SCNNode {
-            let sphere = SCNSphere(radius: radius)
-            sphere.materials = [material]
-            return SCNNode(geometry: sphere)
-        }
-
-        private func makeSegmentNode(radius: CGFloat, material: SCNMaterial) -> SCNNode {
-            let cyl = SCNCylinder(radius: radius, height: 1.0)
-            cyl.materials = [material]
-            return SCNNode(geometry: cyl)
-        }
+        // MARK: - Frame Update
 
         func apply(
             pose: Hand3DPose,
             pressedFingers: Set<Int>,
             highlightedFinger: Int?,
+            showColorBands: Bool,
             cameraPreset: Hand3DCameraPreset,
             cameraResetToken: Int,
             strumGlowToken: Int,
@@ -918,34 +1013,116 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let poseChanged = lastPose != pose
             let pressedChanged = lastPressed != pressedFingers
             let highlightChanged = lastHighlighted != highlightedFinger
+            let bandsChanged = lastShowColorBands != showColorBands
             let cameraChanged = lastPreset != cameraPreset || lastResetToken != cameraResetToken || poseChanged
             let strumChanged = lastStrumToken != strumGlowToken
 
             lastPose = pose
             lastPressed = pressedFingers
             lastHighlighted = highlightedFinger
+            lastShowColorBands = showColorBands
             lastPreset = cameraPreset
             lastResetToken = cameraResetToken
             lastStrumToken = strumGlowToken
 
-            if poseChanged || pressedChanged || highlightChanged {
+            guard let rig else { return }
+            let resolved = pose.resolvedRigPose(in: rig, pressedFingers: pressedFingers)
+
+            if poseChanged || pressedChanged || highlightChanged || bandsChanged {
                 SCNTransaction.begin()
-                SCNTransaction.animationDuration = animated ? 0.38 : 0.0
+                SCNTransaction.animationDuration = animated ? 0.36 : 0.0
                 SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
 
+                applyRigPose(resolved, rig: rig)
                 updateNutIndicators(for: pose)
-                updateFingers(for: pose, pressedFingers: pressedFingers, highlightedFinger: highlightedFinger)
-                updatePalmAndThumb(for: pose, pressedFingers: pressedFingers)
+                updateBandMaterials(
+                    for: pose,
+                    pressedFingers: pressedFingers,
+                    highlightedFinger: highlightedFinger,
+                    showColorBands: showColorBands
+                )
+                updateTargetHalos(
+                    resolved: resolved,
+                    pressedFingers: pressedFingers,
+                    highlightedFinger: highlightedFinger
+                )
+                updateStrings(for: pose, pressedFingers: pressedFingers, resolved: resolved)
 
                 SCNTransaction.commit()
             }
 
             if cameraChanged {
-                updateCamera(for: pose, preset: cameraPreset, animated: animated)
+                updateCamera(for: pose, rig: rig, preset: cameraPreset, animated: animated)
             }
 
             if strumChanged {
                 triggerStrumGlow(for: pose)
+            }
+        }
+
+        private func applyRigPose(_ resolved: ResolvedRigBonePose, rig: GuitarHandRigAsset) {
+            if resolved.armaturePosition.count >= 3 {
+                armatureRootNode.simdPosition = SIMD3<Float>(
+                    resolved.armaturePosition[0],
+                    resolved.armaturePosition[1],
+                    resolved.armaturePosition[2]
+                )
+            }
+            if resolved.armatureOrientation.count >= 4 {
+                armatureRootNode.simdOrientation = simd_quatf(
+                    ix: resolved.armatureOrientation[0],
+                    iy: resolved.armatureOrientation[1],
+                    iz: resolved.armatureOrientation[2],
+                    r: resolved.armatureOrientation[3]
+                )
+            }
+            for bone in rig.bones {
+                let idx = bone.index
+                guard idx >= 0, idx < boneNodes.count else { continue }
+                let node = boneNodes[idx]
+                node.simdPosition = SIMD3<Float>(
+                    bone.restLocalPosition[0],
+                    bone.restLocalPosition[1],
+                    bone.restLocalPosition[2]
+                )
+                if idx < resolved.boneOrientations.count, resolved.boneOrientations[idx].count >= 4 {
+                    let q = resolved.boneOrientations[idx]
+                    node.simdOrientation = simd_quatf(ix: q[0], iy: q[1], iz: q[2], r: q[3])
+                }
+            }
+        }
+
+        private func updateBandMaterials(
+            for pose: Hand3DPose,
+            pressedFingers: Set<Int>,
+            highlightedFinger: Int?,
+            showColorBands: Bool
+        ) {
+            let activeFingers = Set(pose.steps.map(\.finger))
+            for finger in 1...4 {
+                guard let mat = bandMaterials[finger],
+                      let bandColor = fingerUIColors[finger] else { continue }
+                let isHighlighted = highlightedFinger == finger
+                let isUsed = activeFingers.contains(finger)
+                let isPressed = pressedFingers.contains(finger)
+
+                if showColorBands || isHighlighted {
+                    if isUsed {
+                        mat.diffuse.contents = bandColor
+                        mat.emission.contents = bandColor.withAlphaComponent(
+                            isHighlighted ? 0.90 : (isPressed ? 0.30 : 0.14)
+                        )
+                        mat.roughness.contents = 0.36
+                    } else {
+                        mat.diffuse.contents = blend(skinColor, with: bandColor, fraction: 0.45)
+                        mat.emission.contents = UIColor.black
+                        mat.roughness.contents = 0.50
+                    }
+                } else {
+                    mat.diffuse.contents = skinColor
+                    mat.emission.contents = UIColor.black
+                    mat.roughness.contents = 0.56
+                }
             }
         }
 
@@ -969,117 +1146,119 @@ private struct Hand3DSceneView: UIViewRepresentable {
             }
         }
 
-        private func updateFingers(for pose: Hand3DPose, pressedFingers: Set<Int>, highlightedFinger: Int?) {
+        private func updateTargetHalos(
+            resolved: ResolvedRigBonePose,
+            pressedFingers: Set<Int>,
+            highlightedFinger: Int?
+        ) {
             for finger in 1...4 {
-                guard let rig = fingerRigs[finger],
-                      let chain = pose.jointChain(for: finger, pressedFingers: pressedFingers) else { continue }
-
-                let pMcp = worldPoint(chain.mcp)
-                let pPip = worldPoint(chain.pip)
-                let pDip = worldPoint(chain.dip)
-                let pTip = worldPoint(chain.tip)
-
-                rig.mcpJoint.position = pMcp
-                rig.pipJoint.position = pPip
-                rig.dipJoint.position = pDip
-                rig.tipJoint.position = pTip
-
-                alignSegment(rig.seg1, from: pMcp, to: pPip)
-                alignSegment(rig.seg2, from: pPip, to: pDip)
-                alignSegment(rig.seg3, from: pDip, to: pTip)
-
-                let isHighlighted = highlightedFinger == finger
-                let ringMat = rig.tipColorRing.geometry?.firstMaterial
-                let baseColor = fingerUIColors[finger] ?? .systemBlue
-                ringMat?.diffuse.contents = chain.isActive ? baseColor : baseColor.withAlphaComponent(0.35)
-                ringMat?.emission.contents = baseColor.withAlphaComponent(isHighlighted ? 0.95 : (chain.isActive ? 0.38 : 0.05))
-                rig.tipColorRing.scale = isHighlighted ? SCNVector3(1.25, 1.25, 1.25) : SCNVector3(1, 1, 1)
-
-                if let halo = targetHaloNodes[finger] {
-                    if chain.isActive, let ts = chain.targetString, let tf = chain.targetFret {
-                        halo.isHidden = false
-                        let targetWorld = worldPoint(Point3D(x: Double(tf) - 0.30, y: 0.06, z: Double(ts)))
-                        halo.position = targetWorld
-                        let isPressed = pressedFingers.contains(finger)
-                        halo.scale = isHighlighted
-                            ? SCNVector3(1.22, 1.22, 1.22)
-                            : (isPressed ? SCNVector3(1.0, 1.0, 1.0) : SCNVector3(0.86, 0.86, 0.86))
-                    } else {
-                        halo.isHidden = true
-                    }
+                guard let halo = targetHaloNodes[finger] else { continue }
+                if let target = resolved.fingerTargets[finger], target.worldPoint.count >= 3 {
+                    halo.isHidden = false
+                    halo.position = SCNVector3(
+                        target.worldPoint[0],
+                        target.worldPoint[1],
+                        target.worldPoint[2] - 0.015
+                    )
+                    let isHighlighted = highlightedFinger == finger
+                    let isPressed = pressedFingers.contains(finger)
+                    halo.scale = isHighlighted
+                        ? SCNVector3(1.25, 1.25, 1.25)
+                        : (isPressed ? SCNVector3(1.0, 1.0, 1.0) : SCNVector3(0.86, 0.86, 0.86))
+                } else {
+                    halo.isHidden = true
                 }
             }
         }
 
-        private func updatePalmAndThumb(for pose: Hand3DPose, pressedFingers: Set<Int>) {
-            let mcpXs: [Float] = (1...4).compactMap { finger in
-                guard let chain = pose.jointChain(for: finger, pressedFingers: pressedFingers) else { return nil }
-                return worldPoint(chain.mcp).x
-            }
-            let meanMcpX = mcpXs.isEmpty
-                ? Float(max(0.4, pose.thumbNormalizedFret - 0.30)) * fretPitch
-                : mcpXs.reduce(0, +) / Float(mcpXs.count)
+        private func updateStrings(
+            for pose: Hand3DPose,
+            pressedFingers: Set<Int>,
+            resolved: ResolvedRigBonePose
+        ) {
+            for index in 0..<6 {
+                let string = 6 - index
+                guard let rigStr = stringRigs[string] else { continue }
+                let pNut = vec3(rigStr.def.nutPoint)
+                let pBridge = vec3(rigStr.def.bridgePoint)
 
-            let palmCenter = SCNVector3(meanMcpX, -2.02, -0.05)
-            palmNode.position = palmCenter
-            palmNode.eulerAngles = SCNVector3(0.24, 0.0, -0.03)
-
-            // Bridge each finger's MCP knuckle seamlessly into the palm body
-            for finger in 1...4 {
-                guard let rig = fingerRigs[finger],
-                      let chain = pose.jointChain(for: finger, pressedFingers: pressedFingers) else { continue }
-                let pMcp = worldPoint(chain.mcp)
-                let palmTargetX = meanMcpX + Float(finger - 2) * 0.42 - 0.18
-                let palmAttach = SCNVector3(palmTargetX, -1.85, -0.05)
-                alignSegment(rig.metaSeg, from: palmAttach, to: pMcp)
-            }
-
-            heelBridgeNode.position = SCNVector3(meanMcpX - 0.68, -1.42, -0.20)
-
-            wristNode.position = SCNVector3(meanMcpX - 0.25, -3.28, -0.22)
-            wristNode.eulerAngles = SCNVector3(0.20, 0.0, 0.10)
-
-            if let thumb = thumbRig {
-                let tx = Float(pose.thumbNormalizedFret - 0.30) * fretPitch
-                let tz = Float(pose.thumbVerticalOffset) - 0.10
-                let isLowBarre = pose.thumbVerticalOffset < -0.65
-                let tipY: Float = isLowBarre ? 0.05 : 0.42
-
-                let pCmc = SCNVector3(meanMcpX - 0.80, -1.36, -0.24)
-                let pMcp = SCNVector3(tx - 0.30, -0.28, tz - 0.18)
-                let pTip = SCNVector3(tx, tipY, tz)
-
-                thumb.cmcJoint.position = pCmc
-                thumb.mcpJoint.position = pMcp
-                thumb.tipJoint.position = pTip
-                alignSegment(thumb.seg1, from: pCmc, to: pMcp)
-                alignSegment(thumb.seg2, from: pMcp, to: pTip)
+                if case .fretted(let fret, let finger) = pose.stringStates[index],
+                   pressedFingers.contains(finger),
+                   let target = findStringPressPoint(
+                       string: string,
+                       fret: fret,
+                       finger: finger,
+                       resolved: resolved,
+                       pNut: pNut,
+                       pBridge: pBridge
+                   ) {
+                    let depressed = SCNVector3(target.x, target.y, target.z - 0.024)
+                    alignSegment(rigStr.upperSeg, from: pNut, to: depressed)
+                    rigStr.lowerSeg.isHidden = false
+                    alignSegment(rigStr.lowerSeg, from: depressed, to: pBridge)
+                } else {
+                    alignSegment(rigStr.upperSeg, from: pNut, to: pBridge)
+                    rigStr.lowerSeg.isHidden = true
+                }
             }
         }
 
-        private func updateCamera(for pose: Hand3DPose, preset: Hand3DCameraPreset, animated: Bool) {
+        private func findStringPressPoint(
+            string: Int,
+            fret: Int,
+            finger: Int,
+            resolved: ResolvedRigBonePose,
+            pNut: SCNVector3,
+            pBridge: SCNVector3
+        ) -> SCNVector3? {
+            if let direct = resolved.fingerTargets[finger],
+               direct.string == string,
+               direct.worldPoint.count >= 3 {
+                return vec3(direct.worldPoint)
+            }
+            if let rig, fret >= 1 && fret < rig.fretXs.count {
+                let fx = (rig.fretXs[fret - 1] + rig.fretXs[fret]) * 0.5 + 0.12
+                let t = max(0, min(1, (fx - pNut.x) / max(0.001, pBridge.x - pNut.x)))
+                return SCNVector3(
+                    fx,
+                    pNut.y + (pBridge.y - pNut.y) * t,
+                    pNut.z + (pBridge.z - pNut.z) * t
+                )
+            }
+            return nil
+        }
+
+        private func updateCamera(
+            for pose: Hand3DPose,
+            rig: GuitarHandRigAsset,
+            preset: Hand3DCameraPreset,
+            animated: Bool
+        ) {
             let pressedFrets = pose.steps.map(\.fret)
             let minFret = pressedFrets.min() ?? pose.focusFretRange.lowerBound
             let maxFret = pressedFrets.max() ?? pose.focusFretRange.upperBound
-            let frameStartX: Double = minFret <= 3 ? -0.35 : Double(minFret - 1) - 0.15
-            let frameEndX: Double = Double(max(minFret + 2, maxFret + 1)) + 0.35
-            let centerX = Float((frameStartX + frameEndX) * 0.5) * fretPitch
+
+            let startIdx = minFret <= 3 ? 0 : max(0, minFret - 1)
+            let endIdx = min(rig.fretXs.count - 1, max(startIdx + 3, maxFret + 1))
+            let startX = startIdx < rig.fretXs.count ? rig.fretXs[startIdx] : 0
+            let endX = endIdx < rig.fretXs.count ? rig.fretXs[endIdx] : 5.0
+            let centerX = (startX + endX) * 0.5
 
             let camPos: SCNVector3
             let lookTarget: SCNVector3
             switch preset {
             case .playerPOV:
-                // Looking down over the 6th-string top edge, framing Ivory Nut + Frets 1..4 + all 4 fingers cleanly
-                camPos = SCNVector3(centerX - 0.15, 3.35, 4.55)
-                lookTarget = SCNVector3(centerX, -0.35, 0.0)
+                camPos = SCNVector3(centerX - 0.35, 3.45, 4.55)
+                lookTarget = SCNVector3(centerX + 0.15, -0.24, 0.05)
             case .side3D:
-                // 3/4 headstock-side perspective highlighting arched fingertips & thumb behind the maple neck
-                camPos = SCNVector3(Float(frameStartX) * fretPitch - 2.30, 1.80, 4.50)
-                lookTarget = SCNVector3(centerX, -0.25, -0.15)
+                camPos = SCNVector3(startX - 2.25, 0.55, 4.45)
+                lookTarget = SCNVector3(centerX + 0.55, -0.32, 0.05)
+            case .tunnelArch:
+                camPos = SCNVector3(startX - 2.05, 0.12, 1.38)
+                lookTarget = SCNVector3(centerX + 0.85, -0.22, 0.06)
             case .front:
-                // Clean front-on view matching chord diagrams
-                camPos = SCNVector3(centerX, -0.22, 5.75)
-                lookTarget = SCNVector3(centerX, -0.35, 0.0)
+                camPos = SCNVector3(centerX + 0.20, -0.28, 5.45)
+                lookTarget = SCNVector3(centerX + 0.20, -0.32, 0.0)
             }
 
             SCNTransaction.begin()
@@ -1094,9 +1273,24 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let activeStrings = (0..<6).compactMap { idx -> Int? in
                 pose.stringStates[idx] == .muted ? nil : (6 - idx)
             }
+
+            // Animate 3D RightHand_Pick sweep across the soundhole strings
+            let topY: Float = 0.84
+            let botY: Float = -0.96
+            let startPos = SCNVector3(pickRestPivot.x, topY, pickRestPivot.z + 0.06)
+            let endPos = SCNVector3(pickRestPivot.x + 0.18, botY, pickRestPivot.z + 0.04)
+            let prep = SCNAction.move(to: startPos, duration: 0.08)
+            prep.timingMode = .easeOut
+            let sweep = SCNAction.move(to: endPos, duration: 0.22)
+            sweep.timingMode = .easeInEaseOut
+            let returnPivot = SCNAction.move(to: pickRestPivot, duration: 0.26)
+            returnPivot.timingMode = .easeInEaseOut
+            pickNode.removeAllActions()
+            pickNode.runAction(.sequence([prep, sweep, returnPivot]))
+
             for (step, string) in activeStrings.enumerated() {
-                guard let node = stringNodes[string],
-                      let mat = node.geometry?.firstMaterial else { continue }
+                guard let rigStr = stringRigs[string],
+                      let mat = rigStr.upperSeg.geometry?.firstMaterial else { continue }
                 let delay = Double(step) * 0.045
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
                     SCNTransaction.begin()
@@ -1111,6 +1305,25 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     SCNTransaction.commit()
                 }
             }
+        }
+
+        private func vec3(_ arr: [Float]) -> SCNVector3 {
+            guard arr.count >= 3 else { return SCNVector3Zero }
+            return SCNVector3(arr[0], arr[1], arr[2])
+        }
+
+        private func blend(_ a: UIColor, with b: UIColor, fraction: CGFloat) -> UIColor {
+            var r1: CGFloat = 0, g1: CGFloat = 0, b1: CGFloat = 0, a1: CGFloat = 0
+            var r2: CGFloat = 0, g2: CGFloat = 0, b2: CGFloat = 0, a2: CGFloat = 0
+            a.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
+            b.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
+            let t = max(0, min(1, fraction))
+            return UIColor(
+                red: r1 + (r2 - r1) * t,
+                green: g1 + (g2 - g1) * t,
+                blue: b1 + (b2 - b1) * t,
+                alpha: 1.0
+            )
         }
 
         private func alignSegment(_ node: SCNNode, from start: SCNVector3, to end: SCNVector3) {
@@ -1130,7 +1343,6 @@ private struct Hand3DSceneView: UIViewRepresentable {
             )
             node.scale = SCNVector3(1, distance, 1)
 
-            // Default SCNCylinder axis is (0, 1, 0); rotate to normalized direction vector
             let dir = SCNVector3(dx / distance, dy / distance, dz / distance)
             let up = SCNVector3(0, 1, 0)
             let dot = max(-1, min(1, up.x * dir.x + up.y * dir.y + up.z * dir.z))
