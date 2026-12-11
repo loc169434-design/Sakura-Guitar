@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 enum Hand3DTests {
     static func run(_ curriculum: Curriculum) {
@@ -61,7 +62,12 @@ enum Hand3DTests {
         }
         precondition(rig.bones.count == 22, "Expected 22 bones, got \(rig.bones.count)")
         precondition(rig.handMesh.vertexCount == 7720, "Expected 7720 vertices, got \(rig.handMesh.vertexCount)")
-        precondition(rig.handMesh.submeshes.count == 6, "Expected 6 hand submeshes, got \(rig.handMesh.submeshes.count)")
+        precondition(rig.handMesh.submeshes.count == 10, "Expected 10 hand submeshes, got \(rig.handMesh.submeshes.count)")
+        let submeshMaterials = Set(rig.handMesh.submeshes.map(\.material))
+        for expectedTipMat in ["Mat_Tip1_Sky", "Mat_Tip2_Green", "Mat_Tip3_Gold", "Mat_Tip4_Coral"] {
+            precondition(submeshMaterials.contains(expectedTipMat), "Missing fingertip cap material \(expectedTipMat)")
+        }
+        precondition(rig.gripPoses.count == 249, "Expected 249 gripPoses, got \(rig.gripPoses.count)")
         precondition(rig.stageMeshes.count == 14, "Expected 14 stage meshes, got \(rig.stageMeshes.count)")
         precondition(rig.strings.count == 6, "Expected 6 strings, got \(rig.strings.count)")
         precondition(rig.fretXs.count == 10, "Expected 10 fretXs, got \(rig.fretXs.count)")
@@ -153,11 +159,142 @@ enum Hand3DTests {
             let resolved = p.resolvedRigPose(in: rig, pressedFingers: Set(p.steps.map(\.finger)))
             precondition(resolved.boneOrientations.count == 22)
         }
+
+        // Phase 18 Mathematical 3D Forward-Kinematics (FK) Precision Gate (< 0.03 units / < 0.7 mm)
+        let distalBoneNames: [Int: String] = [
+            1: "index_03_L",
+            2: "middle_03_L",
+            3: "ring_03_L",
+            4: "pinky_03_L",
+        ]
+        let boneByName = Dictionary(uniqueKeysWithValues: rig.bones.map { ($0.name, $0) })
+
+        var maxChordFKError: Float = 0
+        for chord in curriculum.chords {
+            let pose = Hand3DPoseEngine.pose(for: chord)
+            let resolved = pose.resolvedRigPose(in: rig, pressedFingers: [1, 2, 3, 4])
+            let worldMats = computeBoneWorldMatrices(
+                rig: rig,
+                armaturePos: resolved.armaturePosition,
+                armatureQuat: resolved.armatureOrientation,
+                boneQuats: resolved.boneOrientations
+            )
+            let hasBarre = pose.steps.contains(where: { $0.isBarre && $0.finger == 1 })
+            for (fg, target) in resolved.fingerTargets {
+                guard (1...4).contains(fg), !(hasBarre && fg == 1) else { continue }
+                guard let distalName = distalBoneNames[fg],
+                      let bone = boneByName[distalName],
+                      target.worldPoint.count >= 3 else {
+                    preconditionFailure("Missing distal bone or target for finger \(fg) on \(chord.name)")
+                }
+                let padZ: Float = (fg == 4 ? -0.095 : -0.110) * (29.2 / 34.5)
+                let padLocal = SIMD4<Float>(0, 0.87 * bone.length, padZ, 1)
+                let padWorld = worldMats[bone.index] * padLocal
+                let targetWorld = SIMD3<Float>(target.worldPoint[0], target.worldPoint[1], target.worldPoint[2])
+                let err = simd_length(SIMD3<Float>(padWorld.x, padWorld.y, padWorld.z) - targetWorld)
+                maxChordFKError = max(maxChordFKError, err)
+                precondition(err < 0.03, "Chord \(chord.name) finger \(fg) FK error \(err) >= 0.03")
+            }
+        }
+
+        var maxGripFKError: Float = 0
+        for (key, grip) in rig.gripPoses {
+            let worldMats = computeBoneWorldMatrices(
+                rig: rig,
+                armaturePos: grip.armaturePosition,
+                armatureQuat: grip.armatureOrientation,
+                boneQuats: grip.pressedBoneOrientations
+            )
+            precondition(!grip.fingerTargets.isEmpty, "Empty fingerTargets in gripPose \(key)")
+            for (rawFg, target) in grip.fingerTargets {
+                guard let fg = Int(rawFg), (1...4).contains(fg),
+                      let distalName = distalBoneNames[fg],
+                      let bone = boneByName[distalName],
+                      target.worldPoint.count >= 3 else {
+                    preconditionFailure("Invalid gripPose finger target \(rawFg) for \(key)")
+                }
+                let padZ: Float = (fg == 4 ? -0.095 : -0.110) * (29.2 / 34.5)
+                let padLocal = SIMD4<Float>(0, 0.87 * bone.length, padZ, 1)
+                let padWorld = worldMats[bone.index] * padLocal
+                let targetWorld = SIMD3<Float>(target.worldPoint[0], target.worldPoint[1], target.worldPoint[2])
+                let err = simd_length(SIMD3<Float>(padWorld.x, padWorld.y, padWorld.z) - targetWorld)
+                maxGripFKError = max(maxGripFKError, err)
+                precondition(err < 0.03, "GripPose \(key) finger \(fg) FK error \(err) >= 0.03")
+            }
+        }
+
+        // Verify barre Finger 1 spans flat across barred strings along the barre fret
+        for barreName in ["F·chặn", "Bm", "F#m"] {
+            let pose = Hand3DPoseEngine.pose(for: curriculum.chord(barreName)!)
+            let resolved = pose.resolvedRigPose(in: rig, pressedFingers: [1, 2, 3, 4])
+            let worldMats = computeBoneWorldMatrices(
+                rig: rig,
+                armaturePos: resolved.armaturePosition,
+                armatureQuat: resolved.armatureOrientation,
+                boneQuats: resolved.boneOrientations
+            )
+            guard let indexBase = boneByName["index_01_L"],
+                  let indexTip = boneByName["index_03_L"],
+                  let target1 = resolved.fingerTargets[1],
+                  target1.worldPoint.count >= 3 else {
+                preconditionFailure("Missing barre index bones/target on \(barreName)")
+            }
+            let baseWorld = worldMats[indexBase.index] * SIMD4<Float>(0, 0, 0, 1)
+            let tipWorld = worldMats[indexTip.index] * SIMD4<Float>(0, indexTip.length, 0, 1)
+            let fretX = target1.worldPoint[0]
+            precondition(abs(baseWorld.x - fretX) < 0.45 && abs(tipWorld.x - fretX) < 0.45,
+                         "Barre index should align with barre fret on \(barreName)")
+            precondition(baseWorld.z < 0.30 && tipWorld.z < 0.30,
+                         "Barre index should press flat along strings on \(barreName)")
+            precondition(abs(baseWorld.y - tipWorld.y) > 0.70,
+                         "Barre index should span across barred strings on \(barreName)")
+        }
+
+        precondition(maxChordFKError < 0.03 && maxGripFKError < 0.03)
+    }
+
+    private static func computeBoneWorldMatrices(
+        rig: GuitarHandRigAsset,
+        armaturePos: [Float],
+        armatureQuat: [Float],
+        boneQuats: [[Float]]
+    ) -> [simd_float4x4] {
+        let armT = simd_float4x4(translation: SIMD3<Float>(armaturePos[0], armaturePos[1], armaturePos[2]))
+        let armR = simd_float4x4(
+            simd_quatf(ix: armatureQuat[0], iy: armatureQuat[1], iz: armatureQuat[2], r: armatureQuat[3])
+        )
+        let armWorld = armT * armR
+
+        var worldMats = Array(repeating: matrix_identity_float4x4, count: rig.bones.count)
+        for bone in rig.bones {
+            let localT = simd_float4x4(translation: SIMD3<Float>(
+                bone.restLocalPosition[0],
+                bone.restLocalPosition[1],
+                bone.restLocalPosition[2]
+            ))
+            let q = boneQuats[bone.index]
+            let localR = simd_float4x4(simd_quatf(ix: q[0], iy: q[1], iz: q[2], r: q[3]))
+            let local = localT * localR
+            let parent = bone.parentIndex < 0 ? armWorld : worldMats[bone.parentIndex]
+            worldMats[bone.index] = parent * local
+        }
+        return worldMats
     }
 
     private static func assertUnitQuat(_ q: [Float], label: String) {
         precondition(q.count == 4, "Expected 4 quaternion components for \(label)")
         let norm = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3])
         precondition(norm >= 0.999 && norm <= 1.001, "Non-unit quaternion \(norm) for \(label)")
+    }
+}
+
+private extension simd_float4x4 {
+    init(translation t: SIMD3<Float>) {
+        self.init(columns: (
+            SIMD4<Float>(1, 0, 0, 0),
+            SIMD4<Float>(0, 1, 0, 0),
+            SIMD4<Float>(0, 0, 1, 0),
+            SIMD4<Float>(t.x, t.y, t.z, 1)
+        ))
     }
 }

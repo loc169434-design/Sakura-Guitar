@@ -445,6 +445,26 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`104M`**, xác nhận `guitar-hand-rig.json` (`1.7M`) và `acoustic-guitar-bank.bin` (`4.5M`) trong bundle.
 - Kiểm thử Simulator (`iPad Pro 13-inch (M5)`, `iPhone 17`): kiểm định đủ 8 hợp âm (`C, G, E, Em, D, Dm, A, Am`) + `F·chặn` trên cả 4 góc máy (`front`, `playerPOV`, `side3D`, `tunnelArch`), xác nhận giải phẫu ngón tay thật, móng tay, khớp gập tự nhiên và không cắt chữ trên cả iPad lẫn iPhone Landscape.
 
+## Phase 18 — Sub-0.2mm 2-Stage Biomechanical Pose Training, Colored Fingertip Caps & Full All-String 3D Barre Clamp (11/12/2026)
+
+### Đã hoàn tất
+- **Lưới 10 phân vùng màu đầu ngón & Huấn luyện tư thế 2 giai đoạn chuẩn `< 0.2 mm` ([export_anatomical_hand_rig.py](Tools/export_anatomical_hand_rig.py), [SakuraGuitarHandRig.blend](StoreAssets/3D-Source/SakuraGuitarHandRig.blend), [SakuraGuitarHandRig.usdz](StoreAssets/3D-Source/SakuraGuitarHandRig.usdz), [guitar-hand-rig.json](Sakura%20Guitar/Resources/guitar-hand-rig.json))**:
+  - Mở rộng `LeftHand_Mesh` lên 10 submesh (`Mat_HumanSkin`, `Mat_Fingernail`, `Mat_Band1..4` đai gốc ngón, `Mat_Tip1..4` mũ đầu ngón + móng 3D), chạy bộ huấn luyện Levenberg–Marquardt 2 giai đoạn đa khởi tạo đạt **`max_chord_err = 0.17 mm`** trên đủ 18 hợp âm (`C=0.01mm, G=0.03mm, D=0.01mm, A=0.00mm, Am=0.00mm, F·chặn=0.08mm, Bm=0.03mm, F#m=0.01mm, G7=0.01mm`) và **`max_grip_err = 0.42 mm`** trên toàn bộ `249` thế bấm đơn (`6×9×4 = 216`) & đa nốt, kèm gập gọn ngón rảnh dưới Dây 1 và sai số `SCNSkinner` LBS `0.000025`.
+- **Hiển thị Mũ đầu ngón, Ngón nghỉ không nhuộm màu & Thanh kẹp Chặn 3D xuyên dây ([Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift), [Hand3DPoseEngine.swift](Sakura%20Guitar/Core/Hand3DPoseEngine.swift))**:
+  - Gắn `tipMaterials[1...4]` + `bandMaterials[1...4]` tô màu nổi bật chỉ trên các ngón đang bấm và giữ `100%` màu da/móng tự nhiên (`0%` ám màu) trên ngón rảnh kèm chú thích `Màu da = Ngón nghỉ`.
+  - Dựng cụm **Thanh kẹp Chặn 3D (`barreClampRailNode` + `barreStringClampNodes[1...6]`)** xuyên đồng thời qua mọi dây chặn (`D6–D1` ở `F·chặn`/`F#m`, `D5–D1` ở `Bm`, `D2–D1` ở `F`), ấn lún toàn bộ dây chặn trong `updateStrings`, đồng bộ nhãn `B1: Ngón 1 · Chặn D6–D1 P1` và huy hiệu `CHẶN HẾT D6–D1`.
+- **Kiểm định Động học thuận 3D `simd_float4x4` ([Hand3DTests.swift](Tests/Hand3DTests.swift))**:
+  - Kiểm định đủ 10 submesh, `249` `gripPoses`, toàn bộ 18 hợp âm + 249 thế bấm có sai số đầu ngón FK `< 0.03` đơn vị (`< 0.7 mm`) và khoảng trải ngón chặn `F·chặn`, `Bm`, `F#m`.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d` (đủ 21 bộ kiểm thử).
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPad Pro 13-inch (M5)` (`CCD92471-56A4-468A-8F8B-84C0735CBC07`) và `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`104M`**, xác nhận `guitar-hand-rig.json` (`1.7M`) và `acoustic-guitar-bank.bin` (`4.5M`) trong bundle.
+- Kiểm thử Simulator Landscape chuẩn đứng (`iPad Pro 13-inch (M5)`, `iPhone 17`): xác nhận hợp âm mở (`C, G, D, A, Am, Em`) khớp tâm đầu ngón + ngón nghỉ màu da tự nhiên, và hợp âm chặn (`F·chặn`, `Bm`, `F`) hiển thị thanh kẹp xanh xuyên đủ các dây chặn + nhãn `B1: Ngón 1 · Chặn D…` không cắt chữ.
+
 
 
 

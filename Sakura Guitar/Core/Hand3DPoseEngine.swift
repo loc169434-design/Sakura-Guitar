@@ -190,7 +190,7 @@ enum Hand3DPoseEngine {
 
         if let barre = chord.barre {
             let range = min(barre.from, barre.to)...max(barre.from, barre.to)
-            let barreInstruction = "Dùng cạnh Ngón 1 (Trỏ) chặn phím \(barre.fret) từ Dây \(range.upperBound) xuống Dây \(range.lowerBound)"
+            let barreInstruction = "Đặt thẳng Ngón 1 (Trỏ · Xanh dương) chặn đè HẾT Dây \(range.upperBound) → Dây \(range.lowerBound) sát Phím \(barre.fret)"
             steps.append(FingerPlacementStep(
                 id: stepCounter,
                 finger: 1,
@@ -239,7 +239,7 @@ enum Hand3DPoseEngine {
         var parts: [String] = steps.map { st in
             let sName = shortFingerNames[st.finger] ?? "Ngón \(st.finger)"
             if st.isBarre, let range = st.barreStringRange {
-                return "\(sName) chặn D\(range.upperBound)–\(range.lowerBound) P\(st.fret)"
+                return "\(sName) chặn hết D\(range.upperBound)–\(range.lowerBound) P\(st.fret)"
             }
             return "\(sName) dây \(st.string) phím \(st.fret)"
         }

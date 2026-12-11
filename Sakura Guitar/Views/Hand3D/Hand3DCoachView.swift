@@ -372,7 +372,12 @@ struct Hand3DCoachView: View {
                                     Circle()
                                         .fill(chipColor)
                                         .frame(width: 7, height: 7)
-                                    Text("B\(idx + 1): Ngón \(step.finger) · D\(step.string) P\(step.fret)")
+                                    let stepLabel = if step.isBarre, let range = step.barreStringRange {
+                                        "B\(idx + 1): Ngón \(step.finger) · Chặn D\(range.upperBound)–D\(range.lowerBound) P\(step.fret)"
+                                    } else {
+                                        "B\(idx + 1): Ngón \(step.finger) · D\(step.string) P\(step.fret)"
+                                    }
+                                    Text(stepLabel)
                                         .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
                                         .foregroundStyle(isCurrent ? .white : GuitarTheme.ink)
                                 }
@@ -388,6 +393,50 @@ struct Hand3DCoachView: View {
                                 )
                             }
                             .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            if showColorBands && !currentPose.steps.isEmpty {
+                let activeFingers = Set(currentPose.steps.map(\.finger))
+                let barreRange = currentPose.steps.first(where: { $0.isBarre && $0.finger == 1 })?.barreStringRange
+                let legendItems: [(Int, String)] = [(1, "1 Trỏ"), (2, "2 Giữa"), (3, "3 Áp"), (4, "4 Út")]
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(legendItems.filter { activeFingers.contains($0.0) }, id: \.0) { finger, label in
+                            let fingerColor = FingerColor.fill(for: finger)
+                            HStack(spacing: 3) {
+                                Circle()
+                                    .fill(fingerColor)
+                                    .frame(width: 6, height: 6)
+                                Text(label)
+                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(GuitarTheme.ink)
+                                if finger == 1, let range = barreRange {
+                                    Text("CHẶN HẾT D\(range.upperBound)–D\(range.lowerBound)")
+                                        .font(.system(size: 9.5, weight: .heavy, design: .rounded))
+                                        .foregroundStyle(fingerColor)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1.5)
+                                        .background(fingerColor.opacity(0.16), in: Capsule())
+                                        .overlay(
+                                            Capsule()
+                                                .stroke(fingerColor.opacity(0.55), lineWidth: 0.8)
+                                        )
+                                }
+                            }
+                        }
+
+                        if activeFingers.count < 4 {
+                            HStack(spacing: 3) {
+                                Circle()
+                                    .fill(GuitarTheme.color(0xDC9C77))
+                                    .frame(width: 6, height: 6)
+                                Text("Màu da = Ngón nghỉ")
+                                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                                    .foregroundStyle(GuitarTheme.muted)
+                            }
                         }
                     }
                 }
@@ -653,6 +702,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private let armatureRootNode = SCNNode()
         private var boneNodes: [SCNNode] = []
         private var bandMaterials: [Int: SCNMaterial] = [:] // finger 1..4
+        private var tipMaterials: [Int: SCNMaterial] = [:]  // finger 1..4
         private var pickguardNode: SCNNode?
         private var stringMaterials: [Int: (isBass: Bool, material: SCNMaterial)] = [:]
         private var pickNode = SCNNode()
@@ -667,6 +717,8 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private var stringRigs: [Int: StringNodes] = [:] // string 1..6
         private var nutBadgeNodes: [Int: SCNNode] = [:]  // string 1..6
         private var targetHaloNodes: [Int: SCNNode] = [:] // finger 1..4
+        private var barreClampRailNode: SCNNode?
+        private var barreStringClampNodes: [Int: SCNNode] = [:] // string 1..6
 
         private var lastPose: Hand3DPose?
         private var lastPressed: Set<Int> = []
@@ -912,17 +964,41 @@ private struct Hand3DSceneView: UIViewRepresentable {
             }
 
             for finger in 1...4 {
-                let ringGeo = SCNTorus(ringRadius: 0.145, pipeRadius: 0.024)
-                let ringMat = SCNMaterial()
-                let color = fingerUIColors[finger] ?? .systemBlue
-                ringMat.diffuse.contents = color
-                ringMat.emission.contents = color.withAlphaComponent(0.65)
-                ringGeo.materials = [ringMat]
-                let ringNode = SCNNode(geometry: ringGeo)
-                ringNode.eulerAngles.x = .pi / 2
+                let ringNode = makeBullseyeNode(
+                    color: fingerUIColors[finger] ?? .systemBlue,
+                    ringRadius: 0.145,
+                    pipeRadius: 0.024,
+                    discRadius: 0.070
+                )
                 ringNode.isHidden = true
                 scene.rootNode.addChildNode(ringNode)
                 targetHaloNodes[finger] = ringNode
+            }
+
+            let skyColor = fingerUIColors[1] ?? .systemBlue
+            let railGeo = SCNBox(width: 0.115, height: 1.0, length: 0.044, chamferRadius: 0.022)
+            let railMat = SCNMaterial()
+            railMat.lightingModel = .physicallyBased
+            railMat.diffuse.contents = skyColor.withAlphaComponent(0.36)
+            railMat.emission.contents = skyColor.withAlphaComponent(0.52)
+            railMat.roughness.contents = 0.25
+            railMat.isDoubleSided = true
+            railGeo.materials = [railMat]
+            let railNode = SCNNode(geometry: railGeo)
+            railNode.isHidden = true
+            scene.rootNode.addChildNode(railNode)
+            barreClampRailNode = railNode
+
+            for string in 1...6 {
+                let clampNode = makeBullseyeNode(
+                    color: skyColor,
+                    ringRadius: 0.118,
+                    pipeRadius: 0.020,
+                    discRadius: 0.058
+                )
+                clampNode.isHidden = true
+                scene.rootNode.addChildNode(clampNode)
+                barreStringClampNodes[string] = clampNode
             }
         }
 
@@ -1020,6 +1096,10 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 case "Mat_Band2_Green": bandMaterials[2] = mat
                 case "Mat_Band3_Gold": bandMaterials[3] = mat
                 case "Mat_Band4_Coral": bandMaterials[4] = mat
+                case "Mat_Tip1_Sky": tipMaterials[1] = mat
+                case "Mat_Tip2_Green": tipMaterials[2] = mat
+                case "Mat_Tip3_Gold": tipMaterials[3] = mat
+                case "Mat_Tip4_Coral": tipMaterials[4] = mat
                 default: break
                 }
                 materials.append(mat)
@@ -1120,6 +1200,8 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     showColorBands: showColorBands
                 )
                 updateTargetHalos(
+                    for: pose,
+                    rig: rig,
                     resolved: resolved,
                     pressedFingers: pressedFingers,
                     highlightedFinger: highlightedFinger
@@ -1201,28 +1283,38 @@ private struct Hand3DSceneView: UIViewRepresentable {
         ) {
             let activeFingers = Set(pose.steps.map(\.finger))
             for finger in 1...4 {
-                guard let mat = bandMaterials[finger],
-                      let bandColor = fingerUIColors[finger] else { continue }
+                guard let bandColor = fingerUIColors[finger] else { continue }
                 let isHighlighted = highlightedFinger == finger
                 let isUsed = activeFingers.contains(finger)
                 let isPressed = pressedFingers.contains(finger)
+                let shouldColor = (showColorBands && isUsed) || isHighlighted
 
-                if showColorBands || isHighlighted {
-                    if isUsed {
+                if let mat = bandMaterials[finger] {
+                    if shouldColor {
                         mat.diffuse.contents = bandColor
                         mat.emission.contents = bandColor.withAlphaComponent(
-                            isHighlighted ? 0.88 : (isPressed ? 0.20 : 0.10)
+                            isHighlighted ? 0.85 : (isPressed ? 0.22 : 0.10)
                         )
                         mat.roughness.contents = 0.34
                     } else {
-                        mat.diffuse.contents = blend(skinColor, with: bandColor, fraction: 0.16)
+                        mat.diffuse.contents = skinColor
                         mat.emission.contents = UIColor.black
-                        mat.roughness.contents = 0.50
+                        mat.roughness.contents = 0.58
                     }
-                } else {
-                    mat.diffuse.contents = skinColor
-                    mat.emission.contents = UIColor.black
-                    mat.roughness.contents = 0.58
+                }
+
+                if let tipMat = tipMaterials[finger] {
+                    if shouldColor {
+                        tipMat.diffuse.contents = bandColor
+                        tipMat.emission.contents = bandColor.withAlphaComponent(
+                            isHighlighted ? 0.85 : (isPressed ? 0.24 : 0.12)
+                        )
+                        tipMat.roughness.contents = 0.26
+                    } else {
+                        tipMat.diffuse.contents = fingernailColor
+                        tipMat.emission.contents = UIColor.black
+                        tipMat.roughness.contents = 0.20
+                    }
                 }
             }
         }
@@ -1247,13 +1339,48 @@ private struct Hand3DSceneView: UIViewRepresentable {
             }
         }
 
+        private func makeBullseyeNode(
+            color: UIColor,
+            ringRadius: CGFloat,
+            pipeRadius: CGFloat,
+            discRadius: CGFloat
+        ) -> SCNNode {
+            let ringGeo = SCNTorus(ringRadius: ringRadius, pipeRadius: pipeRadius)
+            let ringMat = SCNMaterial()
+            ringMat.diffuse.contents = color
+            ringMat.emission.contents = color.withAlphaComponent(0.68)
+            ringGeo.materials = [ringMat]
+            let ringNode = SCNNode(geometry: ringGeo)
+            ringNode.eulerAngles.x = .pi / 2
+
+            let discGeo = SCNCylinder(radius: discRadius, height: 0.008)
+            let discMat = SCNMaterial()
+            discMat.diffuse.contents = color.withAlphaComponent(0.55)
+            discMat.emission.contents = color.withAlphaComponent(0.45)
+            discMat.isDoubleSided = true
+            discGeo.materials = [discMat]
+            let discNode = SCNNode(geometry: discGeo)
+            ringNode.addChildNode(discNode)
+
+            return ringNode
+        }
+
         private func updateTargetHalos(
+            for pose: Hand3DPose,
+            rig: GuitarHandRigAsset,
             resolved: ResolvedRigBonePose,
             pressedFingers: Set<Int>,
             highlightedFinger: Int?
         ) {
+            let barreStep = pose.steps.first(where: { $0.isBarre && $0.finger == 1 })
+            let barreRange = barreStep?.barreStringRange
+
             for finger in 1...4 {
                 guard let halo = targetHaloNodes[finger] else { continue }
+                if finger == 1 && barreRange != nil {
+                    halo.isHidden = true
+                    continue
+                }
                 if let target = resolved.fingerTargets[finger], target.worldPoint.count >= 3 {
                     halo.isHidden = false
                     halo.position = SCNVector3(
@@ -1270,6 +1397,67 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     halo.isHidden = true
                 }
             }
+
+            if let barreStep, let barreRange {
+                let bx: Float
+                if let t1 = resolved.fingerTargets[1], t1.worldPoint.count >= 3 {
+                    bx = t1.worldPoint[0]
+                } else {
+                    bx = barreFretWorldX(fret: barreStep.fret, rig: rig)
+                }
+
+                let isHighlighted = highlightedFinger == 1
+                let isPressed = pressedFingers.contains(1)
+                let clampScale: Float = isHighlighted ? 1.15 : (isPressed ? 1.0 : 0.88)
+
+                var lowPoint: SCNVector3?
+                var highPoint: SCNVector3?
+                for string in 1...6 {
+                    guard let clampNode = barreStringClampNodes[string] else { continue }
+                    if barreRange.contains(string),
+                       let pt = stringWorldPoint(string: string, worldX: bx, rig: rig) {
+                        clampNode.isHidden = false
+                        clampNode.position = SCNVector3(pt.x, pt.y, pt.z - 0.012)
+                        clampNode.scale = SCNVector3(clampScale, clampScale, clampScale)
+                        if string == barreRange.lowerBound { lowPoint = clampNode.position }
+                        if string == barreRange.upperBound { highPoint = clampNode.position }
+                    } else {
+                        clampNode.isHidden = true
+                    }
+                }
+
+                if let rail = barreClampRailNode, let pLow = lowPoint, let pHigh = highPoint {
+                    let dy = pHigh.y - pLow.y
+                    let sign: Float = dy >= 0 ? 1 : -1
+                    let start = SCNVector3(pLow.x, pLow.y - sign * 0.07, pLow.z)
+                    let end = SCNVector3(pHigh.x, pHigh.y + sign * 0.07, pHigh.z)
+                    alignSegment(rail, from: start, to: end)
+                } else {
+                    barreClampRailNode?.isHidden = true
+                }
+            } else {
+                barreClampRailNode?.isHidden = true
+                for string in 1...6 {
+                    barreStringClampNodes[string]?.isHidden = true
+                }
+            }
+        }
+
+        private func barreFretWorldX(fret: Int, rig: GuitarHandRigAsset) -> Float {
+            guard fret >= 1, fret < rig.fretXs.count else { return 1.0 }
+            return (rig.fretXs[fret - 1] + rig.fretXs[fret]) * 0.5 + 0.10
+        }
+
+        private func stringWorldPoint(string: Int, worldX: Float, rig: GuitarHandRigAsset) -> SCNVector3? {
+            guard let def = rig.strings.first(where: { $0.string == string }) else { return nil }
+            let pNut = vec3(def.nutPoint)
+            let pBridge = vec3(def.bridgePoint)
+            let t = max(0, min(1, (worldX - pNut.x) / max(0.001, pBridge.x - pNut.x)))
+            return SCNVector3(
+                worldX,
+                pNut.y + (pBridge.y - pNut.y) * t,
+                pNut.z + (pBridge.z - pNut.z) * t
+            )
         }
 
         private func updateStrings(
@@ -1277,6 +1465,10 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pressedFingers: Set<Int>,
             resolved: ResolvedRigBonePose
         ) {
+            let barreStep = pose.steps.first(where: { $0.isBarre && $0.finger == 1 })
+            let barreRange = barreStep?.barreStringRange
+            let barreActive = barreStep != nil && pressedFingers.contains(1)
+
             for index in 0..<6 {
                 let string = 6 - index
                 guard let rigStr = stringRigs[string] else { continue }
@@ -1297,6 +1489,22 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     alignSegment(rigStr.upperSeg, from: pNut, to: depressed)
                     rigStr.lowerSeg.isHidden = false
                     alignSegment(rigStr.lowerSeg, from: depressed, to: pBridge)
+                } else if barreActive,
+                          let barreStep,
+                          let barreRange,
+                          barreRange.contains(string),
+                          let target = findStringPressPoint(
+                              string: string,
+                              fret: barreStep.fret,
+                              finger: 1,
+                              resolved: resolved,
+                              pNut: pNut,
+                              pBridge: pBridge
+                          ) {
+                    let depressed = SCNVector3(target.x, target.y, target.z - 0.024)
+                    alignSegment(rigStr.upperSeg, from: pNut, to: depressed)
+                    rigStr.lowerSeg.isHidden = false
+                    alignSegment(rigStr.lowerSeg, from: depressed, to: pBridge)
                 } else {
                     alignSegment(rigStr.upperSeg, from: pNut, to: pBridge)
                     rigStr.lowerSeg.isHidden = true
@@ -1313,9 +1521,19 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pBridge: SCNVector3
         ) -> SCNVector3? {
             if let direct = resolved.fingerTargets[finger],
-               direct.string == string,
                direct.worldPoint.count >= 3 {
-                return vec3(direct.worldPoint)
+                if direct.string == string {
+                    return vec3(direct.worldPoint)
+                }
+                if finger == 1 {
+                    let bx = direct.worldPoint[0]
+                    let t = max(0, min(1, (bx - pNut.x) / max(0.001, pBridge.x - pNut.x)))
+                    return SCNVector3(
+                        bx,
+                        pNut.y + (pBridge.y - pNut.y) * t,
+                        pNut.z + (pBridge.z - pNut.z) * t
+                    )
+                }
             }
             if let rig, fret >= 1 && fret < rig.fretXs.count {
                 let fx = (rig.fretXs[fret - 1] + rig.fretXs[fret]) * 0.5 + 0.12
