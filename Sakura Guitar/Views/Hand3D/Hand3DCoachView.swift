@@ -677,8 +677,8 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private var lastResetToken = -1
         private var lastStrumToken = 0
 
-        private let skinColor = UIColor(red: 0xDC / 255.0, green: 0x9E / 255.0, blue: 0x76 / 255.0, alpha: 1)
-        private let fingernailColor = UIColor(red: 0xF6 / 255.0, green: 0xE0 / 255.0, blue: 0xD4 / 255.0, alpha: 1)
+        private let skinColor = UIColor(red: 0xDC / 255.0, green: 0x9C / 255.0, blue: 0x77 / 255.0, alpha: 1)
+        private let fingernailColor = UIColor(red: 0xF8 / 255.0, green: 0xE4 / 255.0, blue: 0xDA / 255.0, alpha: 1)
         private let fingerUIColors: [Int: UIColor] = [
             1: UIColor(red: 0x38 / 255.0, green: 0xBD / 255.0, blue: 0xF8 / 255.0, alpha: 1),
             2: UIColor(red: 0x22 / 255.0, green: 0xC5 / 255.0, blue: 0x5E / 255.0, alpha: 1),
@@ -704,7 +704,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let keyLight = SCNNode()
             keyLight.light = SCNLight()
             keyLight.light?.type = .directional
-            keyLight.light?.intensity = 720
+            keyLight.light?.intensity = 590
             keyLight.light?.color = UIColor(red: 1.0, green: 0.98, blue: 0.95, alpha: 1)
             keyLight.position = SCNVector3(3.0, 5.5, 6.8)
             keyLight.look(at: SCNVector3(3.0, 0, 0))
@@ -713,7 +713,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let fillLight = SCNNode()
             fillLight.light = SCNLight()
             fillLight.light?.type = .omni
-            fillLight.light?.intensity = 250
+            fillLight.light?.intensity = 210
             fillLight.light?.color = UIColor(red: 0.96, green: 0.98, blue: 1.0, alpha: 1)
             fillLight.position = SCNVector3(-2.5, -3.5, 5.5)
             scene.rootNode.addChildNode(fillLight)
@@ -730,7 +730,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let ambient = SCNNode()
             ambient.light = SCNLight()
             ambient.light?.type = .ambient
-            ambient.light?.intensity = 250
+            ambient.light?.intensity = 205
             ambient.light?.color = UIColor(red: 0.99, green: 0.97, blue: 0.94, alpha: 1)
             scene.rootNode.addChildNode(ambient)
         }
@@ -797,7 +797,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 mat.metalness.contents = 0.0
             case "Mat_Fingernail":
                 mat.diffuse.contents = fingernailColor
-                mat.roughness.contents = 0.24
+                mat.roughness.contents = 0.20
                 mat.metalness.contents = 0.04
             default:
                 mat.diffuse.contents = skinColor
@@ -1014,7 +1014,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 )
                 elements.append(elem)
 
-                let mat = material(named: sub.material)
+                let mat = material(named: sub.material, doubleSided: true)
                 switch sub.material {
                 case "Mat_Band1_Sky": bandMaterials[1] = mat
                 case "Mat_Band2_Green": bandMaterials[2] = mat
@@ -1211,18 +1211,18 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     if isUsed {
                         mat.diffuse.contents = bandColor
                         mat.emission.contents = bandColor.withAlphaComponent(
-                            isHighlighted ? 0.90 : (isPressed ? 0.30 : 0.14)
+                            isHighlighted ? 0.88 : (isPressed ? 0.20 : 0.10)
                         )
-                        mat.roughness.contents = 0.36
+                        mat.roughness.contents = 0.34
                     } else {
-                        mat.diffuse.contents = blend(skinColor, with: bandColor, fraction: 0.45)
+                        mat.diffuse.contents = blend(skinColor, with: bandColor, fraction: 0.16)
                         mat.emission.contents = UIColor.black
                         mat.roughness.contents = 0.50
                     }
                 } else {
                     mat.diffuse.contents = skinColor
                     mat.emission.contents = UIColor.black
-                    mat.roughness.contents = 0.56
+                    mat.roughness.contents = 0.58
                 }
             }
         }
@@ -1349,17 +1349,17 @@ private struct Hand3DSceneView: UIViewRepresentable {
             let lookTarget: SCNVector3
             switch preset {
             case .playerPOV:
-                camPos = SCNVector3(centerX - 0.35, 3.45, 4.55)
-                lookTarget = SCNVector3(centerX + 0.15, -0.24, 0.05)
+                camPos = SCNVector3(centerX - 0.25, 1.85, 5.25)
+                lookTarget = SCNVector3(centerX + 0.15, -0.34, 0.05)
             case .side3D:
-                camPos = SCNVector3(startX - 2.25, 0.55, 4.45)
-                lookTarget = SCNVector3(centerX + 0.55, -0.32, 0.05)
+                camPos = SCNVector3(startX - 2.35, 0.48, 4.75)
+                lookTarget = SCNVector3(centerX + 0.55, -0.34, 0.05)
             case .tunnelArch:
-                camPos = SCNVector3(startX - 2.05, 0.12, 1.38)
-                lookTarget = SCNVector3(centerX + 0.85, -0.22, 0.06)
+                camPos = SCNVector3(startX - 2.15, 0.10, 1.48)
+                lookTarget = SCNVector3(centerX + 0.85, -0.24, 0.06)
             case .front:
-                camPos = SCNVector3(centerX + 0.20, -0.28, 5.45)
-                lookTarget = SCNVector3(centerX + 0.20, -0.32, 0.0)
+                camPos = SCNVector3(centerX + 0.20, -0.36, 5.85)
+                lookTarget = SCNVector3(centerX + 0.20, -0.36, 0.0)
             }
 
             SCNTransaction.begin()

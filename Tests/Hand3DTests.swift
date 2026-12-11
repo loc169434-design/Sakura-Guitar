@@ -55,16 +55,21 @@ enum Hand3DTests {
         let lessonPose = Hand3DPoseEngine.pose(for: curriculum.lesson("strum-g-d-em-c")!, curriculum: curriculum)
         precondition(lessonPose.chordName == "G")
 
-        // Phase 14 Blender 22-bone Skinned Rig checks
+        // Phase 17 Blender MakeHuman/MPFB2 CC0-1.0 22-bone Skinned Rig checks
         guard let rig = GuitarHandRigAsset.bundled() else {
             preconditionFailure("Failed to load bundled GuitarHandRigAsset")
         }
         precondition(rig.bones.count == 22, "Expected 22 bones, got \(rig.bones.count)")
-        precondition(rig.handMesh.vertexCount == 3682, "Expected 3682 vertices, got \(rig.handMesh.vertexCount)")
+        precondition(rig.handMesh.vertexCount == 7720, "Expected 7720 vertices, got \(rig.handMesh.vertexCount)")
         precondition(rig.handMesh.submeshes.count == 6, "Expected 6 hand submeshes, got \(rig.handMesh.submeshes.count)")
         precondition(rig.stageMeshes.count == 14, "Expected 14 stage meshes, got \(rig.stageMeshes.count)")
         precondition(rig.strings.count == 6, "Expected 6 strings, got \(rig.strings.count)")
         precondition(rig.fretXs.count == 10, "Expected 10 fretXs, got \(rig.fretXs.count)")
+
+        let boneNames = Set(rig.bones.map(\.name))
+        for expectedBone in ["forearm_L", "forearm_twist_L", "wrist_L", "index_03_L", "middle_03_L", "ring_03_L", "pinky_03_L", "thumb_03_L"] {
+            precondition(boneNames.contains(expectedBone), "Missing anatomical bone \(expectedBone)")
+        }
 
         // Vertex skinning invariants
         let vCount = rig.handMesh.vertexCount

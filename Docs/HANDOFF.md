@@ -426,6 +426,25 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`104M`**, xác nhận có `acoustic-guitar-bank.bin` (`4.5M`) và `guitar-hand-rig.json` (`1.2M`) trong bundle.
 - Kiểm thử Simulator (`iPhone 17`, `iPad Pro 13-inch (M5)`): kiểm định toàn bộ 8 hợp âm chuẩn (`C, G, E, Em, D, Dm, A, Am`) + `F·chặn` ở góc `front` và `side3D` xác nhận màu da tự nhiên có khối 3D, móng tay, đai màu rõ nét và tư thế V9 chuẩn giải phẫu.
 
+## Phase 17 — CC0 Artist-Sculpted Anatomical 3D Human Hand & Biomechanical IK Solver (11/12/2026)
+
+### Đã hoàn tất
+- **Lưới bàn tay giải phẫu người thật `CC0-1.0` & Bộ xương 22 khớp sơn trọng số thủ công ([SakuraGuitarHandRig.blend](StoreAssets/3D-Source/SakuraGuitarHandRig.blend), [SakuraGuitarHandRig.usdz](StoreAssets/3D-Source/SakuraGuitarHandRig.usdz), [guitar-hand-rig.json](Sakura%20Guitar/Resources/guitar-hand-rig.json), [export_anatomical_hand_rig.py](Tools/export_anatomical_hand_rig.py))**:
+  - Thay thế bàn tay ống trụ bằng lưới bàn tay trái + cẳng tay giải phẫu điêu khắc chuẩn `MakeHuman / MPFB2` (`CC0-1.0 Universal Public Domain`, `7.720` đỉnh mịn Subdivision, móng tay 3D lõm khoé, khớp xương MCP/PIP/DIP, nếp lòng bàn tay, đai màu 1 vòng sát gốc ngón `Mat_Band1_Sky..Mat_Band4_Coral`) và bộ xương 22 khớp (`forearm_L`, `forearm_twist_L` xoay ngửa xương quay/trụ, `wrist_L`, `index..pinky`, `thumb`) chuẩn hoá top-4 weight đạt sai số `SCNSkinner` LBS `0.000026`.
+  - Xuất `guitar-hand-rig.json` (`1.67 MB`) gồm đủ 18 hợp âm + `open_idle` + 231 thế bấm đơn/đa nốt giải bằng bộ giải IK cơ sinh học Levenberg–Marquardt có giới hạn khớp bản lề PIP/DIP, chống xuyên mặt phím/cần đàn, tách va chạm giữa ngón liền kề và so le ngón thế bấm rộng.
+- **Tinh chỉnh SceneKit, Ánh sáng da Studio & Kiểm thử (`Hand3DTests`) ([Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift), [Hand3DTests.swift](Tests/Hand3DTests.swift))**:
+  - Tinh chỉnh 4 góc máy (`playerPOV`, `side3D`, `tunnelArch`, `front`), chất liệu da `#DC9C77` (`roughness = 0.58`), móng sừng `#F8E4DA` (`roughness = 0.20`), ánh sáng studio (`keyLight = 590`, `fillLight = 210`, `ambient = 205`) và pha mờ đai màu ngón rảnh (`fraction: 0.16`).
+  - Cập nhật `Hand3DTests.swift` kiểm định `vertexCount == 7720` và đầy đủ tên 22 xương giải phẫu.
+
+### Lệnh & Kết quả kiểm tra
+- `./Tools/run_checks.sh`:
+  - `PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d` (đủ 21 bộ kiểm thử).
+- `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`:
+  - `12/12 passed`, mã thoát `0`.
+- Build Simulator `iPad Pro 13-inch (M5)` (`CCD92471-56A4-468A-8F8B-84C0735CBC07`) và `iPhone 17` (`34988FC2-9DB8-47DE-9B22-A0E203E769D2`) với `-derivedDataPath /tmp/sakura-dd-qa CODE_SIGNING_ALLOWED=NO build`:
+  - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`104M`**, xác nhận `guitar-hand-rig.json` (`1.7M`) và `acoustic-guitar-bank.bin` (`4.5M`) trong bundle.
+- Kiểm thử Simulator (`iPad Pro 13-inch (M5)`, `iPhone 17`): kiểm định đủ 8 hợp âm (`C, G, E, Em, D, Dm, A, Am`) + `F·chặn` trên cả 4 góc máy (`front`, `playerPOV`, `side3D`, `tunnelArch`), xác nhận giải phẫu ngón tay thật, móng tay, khớp gập tự nhiên và không cắt chữ trên cả iPad lẫn iPhone Landscape.
+
 
 
 
