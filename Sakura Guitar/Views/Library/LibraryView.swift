@@ -8,7 +8,7 @@ private enum LibraryFilter: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .all: "Tất cả"
-        case .vietFolkTet: "Dân ca & Tết"
+        case .vietFolkTet: "Năm mới · Tết & Dân ca"
         case .strumStyles: "Điệu quạt"
         case .fingerstyle: "Fingerstyle"
         case .imported: "Đã quét"
@@ -48,7 +48,15 @@ struct LibraryView: View {
     }
 
     private var creditedSongs: [GuitarLesson] {
-        (curriculum?.lessons ?? []).filter { $0.credit != nil }
+        guard let curriculum else { return [] }
+        let allCredited = curriculum.lessons.filter { $0.credit != nil }
+        guard let songsUnit = curriculum.units.first(where: { $0.id == "songs" }) else {
+            return allCredited
+        }
+        let rank = Dictionary(uniqueKeysWithValues: songsUnit.items.enumerated().map { ($1, $0) })
+        return allCredited.sorted { lhs, rhs in
+            (rank[lhs.id] ?? Int.max) < (rank[rhs.id] ?? Int.max)
+        }
     }
 
     private var strumLessons: [GuitarLesson] {
@@ -71,6 +79,10 @@ struct LibraryView: View {
     }
 
     private static let vietFolkAndTetIDs: Set<String> = [
+        "song-auld-lang-syne",
+        "song-radetzky-new-year",
+        "song-handel-fireworks",
+        "song-ode-to-joy",
         "song-beo-dat-may-troi",
         "song-trong-com",
         "song-ly-cay-bong",
@@ -79,6 +91,7 @@ struct LibraryView: View {
         "song-tet-hoi-xuan",
         "song-vivaldi-spring",
         "song-strauss-spring-waltz",
+        "strum-newyear-countdown",
         "strum-tet-festival",
     ]
 

@@ -40,6 +40,8 @@ enum LessonArtwork {
         "composer_vn_tet_hoixuan",
         "composer_vivaldi_1723",
         "composer_strauss_1875",
+        "composer_strauss_sr_1848",
+        "composer_handel_1749",
     ]
 
     static let allAssetNames: [String] = allComposerAssets
@@ -72,6 +74,8 @@ enum LessonArtwork {
         "composer_vn_tet_hoixuan": ("Nhạc Tết Cổ Truyền", 1890),
         "composer_vivaldi_1723": ("Antonio Vivaldi", 1725),
         "composer_strauss_1875": ("Johann Strauss II", 1867),
+        "composer_strauss_sr_1848": ("Johann Strauss I", 1848),
+        "composer_handel_1749": ("George Frideric Handel", 1749),
     ]
 
     private static let songAssetByID: [String: String] = [
@@ -102,6 +106,8 @@ enum LessonArtwork {
         "song-tet-hoi-xuan": "composer_vn_tet_hoixuan",
         "song-vivaldi-spring": "composer_vivaldi_1723",
         "song-strauss-spring-waltz": "composer_strauss_1875",
+        "song-radetzky-new-year": "composer_strauss_sr_1848",
+        "song-handel-fireworks": "composer_handel_1749",
     ]
 
     static func coverSpec(forUnit unitID: String) -> LessonCoverStyle {
@@ -207,6 +213,8 @@ enum LessonArtwork {
             return .strumPattern(style: "rumba", arrows: ["↓", "↑", "✕", "↑", "↓↑", "↓"], meter: "4/4")
         case "strum-style-flamenco":
             return .strumPattern(style: "flamenco", arrows: ["⇣", "⇣", "⇣", "↑", "↓"], meter: "4/4")
+        case "strum-newyear-countdown":
+            return .strumPattern(style: "newyear-countdown", arrows: ["🎆", "↓", "↓", "↑", "↑", "↓↑"], meter: "4/4")
         case "strum-tet-festival":
             return .strumPattern(style: "tet-fest", arrows: ["🌸", "↓", "↓", "↑", "↑", "↓↑"], meter: "4/4")
 
@@ -392,6 +400,7 @@ enum LessonArtwork {
         "bossa": .strumPattern(style: "bossa", arrows: ["p+ima", "ima", "p", "ima"], meter: "4/4"),
         "rumba": .strumPattern(style: "rumba", arrows: ["↓", "↑", "✕", "↑", "↓↑", "↓"], meter: "4/4"),
         "flamenco": .strumPattern(style: "flamenco", arrows: ["⇣", "⇣", "⇣", "↑", "↓"], meter: "4/4"),
+        "newyear-countdown": .strumPattern(style: "newyear-countdown", arrows: ["🎆", "↓", "↓", "↑", "↑", "↓↑"], meter: "4/4"),
         "tet-fest": .strumPattern(style: "tet-fest", arrows: ["🌸", "↓", "↓", "↑", "↑", "↓↑"], meter: "4/4"),
         "pop-guide": .strumPattern(style: "pop-guide", arrows: ["↓", "—", "↓", "↑", "—", "↑", "↓", "↑"], meter: "4/4"),
         "valse-guide": .strumPattern(style: "valse-guide", arrows: ["Bùm", "↓", "↓", "↓↑"], meter: "3/4 · 4/4"),

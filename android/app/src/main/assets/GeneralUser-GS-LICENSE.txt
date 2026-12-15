@@ -1,0 +1,13 @@
+=== Sakura Guitar Real Studio SoundBank Attribution ===
+
+1. Acoustic Steel-String Guitar & Guitar Fret Noise Recordings:
+   Source: FluidR3_GM SoundFont by Frank Wen (pre-rendered via gleitz/midi-js-soundfonts)
+   License: Creative Commons Attribution 3.0 (CC-BY 3.0) / MIT
+
+2. Spanish Classical Nylon Guitar Recordings:
+   Source: FreePats Spanish Classical Guitar (https://github.com/freepats/spanish-classical-guitar)
+   License: Creative Commons CC0 1.0 Universal (Public Domain Dedication)
+
+3. Supplemental Fret Slide & String Articulation Recordings:
+   Source: GeneralUser GS v2.0.3 by S. Christian Collins (http://www.schristiancollins.com)
+   License: GeneralUser GS License v2.0 (Permissive free commercial & non-commercial use)

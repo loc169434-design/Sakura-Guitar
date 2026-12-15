@@ -666,8 +666,8 @@ def build_lessons() -> list[dict]:
         ),
         # --- New Public-Domain Songs (12 songs, 9 fingerstyle, 8-16 bars, first position) ---
         make_lesson(
-            "song-auld-lang-syne", "Auld Lang Syne", "Cơ bản", "songs", ["sheetReading", "melody"], 6, 88, [4, 4],
-            "Gảy rõ từng nốt giai điệu nhịp 4/4, chú ý các phách chấm dôi.",
+            "song-auld-lang-syne", "Auld Lang Syne (Khúc Giao Thừa Tết Tây)", "Cơ bản", "songs", ["sheetReading", "melody"], 6, 88, [4, 4],
+            "Gảy rõ từng nốt giai điệu đêm Giao Thừa nhịp 4/4, chú ý các phách chấm dôi ngân ấm áp.",
             melody_events(
                 "r/2 r/4 D3/4 | "
                 "G3/4. G3/8 G3/4 B3/4 | A3/4. G3/8 A3/4 B3/4 | G3/4. G3/8 B3/4 D4/4 | E4/2. E4/4 | "
@@ -675,7 +675,7 @@ def build_lessons() -> list[dict]:
                 [4, 4],
             ),
             credit={
-                "title": "Auld Lang Syne",
+                "title": "Auld Lang Syne (Khúc Giao Thừa Tết Tây)",
                 "composer": "Dân gian (Scotland) · Robert Burns (1759–1796)",
                 "arranger": "Sakura Guitar",
                 "license": "public-domain",
@@ -993,6 +993,12 @@ def build_lessons() -> list[dict]:
             strum_events(["C", "Am", "Dm", "G7"], "folk", [4, 4], repeats=2),
         ),
         make_lesson(
+            "strum-newyear-countdown", "Điệu Quạt Countdown Tết Tây", "Hợp âm", "strum-styles", ["strumming", "chordChanges", "rhythm"], 6, 104, [4, 4],
+            "Quạt Pop D–DU–UDU đầy năng lượng theo vòng G–D–Em–C–G–D–C–D cho đêm tiệc đếm ngược Giao Thừa Tết Tây.",
+            style_strum_events(["G", "D", "Em", "C", "G", "D", "C", "D"], "pop", [4, 4]),
+            style="pop",
+        ),
+        make_lesson(
             "strum-tet-festival", "Điệu Quạt Hội Xuân & Nhạc Tết", "Hợp âm", "strum-styles", ["strumming", "chordChanges", "rhythm"], 6, 98, [4, 4],
             "Quạt rộn ràng xuống–xuống–lên–lên–xuống–lên với sắc thái tươi sáng cho các ca khúc du xuân và sum họp ngày Tết.",
             style_strum_events(["C", "G", "Am", "F", "C", "Am", "Dm", "G7"], "pop", [4, 4]),
@@ -1156,6 +1162,48 @@ def build_lessons() -> list[dict]:
                 max_fret=5,
             ),
         ),
+        # --- Phase 20: Western New Year (Tết Tây — Jan 1 Countdown) Masterpieces (100% Public Domain) ---
+        make_lesson(
+            "song-radetzky-new-year", "Hành Khúc Năm Mới (Radetzky March)", "Fingerstyle", "songs", ["fingerpicking", "melody", "rhythm"], 6, 104, [4, 4],
+            "Gảy nảy tiếng và giòn giã motif E–D#–E đặc trưng của Hoà nhạc Năm Mới Vienna trên nền bass Đô – Sol khoẻ khoắn.",
+            poly_events(
+                "C3:p+C4:m/8 C4:m/8 C3:p+C4:m/8 r/8 G2:p+C4:m/8 C4:m/8 C3:p+C4:m/8 r/8 | "
+                "C3:p+E4:a/4 G2:p+D4:m/4 C3:p+C4:m/4. B3:m/8 | "
+                "A2:p+A3:i/8 G#3:i/8 A3:i/8 B3:m/8 D3:p+C4:m/4 D3:p+D4:m/4 | "
+                "G2:p+G3:i/2 G2:p+G3:i/4 r/4 | "
+                "C3:p+E4:a/8 D#4:m/8 E4:a/8 r/8 G2:p+E4:a/8 D#4:m/8 E4:a/8 r/8 | "
+                "C3:p+E4:a/8 D#4:m/8 E4:a/8 r/8 G2:p+D4:m/4 C3:p+C4:m/4 | "
+                "C3:p+E4:a/8 D#4:m/8 E4:a/8 r/8 G2:p+E4:a/8 D#4:m/8 E4:a/8 r/8 | "
+                "C3:p+E4:a/8 D#4:m/8 E4:a/8 r/8 F3:p+A4:a/4 G2:p+G4:a/4 | "
+                "G2:p+G4:a/4 E4:a/8 F4:a/8 D3:p+A4:a/4 G2:p+G4:a/4 | "
+                "G2:p+G4:a/4 D4:m/8 E4:a/8 D3:p+A4:a/4 G2:p+G4:a/4 | "
+                "G2:p+G4:a/4 E4:a/8 D4:m/8 G2:p+B3:m/8 C4:m/8 A3:i/8 B3:m/8 | "
+                "C3:p+E3:i+G3:m+C4:a/2 C3:p+C4:m/4 r/4",
+                [4, 4],
+                max_fret=5,
+            ),
+        ),
+        make_lesson(
+            "song-handel-fireworks", "Pháo Hoa Giao Thừa (Royal Fireworks)", "Fingerstyle", "songs", ["fingerpicking", "melody", "rhythm"], 7, 90, [4, 4],
+            "Đánh sáng rõ bốn nốt fanfare mở đầu ở giọng Sol trưởng thế bấm đầu, giữ ngón cái p đệm bass lễ hội tưng bừng.",
+            poly_events(
+                "r/2 r/4 r/8 D3:p/8 | "
+                "G2:p+G3:i/8 G3:i/8 G3:i/8 G3:i/8 D3:p+G3:i/16 A3:i/16 B3:m/16 A3:i/16 G3:i/8 G3:i/16 A3:i/16 | "
+                "G2:p+B3:m/8 B3:m/8 B3:m/8 B3:m/8 G2:p+B3:m/16 C4:m/16 D4:m/16 C4:m/16 B3:m/8 B3:m/16 C4:m/16 | "
+                "D3:p+D4:m/8 D4:m/8 D4:m/8 D4:m/8 D3:p+D4:m/4. G4:a/8 | "
+                "D3:p+D4:m/8 B3:m/8 r/8 G4:a/8 G2:p+D4:m/8 B3:m/8 r/8 D4:m/8 | "
+                "D3:p+D4:m/8 E4:a/16 D4:m/16 C4:m/8 B3:m/8 A2:p+A3:i/4. D4:m/8 | "
+                "D3:p+D4:m/8 E4:a/16 D4:m/16 C4:m/8 B3:m/8 A2:p+A3:i/8. B3:m/16 A3:i/8. B3:m/16 | "
+                "A2:p+A3:i/16 B3:m/16 A3:i/16 B3:m/16 A3:i/16 B3:m/16 A3:i/16 B3:m/16 A2:p+A3:i/4. A3:i/8 | "
+                "B2:p+B3:m/16 C#4:m/16 D4:m/16 E4:a/16 A2:p+C#4:m/8. D4:m/16 D3:p+D4:m/4. r/8 | "
+                "A2:p+A3:i/8 A3:i/8. B3:m/16 C4:m/16 A3:i/16 D3:p+B3:m/8 G3:i/8 G3:i/8 A3:i/16 B3:m/16 | "
+                "C3:p+C4:m/8 A3:i/8 A3:i/8 B3:m/16 C4:m/16 D3:p+D4:m/8 B3:m/8 B3:m/8 C4:m/16 D4:m/16 | "
+                "G2:p+E4:a/8. C4:m/16 D3:p+D4:m/8. B3:m/16 C3:p+C4:m/8 B3:m/16 A3:i/16 D3:p+D4:m/8 C4:m/8 | "
+                "G2:p+B3:m/8. A3:i/16 D3:p+A3:i/8. G3:i/16 G2:p+D3:i+G3:m/2",
+                [4, 4],
+                max_fret=5,
+            ),
+        ),
     ])
 
     enriched_credits = {
@@ -1237,7 +1285,7 @@ def build_lessons() -> list[dict]:
             "eraNote": "Khúc Romance Guitar Tây Ban Nha · Thế kỷ XIX",
         },
         "song-auld-lang-syne": {
-            "title": "Auld Lang Syne",
+            "title": "Auld Lang Syne (Khúc Giao Thừa Tết Tây)",
             "composer": "Dân gian (Scotland) · Robert Burns (1759–1796)",
             "arranger": "Sakura Guitar",
             "license": "public-domain",
@@ -1245,7 +1293,7 @@ def build_lessons() -> list[dict]:
             "artist": "Robert Burns",
             "year": 1788,
             "portraitAsset": "composer_burns_1787",
-            "eraNote": "Dân ca Scotland · Năm 1788",
+            "eraNote": "Khúc hát Đêm Giao Thừa Quốc tế · Năm 1788",
         },
         "song-first-noel": {
             "title": "The First Noel",
@@ -1455,6 +1503,28 @@ def build_lessons() -> list[dict]:
             "year": 1867,
             "portraitAsset": "composer_strauss_1875",
             "eraNote": "Valse Mùa Xuân Vienna Op. 314 · Năm 1867",
+        },
+        "song-radetzky-new-year": {
+            "title": "Hành Khúc Năm Mới (Radetzky March, Op. 228)",
+            "composer": "Johann Strauss I (1804–1849)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Radetzky-Marsch,_Op.228_(Strauss_Sr.,_Johann)",
+            "artist": "Johann Strauss I",
+            "year": 1848,
+            "portraitAsset": "composer_strauss_sr_1848",
+            "eraNote": "Hành khúc Hoà nhạc Năm Mới Vienna · Năm 1848",
+        },
+        "song-handel-fireworks": {
+            "title": "Pháo Hoa Giao Thừa (Royal Fireworks — La Réjouissance, HWV 351)",
+            "composer": "George Frideric Handel (1685–1759)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Music_for_the_Royal_Fireworks,_HWV_351_(Handel,_George_Frideric)",
+            "artist": "George Frideric Handel",
+            "year": 1749,
+            "portraitAsset": "composer_handel_1749",
+            "eraNote": "Khúc nhạc Pháo hoa Lễ hội HWV 351 · Năm 1749",
         },
     }
 
@@ -1682,7 +1752,8 @@ def build_units() -> list[dict]:
             "color": "teal",
             "items": [
                 "th-strum-pop-ballad", "strum-style-pop", "strum-style-ballad",
-                "th-capo-transpose", "strum-tet-festival", "strum-style-slow-rock",
+                "th-capo-transpose", "strum-newyear-countdown", "strum-tet-festival",
+                "strum-style-slow-rock",
                 "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero",
                 "th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova",
                 "th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco",
@@ -1720,11 +1791,12 @@ def build_units() -> list[dict]:
             "icon": "music.mic",
             "color": "gold",
             "items": [
+                "song-auld-lang-syne", "song-radetzky-new-year", "song-handel-fireworks",
                 "song-beo-dat-may-troi", "song-trong-com", "song-ly-cay-bong",
                 "song-cay-truc-xinh", "song-ly-ngua-o", "song-tet-hoi-xuan",
                 "song-vivaldi-spring", "song-strauss-spring-waltz",
                 "song-ode-to-joy", "song-twinkle", "song-jingle-bells",
-                "song-auld-lang-syne", "song-first-noel", "song-pachelbel-canon",
+                "song-first-noel", "song-pachelbel-canon",
                 "song-happy-birthday", "song-brahms-lullaby",
                 "song-greensleeves", "song-scarborough-fair", "song-rising-sun",
                 "song-amazing-grace", "song-silent-night",
@@ -1752,8 +1824,8 @@ def build_stages() -> list[dict]:
         {"index": 3, "title": "Hợp âm đầu", "skills": ["openChords", "strumming"], "items": ["th-chord-diagram", "q-chords-1", "chords-em-am", "strum-em-am-quarters"]},
         {"index": 4, "title": "Đọc tab", "skills": ["tabReading", "melody"], "items": ["th-tab", "q-tab-1", "q-notes-s34", "song-ode-to-joy"]},
         {"index": 5, "title": "C · G · D & Ngón trụ", "skills": ["openChords", "chordChanges", "strumming"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-anchor-fingers", "chords-anchor-c-am-dm-g7", "q-capo-anchor", "th-strum-pop-ballad", "strum-style-pop"]},
-        {"index": 6, "title": "Nhịp & Hội Xuân", "skills": ["rhythm", "melody", "strumming"], "items": ["th-rhythm", "q-rhythm-1", "th-capo-transpose", "strum-tet-festival", "song-tet-hoi-xuan", "song-ly-cay-bong", "song-twinkle", "song-jingle-bells", "song-auld-lang-syne", "song-first-noel"]},
-        {"index": 7, "title": "Fingerstyle & Dân ca", "skills": ["fingerpicking", "melody"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "fs-vn-pentatonic", "song-trong-com", "song-pachelbel-canon"]},
+        {"index": 6, "title": "Nhịp & Hội Xuân", "skills": ["rhythm", "melody", "strumming"], "items": ["th-rhythm", "q-rhythm-1", "th-capo-transpose", "strum-newyear-countdown", "strum-tet-festival", "song-auld-lang-syne", "song-radetzky-new-year", "song-tet-hoi-xuan", "song-ly-cay-bong", "song-twinkle", "song-jingle-bells", "song-first-noel"]},
+        {"index": 7, "title": "Fingerstyle & Dân ca", "skills": ["fingerpicking", "melody"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "fs-vn-pentatonic", "song-handel-fireworks", "song-trong-com", "song-pachelbel-canon"]},
         {"index": 8, "title": "Đọc khuông & Quan họ", "skills": ["sheetReading", "melody"], "items": ["th-staff", "q-staff-1", "q-staff-tab", "song-beo-dat-may-troi", "song-cay-truc-xinh", "song-happy-birthday", "q-find-notes", "song-brahms-lullaby"]},
         {"index": 9, "title": "Bài hát & Giao mùa", "skills": ["fingerpicking", "chordChanges", "strumming"], "items": ["q-chords-3", "song-ly-ngua-o", "song-vivaldi-spring", "song-rising-sun", "strum-style-ballad", "strum-style-slow-rock", "song-greensleeves", "song-scarborough-fair", "th-barre-power", "barre-f-c-am-g", "q-barre-lead"]},
         {"index": 10, "title": "Valse Xuân & Bolero", "skills": ["openChords", "strumming"], "items": ["q-chords-4", "strum-am-dm-e", "song-strauss-spring-waltz", "song-amazing-grace", "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero", "song-silent-night", "barre-bm-g-d-a", "th-pentatonic-box", "scale-am-pentatonic"]},

@@ -3,7 +3,7 @@ import Foundation
 enum LessonArtworkTests {
     static func runMappings(_ curriculum: Curriculum) {
         let validComposerAssets = Set(LessonArtwork.allComposerAssets)
-        precondition(validComposerAssets.count == 27, "Expected 27 unique composer portrait assets, got \(validComposerAssets.count)")
+        precondition(validComposerAssets.count == 29, "Expected 29 unique composer portrait assets, got \(validComposerAssets.count)")
 
         for unit in curriculum.units {
             let spec = LessonArtwork.coverSpec(forUnit: unit.id)
@@ -33,7 +33,7 @@ enum LessonArtworkTests {
         let songsUnit = curriculum.units.first { $0.id == "songs" }
         precondition(songsUnit != nil, "Missing songs unit")
         let songIDs = Set(songsUnit?.items ?? [])
-        precondition(songIDs.count == 27, "Expected 27 songs in unit:songs, got \(songIDs.count)")
+        precondition(songIDs.count == 29, "Expected 29 songs in unit:songs, got \(songIDs.count)")
 
         for songID in songIDs {
             guard let song = curriculum.lesson(songID) else {
@@ -64,7 +64,7 @@ enum LessonArtworkTests {
         }
 
         let creditedSongs = curriculum.lessons.filter { $0.credit != nil }
-        precondition(creditedSongs.count >= 27, "Expected all 27 songs to be credited, got \(creditedSongs.count)")
+        precondition(creditedSongs.count >= 29, "Expected all 29 songs to be credited, got \(creditedSongs.count)")
         var previousSongSpec: LessonCoverStyle?
         for song in creditedSongs {
             let spec = LessonArtwork.coverSpec(forLesson: song)

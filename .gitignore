@@ -7,3 +7,7 @@ xcuserdata/
 Tools/melody_check/out/
 Build/
 *.ipa
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties

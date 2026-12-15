@@ -480,15 +480,29 @@
 - **Tối ưu CoreML 8-bit (-30.88 MB), StoreKit 2 & Privacy Manifest ([quantize_coreml_fp16.py](Tools/quantize_coreml_fp16.py), [StoreKitManager.swift](Sakura%20Guitar/Views/Subscription/StoreKitManager.swift), [SakuraGuitar.storekit](SakuraGuitar.storekit), [PrivacyInfo.xcprivacy](Sakura%20Guitar/PrivacyInfo.xcprivacy))**:
   - Nén `TabSymbols.mlmodel` + `MusicSymbols.mlmodel` từ `61.85 MB` xuống **`30.97 MB`** (giảm `30.88 MB` dung lượng gói ứng dụng, giữ nguyên phát hiện OMR), tích hợp `StoreKit 2` thật kèm Khôi phục giao dịch và `PrivacyInfo.xcprivacy`.
 
+## Phase 20 — Bản Mở rộng Tết Tây (iOS + Android) & Port 100% Native Android (Kotlin + Compose + OpenGL ES 3.0) (15/12/2026)
 
+### Đã hoàn tất
+- **Tuyển tập Tết Tây (Đêm Giao Thừa Quốc tế 1/1) & Chân dung Lịch sử ([build_curriculum.py](Tools/curriculum/build_curriculum.py), [guitar-curriculum.json](Sakura%20Guitar/Resources/guitar-curriculum.json), [LessonArtwork.swift](Sakura%20Guitar/Core/LessonArtwork.swift), [CourseProgression.swift](Sakura%20Guitar/Core/CourseProgression.swift), [LibraryView.swift](Sakura%20Guitar/Views/Library/LibraryView.swift))**:
+  - Mở rộng giáo trình lên **`62` bài học**, `18` thẻ lý thuyết, `15` bài trắc nghiệm, `12` chặng lộ trình và **`29` bài hát Public Domain** (kiểm định `22/22 passed` qua `Tools/melody_check/check_melodies.py`): thêm *Hành Khúc Năm Mới (Radetzky March, Op. 228 — Johann Strauss I, 1848)*, *Pháo Hoa Giao Thừa (Royal Fireworks HWV 351 — George Frideric Handel, 1749)*, *Điệu Quạt Countdown Tết Tây* (`G–D–Em–C`), và cập nhật *Auld Lang Syne (Khúc Giao Thừa Tết Tây, 1788)* đứng đầu chuyên đề `songs`.
+  - Bổ sung 2 chân dung bảo tàng Public Domain (`composer_strauss_sr_1848`, `composer_handel_1749`, nâng tổng số lên `29` chân dung `480×480` JPG) và đổi bộ lọc thư viện thành **"Năm mới · Tết & Dân ca"** trên cả iOS và Android.
+- **Port 100% Native Android — Kiến trúc MVI, OpenGL ES 3.0 22-Xương, Âm thanh Phòng thu & Chuẩn Google Play 16 KB (`android/`, [sync_android_assets.py](Tools/sync_android_assets.py))**:
+  - `Tools/sync_android_assets.py` đồng bộ 1 lệnh toàn bộ `guitar-curriculum.json` (62 bài / 29 ca khúc), `guitar-hand-rig.json` (7.720 đỉnh / 22 xương / 10 submesh / 19 hợp âm / 249 thế bấm), `acoustic-guitar-bank.bin` (40 vùng thu âm thật + tiếng trượt dây quấn), 3 model JSON AI (`placement`, `review`, `coach`), `29` chân dung nhạc sĩ/tranh Đông Hồ và `15` icon mipmap adaptive/legacy sang `android/app/src/main/`.
+  - `core/` (`core.model`, `core.audio`, `core.progression`) + `di/SakuraGuitarContainer.kt`: port đầy đủ `Curriculum`, `Hand3DPoseEngine` (`anchorFingers`, `Capo 0..7`), `AcousticSampleBank` + `PracticeSoundEngine` (`AudioTrack` 44.1 kHz + reverb + tiếng rít trượt phím), `PitchDetector` (YIN) + `ChordRecognizer` (12-bin chroma + chiều quạt `↓/↑`) + `GuitarAudioEngine` (`AudioRecord`), `CourseProgression` (`3★` + `5/5 ❤️`), `PlayAlongScorer`, `WarmupEngine` + Radar Điểm yếu AI, `PlacementModel`, `ReviewModel`, `TabOmrScanner` (quét Tab/Sheet từ Ảnh & `PdfRenderer` offline), và `BillingManager` (Google Play Billing KTX `7.1.1`).
+  - `gl3d/`: trình dựng **OpenGL ES 3.0 (`GLES30` + `GLSurfaceView`)** thuần GPU (`#version 300 es` 4-bone Linear Blend Skinning `uBoneMatrices[22]` + PBR 4 nguồn sáng + SLERP 60 FPS) cho bàn tay giải phẫu 22 xương, thanh kẹp chặn 3D xuyên dây, **Thanh Kẹp Capo Ảo 3D Vàng xước (Phím 1–7)**, kiểm định micro trực tiếp **`🎙 Bấm thử đàn thật`**, và đường chạy nốt 3D phối cảnh `Highway3DCanvas`.
+  - `ui/` & `feature/`: giao diện ngang Warm Daylight Jetpack Compose MVI đầy đủ 4 tab (`Học`, `Bài hát`, `Lên dây`, `Công cụ`), `SubLessonRunnerScreen` 5 bước, `PlayAlongScreen` kèm cửa sổ **Tay 3D dẫn đường (PiP)**, `LibraryScreen` (`Năm mới · Tết & Dân ca`), `TunerScreen`, `ChordTrainerScreen` (`Ngón trụ`), `MetronomeScreen`, `ScaleJamScreen`, `EarTrainerScreen`, `ChordLibrary3DScreen`, gia sư giọng nói `TextToSpeech` `vi-VN`, và xuất gói dữ liệu Train AI JSON/JSONL qua `FileProvider`.
 
-
-
-
-
-
-
-
-
-
-
+### Lệnh & Kết quả kiểm tra
+- Đồng bộ tài nguyên & Kiểm định iOS:
+  - `Tools/.venv/bin/python Tools/sync_android_assets.py`: đồng bộ 7 tài nguyên lõi, 29 chân dung, 15 icon mipmap.
+  - `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`: **`22/22 passed`**.
+  - `./Tools/run_checks.sh`: **`21/21 PASS`** (`curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d`).
+- Kiểm định Android, Chuẩn 16 KB Google Play & Visual QA (`Medium_Tablet`):
+  - `./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease --max-workers=4 --no-daemon`: **`BUILD SUCCESSFUL`**, **`7/7` JUnit tests PASS** (`CoreParityTest`), 0 cảnh báo Kotlin.
+  - Kiểm định **Google Play 16 KB Page Size** (`zipalign -c -P 16 -v 4 Build/SakuraGuitar-Android.apk`): **`Verification successful`** (`0` tệp `.so` lệch trang; mọi kiến trúc `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` đều đạt chuẩn `16 KB`), chữ ký APK v2+v3 `Verifies`.
+  - Visual QA trên máy tính bảng `Medium_Tablet` (Landscape): xác nhận 5 màn hình (`LearnScreen`, `LibraryScreen` lọc `Năm mới · Tết & Dân ca`, `SubLessonRunnerScreen` Tay 3D + Capo vàng + `Bấm thử đàn thật`, `ChordTrainerScreen` Tay 3D + `Ngón trụ`, `PlayAlongScreen` Note Highway 3D + Tay 3D PiP) sắc nét, không cắt chữ, đã tắt hoàn toàn `Medium_Tablet` ngay sau khi chụp.
+- Gói phát hành tại `Build/`:
+  - `Build/SakuraGuitar-Android.apk`: **`19 MB`** (Signed Release APK v2+v3, chuẩn trang 16 KB)
+  - `Build/SakuraGuitar-Android-PlayStore.aab`: **`18 MB`** (Signed Google Play App Bundle)
+  - `Build/Sakura Guitar.ipa`: **`44 MB`** (Signed iOS Release IPA, Team `NDHU92Q9K8`)
+  - `Build/Sakura Guitar-Unsigned.ipa`: **`44 MB`** (Clean Unsigned iOS Release IPA)

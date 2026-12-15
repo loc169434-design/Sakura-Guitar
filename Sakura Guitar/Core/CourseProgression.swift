@@ -392,13 +392,23 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
+                title: "Điệu Quạt Countdown Tết Tây",
+                subtitle: "Quạt Pop G–D–Em–C sôi động đêm đếm ngược Năm Mới",
+                handTitle: "Vòng hợp âm Countdown G – D – Em – C",
+                chords: ["G", "D", "Em", "C"],
+                handLessonID: "strum-newyear-countdown",
+                itemIDs: ["strum-newyear-countdown"],
+                reviewIDs: ["strum-style-pop", "strum-g-d-em-c"]
+            ),
+            Blueprint(
+                tier: .elementary,
                 title: "Kẹp Capo & Quạt Nhạc Tết",
                 subtitle: "Nâng tông theo giọng hát & quạt hội xuân rộn ràng",
                 handTitle: "Kẹp Capo & vòng C – G – Am – F đón Xuân",
                 chords: ["C", "G", "Am", "F"],
                 handLessonID: "strum-tet-festival",
                 itemIDs: ["th-capo-transpose", "strum-tet-festival"],
-                reviewIDs: ["strum-style-pop", "chords-anchor-c-am-dm-g7"]
+                reviewIDs: ["strum-newyear-countdown", "chords-anchor-c-am-dm-g7"]
             ),
             Blueprint(
                 tier: .elementary,
@@ -558,6 +568,16 @@ enum CourseProgression {
         "songs": [
             Blueprint(
                 tier: .elementary,
+                title: "Đêm Giao Thừa Tết Tây & Năm Mới",
+                subtitle: "Auld Lang Syne, Hành Khúc Năm Mới Radetzky & Pháo Hoa Giao Thừa",
+                handTitle: "Thế tay giai điệu Giao Thừa Tết Tây",
+                chords: ["C", "G", "D", "Am"],
+                handLessonID: "song-radetzky-new-year",
+                itemIDs: ["song-auld-lang-syne", "song-radetzky-new-year", "song-handel-fireworks"],
+                reviewIDs: ["strum-newyear-countdown", "notes-s1"]
+            ),
+            Blueprint(
+                tier: .elementary,
                 title: "Dân ca Việt Nam ba miền",
                 subtitle: "Bèo Dạt Mây Trôi, Lý Cây Bông, Cây Trúc Xinh & Lý Ngựa Ô",
                 handTitle: "Thế tay ngũ cung Dân ca Bắc – Trung – Nam",
@@ -589,12 +609,12 @@ enum CourseProgression {
             Blueprint(
                 tier: .elementary,
                 title: "Ca khúc lễ hội & sum họp",
-                subtitle: "Auld Lang Syne, First Noel & Happy Birthday",
+                subtitle: "The First Noel & Happy Birthday",
                 handTitle: "Vị trí ngón tay thế bấm đầu",
                 chords: ["G", "C", "D"],
-                handLessonID: "song-auld-lang-syne",
-                itemIDs: ["song-auld-lang-syne", "song-first-noel", "song-happy-birthday"],
-                reviewIDs: ["song-ode-to-joy", "song-twinkle"]
+                handLessonID: "song-first-noel",
+                itemIDs: ["song-first-noel", "song-happy-birthday"],
+                reviewIDs: ["song-auld-lang-syne", "song-ode-to-joy"]
             ),
             Blueprint(
                 tier: .elementary,

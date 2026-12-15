@@ -138,5 +138,19 @@
     "key": 1.0,
     "passed": true,
     "source_url": "https://imslp.org/wiki/An_der_sch%C3%B6nen_blauen_Donau,_Op.314_(Strauss_Jr.,_Johann)"
+  },
+  "song-radetzky-new-year": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://imslp.org/wiki/Radetzky-Marsch,_Op.228_(Strauss_Sr.,_Johann)"
+  },
+  "song-handel-fireworks": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://imslp.org/wiki/Music_for_the_Royal_Fireworks,_HWV_351_(Handel,_George_Frideric)"
   }
 }

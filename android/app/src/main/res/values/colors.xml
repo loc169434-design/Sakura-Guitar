@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="warm_daylight_background">#FFF7F4EC</color>
+    <color name="warm_daylight_surface">#FFFFFFFF</color>
+    <color name="sakura_action_green">#FF58CC02</color>
+    <color name="launcher_background">#FFF7F4EC</color>
+</resources>
