@@ -105,13 +105,23 @@ struct LearnGuitarView: View {
     // MARK: - Left Zone: "BÀI HỌC TIẾP THEO" + 3 Quick Pills
 
     private func leftFocalColumn(isCompactHeight: Bool) -> some View {
-        VStack(alignment: .leading, spacing: isCompactHeight ? 7 : 12) {
+        let overview = WarmupStore.dailyOverview(curriculum: curriculum, completed: completed)
+        let summary = streakSummary ?? WarmupStore.loadSummary()
+        let reviewTitle: String = if summary.passedToday {
+            "Ôn thêm"
+        } else if let due = overview?.dueCount {
+            isCompactHeight ? "Ôn (\(due))" : "Ôn mỗi ngày (\(due))"
+        } else {
+            "Ôn mỗi ngày"
+        }
+
+        return VStack(alignment: .leading, spacing: isCompactHeight ? 7 : 12) {
             focalSubLessonCard(isCompactHeight: isCompactHeight)
 
             HStack(spacing: 8) {
                 quickShortcutPill(
-                    title: "Ôn 30s",
-                    icon: "bolt.fill",
+                    title: reviewTitle,
+                    icon: "arrow.triangle.2.circlepath.circle.fill",
                     tint: GuitarTheme.tangerine,
                     isCompactHeight: isCompactHeight
                 ) {
@@ -138,7 +148,7 @@ struct LearnGuitarView: View {
             }
 
             if !isCompactHeight {
-                todaySummaryCard
+                todaySummaryCard(overview: overview, summary: summary)
             }
         }
     }
@@ -227,30 +237,70 @@ struct LearnGuitarView: View {
         .guitarCard(padding: isCompactHeight ? 10 : 14, radius: 22)
     }
 
-    private var todaySummaryCard: some View {
-        let summary = streakSummary ?? WarmupStore.loadSummary()
-        return Button(action: onOpenStreak) {
-            HStack(spacing: 12) {
-                StreakFlame(size: 30, lit: summary.activeToday)
+    private func todaySummaryCard(overview: WarmupEngine.DailyReviewOverview?, summary: WarmupSummary) -> some View {
+        let dueLine: String = if let titles = overview?.dueTitles, !titles.isEmpty {
+            "Hôm nay ôn: " + titles.prefix(2).joined(separator: " · ")
+        } else if summary.passedToday {
+            "Tiếp tục bài mới hoặc lấy 3★ bài cũ"
+        } else {
+            "Ôn nhanh \(summary.requiredToday) câu để giữ trí nhớ dài hạn"
+        }
 
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(summary.passedToday ? "Hôm nay đã khởi động ✓" : "Giữ chuỗi \(summary.streakDays) ngày")
-                        .font(.system(.subheadline, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.ink)
-                    Text(summary.passedToday ? "Tiếp tục bài mới hoặc lấy 3★ bài cũ" : "Ôn nhanh \(summary.requiredToday) câu để thắp lửa")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(GuitarTheme.muted)
+        return VStack(alignment: .leading, spacing: 10) {
+            Button(action: onOpenStreak) {
+                HStack(spacing: 10) {
+                    StreakFlame(size: 28, lit: summary.activeToday)
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(summary.passedToday ? "Đã ôn bài hôm nay ✓" : "Ôn bài mỗi ngày · Chuỗi \(summary.streakDays) ngày")
+                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .lineLimit(1)
+                        Text(dueLine)
+                            .font(.caption.weight(.medium))
+                            .foregroundStyle(GuitarTheme.muted)
+                            .lineLimit(1)
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Image(systemName: "flame.circle.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(summary.activeToday ? GuitarTheme.tangerine : GuitarTheme.muted)
+                }
+            }
+            .buttonStyle(.plain)
+
+            HStack(spacing: 8) {
+                if let weak = overview?.weakestSkillLabel {
+                    Label("Trọng tâm: \(weak)", systemImage: "sparkles")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                        .foregroundStyle(GuitarTheme.teal)
+                        .lineLimit(1)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(GuitarTheme.teal.opacity(0.11), in: Capsule())
                 }
 
                 Spacer(minLength: 4)
 
-                Image(systemName: "chevron.right")
-                    .font(.caption.weight(.bold))
-                    .foregroundStyle(GuitarTheme.muted)
+                Button {
+                    open(.warmup)
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(summary.passedToday ? "Ôn thêm" : "Ôn ngay")
+                        Image(systemName: "arrow.right")
+                    }
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 5.5)
+                    .background(summary.passedToday ? GuitarTheme.teal : GuitarTheme.tangerine, in: Capsule())
+                }
+                .buttonStyle(.plain)
             }
-            .guitarCard(padding: 13, radius: 18)
         }
-        .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 3.5))
+        .guitarCard(padding: 13, radius: 18)
     }
 
     private func quickShortcutPill(

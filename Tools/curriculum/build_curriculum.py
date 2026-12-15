@@ -986,8 +986,481 @@ def build_lessons() -> list[dict]:
                 max_fret=8,
             ),
         ),
+        # --- Phase 19: New Technique Lessons (Anchor Fingers, Tet Strum, VN Pentatonic) ---
+        make_lesson(
+            "chords-anchor-c-am-dm-g7", "Chuyển nhanh Ngón trụ C – Am – Dm – G7", "Hợp âm", "chords", ["openChords", "chordChanges"], 5, 74, [4, 4],
+            "Giữ nguyên ngón trỏ (ngón 1) ở dây 2 phím 1 làm ngón trụ khi đổi giữa C, Am và G7 để tay không bị lạc phím.",
+            strum_events(["C", "Am", "Dm", "G7"], "folk", [4, 4], repeats=2),
+        ),
+        make_lesson(
+            "strum-tet-festival", "Điệu Quạt Hội Xuân & Nhạc Tết", "Hợp âm", "strum-styles", ["strumming", "chordChanges", "rhythm"], 6, 98, [4, 4],
+            "Quạt rộn ràng xuống–xuống–lên–lên–xuống–lên với sắc thái tươi sáng cho các ca khúc du xuân và sum họp ngày Tết.",
+            style_strum_events(["C", "G", "Am", "F", "C", "Am", "Dm", "G7"], "pop", [4, 4]),
+            style="pop",
+        ),
+        make_lesson(
+            "fs-vn-pentatonic", "Ngũ Cung Dân Ca Việt Nam", "Fingerstyle", "fingerstyle", ["fingerpicking", "melody"], 7, 76, [4, 4],
+            "Gảy mềm mại thang 5 âm Hò–Xự–Xang–Xê–Cống (C–D–E–G–A) kết hợp bass trầm ngân vang mang hồn dân ca Việt.",
+            poly_events(
+                "C3:p+C4:m/4 D4:m/4 E4:a/4 G4:a/4 | "
+                "A2:p+A4:a/4 G4:a/4 E4:a/2 | "
+                "F3:p+C4:m/4 D4:m/8 E4:a/8 G2:p+G4:a/4 E4:a/8 D4:m/8 | "
+                "C3:p+C4:m/2 G3:i/2 | "
+                "A2:p+A3:i/4 C4:m/4 D4:m/8 E4:a/8 G4:a/4 | "
+                "E2:p+A4:a/8 G4:a/8 E4:a/4 G2:p+D4:m/2 | "
+                "F3:p+E4:a/8 D4:m/8 C4:m/4 G2:p+D4:m/8 C4:m/8 A3:i/8 G3:i/8 | "
+                "C3:p+E3:i+G3:m+C4:a/1",
+                [4, 4],
+                max_fret=5,
+            ),
+        ),
+        # --- Phase 19: Vietnamese Folk Songs & Tet / Spring Masterpieces (100% Public Domain) ---
+        make_lesson(
+            "song-beo-dat-may-troi", "Bèo Dạt Mây Trôi", "Fingerstyle", "songs", ["fingerpicking", "melody"], 8, 68, [4, 4],
+            "Ngân dài nốt Sol cao ở chữ 'trôi', giữ tiếng bass Đô và La trầm ấm như tiếng sóng nước đồng bằng Bắc Bộ.",
+            poly_events(
+                "C3:p+C4:m/4 C4:m/4 G2:p+G4:a/4 F4:a/8 E4:a/8 | "
+                "C3:p+G4:a/4. A4:a/8 G2:p+G4:a/2 | "
+                "A2:p+E4:a/4 E4:a/4 E2:p+E4:a/8 D4:m/8 G4:a/8 C4:m/8 | "
+                "F3:p+C4:m/8 E4:a/8 D4:m/8 C4:m/8 G2:p+G3:i/2 | "
+                "C3:p+G4:a/8 A4:a/8 G4:a/8 F4:a/8 E2:p+G4:a/2 | "
+                "A2:p+E4:a/4 E4:a/8 D4:m/8 G2:p+G4:a/4 C4:m/4 | "
+                "F3:p+C4:m/8 E4:a/8 D4:m/8 C4:m/8 G2:p+G3:i/2 | "
+                "C3:p+C4:m/4 C4:m/8 E4:a/8 A2:p+E4:a/4 D4:m/8 E4:a/8 | "
+                "F3:p+C4:m/4 D4:m/8 E4:a/8 G2:p+G4:a/4 C4:m/8 G3:i/8 | "
+                "C3:p+C4:m/4 G3:i/4 G2:p+E4:a/8 D4:m/8 C4:m/4 | "
+                "F3:p+A3:i/2 G2:p+B3:m/2 | "
+                "C3:p+E3:i+G3:m+C4:a/1",
+                [4, 4],
+                max_fret=5,
+            ),
+        ),
+        make_lesson(
+            "song-trong-com", "Trống Cơm (Hội Xuân)", "Fingerstyle", "songs", ["fingerpicking", "melody", "rhythm"], 7, 94, [4, 4],
+            "Gảy nảy tiếng và dứt khoát ở câu 'Tình bằng có cái trống cơm', giữ nhịp bass vui tươi như tiếng trống hội đầu xuân.",
+            poly_events(
+                "r/2 r/4 G3:i/8 G3:i/8 | "
+                "C3:p+C4:m/4 C4:m/4 G2:p+D4:m/8 C4:m/8 G3:i/4 | "
+                "G2:p+G3:i/4 F3:p/8 G3:i/8 C3:p+C4:m/4 G3:i/8 C4:m/8 | "
+                "F3:p+C4:m/8 C4:m/8 G3:i/8 F3:p/8 G2:p+G3:i/4 G3:i/4 | "
+                "F3:p+C4:m/8 C4:m/8 G3:i/8 F3:p/8 C3:p+G3:i/2 | "
+                "C3:p+C4:m/8 C4:m/8 D4:m/8 C4:m/8 G2:p+D4:m/4 E4:a/4 | "
+                "A2:p+C4:m/8 C4:m/8 D4:m/8 C4:m/8 E2:p+D4:m/4 E4:a/4 | "
+                "A2:p+E4:a/8 E4:a/8 G3:i/8 A3:i/8 G2:p+G3:i/8 A3:i/8 C4:m/4 | "
+                "F3:p+A3:i/8 G3:i/8 E3:p/8 G3:i/8 G2:p+E3:p/8 D3:p/8 C3:p/4 | "
+                "C3:p+G3:i+C4:m/2. r/4",
+                [4, 4],
+            ),
+        ),
+        make_lesson(
+            "song-ly-cay-bong", "Lý Cây Bông", "Fingerstyle", "songs", ["fingerpicking", "melody"], 6, 86, [4, 4],
+            "Giai điệu ngũ cung Nam Bộ duyên dáng trên thế bấm đầu; chú ý nhấn nhẹ các phách luyến 'ơi bạn ơi'.",
+            poly_events(
+                "D3:p+D4:m/4 C4:m/8 D4:m/8 D3:p+D4:m/8 C4:m/8 D4:m/8 F4:a/8 | "
+                "F3:p+A3:i/4 C4:m/8 A3:i/8 C3:p+C4:m/4 D4:m/4 | "
+                "A2:p+C4:m/8 A3:i/8 C4:m/8 D4:m/8 D3:p+D4:m/2 | "
+                "D3:p+D4:m/8 D4:m/8 C4:m/8 F4:a/8 F3:p+C4:m/4 A3:i/8 C4:m/8 | "
+                "A2:p+D4:m/8 C4:m/8 A3:i/8 C4:m/8 D3:p+D4:m/2 | "
+                "G2:p+G3:i/8 A3:i/8 C4:m/4 F3:p+A3:i/8 G3:i/8 F3:p/8 D3:p/8 | "
+                "C3:p+F3:p/8 C4:m/8 D4:m/8 F4:a/8 G2:p+G4:a/8 A4:a/8 G4:a/4 | "
+                "G2:p+G3:i/8 A3:i/8 C4:m/4 F3:p+A3:i/8 G3:i/8 F3:p/8 D3:p/8 | "
+                "A2:p+F4:a/8 D4:m/8 C4:m/8 A3:i/8 D3:p+A3:i+D4:m/2",
+                [4, 4],
+                max_fret=5,
+            ),
+        ),
+        make_lesson(
+            "song-cay-truc-xinh", "Cây Trúc Xinh", "Fingerstyle", "songs", ["fingerpicking", "melody"], 8, 82, [4, 4],
+            "Thả lỏng bàn tay phải để câu hát Quan họ 'tang tình là cây trúc mọc' ngân mềm mại, tự nhiên.",
+            poly_events(
+                "D3:p+D4:m/4 F4:a/8 D4:m/8 D3:p+D4:m/8 C4:m/8 A3:i/4 | "
+                "A2:p+A3:i/8 C4:m/8 D4:m/4 D3:p+D4:m/8 C4:m/8 A3:i/4 | "
+                "F3:p+D4:m/8 F4:a/8 F4:a/8 D4:m/8 A2:p+A3:i/8 F4:a/8 D4:m/8 C4:m/8 | "
+                "D3:p+D4:m/2 A3:i/4 F3:p/4 | "
+                "A2:p+A3:i/4 D4:m/4 D3:p+D4:m/8 C4:m/8 A3:i/4 | "
+                "A2:p+A3:i/8 A3:i/8 B3:m/8 A3:i/8 D3:p+D4:m/2 | "
+                "G2:p+D4:m/4 B3:m/8 A3:i/8 D3:p+D4:m/8 E4:a/8 B3:m/8 A3:i/8 | "
+                "A2:p+G3:i/4 A3:i/4 A2:p+E3:p+A3:i/2",
+                [4, 4],
+            ),
+        ),
+        make_lesson(
+            "song-ly-ngua-o", "Lý Ngựa Ô (Du Xuân)", "Fingerstyle", "songs", ["fingerpicking", "melody", "rhythm"], 9, 98, [4, 4],
+            "Giữ tiết tấu móc đơn khỏe khoắn mô phỏng nhịp vó ngựa du xuân rộn rã.",
+            poly_events(
+                "C3:p+E4:a/8 D4:m/8 C4:m/4 G2:p+G3:i/8 A3:i/8 C4:m/8 D4:m/8 | "
+                "C3:p+E4:a/8 D4:m/8 C4:m/4 G2:p+G3:i/8 A3:i/8 C4:m/8 D4:m/8 | "
+                "A2:p+C4:m/8 D4:m/8 E4:a/8 G4:a/8 E2:p+E4:a/8 G4:a/8 A4:a/8 D4:m/8 | "
+                "G2:p+E4:a/8 D4:m/8 C4:m/8 E4:a/8 D3:p+D4:m/2 | "
+                "D3:p+D4:m/8 D4:m/8 E4:a/8 G4:a/8 F3:p+A4:a/8 C4:m/8 A3:i/8 G3:i/8 | "
+                "C3:p+G4:a/8 D4:m/8 C4:m/8 A3:i/8 G2:p+G3:i/2 | "
+                "F3:p+D4:m/8 A3:i/8 D4:m/8 C4:m/8 G2:p+A3:i/8 G3:i/8 D3:p/4 | "
+                "G2:p+A3:i/8 G3:i/8 F3:p/8 D3:p/8 G2:p+G3:i+B3:m+G4:a/2",
+                [4, 4],
+                max_fret=5,
+            ),
+        ),
+        make_lesson(
+            "song-tet-hoi-xuan", "Khúc Hội Xuân & Múa Lân", "Fingerstyle", "songs", ["fingerpicking", "melody", "rhythm"], 6, 102, [4, 4],
+            "Đánh vang sáng tiếng bass đầu ô nhịp như tiếng trống lân khai hội Tết Nguyên Đán.",
+            poly_events(
+                "C3:p+E4:a/4 E4:a/8 G4:a/8 G2:p+E4:a/4 D4:m/8 C4:m/8 | "
+                "A2:p+D4:m/4 E4:a/8 G4:a/8 E2:p+A4:a/4 G4:a/4 | "
+                "F3:p+A4:a/8 G4:a/8 E4:a/4 C3:p+D4:m/8 C4:m/8 A3:i/4 | "
+                "G2:p+D4:m/4 E4:a/8 D4:m/8 G2:p+G3:i/2 | "
+                "C3:p+C4:m/8 C4:m/8 D4:m/4 C3:p+E4:a/8 E4:a/8 G4:a/4 | "
+                "A2:p+A4:a/8 A4:a/8 G4:a/8 E4:a/8 G2:p+D4:m/2 | "
+                "F3:p+E4:a/8 G4:a/8 A4:a/8 G4:a/8 G2:p+E4:a/8 D4:m/8 C4:m/8 D4:m/8 | "
+                "C3:p+E3:i+G3:m+C4:a/2 C3:p+E4:a/2",
+                [4, 4],
+                max_fret=5,
+            ),
+        ),
+        make_lesson(
+            "song-vivaldi-spring", "Khúc Giao Mùa Xuân (La Primavera)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 9, 98, [4, 4],
+            "Chuyển soạn chủ đề Mùa Xuân nổi tiếng của Vivaldi sang Đô trưởng thế bấm đầu tươi sáng, rộn rã.",
+            poly_events(
+                "r/2 r/4 C4:m/4 | "
+                "C3:p+E4:a/4 E4:a/4 E4:a/4 D4:m/8 C4:m/8 | "
+                "G2:p+G4:a/2. G4:a/8 F4:a/8 | "
+                "C3:p+E4:a/4 E4:a/4 E4:a/4 D4:m/8 C4:m/8 | "
+                "G2:p+G4:a/2. G4:a/8 F4:a/8 | "
+                "A2:p+E4:a/4 F4:a/8 G4:a/8 F3:p+F4:a/4 E4:a/4 | "
+                "G2:p+D4:m/2 G3:i/4 C4:m/4 | "
+                "C3:p+E4:a/4 E4:a/4 G2:p+D4:m/4. C4:m/8 | "
+                "C3:p+E3:i+G3:m+C4:a/2. r/4",
+                [4, 4],
+            ),
+        ),
+        make_lesson(
+            "song-strauss-spring-waltz", "Vũ Khúc Đón Xuân (Danube Waltz)", "Fingerstyle", "songs", ["fingerpicking", "melody"], 10, 108, [3, 4],
+            "Giữ nhịp Valse 3/4 bồng bềnh đầu năm mới: bass trầm phách 1, giai điệu bay bổng ở phách 2–3.",
+            poly_events(
+                "C3:p+C4:m/4 C4:m/4 E4:a/4 | "
+                "C3:p+G4:a/2 G4:a/4 | "
+                "G2:p+G4:a/2 E4:a/4 | "
+                "C3:p+E4:a/2 C4:m/4 | "
+                "C3:p+C4:m/4 C4:m/4 E4:a/4 | "
+                "C3:p+G4:a/2 G4:a/4 | "
+                "G2:p+F4:a/2 D4:m/4 | "
+                "G2:p+B3:m/2. | "
+                "G2:p+B3:m/4 B3:m/4 D4:m/4 | "
+                "G2:p+A4:a/2 A4:a/4 | "
+                "D3:p+A4:a/2 F4:a/4 | "
+                "G2:p+F4:a/2 B3:m/4 | "
+                "G2:p+B3:m/4 B3:m/4 D4:m/4 | "
+                "C3:p+G4:a/2 E4:a/4 | "
+                "G2:p+D4:m/2 B3:m/4 | "
+                "C3:p+E3:i+G3:m+C4:a/2.",
+                [3, 4],
+                max_fret=5,
+            ),
+        ),
     ])
+
+    enriched_credits = {
+        "song-ode-to-joy": {
+            "title": "Ode to Joy (Giao hưởng số 9)",
+            "composer": "Ludwig van Beethoven (1770–1827)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Symphony_No.9,_Op.125_(Beethoven,_Ludwig_van)",
+            "artist": "Ludwig van Beethoven",
+            "year": 1824,
+            "portraitAsset": "composer_beethoven_1820",
+            "eraNote": "Giao hưởng số 9 · Năm 1824",
+        },
+        "song-twinkle": {
+            "title": "Twinkle Twinkle (Biến tấu K. 265)",
+            "composer": "Wolfgang Amadeus Mozart (1756–1791)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/12_Variations_on_%27Ah,_vous_dirai-je_maman%27,_K.265/300e_(Mozart,_Wolfgang_Amadeus)",
+            "artist": "Wolfgang Amadeus Mozart",
+            "year": 1781,
+            "portraitAsset": "composer_mozart_1780",
+            "eraNote": "12 Biến tấu K. 265 · Năm 1781",
+        },
+        "song-jingle-bells": {
+            "title": "Jingle Bells (One Horse Open Sleigh)",
+            "composer": "James Lord Pierpont (1822–1893)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Jingle_Bells",
+            "artist": "James Lord Pierpont",
+            "year": 1857,
+            "portraitAsset": "composer_pierpont_1857",
+            "eraNote": "Sáng tác năm 1857",
+        },
+        "song-happy-birthday": {
+            "title": "Happy Birthday (Good Morning to All)",
+            "composer": "Mildred J. Hill (1859–1916) & Patty S. Hill (1868–1946)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Happy_Birthday_to_You",
+            "artist": "Mildred & Patty Hill",
+            "year": 1893,
+            "portraitAsset": "composer_hill_1893",
+            "eraNote": "Giai điệu Good Morning to All · Năm 1893",
+        },
+        "song-rising-sun": {
+            "title": "House of the Rising Sun",
+            "composer": "Dân gian Mỹ (Traditional)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/The_House_of_the_Rising_Sun",
+            "artist": "Dân ca Folk Mỹ",
+            "year": 1933,
+            "portraitAsset": "composer_folk_1933",
+            "eraNote": "Ballad Folk Mỹ · Năm 1933",
+        },
+        "song-amazing-grace": {
+            "title": "Amazing Grace (New Britain)",
+            "composer": "John Newton (1725–1807)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Amazing_Grace",
+            "artist": "John Newton",
+            "year": 1772,
+            "portraitAsset": "composer_newton_1772",
+            "eraNote": "Thánh ca New Britain · Năm 1772",
+        },
+        "song-romance-intro": {
+            "title": "Romance Anónimo (Khúc Guitar Tây Ban Nha)",
+            "composer": "Dân gian Tây Ban Nha / Truyền thống thế kỷ XIX",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Romance_(guitar_piece)",
+            "artist": "Fernando Sor · Tây Ban Nha",
+            "year": 1890,
+            "portraitAsset": "composer_sor_spain",
+            "eraNote": "Khúc Romance Guitar Tây Ban Nha · Thế kỷ XIX",
+        },
+        "song-auld-lang-syne": {
+            "title": "Auld Lang Syne",
+            "composer": "Dân gian (Scotland) · Robert Burns (1759–1796)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Auld_Lang_Syne",
+            "artist": "Robert Burns",
+            "year": 1788,
+            "portraitAsset": "composer_burns_1787",
+            "eraNote": "Dân ca Scotland · Năm 1788",
+        },
+        "song-first-noel": {
+            "title": "The First Noel",
+            "composer": "Dân gian (Anh, xuất bản 1833)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/The_First_Noel",
+            "artist": "William Sandys · Dân ca Anh",
+            "year": 1823,
+            "portraitAsset": "composer_carol_1823",
+            "eraNote": "Dân ca Cornwall · Năm 1823",
+        },
+        "song-pachelbel-canon": {
+            "title": "Canon in D (P.37)",
+            "composer": "Johann Pachelbel (1653–1706)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Canon_and_Gigue_in_D_major,_P.37_(Pachelbel,_Johann)",
+            "artist": "Johann Pachelbel",
+            "year": 1680,
+            "portraitAsset": "composer_pachelbel_1680",
+            "eraNote": "Thời kỳ Baroque · Khoảng năm 1680",
+        },
+        "song-brahms-lullaby": {
+            "title": "Wiegenlied, Op. 49 No. 4",
+            "composer": "Johannes Brahms (1833–1897)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/5_Lieder,_Op.49_(Brahms,_Johannes)",
+            "artist": "Johannes Brahms",
+            "year": 1868,
+            "portraitAsset": "composer_brahms_1866",
+            "eraNote": "Wiegenlied Op. 49 số 4 · Năm 1868",
+        },
+        "song-greensleeves": {
+            "title": "Greensleeves",
+            "composer": "Dân gian (Anh, thế kỷ XVI)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Greensleeves",
+            "artist": "Dân ca cổ điển Anh",
+            "year": 1580,
+            "portraitAsset": "composer_renaissance_1580",
+            "eraNote": "Giai điệu Anh cổ điển · Năm 1580",
+        },
+        "song-scarborough-fair": {
+            "title": "Scarborough Fair",
+            "composer": "Dân gian (Anh)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Scarborough_Fair_(ballad)",
+            "artist": "Dân ca cổ điển Anh",
+            "year": 1670,
+            "portraitAsset": "composer_vermeer_1672",
+            "eraNote": "Ballad Anh cổ điển · Năm 1670",
+        },
+        "song-silent-night": {
+            "title": "Silent Night (Stille Nacht)",
+            "composer": "Franz Xaver Gruber (1787–1863)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Silent_Night",
+            "artist": "Franz Xaver Gruber",
+            "year": 1818,
+            "portraitAsset": "composer_gruber_1846",
+            "eraNote": "Viết gốc cho đàn Guitar · Năm 1818",
+        },
+        "song-londonderry-air": {
+            "title": "Londonderry Air",
+            "composer": "Dân gian (Ireland, 1855)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://en.wikipedia.org/wiki/Londonderry_Air",
+            "artist": "George Petrie · Dân ca Ireland",
+            "year": 1855,
+            "portraitAsset": "composer_petrie_1855",
+            "eraNote": "Dân ca Ireland (Danny Boy) · Năm 1855",
+        },
+        "song-minuet-in-g": {
+            "title": "Minuet in G major, BWV Anh. 114",
+            "composer": "Christian Petzold (1677–1733)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Notebook_for_Anna_Magdalena_Bach_(Bach,_Johann_Sebastian)",
+            "artist": "J.S. Bach & C. Petzold",
+            "year": 1725,
+            "portraitAsset": "composer_bach_1746",
+            "eraNote": "Sổ tay Anna Magdalena Bach · Năm 1725",
+        },
+        "song-fur-elise": {
+            "title": "Für Elise, WoO 59",
+            "composer": "Ludwig van Beethoven (1770–1827)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Bagatelle_in_A_minor,_WoO_59_(Beethoven,_Ludwig_van)",
+            "artist": "Ludwig van Beethoven",
+            "year": 1810,
+            "portraitAsset": "composer_beethoven_1804",
+            "eraNote": "Bagatelle La thứ · Năm 1810",
+        },
+        "song-lagrima": {
+            "title": "Lágrima (Preludio)",
+            "composer": "Francisco Tárrega (1852–1909)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/L%C3%A1grima_(T%C3%A1rrega,_Francisco)",
+            "artist": "Francisco Tárrega",
+            "year": 1891,
+            "portraitAsset": "composer_tarrega_1891",
+            "eraNote": "Preludio viết tại London · Năm 1891",
+        },
+        "song-adelita": {
+            "title": "Adelita (Mazurka)",
+            "composer": "Francisco Tárrega (1852–1909)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Adelita_(T%C3%A1rrega,_Francisco)",
+            "artist": "Francisco Tárrega",
+            "year": 1899,
+            "portraitAsset": "composer_tarrega_1900",
+            "eraNote": "Mazurka cổ điển · Năm 1899",
+        },
+        "song-beo-dat-may-troi": {
+            "title": "Bèo Dạt Mây Trôi",
+            "composer": "Dân ca cổ truyền đồng bằng Bắc Bộ",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://vi.wikipedia.org/wiki/B%C3%A8o_d%E1%BA%A1t_m%C3%A2y_tr%C3%B4i",
+            "artist": "Dân ca Việt Nam",
+            "year": 1850,
+            "portraitAsset": "composer_vn_beodat",
+            "eraNote": "Làn điệu dân ca Bắc Bộ · Thế kỷ XIX",
+        },
+        "song-trong-com": {
+            "title": "Trống Cơm (Hội Xuân)",
+            "composer": "Dân ca cổ truyền đồng bằng Bắc Bộ",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://vi.wikipedia.org/wiki/D%C3%A2n_ca_Vi%E1%BB%87t_Nam",
+            "artist": "Dân ca Việt Nam",
+            "year": 1860,
+            "portraitAsset": "composer_vn_trongcom",
+            "eraNote": "Khúc hát hội xuân Bắc Bộ · Thế kỷ XIX",
+        },
+        "song-ly-cay-bong": {
+            "title": "Lý Cây Bông",
+            "composer": "Dân ca cổ truyền Nam Bộ",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87u_l%C3%BD",
+            "artist": "Dân ca Nam Bộ",
+            "year": 1880,
+            "portraitAsset": "composer_vn_lycaybong",
+            "eraNote": "Điệu Lý miệt vườn phương Nam · Thế kỷ XIX",
+        },
+        "song-cay-truc-xinh": {
+            "title": "Cây Trúc Xinh",
+            "composer": "Dân ca Quan họ Bắc Ninh",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://vi.wikipedia.org/wiki/Quan_h%E1%BB%8D",
+            "artist": "Quan họ Bắc Ninh",
+            "year": 1840,
+            "portraitAsset": "composer_vn_caytrucxinh",
+            "eraNote": "Làn điệu Quan họ Kinh Bắc · Thế kỷ XIX",
+        },
+        "song-ly-ngua-o": {
+            "title": "Lý Ngựa Ô (Du Xuân)",
+            "composer": "Dân ca cổ truyền Nam Bộ & Trung Bộ",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87u_l%C3%BD",
+            "artist": "Dân ca Nam Bộ",
+            "year": 1875,
+            "portraitAsset": "composer_vn_lynguao",
+            "eraNote": "Điệu Lý rộn ràng ngày xuân · Thế kỷ XIX",
+        },
+        "song-tet-hoi-xuan": {
+            "title": "Khúc Hội Xuân & Múa Lân",
+            "composer": "Nhạc lễ hội Tết cổ truyền Việt Nam",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://vi.wikipedia.org/wiki/T%E1%BA%BFt_Nguy%C3%AAn_%C4%90%C3%A1n",
+            "artist": "Nhạc Tết Cổ Truyền",
+            "year": 1890,
+            "portraitAsset": "composer_vn_tet_hoixuan",
+            "eraNote": "Giai điệu ngũ cung khai hội Tết Nguyên Đán",
+        },
+        "song-vivaldi-spring": {
+            "title": "Khúc Giao Mùa Xuân (La Primavera, RV 269)",
+            "composer": "Antonio Vivaldi (1678–1741)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/Violin_Concerto_in_E_major,_RV_269_(Vivaldi,_Antonio)",
+            "artist": "Antonio Vivaldi",
+            "year": 1725,
+            "portraitAsset": "composer_vivaldi_1723",
+            "eraNote": "Bốn Mùa · Mùa Xuân Op. 8 số 1 · Năm 1725",
+        },
+        "song-strauss-spring-waltz": {
+            "title": "Vũ Khúc Đón Xuân (The Blue Danube, Op. 314)",
+            "composer": "Johann Strauss II (1825–1899)",
+            "arranger": "Sakura Guitar",
+            "license": "public-domain",
+            "source": "https://imslp.org/wiki/An_der_sch%C3%B6nen_blauen_Donau,_Op.314_(Strauss_Jr.,_Johann)",
+            "artist": "Johann Strauss II",
+            "year": 1867,
+            "portraitAsset": "composer_strauss_1875",
+            "eraNote": "Valse Mùa Xuân Vienna Op. 314 · Năm 1867",
+        },
+    }
+
     for item in lessons:
+        if item["id"] in enriched_credits:
+            item["credit"] = enriched_credits[item["id"]]
         validate_lesson(item)
     return lessons
 
@@ -1136,6 +1609,24 @@ def build_theory() -> list[dict]:
                 {"visual": "fretNumbers", "caption": "Điểm vàng là nốt chủ âm A — điểm dừng an toàn khi solo."},
             ],
         },
+        {
+            "id": "th-anchor-fingers",
+            "unit": "chords",
+            "title": "Bí quyết Ngón trụ (Anchor)",
+            "slides": [
+                {"visual": "chordDiagramAnatomy", "caption": "Ngón trụ là ngón giữ nguyên trên dây khi chuyển sang hợp âm mới (như ngón 1 dây 2 phím 1 giữa C và Am)."},
+                {"visual": "handPosition", "caption": "Không nhấc toàn bộ bàn tay lên không trung — xoay quanh ngón trụ giúp đổi hợp âm nhanh gấp đôi."},
+            ],
+        },
+        {
+            "id": "th-capo-transpose",
+            "unit": "strum-styles",
+            "title": "Kẹp Capo & Nâng tông",
+            "slides": [
+                {"visual": "fretNumbers", "caption": "Mỗi phím kẹp Capo nâng giọng bài hát lên +1 bán âm mà vẫn giữ nguyên thế bấm C–G–Am–F quen thuộc."},
+                {"visual": "barre", "caption": "Đặt Capo ngay sát phía sau thanh phím kim loại để cả 6 dây vang trong, không bị rè hay tăng phô."},
+            ],
+        },
     ]
 
 
@@ -1149,6 +1640,7 @@ def build_drills() -> list[dict]:
         {"id": "q-chords-2", "unit": "chords", "title": "Nhận diện C G D Em Am", "quiz": "chordName", "params": {"chords": ["C", "G", "D", "Em", "Am"]}, "skill": "openChords"},
         {"id": "q-chords-3", "unit": "chords", "title": "Nhận diện Am C D F", "quiz": "chordName", "params": {"chords": ["Am", "C", "D", "F"]}, "skill": "openChords"},
         {"id": "q-chords-4", "unit": "chords", "title": "Nhận diện E A Dm D Am", "quiz": "chordName", "params": {"chords": ["E", "A", "Dm", "D", "Am"]}, "skill": "openChords"},
+        {"id": "q-capo-anchor", "unit": "chords", "title": "Hợp âm Ngón trụ & Đệm hát", "quiz": "chordName", "params": {"chords": ["C", "Am", "Dm", "G7", "Cadd9", "G"]}, "skill": "chordChanges"},
         {"id": "q-tab-1", "unit": "reading", "title": "Đọc vị trí Tab", "quiz": "tabRead", "params": {"strings": [1, 2, 3], "maxFret": 3}, "skill": "tabReading"},
         {"id": "q-rhythm-1", "unit": "reading", "title": "Đếm phách nốt nhạc", "quiz": "rhythmCount", "params": {"values": ["whole", "half", "quarter", "eighthPair", "dottedHalf"]}, "skill": "rhythm"},
         {"id": "q-staff-1", "unit": "reading", "title": "Đọc nốt khuông nhạc", "quiz": "staffNote", "params": {"minMidi": 52, "maxMidi": 65, "naturalOnly": True}, "skill": "sheetReading"},
@@ -1167,7 +1659,8 @@ def build_units() -> list[dict]:
             "color": "teal",
             "items": [
                 "th-chord-diagram", "q-chords-1", "chords-em-am", "strum-em-am-quarters",
-                "q-chords-2", "strum-c-g", "strum-g-d-em-c", "q-chords-3",
+                "q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-anchor-fingers",
+                "chords-anchor-c-am-dm-g7", "q-capo-anchor", "q-chords-3",
                 "q-chords-4", "strum-am-dm-e", "th-barre", "strum-f-barre",
             ],
         },
@@ -1188,7 +1681,8 @@ def build_units() -> list[dict]:
             "icon": "guitars.fill",
             "color": "teal",
             "items": [
-                "th-strum-pop-ballad", "strum-style-pop", "strum-style-ballad", "strum-style-slow-rock",
+                "th-strum-pop-ballad", "strum-style-pop", "strum-style-ballad",
+                "th-capo-transpose", "strum-tet-festival", "strum-style-slow-rock",
                 "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero",
                 "th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova",
                 "th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco",
@@ -1201,7 +1695,9 @@ def build_units() -> list[dict]:
             "color": "pink",
             "items": [
                 "th-pima", "fingerstyle-pima", "th-classical-stroke",
-                "fs-arpeggio-c-am-g-em", "song-pachelbel-canon", "song-rising-sun",
+                "fs-arpeggio-c-am-g-em", "fs-vn-pentatonic",
+                "song-beo-dat-may-troi", "song-cay-truc-xinh",
+                "song-pachelbel-canon", "song-rising-sun",
                 "fingerstyle-bass-melody", "th-travis", "fs-travis-c-g",
                 "song-greensleeves", "song-scarborough-fair", "song-londonderry-air",
                 "song-minuet-in-g", "song-fur-elise", "song-lagrima", "song-adelita",
@@ -1224,6 +1720,9 @@ def build_units() -> list[dict]:
             "icon": "music.mic",
             "color": "gold",
             "items": [
+                "song-beo-dat-may-troi", "song-trong-com", "song-ly-cay-bong",
+                "song-cay-truc-xinh", "song-ly-ngua-o", "song-tet-hoi-xuan",
+                "song-vivaldi-spring", "song-strauss-spring-waltz",
                 "song-ode-to-joy", "song-twinkle", "song-jingle-bells",
                 "song-auld-lang-syne", "song-first-noel", "song-pachelbel-canon",
                 "song-happy-birthday", "song-brahms-lullaby",
@@ -1252,12 +1751,12 @@ def build_stages() -> list[dict]:
         {"index": 2, "title": "Tay trái", "skills": ["fretNotes", "melody"], "items": ["th-frets", "fret-1234", "q-notes-s12", "notes-s1", "notes-s2"]},
         {"index": 3, "title": "Hợp âm đầu", "skills": ["openChords", "strumming"], "items": ["th-chord-diagram", "q-chords-1", "chords-em-am", "strum-em-am-quarters"]},
         {"index": 4, "title": "Đọc tab", "skills": ["tabReading", "melody"], "items": ["th-tab", "q-tab-1", "q-notes-s34", "song-ode-to-joy"]},
-        {"index": 5, "title": "C · G · D", "skills": ["openChords", "chordChanges", "strumming"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-strum-pop-ballad", "strum-style-pop"]},
-        {"index": 6, "title": "Nhịp", "skills": ["rhythm", "melody"], "items": ["th-rhythm", "q-rhythm-1", "song-twinkle", "song-jingle-bells", "song-auld-lang-syne", "song-first-noel"]},
-        {"index": 7, "title": "Fingerstyle 1", "skills": ["fingerpicking"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "song-pachelbel-canon"]},
-        {"index": 8, "title": "Đọc khuông", "skills": ["sheetReading"], "items": ["th-staff", "q-staff-1", "q-staff-tab", "song-happy-birthday", "q-find-notes", "song-brahms-lullaby"]},
-        {"index": 9, "title": "Bài hát 1", "skills": ["fingerpicking", "chordChanges", "strumming"], "items": ["q-chords-3", "song-rising-sun", "strum-style-ballad", "strum-style-slow-rock", "song-greensleeves", "song-scarborough-fair", "th-barre-power", "barre-f-c-am-g", "q-barre-lead"]},
-        {"index": 10, "title": "E · A · Dm", "skills": ["openChords", "strumming"], "items": ["q-chords-4", "strum-am-dm-e", "song-amazing-grace", "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero", "song-silent-night", "barre-bm-g-d-a", "th-pentatonic-box", "scale-am-pentatonic"]},
+        {"index": 5, "title": "C · G · D & Ngón trụ", "skills": ["openChords", "chordChanges", "strumming"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-anchor-fingers", "chords-anchor-c-am-dm-g7", "q-capo-anchor", "th-strum-pop-ballad", "strum-style-pop"]},
+        {"index": 6, "title": "Nhịp & Hội Xuân", "skills": ["rhythm", "melody", "strumming"], "items": ["th-rhythm", "q-rhythm-1", "th-capo-transpose", "strum-tet-festival", "song-tet-hoi-xuan", "song-ly-cay-bong", "song-twinkle", "song-jingle-bells", "song-auld-lang-syne", "song-first-noel"]},
+        {"index": 7, "title": "Fingerstyle & Dân ca", "skills": ["fingerpicking", "melody"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "fs-vn-pentatonic", "song-trong-com", "song-pachelbel-canon"]},
+        {"index": 8, "title": "Đọc khuông & Quan họ", "skills": ["sheetReading", "melody"], "items": ["th-staff", "q-staff-1", "q-staff-tab", "song-beo-dat-may-troi", "song-cay-truc-xinh", "song-happy-birthday", "q-find-notes", "song-brahms-lullaby"]},
+        {"index": 9, "title": "Bài hát & Giao mùa", "skills": ["fingerpicking", "chordChanges", "strumming"], "items": ["q-chords-3", "song-ly-ngua-o", "song-vivaldi-spring", "song-rising-sun", "strum-style-ballad", "strum-style-slow-rock", "song-greensleeves", "song-scarborough-fair", "th-barre-power", "barre-f-c-am-g", "q-barre-lead"]},
+        {"index": 10, "title": "Valse Xuân & Bolero", "skills": ["openChords", "strumming"], "items": ["q-chords-4", "strum-am-dm-e", "song-strauss-spring-waltz", "song-amazing-grace", "th-strum-valse-bolero", "strum-style-valse", "strum-style-bolero", "song-silent-night", "barre-bm-g-d-a", "th-pentatonic-box", "scale-am-pentatonic"]},
         {"index": 11, "title": "Fingerstyle 2", "skills": ["fingerpicking", "melody"], "items": ["fingerstyle-bass-melody", "th-travis", "fs-travis-c-g", "song-londonderry-air", "song-minuet-in-g", "th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova", "scale-c-major-open"]},
         {"index": 12, "title": "Tổng kết", "skills": ["barreChords", "strumming", "fingerpicking"], "items": ["th-barre", "strum-f-barre", "th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco", "song-fur-elise", "song-lagrima", "song-adelita", "song-romance-intro", "lead-blues-riff", "q-final-mix"]},
     ]

@@ -372,7 +372,7 @@ private struct MasterTrioCover: View {
 
     var body: some View {
         let d = min(size.height * 0.68, size.width * 0.30)
-        let portraits = ["composer_beethoven_1820", "composer_tarrega_1891", "composer_mozart_1780"]
+        let portraits = ["composer_vn_beodat", "composer_beethoven_1820", "composer_vivaldi_1723"]
 
         ZStack {
             LinearGradient(
@@ -416,8 +416,8 @@ private struct MasterTrioCover: View {
                 Spacer()
                 HStack {
                     Spacer()
-                    Text("1580 – 1933")
-                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                    Text("DÂN CA · TẾT · CỔ ĐIỂN")
+                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
                         .foregroundStyle(GuitarTheme.color(0x92400E))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
@@ -619,6 +619,18 @@ private struct FretboardNotesVectorCover: View {
                             (1, 1, GuitarTheme.sky), (4, 1, GuitarTheme.sky),
                             (1, 0, GuitarTheme.tangerine), (4, 0, GuitarTheme.sky),
                         ]
+                    case "capoFret2":
+                        let capoCellW = (neckRect.width - 8) / CGFloat(fretCount)
+                        let capoX = neckRect.minX + 6 + 1.62 * capoCellW
+                        let capoRect = CGRect(x: capoX - 4.5, y: neckRect.minY - 3, width: 9, height: neckRect.height + 6)
+                        let capoPath = Path(roundedRect: capoRect, cornerRadius: 4.5)
+                        ctx.fill(capoPath, with: .color(GuitarTheme.gold))
+                        ctx.stroke(capoPath, with: .color(.white), lineWidth: 1.4)
+                        points = [
+                            (4, 4, GuitarTheme.fingerColors[2]),
+                            (3, 1, GuitarTheme.fingerColors[0]),
+                            (4, 3, GuitarTheme.fingerColors[1]),
+                        ]
                     default: // cMajorScale
                         points = [
                             (3, 4, GuitarTheme.primary), (0, 3, GuitarTheme.sky),
@@ -725,6 +737,7 @@ private struct StrumPatternVectorCover: View {
     }
 
     private func arrowColor(for token: String) -> Color {
+        if token.contains("🌸") { return GuitarTheme.pink }
         if token.contains("✕") || token == "x" { return GuitarTheme.pink }
         if token.contains("⇣") { return GuitarTheme.gold }
         if token.contains("↓↑") { return GuitarTheme.lavender }

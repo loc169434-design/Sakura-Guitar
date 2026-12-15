@@ -1,0 +1,99 @@
+{
+  "identifier" : "A19C2B3D",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "999000",
+      "familyShareable" : true,
+      "internalID" : "PRO_LIFETIME_001",
+      "localizations" : [
+        {
+          "description" : "Mở khoá mạng vô hạn và toàn bộ bài học trọn đời, thanh toán 1 lần.",
+          "displayName" : "Sakura Guitar Pro Trọn đời",
+          "locale" : "vi"
+        }
+      ],
+      "productID" : "vn.sakuraguitar.pro.lifetime",
+      "referenceName" : "Sakura Guitar Pro Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_applicationInternalID" : "6739001001",
+    "_developerTeamID" : "TEAMSAKURA",
+    "_failTransactionsEnabled" : false,
+    "_locale" : "vi_VN",
+    "_storefront" : "VNM"
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "GRP_SAKURA_PRO",
+      "localizations" : [
+        {
+          "description" : "Học Guitar không giới hạn mạng với Bàn tay 3D và toàn bộ bài hát.",
+          "displayName" : "Sakura Guitar Pro",
+          "locale" : "vi"
+        }
+      ],
+      "name" : "Sakura Guitar Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "79000",
+          "familyShareable" : true,
+          "groupNumber" : 2,
+          "internalID" : "PRO_MONTHLY_001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Mở khoá mạng vô hạn và toàn bộ bài học, gia hạn hàng tháng.",
+              "displayName" : "Sakura Guitar Pro Tháng",
+              "locale" : "vi"
+            }
+          ],
+          "productID" : "vn.sakuraguitar.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Sakura Guitar Pro Monthly",
+          "subscriptionGroupID" : "GRP_SAKURA_PRO",
+          "type" : "AutoRenewable"
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "499000",
+          "familyShareable" : true,
+          "groupNumber" : 1,
+          "internalID" : "PRO_YEARLY_001",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Tiết kiệm 47%, mở khoá mạng vô hạn và toàn bộ bài học cả năm.",
+              "displayName" : "Sakura Guitar Pro Năm",
+              "locale" : "vi"
+            }
+          ],
+          "productID" : "vn.sakuraguitar.pro.yearly",
+          "recurringSubscriptionPeriod" : "P1Y",
+          "referenceName" : "Sakura Guitar Pro Yearly",
+          "subscriptionGroupID" : "GRP_SAKURA_PRO",
+          "type" : "AutoRenewable"
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

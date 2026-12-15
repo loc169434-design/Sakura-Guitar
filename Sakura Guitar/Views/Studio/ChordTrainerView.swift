@@ -8,6 +8,8 @@ struct ChordTrainerView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
+    @AppStorage("guitar.capoFret") private var capoFret: Int = 0
+    @AppStorage("studio.chordTrainer.hand3D") private var showHand3D = true
     @AppStorage("studio.bestChordCPM.v1") private var overallBestCPM = 0
 
     private struct Preset: Identifiable, Hashable {
@@ -17,15 +19,17 @@ struct ChordTrainerView: View {
     }
 
     private let presets: [Preset] = [
+        Preset(id: "c-am", title: "C ↔ Am (Ngón trụ)", chords: ["C", "Am"]),
         Preset(id: "em-am", title: "Em ↔ Am", chords: ["Em", "Am"]),
         Preset(id: "c-g", title: "C ↔ G", chords: ["C", "G"]),
+        Preset(id: "g-cadd9", title: "G ↔ Cadd9", chords: ["G", "Cadd9"]),
         Preset(id: "g-d", title: "G ↔ D", chords: ["G", "D"]),
         Preset(id: "am-dm", title: "Am ↔ Dm", chords: ["Am", "Dm"]),
         Preset(id: "c-g-am-f", title: "C → G → Am → F", chords: ["C", "G", "Am", "F"]),
         Preset(id: "custom", title: "Tuỳ chọn", chords: ["Em", "C"])
     ]
 
-    @State private var selectedPresetID = "em-am"
+    @State private var selectedPresetID = "c-am"
     @State private var customChordA = "Em"
     @State private var customChordB = "C"
     @State private var useMic = true
@@ -71,6 +75,17 @@ struct ChordTrainerView: View {
         curriculum?.chord(nextTargetName)
     }
 
+    private var trainerPoses: [Hand3DPose] {
+        activeChordNames.compactMap { name in
+            curriculum?.chord(name).map { Hand3DPoseEngine.pose(for: $0) }
+        }
+    }
+
+    private var anchorCoaching: String? {
+        guard let cur = currentShape, let nxt = nextShape else { return nil }
+        return Hand3DPoseEngine.anchorCoachingText(from: cur, to: nxt)
+    }
+
     private var liveCPM: Int {
         let elapsed = max(1.0, 60.0 - remainingSeconds)
         return isRunning ? Int((Double(switches) * 60.0 / elapsed).rounded()) : switches
@@ -87,6 +102,31 @@ struct ChordTrainerView: View {
 
                 if selectedPresetID == "custom", let chords = curriculum?.chords, !chords.isEmpty {
                     customChordBar(chords: chords)
+                }
+
+                if let tip = anchorCoaching, finishedCount == nil {
+                    HStack(spacing: 8) {
+                        Image(systemName: "pin.fill")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(GuitarTheme.teal)
+                        Text(tip)
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                            .lineLimit(1)
+                        Spacer(minLength: 4)
+                        if capoFret > 0 {
+                            Text("Capo \(capoFret)")
+                                .font(.system(.caption2, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.color(0x92400E))
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(GuitarTheme.starGold.opacity(0.35), in: Capsule())
+                        }
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(GuitarTheme.teal.opacity(0.35), lineWidth: 1))
                 }
 
                 if let doneCount = finishedCount {
@@ -118,7 +158,8 @@ struct ChordTrainerView: View {
                 return
             }
             if useMic, let chroma = audio.chroma, let shape = currentShape {
-                let targetPCs = ChordRecognizer.pitchClasses(frets: shape.frets)
+                let shiftedFrets = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
+                let targetPCs = ChordRecognizer.pitchClasses(frets: shiftedFrets)
                 if ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: targetPCs, threshold: 0.50).matched,
                    Date.now.timeIntervalSince(lastSwitchDate) >= 0.38 {
                     advanceSwitch(playTone: false)
@@ -186,6 +227,20 @@ struct ChordTrainerView: View {
                     }
                 }
             }
+
+            Button {
+                showHand3D.toggle()
+            } label: {
+                Label(showHand3D ? "Tay 3D" : "Sơ đồ", systemImage: showHand3D ? "hand.raised.fill" : "square.grid.3x3.fill")
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(showHand3D ? .white : GuitarTheme.ink)
+                    .padding(.horizontal, 11)
+                    .frame(minHeight: 36)
+                    .background(showHand3D ? GuitarTheme.teal : GuitarTheme.surface, in: Capsule())
+                    .overlay(Capsule().stroke(showHand3D ? .clear : GuitarTheme.border, lineWidth: 1.5))
+            }
+            .buttonStyle(.plain)
+            .fixedSize(horizontal: true, vertical: false)
         }
     }
 
@@ -226,27 +281,84 @@ struct ChordTrainerView: View {
         let spacing: CGFloat = isCompactHeight ? 12 : 18
 
         return HStack(alignment: .center, spacing: spacing) {
-            // Left: Target wooden ChordDiagramView with green border
-            targetCard(
-                title: "Mục tiêu",
-                name: currentTargetName,
-                shape: currentShape,
-                diagramSize: diagramSize,
-                highlight: true,
-                isCompactHeight: isCompactHeight
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if showHand3D && !trainerPoses.isEmpty {
+                VStack(spacing: isCompactHeight ? 6 : 10) {
+                    HStack {
+                        Text("Mô phỏng Tay 3D · Mục tiêu: \(currentTargetName)")
+                            .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                        Spacer()
+                        HStack(spacing: 5) {
+                            Text("Tiếp:")
+                                .font(.caption2.weight(.semibold))
+                                .foregroundStyle(GuitarTheme.muted)
+                            Text(nextTargetName)
+                                .font(.system(.caption, design: .rounded, weight: .heavy))
+                                .foregroundStyle(GuitarTheme.teal)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(GuitarTheme.teal.opacity(0.14), in: Capsule())
+                        }
+                    }
 
-            // Center: Next wooden ChordDiagramView
-            targetCard(
-                title: "Tiếp theo",
-                name: nextTargetName,
-                shape: nextShape,
-                diagramSize: diagramSize,
-                highlight: false,
-                isCompactHeight: isCompactHeight
-            )
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    Hand3DCoachView(
+                        poses: trainerPoses,
+                        audio: audio,
+                        compact: true,
+                        minimalOverlay: true,
+                        externalPoseIndex: stepIndex % max(1, trainerPoses.count)
+                    )
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .onTapGesture {
+                        if isRunning {
+                            advanceSwitch(playTone: !useMic)
+                        }
+                    }
+                }
+                .guitarCard(
+                    padding: isCompactHeight ? 10 : 14,
+                    radius: 22,
+                    fill: GuitarTheme.surface,
+                    border: GuitarTheme.primary,
+                    lip: GuitarTheme.primaryDeep.opacity(0.45),
+                    lipHeight: 3.5
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                targetCard(
+                    title: "Tiếp theo",
+                    name: nextTargetName,
+                    shape: nextShape,
+                    diagramSize: isCompactHeight ? 110 : 156,
+                    highlight: false,
+                    isCompactHeight: isCompactHeight
+                )
+                .frame(width: isCompactHeight ? 168 : 228)
+                .frame(maxHeight: .infinity)
+            } else {
+                // Left: Target wooden ChordDiagramView with green border
+                targetCard(
+                    title: "Mục tiêu",
+                    name: currentTargetName,
+                    shape: currentShape,
+                    diagramSize: diagramSize,
+                    highlight: true,
+                    isCompactHeight: isCompactHeight
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+                // Center: Next wooden ChordDiagramView
+                targetCard(
+                    title: "Tiếp theo",
+                    name: nextTargetName,
+                    shape: nextShape,
+                    diagramSize: diagramSize,
+                    highlight: false,
+                    isCompactHeight: isCompactHeight
+                )
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
 
             // Right: 60s ring + Micro / Chạm tay switch + 3D Green action button
             VStack(spacing: isCompactHeight ? 10 : 16) {
@@ -424,9 +536,11 @@ struct ChordTrainerView: View {
         stepIndex += 1
         lastSwitchDate = .now
         if playTone, let shape = currentShape {
+            let fromShifted = previousFrets.map { Hand3DPoseEngine.transposedFrets($0, capoFret: capoFret) }
+            let toShifted = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
             let pcm = PracticeSound.chordWithSlide(
-                fromFrets: previousFrets,
-                toFrets: shape.frets,
+                fromFrets: fromShifted,
+                toFrets: toShifted,
                 stroke: "d",
                 length: 0.75,
                 instrument: instrument,

@@ -131,9 +131,12 @@ swift Tools/TabOMRTrain/train.swift \
     -o .build/tab-eval
   .build/tab-eval .build/tab-omr/compiled/TabSymbols-new.mlmodelc .build/tab-omr-test
 
-  # Cập nhật model mới vào ứng dụng khi đạt chuẩn F1
+  # Cập nhật model mới vào ứng dụng khi đạt chuẩn F1 rồi nén trọng số sang 8-bit tuyến tính (tiết kiệm ~31 MB IPA)
   cp .build/tab-omr/TabSymbols-new.mlmodel "Sakura Guitar/MLModels/TabSymbols.mlmodel"
+  Tools/.venv/bin/python Tools/quantize_coreml_fp16.py
   ```
+
+> **Mẹo xuất dữ liệu thực tế từ iPad / iPhone để Train lại**: Mở ứng dụng **Sakura Guitar → Cài đặt (⚙️) → Dữ liệu Huấn luyện AI (JSONL)** để xuất trực tiếp `review-events.jsonl`, `placement-results.jsonl`, hoặc gói tổng hợp `sakura-guitar-ai-training-bundle.json` sang máy Mac qua AirDrop.
 
 ---
 

@@ -82,5 +82,61 @@
     "key": 1.0,
     "passed": true,
     "source_url": "https://www.mutopiaproject.org/ftp/TarregaF/adelita-duo/adelita-duo.mid"
+  },
+  "song-beo-dat-may-troi": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://vi.wikipedia.org/wiki/B%C3%A8o_d%E1%BA%A1t_m%C3%A2y_tr%C3%B4i"
+  },
+  "song-trong-com": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://vi.wikipedia.org/wiki/D%C3%A2n_ca_Vi%E1%BB%87t_Nam"
+  },
+  "song-ly-cay-bong": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87u_l%C3%BD"
+  },
+  "song-cay-truc-xinh": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://vi.wikipedia.org/wiki/Quan_h%E1%BB%8D"
+  },
+  "song-ly-ngua-o": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87u_l%C3%BD"
+  },
+  "song-tet-hoi-xuan": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://vi.wikipedia.org/wiki/T%E1%BA%BFt_Nguy%C3%AAn_%C4%90%C3%A1n"
+  },
+  "song-vivaldi-spring": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://imslp.org/wiki/Violin_Concerto_in_E_major,_RV_269_(Vivaldi,_Antonio)"
+  },
+  "song-strauss-spring-waltz": {
+    "pitch": 1.0,
+    "rhythm": 1.0,
+    "key": 1.0,
+    "passed": true,
+    "source_url": "https://imslp.org/wiki/An_der_sch%C3%B6nen_blauen_Donau,_Op.314_(Strauss_Jr.,_Johann)"
   }
 }

@@ -280,6 +280,16 @@ struct GuitarRoot: View {
                 path.append(.imported(id))
             }
         }
+        .task {
+            await StoreKitManager.shared.loadProducts()
+            if let planKey = await StoreKitManager.shared.currentActivePlanKey() {
+                var currentHearts = HeartsState.load(from: storedHearts)
+                if !currentHearts.isSubscriber {
+                    currentHearts.activatePro(plan: planKey)
+                    storedHearts = currentHearts.encoded()
+                }
+            }
+        }
         .onAppear {
             AppOrientationDelegate.enforceLandscape()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {

@@ -119,7 +119,128 @@ struct Hand3DPose: Equatable, Hashable {
     }
 }
 
+enum AnchorFingerKind: String, Equatable, Hashable {
+    case fixed
+    case guide
+}
+
+struct AnchorFingerTip: Equatable, Hashable, Identifiable {
+    let finger: Int
+    let kind: AnchorFingerKind
+    let string: Int
+    let fromFret: Int
+    let toFret: Int
+
+    var id: String { "\(finger)-\(kind.rawValue)-\(string)" }
+
+    var summary: String {
+        let name = Hand3DPoseEngine.shortFingerName(finger)
+        switch kind {
+        case .fixed:
+            return "Giữ nguyên Ngón \(finger) (\(name)) ở Dây \(string) · Phím \(fromFret)"
+        case .guide:
+            return "Trượt nhẹ Ngón \(finger) (\(name)) dọc Dây \(string): Phím \(fromFret) → \(toFret)"
+        }
+    }
+}
+
 enum Hand3DPoseEngine {
+    private static let pitchSharpNames = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"]
+
+    static func anchorFingers(from source: ChordShape, to destination: ChordShape) -> [AnchorFingerTip] {
+        // Ignore full barre index finger when destination isn't the same barre
+        var srcMap: [Int: [(string: Int, fret: Int)]] = [:]
+        var dstMap: [Int: [(string: Int, fret: Int)]] = [:]
+
+        for idx in 0..<min(6, source.frets.count, source.fingers.count) {
+            let fg = source.fingers[idx]
+            if let fr = source.frets[idx], fr > 0, (1...4).contains(fg) {
+                srcMap[fg, default: []].append((6 - idx, fr))
+            }
+        }
+        for idx in 0..<min(6, destination.frets.count, destination.fingers.count) {
+            let fg = destination.fingers[idx]
+            if let fr = destination.frets[idx], fr > 0, (1...4).contains(fg) {
+                dstMap[fg, default: []].append((6 - idx, fr))
+            }
+        }
+
+        var tips: [AnchorFingerTip] = []
+        for finger in 1...4 {
+            guard let sList = srcMap[finger], sList.count == 1,
+                  let dList = dstMap[finger], dList.count == 1 else { continue }
+            let s = sList[0]
+            let d = dList[0]
+            if s.string == d.string && s.fret == d.fret {
+                tips.append(AnchorFingerTip(finger: finger, kind: .fixed, string: s.string, fromFret: s.fret, toFret: d.fret))
+            } else if s.string == d.string && s.fret != d.fret {
+                tips.append(AnchorFingerTip(finger: finger, kind: .guide, string: s.string, fromFret: s.fret, toFret: d.fret))
+            }
+        }
+        return tips
+    }
+
+    static func anchorCoachingText(from source: ChordShape, to destination: ChordShape) -> String? {
+        let tips = anchorFingers(from: source, to: destination)
+        guard !tips.isEmpty else { return nil }
+        let fixed = tips.filter { $0.kind == .fixed }
+        if !fixed.isEmpty {
+            let parts = fixed.map { "Ngón \($0.finger) (D\($0.string)·P\($0.fromFret))" }.joined(separator: " & ")
+            return "Ngón trụ: Giữ nguyên \(parts)"
+        }
+        if let guide = tips.first {
+            return "Ngón dẫn: Trượt Ngón \(guide.finger) trên Dây \(guide.string) (P\(guide.fromFret)→P\(guide.toFret))"
+        }
+        return nil
+    }
+
+    static func transposedFrets(_ frets: [Int?], capoFret: Int) -> [Int?] {
+        let shift = max(0, min(12, capoFret))
+        guard shift > 0 else { return frets }
+        return frets.map { fret in
+            fret.map { $0 + shift }
+        }
+    }
+
+    static func transposedPitchClasses(_ pitchClasses: Set<Int>, capoFret: Int) -> Set<Int> {
+        let shift = max(0, min(12, capoFret))
+        guard shift > 0 else { return pitchClasses }
+        return Set(pitchClasses.map { (($0 + shift) % 12 + 12) % 12 })
+    }
+
+    static func transposedChordName(_ chordName: String, capoFret: Int) -> String {
+        let shift = max(0, min(12, capoFret))
+        guard shift > 0, !chordName.isEmpty else { return chordName }
+        let clean = chordName.replacingOccurrences(of: "·chặn", with: "")
+        let chars = Array(clean)
+        guard !chars.isEmpty else { return chordName }
+
+        var rootLen = 1
+        if chars.count >= 2 && (chars[1] == "#" || chars[1] == "b") {
+            rootLen = 2
+        }
+        let rootStr = String(chars.prefix(rootLen))
+        let suffix = String(chars.dropFirst(rootLen))
+
+        let rootToPC: [String: Int] = [
+            "C": 0, "C#": 1, "Db": 1, "D": 2, "D#": 3, "Eb": 3,
+            "E": 4, "F": 5, "F#": 6, "Gb": 6, "G": 7, "G#": 8,
+            "Ab": 8, "A": 9, "A#": 10, "Bb": 10, "B": 11,
+        ]
+        guard let basePC = rootToPC[rootStr] else { return chordName }
+        let newPC = (basePC + shift) % 12
+        return pitchSharpNames[newPC] + suffix
+    }
+
+    static func worldXOffset(capoFret: Int, rig: GuitarHandRigAsset) -> Float {
+        let clamped = max(0, min(7, capoFret))
+        guard clamped > 0, clamped + 2 < rig.fretXs.count else { return 0 }
+        // Shift hand from nut reference (rig.fretXs[0]) to post-capo nut line (rig.fretXs[clamped])
+        // with gentle taper compensation across the first 3 post-capo frets.
+        let baseCenter = (rig.fretXs[1] + rig.fretXs[2]) * 0.5
+        let shiftedCenter = (rig.fretXs[clamped + 1] + rig.fretXs[clamped + 2]) * 0.5
+        return shiftedCenter - baseCenter
+    }
     private static let fingerNames: [Int: String] = [
         1: "Ngón 1 (Trỏ)",
         2: "Ngón 2 (Giữa)",
@@ -157,6 +278,10 @@ enum Hand3DPoseEngine {
 
     static func fingerName(_ finger: Int) -> String {
         fingerNames[finger] ?? "Ngón \(finger)"
+    }
+
+    static func shortFingerName(_ finger: Int) -> String {
+        shortFingerNames[finger] ?? "N\(finger)"
     }
 
     static func chordDisplayName(_ name: String) -> String {

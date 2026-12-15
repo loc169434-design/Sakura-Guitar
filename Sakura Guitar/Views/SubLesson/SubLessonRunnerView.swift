@@ -15,6 +15,7 @@ struct SubLessonRunnerView: View {
 
     @State private var stepIndex = 0
     @State private var hand3DCompleted = false
+    @State private var hand3DMicVerified = false
     @State private var theoryCompleted = false
     @State private var drillAccuracy: Double?
     @State private var practiceAccuracy: Double?
@@ -299,9 +300,16 @@ struct SubLessonRunnerView: View {
         let resolvedPoses = resolvePoses(chordNames: chordNames, lessonID: lessonID, title: title)
 
         return HStack(alignment: .center, spacing: gap) {
-            Hand3DCoachView(poses: resolvedPoses, audio: audio, compact: compact)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .guitarCard(padding: compact ? 6 : 12, radius: 22)
+            Hand3DCoachView(
+                poses: resolvedPoses,
+                audio: audio,
+                compact: compact,
+                onMicVerified: {
+                    hand3DMicVerified = true
+                }
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .guitarCard(padding: compact ? 6 : 12, radius: 22)
 
             VStack(alignment: .leading, spacing: compact ? 8 : 12) {
                 HStack(spacing: 6) {
@@ -358,12 +366,22 @@ struct SubLessonRunnerView: View {
 
                 Spacer(minLength: 0)
 
+                if hand3DMicVerified {
+                    Label("Micro xác nhận: bạn đã bấm đúng trên đàn thật!", systemImage: "checkmark.seal.fill")
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.mint)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(GuitarTheme.mintSoft, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+
                 Button {
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     hand3DCompleted = true
                     advanceStep()
                 } label: {
-                    Label("Đã hiểu · Tiếp tục", systemImage: "arrow.right.circle.fill")
+                    Label(hand3DMicVerified ? "Tuyệt vời · Tiếp tục" : "Đã hiểu · Tiếp tục", systemImage: "arrow.right.circle.fill")
                         .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold))
                 }
                 .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 46 : 58, radius: 18))

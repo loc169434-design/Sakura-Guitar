@@ -32,6 +32,14 @@ enum LessonArtwork {
         "composer_carol_1823",
         "composer_petrie_1855",
         "composer_folk_1933",
+        "composer_vn_beodat",
+        "composer_vn_trongcom",
+        "composer_vn_lycaybong",
+        "composer_vn_caytrucxinh",
+        "composer_vn_lynguao",
+        "composer_vn_tet_hoixuan",
+        "composer_vivaldi_1723",
+        "composer_strauss_1875",
     ]
 
     static let allAssetNames: [String] = allComposerAssets
@@ -56,6 +64,14 @@ enum LessonArtwork {
         "composer_carol_1823": ("William Sandys · Dân ca Anh", 1823),
         "composer_petrie_1855": ("George Petrie · Dân ca Ireland", 1855),
         "composer_folk_1933": ("Dân ca Folk Mỹ", 1933),
+        "composer_vn_beodat": ("Dân ca Việt Nam", 1850),
+        "composer_vn_trongcom": ("Dân ca Việt Nam", 1860),
+        "composer_vn_lycaybong": ("Dân ca Nam Bộ", 1880),
+        "composer_vn_caytrucxinh": ("Quan họ Bắc Ninh", 1840),
+        "composer_vn_lynguao": ("Dân ca Nam Bộ", 1875),
+        "composer_vn_tet_hoixuan": ("Nhạc Tết Cổ Truyền", 1890),
+        "composer_vivaldi_1723": ("Antonio Vivaldi", 1725),
+        "composer_strauss_1875": ("Johann Strauss II", 1867),
     ]
 
     private static let songAssetByID: [String: String] = [
@@ -78,6 +94,14 @@ enum LessonArtwork {
         "song-first-noel": "composer_carol_1823",
         "song-londonderry-air": "composer_petrie_1855",
         "song-rising-sun": "composer_folk_1933",
+        "song-beo-dat-may-troi": "composer_vn_beodat",
+        "song-trong-com": "composer_vn_trongcom",
+        "song-ly-cay-bong": "composer_vn_lycaybong",
+        "song-cay-truc-xinh": "composer_vn_caytrucxinh",
+        "song-ly-ngua-o": "composer_vn_lynguao",
+        "song-tet-hoi-xuan": "composer_vn_tet_hoixuan",
+        "song-vivaldi-spring": "composer_vivaldi_1723",
+        "song-strauss-spring-waltz": "composer_strauss_1875",
     ]
 
     static func coverSpec(forUnit unitID: String) -> LessonCoverStyle {
@@ -133,6 +157,8 @@ enum LessonArtwork {
             return .chordCards(names: ["C", "G"], barreFret: nil)
         case "strum-g-d-em-c":
             return .strumPattern(style: "folk", arrows: ["↓", "↓", "↑", "↑", "↓", "↑"], meter: "4/4")
+        case "chords-anchor-c-am-dm-g7":
+            return .chordCards(names: ["C", "Am", "Dm", "G7"], barreFret: nil)
         case "strum-am-dm-e":
             return .chordCards(names: ["Am", "Dm", "E"], barreFret: nil)
         case "strum-f-barre":
@@ -155,6 +181,8 @@ enum LessonArtwork {
             return .fingerstylePattern(label: "p · i · m · a", pattern: ["p", "i", "m", "a", "m", "i"])
         case "fs-arpeggio-c-am-g-em":
             return .chordCards(names: ["C", "Am", "G", "Em"], barreFret: nil)
+        case "fs-vn-pentatonic":
+            return .fingerstylePattern(label: "Ngũ cung C·D·E·G·A", pattern: ["C", "D", "E", "G", "A"])
         case "fingerstyle-bass-melody":
             return .fingerstylePattern(label: "Bass & Giai điệu", pattern: ["p", "i", "m", "p", "a", "m"])
         case "fs-travis-c-g":
@@ -179,6 +207,8 @@ enum LessonArtwork {
             return .strumPattern(style: "rumba", arrows: ["↓", "↑", "✕", "↑", "↓↑", "↓"], meter: "4/4")
         case "strum-style-flamenco":
             return .strumPattern(style: "flamenco", arrows: ["⇣", "⇣", "⇣", "↑", "↓"], meter: "4/4")
+        case "strum-tet-festival":
+            return .strumPattern(style: "tet-fest", arrows: ["🌸", "↓", "↓", "↑", "↑", "↓↑"], meter: "4/4")
 
         default:
             if let unit = lesson.unit {
@@ -227,6 +257,10 @@ enum LessonArtwork {
             return .chordCards(names: ["F·chặn", "F#m"], barreFret: 2)
         case "th-pentatonic-box":
             return .fingerstylePattern(label: "5 Nốt Am (5–8)", pattern: ["A", "C", "D", "E", "G"])
+        case "th-anchor-fingers":
+            return .fingerstylePattern(label: "Ngón trụ 1 · 2", pattern: ["1⚓", "2", "3", "1⚓"])
+        case "th-capo-transpose":
+            return .fretboardNotes(mode: "capoFret2")
         default:
             return coverSpec(forUnit: card.unit)
         }
@@ -246,6 +280,8 @@ enum LessonArtwork {
             return .studioVector(tool: "chordTrainer")
         case "q-chords-2":
             return .chordCards(names: ["C", "G", "D"], barreFret: nil)
+        case "q-capo-anchor":
+            return .fretboardNotes(mode: "capoFret2")
         case "q-chords-3":
             return .chordCards(names: ["Am", "C", "D", "F"], barreFret: nil)
         case "q-chords-4":
@@ -319,6 +355,8 @@ enum LessonArtwork {
             return .fretboardNotes(mode: "cMajorScale")
         case "vec_fret_chordGrid18":
             return .fretboardNotes(mode: "chordGrid18")
+        case "vec_fret_capoFret2":
+            return .fretboardNotes(mode: "capoFret2")
         case "vec_sheet_tab":
             return .sheetAndTab(mode: "tab")
         case "vec_sheet_staff":
@@ -354,6 +392,7 @@ enum LessonArtwork {
         "bossa": .strumPattern(style: "bossa", arrows: ["p+ima", "ima", "p", "ima"], meter: "4/4"),
         "rumba": .strumPattern(style: "rumba", arrows: ["↓", "↑", "✕", "↑", "↓↑", "↓"], meter: "4/4"),
         "flamenco": .strumPattern(style: "flamenco", arrows: ["⇣", "⇣", "⇣", "↑", "↓"], meter: "4/4"),
+        "tet-fest": .strumPattern(style: "tet-fest", arrows: ["🌸", "↓", "↓", "↑", "↑", "↓↑"], meter: "4/4"),
         "pop-guide": .strumPattern(style: "pop-guide", arrows: ["↓", "—", "↓", "↑", "—", "↑", "↓", "↑"], meter: "4/4"),
         "valse-guide": .strumPattern(style: "valse-guide", arrows: ["Bùm", "↓", "↓", "↓↑"], meter: "3/4 · 4/4"),
         "bossa-guide": .strumPattern(style: "bossa-guide", arrows: ["p", "✕", "↑", "p+ima"], meter: "4/4"),
@@ -371,6 +410,7 @@ enum LessonArtwork {
             .chordCards(names: ["E", "A", "Dm"], barreFret: nil),
             .chordCards(names: ["Am", "Dm", "E"], barreFret: nil),
             .chordCards(names: ["C", "Am", "G", "Em"], barreFret: nil),
+            .chordCards(names: ["C", "Am", "Dm", "G7"], barreFret: nil),
             .chordCards(names: ["F·chặn"], barreFret: 1),
             .chordCards(names: ["F·chặn", "Bm"], barreFret: 1),
             .chordCards(names: ["F·chặn", "F#m"], barreFret: 2),
@@ -397,6 +437,8 @@ enum LessonArtwork {
             .fingerstylePattern(label: "Travis Bass", pattern: ["p", "i", "p", "m"]),
             .fingerstylePattern(label: "Phím 1 · 2 · 3 · 4", pattern: ["1", "2", "3", "4"]),
             .fingerstylePattern(label: "5 Nốt Am (5–8)", pattern: ["A", "C", "D", "E", "G"]),
+            .fingerstylePattern(label: "Ngón trụ 1 · 2", pattern: ["1⚓", "2", "3", "1⚓"]),
+            .fingerstylePattern(label: "Ngũ cung C·D·E·G·A", pattern: ["C", "D", "E", "G", "A"]),
         ]
         var dict: [String: LessonCoverStyle] = [:]
         for spec in specs {

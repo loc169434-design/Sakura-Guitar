@@ -12,6 +12,7 @@ struct SubscriptionPaywallSheet: View {
 
     @State private var selectedPlan: String = "year"
     @State private var unlockedBanner = false
+    @State private var storeKit = StoreKitManager.shared
 
     private struct PlanOption: Identifiable {
         let id: String
@@ -55,6 +56,13 @@ struct SubscriptionPaywallSheet: View {
             .foregroundStyle(GuitarTheme.ink)
         }
         .preferredColorScheme(.light)
+        .task {
+            await storeKit.loadProducts()
+            if !heartsState.isSubscriber, let existing = await storeKit.currentActivePlanKey() {
+                onActivatePro(existing)
+                unlockedBanner = true
+            }
+        }
     }
 
     // MARK: - Header
@@ -159,8 +167,8 @@ struct SubscriptionPaywallSheet: View {
             benefitRow(
                 icon: "star.fill",
                 tint: GuitarTheme.gold,
-                title: "Trọn bộ 4 Cấp độ & Ôn thông minh",
-                subtitle: "Lộ trình từ Nhập môn tới Solo Lead & 19 kiệt tác",
+                title: "Trọn bộ 4 Cấp độ & Ôn mỗi ngày",
+                subtitle: "Lộ trình Nhập môn tới Lead & 27 bài Dân ca, Nhạc Tết, Cổ điển",
                 compact: compact
             )
             benefitRow(
@@ -273,7 +281,7 @@ struct SubscriptionPaywallSheet: View {
 
                         Spacer(minLength: 4)
 
-                        Text(plan.price)
+                        Text(storeKit.displayPrice(forPlanKey: plan.id, fallback: plan.price))
                             .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.ink)
                             .lineLimit(1)
@@ -300,23 +308,68 @@ struct SubscriptionPaywallSheet: View {
                 .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 44 : 54, radius: 15))
             } else {
                 Button {
-                    UINotificationFeedbackGenerator().notificationOccurred(.success)
-                    onActivatePro(selectedPlan)
-                    unlockedBanner = true
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) {
-                        dismiss()
+                    Task {
+                        let outcome = await storeKit.purchase(planKey: selectedPlan)
+                        switch outcome {
+                        case .purchased(let planKey), .fallbackLocal(let planKey):
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            onActivatePro(planKey)
+                            unlockedBanner = true
+                            try? await Task.sleep(for: .milliseconds(450))
+                            dismiss()
+                        case .cancelled, .pending:
+                            break
+                        }
                     }
                 } label: {
-                    Text("Đăng ký Sakura Pro — Mở khoá ❤️∞")
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.82)
+                    HStack(spacing: 8) {
+                        if storeKit.isPurchasing {
+                            ProgressView()
+                                .tint(.white)
+                        }
+                        Text(storeKit.isPurchasing ? "Đang xử lý App Store..." : "Đăng ký Sakura Pro — Mở khoá ❤️∞")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.82)
+                    }
                 }
+                .disabled(storeKit.isPurchasing || storeKit.isRestoring)
                 .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 44 : 54, radius: 15))
             }
 
-            HStack {
+            if let msg = storeKit.statusMessage {
+                Text(msg)
+                    .font(.system(.caption2, design: .rounded, weight: .semibold))
+                    .foregroundStyle(GuitarTheme.teal)
+                    .frame(maxWidth: .infinity, alignment: .center)
+            }
+
+            HStack(spacing: 16) {
                 Spacer()
-                Button("Khôi phục gói / Đóng") {
+                Button {
+                    Task {
+                        if let restoredPlan = await storeKit.restorePurchases() {
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            onActivatePro(restoredPlan)
+                            unlockedBanner = true
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        if storeKit.isRestoring {
+                            ProgressView().controlSize(.mini)
+                        }
+                        Text("Khôi phục giao dịch đã mua")
+                    }
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.teal)
+                    .padding(.vertical, 4)
+                }
+                .disabled(storeKit.isPurchasing || storeKit.isRestoring)
+
+                Text("·")
+                    .foregroundStyle(GuitarTheme.muted)
+
+                Button("Để sau") {
                     dismiss()
                 }
                 .font(.system(.caption, design: .rounded, weight: .bold))

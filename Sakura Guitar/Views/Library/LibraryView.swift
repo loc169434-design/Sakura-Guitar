@@ -1,13 +1,14 @@
 import SwiftUI
 
 private enum LibraryFilter: String, CaseIterable, Identifiable {
-    case all, strumStyles, fingerstyle, imported
+    case all, vietFolkTet, strumStyles, fingerstyle, imported
 
     var id: Self { self }
 
     var title: String {
         switch self {
         case .all: "Tất cả"
+        case .vietFolkTet: "Dân ca & Tết"
         case .strumStyles: "Điệu quạt"
         case .fingerstyle: "Fingerstyle"
         case .imported: "Đã quét"
@@ -69,10 +70,24 @@ struct LibraryView: View {
         return trimmed.isEmpty ? nil : trimmed
     }
 
+    private static let vietFolkAndTetIDs: Set<String> = [
+        "song-beo-dat-may-troi",
+        "song-trong-com",
+        "song-ly-cay-bong",
+        "song-cay-truc-xinh",
+        "song-ly-ngua-o",
+        "song-tet-hoi-xuan",
+        "song-vivaldi-spring",
+        "song-strauss-spring-waltz",
+        "strum-tet-festival",
+    ]
+
     private var baseSongsForFilter: [GuitarLesson] {
         switch filter {
         case .all:
             creditedSongs
+        case .vietFolkTet:
+            creditedSongs.filter { Self.vietFolkAndTetIDs.contains($0.id) }
         case .fingerstyle:
             creditedSongs.filter { $0.track == .fingerstyle || ($0.skills?.contains("fingerpicking") ?? false) }
         case .strumStyles, .imported:
@@ -81,7 +96,7 @@ struct LibraryView: View {
     }
 
     private var artistFilters: [ArtistChipItem] {
-        guard filter == .all || filter == .fingerstyle else { return [] }
+        guard filter == .all || filter == .vietFolkTet || filter == .fingerstyle else { return [] }
         var order: [String] = []
         var counts: [String: Int] = [:]
         var assets: [String: String] = [:]
@@ -135,7 +150,7 @@ struct LibraryView: View {
         switch filter {
         case .all, .imported:
             return store.records.filter { matchesSearch($0.lesson) }
-        case .fingerstyle, .strumStyles:
+        case .vietFolkTet, .fingerstyle, .strumStyles:
             return []
         }
     }
@@ -154,6 +169,8 @@ struct LibraryView: View {
         switch filter {
         case .all, .strumStyles:
             return strumLessons.filter { matchesSearch($0) }
+        case .vietFolkTet:
+            return strumLessons.filter { Self.vietFolkAndTetIDs.contains($0.id) && matchesSearch($0) }
         case .fingerstyle, .imported:
             return []
         }

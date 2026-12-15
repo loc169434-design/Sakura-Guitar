@@ -92,15 +92,44 @@ struct SettingsSheet: View {
                     }
                 }
 
-                Section("Ôn bài") {
-                    Toggle("Cho phép bỏ qua", isOn: $allowSkipWarmup)
+                Section("Ôn bài mỗi ngày") {
+                    Toggle("Cho phép bỏ qua khi vào bài", isOn: $allowSkipWarmup)
                         .listRowBackground(GuitarTheme.surface)
                 }
 
-                if let url = PlacementHistoryStore.fileURL, FileManager.default.fileExists(atPath: url.path) {
-                    Section("Kiểm tra trình độ") {
-                        ShareLink("Xuất kết quả kiểm tra", item: url)
-                            .listRowBackground(GuitarTheme.surface)
+                Section("Dữ liệu Huấn luyện AI (JSONL)") {
+                    let eventCount = WarmupStore.reviewEventsCount()
+                    HStack {
+                        Label("Nhật ký phản xạ ôn bài", systemImage: "waveform.path.ecg")
+                        Spacer()
+                        Text("\(eventCount) bản ghi")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.mint)
+                    }
+                    .listRowBackground(GuitarTheme.surface)
+
+                    if let bundleURL = WarmupStore.exportTrainingBundleURL() {
+                        ShareLink(item: bundleURL) {
+                            Label("Xuất gói dữ liệu Train AI (.json)", systemImage: "square.and.arrow.up.fill")
+                                .fontWeight(.semibold)
+                        }
+                        .listRowBackground(GuitarTheme.surface)
+                    }
+
+                    if let reviewURL = WarmupStore.reviewEventsURL,
+                       FileManager.default.fileExists(atPath: reviewURL.path) {
+                        ShareLink(item: reviewURL) {
+                            Label("Xuất review-events.jsonl (Model Ôn bài)", systemImage: "doc.plaintext")
+                        }
+                        .listRowBackground(GuitarTheme.surface)
+                    }
+
+                    if let placementURL = PlacementHistoryStore.fileURL,
+                       FileManager.default.fileExists(atPath: placementURL.path) {
+                        ShareLink(item: placementURL) {
+                            Label("Xuất placement-results.jsonl (Model Đầu vào)", systemImage: "target")
+                        }
+                        .listRowBackground(GuitarTheme.surface)
                     }
                 }
 

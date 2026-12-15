@@ -9,6 +9,7 @@ enum WarmupChecks {
         checkRankingOrder(curriculum)
         checkPromptGenerationAndNoImmediateRepeats(curriculum)
         checkDailyStreakState()
+        checkDailyReviewAndWeakSpots(curriculum)
     }
 
     private static func checkDurationsAndTargets() {
@@ -248,5 +249,48 @@ enum WarmupChecks {
             ms.lastActiveDay = 199
             precondition(ms.milestone(on: 200) == nil)
         }
+    }
+
+    private static func checkDailyReviewAndWeakSpots(_ curriculum: Curriculum) {
+        let stats: [String: WarmupItemStats] = [
+            "song-beo-dat-may-troi": WarmupItemStats(
+                lastSeenDay: 97,
+                attempts: 4,
+                correct: 2,
+                recentResults: [true, false, false, true],
+                responseTimesMs: [2_800, 3_100, 2_600, 2_500]
+            ),
+            "chords-em-am": WarmupItemStats(
+                lastSeenDay: 100,
+                attempts: 5,
+                correct: 5,
+                recentResults: [true, true, true, true, true],
+                responseTimesMs: [1_200, 1_100, 1_150]
+            ),
+        ]
+        let mastery: [String: Double] = [
+            "chordChanges": 0.42,
+            "openChords": 0.78,
+            "fingerpicking": 0.55,
+        ]
+        let overview = WarmupEngine.dailyReviewOverview(
+            curriculum: curriculum,
+            completed: ["song-beo-dat-may-troi", "chords-em-am"],
+            itemStats: stats,
+            skillMastery: mastery,
+            today: 100
+        )
+        precondition(overview.dueCount >= 1, "Expected at least 1 due item in daily overview")
+        precondition(overview.dueTitles.first == "Bèo Dạt Mây Trôi", "Most urgent due item should be Bèo Dạt Mây Trôi")
+        precondition(overview.weakestSkillLabel == "Chuyển hợp âm")
+
+        let spots = WarmupEngine.weakSpots(
+            curriculum: curriculum,
+            itemStats: stats,
+            skillMastery: mastery,
+            limit: 3
+        )
+        precondition(spots.count == 3, "Expected 3 weak spots, got \(spots.count)")
+        precondition(spots.first?.title == "Bèo Dạt Mây Trôi", "Top weak spot should be low-accuracy item")
     }
 }

@@ -350,6 +350,16 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
+                title: "Bí quyết Ngón trụ C–Am–Dm–G7",
+                subtitle: "Giữ ngón trỏ làm trụ đổi hợp âm nhanh gấp đôi",
+                handTitle: "Ngón trụ giữ nguyên khi đổi C ↔ Am ↔ G7",
+                chords: ["C", "Am", "Dm", "G7"],
+                handLessonID: "chords-anchor-c-am-dm-g7",
+                itemIDs: ["th-anchor-fingers", "chords-anchor-c-am-dm-g7", "q-capo-anchor"],
+                reviewIDs: ["strum-c-g", "q-chords-2"]
+            ),
+            Blueprint(
+                tier: .elementary,
                 title: "Vòng hợp âm Am – Dm – E",
                 subtitle: "Mở rộng sang thế tay Am, Dm, E & A",
                 handTitle: "Thế tay hợp âm Am, Dm & E",
@@ -379,6 +389,16 @@ enum CourseProgression {
                 handLessonID: "strum-style-pop",
                 itemIDs: ["th-strum-pop-ballad", "strum-style-pop", "strum-style-ballad"],
                 reviewIDs: ["strum-g-d-em-c", "q-chords-2"]
+            ),
+            Blueprint(
+                tier: .elementary,
+                title: "Kẹp Capo & Quạt Nhạc Tết",
+                subtitle: "Nâng tông theo giọng hát & quạt hội xuân rộn ràng",
+                handTitle: "Kẹp Capo & vòng C – G – Am – F đón Xuân",
+                chords: ["C", "G", "Am", "F"],
+                handLessonID: "strum-tet-festival",
+                itemIDs: ["th-capo-transpose", "strum-tet-festival"],
+                reviewIDs: ["strum-style-pop", "chords-anchor-c-am-dm-g7"]
             ),
             Blueprint(
                 tier: .elementary,
@@ -441,6 +461,16 @@ enum CourseProgression {
                 handLessonID: "fs-arpeggio-c-am-g-em",
                 itemIDs: ["fs-arpeggio-c-am-g-em", "song-pachelbel-canon"],
                 reviewIDs: ["fingerstyle-pima", "strum-c-g"]
+            ),
+            Blueprint(
+                tier: .intermediate,
+                title: "Ngũ cung & Dân ca Quan họ",
+                subtitle: "Gảy mềm mại Bèo Dạt Mây Trôi & Cây Trúc Xinh",
+                handTitle: "Thế tay ngũ cung C–Am–F–G dân ca Việt",
+                chords: ["C", "Am", "F", "G"],
+                handLessonID: "song-beo-dat-may-troi",
+                itemIDs: ["fs-vn-pentatonic", "song-beo-dat-may-troi", "song-cay-truc-xinh"],
+                reviewIDs: ["fs-arpeggio-c-am-g-em", "fingerstyle-pima"]
             ),
             Blueprint(
                 tier: .intermediate,
@@ -526,6 +556,26 @@ enum CourseProgression {
             ),
         ],
         "songs": [
+            Blueprint(
+                tier: .elementary,
+                title: "Dân ca Việt Nam ba miền",
+                subtitle: "Bèo Dạt Mây Trôi, Lý Cây Bông, Cây Trúc Xinh & Lý Ngựa Ô",
+                handTitle: "Thế tay ngũ cung Dân ca Bắc – Trung – Nam",
+                chords: ["C", "Am", "Dm", "G"],
+                handLessonID: "song-beo-dat-may-troi",
+                itemIDs: ["song-beo-dat-may-troi", "song-ly-cay-bong", "song-cay-truc-xinh", "song-ly-ngua-o"],
+                reviewIDs: ["fs-vn-pentatonic", "chords-anchor-c-am-dm-g7"]
+            ),
+            Blueprint(
+                tier: .elementary,
+                title: "Nhạc Tết & Vũ khúc Đón Xuân",
+                subtitle: "Trống Cơm, Khúc Hội Xuân, Mùa Xuân Vivaldi & Valse Strauss",
+                handTitle: "Thế tay rộn ràng Khúc Hội Xuân & Nhạc Tết",
+                chords: ["C", "G", "Am", "F"],
+                handLessonID: "song-tet-hoi-xuan",
+                itemIDs: ["song-trong-com", "song-tet-hoi-xuan", "song-vivaldi-spring", "song-strauss-spring-waltz"],
+                reviewIDs: ["strum-tet-festival", "song-beo-dat-may-troi"]
+            ),
             Blueprint(
                 tier: .elementary,
                 title: "Giai điệu nhập môn",

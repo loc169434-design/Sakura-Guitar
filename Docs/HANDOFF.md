@@ -465,6 +465,22 @@
   - Cả hai đều `** BUILD SUCCEEDED **`, kích thước `.app` **`104M`**, xác nhận `guitar-hand-rig.json` (`1.7M`) và `acoustic-guitar-bank.bin` (`4.5M`) trong bundle.
 - Kiểm thử Simulator Landscape chuẩn đứng (`iPad Pro 13-inch (M5)`, `iPhone 17`): xác nhận hợp âm mở (`C, G, D, A, Am, Em`) khớp tâm đầu ngón + ngón nghỉ màu da tự nhiên, và hợp âm chặn (`F·chặn`, `Bm`, `F`) hiển thị thanh kẹp xanh xuyên đủ các dây chặn + nhãn `B1: Ngón 1 · Chặn D…` không cắt chữ.
 
+## Phase 19 — Dân ca Việt Nam & Nhạc Tết, Tương tác Tay 3D Micro / Capo Ảo 3D, Ôn bài Mỗi ngày & Tối ưu App Store (-31 MB CoreML) (15/12/2026)
+
+### Đã hoàn tất
+- **Tuyển tập Dân ca Việt Nam, Nhạc Tết / Mùa Xuân & Bộ Tranh Bảo tàng Đông Hồ ([build_curriculum.py](Tools/curriculum/build_curriculum.py), [guitar-curriculum.json](Sakura%20Guitar/Resources/guitar-curriculum.json), [LessonArtwork.swift](Sakura%20Guitar/Core/LessonArtwork.swift), [CourseProgression.swift](Sakura%20Guitar/Core/CourseProgression.swift), [LibraryView.swift](Sakura%20Guitar/Views/Library/LibraryView.swift))**:
+  - Mở rộng giáo trình từ `48` lên **`59` bài học**, `18` thẻ lý thuyết, `15` bài trắc nghiệm và **`27` bài hát Public Domain** (kiểm định `20/20 passed` qua `Tools/melody_check/check_melodies.py`): *Bèo Dạt Mây Trôi*, *Trống Cơm (Hội Xuân)*, *Lý Cây Bông*, *Cây Trúc Xinh*, *Lý Ngựa Ô (Du Xuân)*, *Khúc Hội Xuân & Múa Lân*, *Khúc Giao Mùa Xuân (Vivaldi RV 269)*, *Vũ Khúc Đón Xuân (Strauss Op. 314)*, cùng các bài học kỹ thuật mới (*Chuyển nhanh Ngón trụ C–Am–Dm–G7*, *Điệu Quạt Hội Xuân & Nhạc Tết*, *Ngũ Cung Dân Ca Việt Nam*, *Kẹp Capo & Nâng tông*).
+  - Bổ sung 8 tranh khắc gỗ dân gian Đông Hồ / ảnh lịch sử `Public Domain / CC0` (`480×480` JPG trong `Assets.xcassets/Composers`), vector Capo vàng trong `EasyKit.swift`, và bộ lọc **"Dân ca & Tết"** trong `LibraryView.swift`.
+- **Tương tác Bàn tay 3D Micro, Thanh Kẹp Capo Ảo 3D (Phím 0–7), Ngón trụ & Tay 3D Live ([Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift), [Hand3DPoseEngine.swift](Sakura%20Guitar/Core/Hand3DPoseEngine.swift), [ChordTrainerView.swift](Sakura%20Guitar/Views/Studio/ChordTrainerView.swift), [PlayAlongView.swift](Sakura%20Guitar/Views/PlayAlong/PlayAlongView.swift), [PlayAlongScorer.swift](Sakura%20Guitar/Core/PlayAlongScorer.swift))**:
+  - Chế độ **"Bấm thử đàn thật"** (`isMicChecking`) trực tiếp trong `Hand3DCoachView` & `SubLessonRunnerView`, đối chiếu đa âm `ChordRecognizer` / đơn âm `PitchDetector` và phát sáng dây xanh ngọc khi bấm chuẩn.
+  - Mô hình **Thanh Kẹp Capo Ảo 3D (`PhysicalCapo3D`)** từ phím `0..7`, đồng bộ tịnh tiến bàn tay 3D, nâng cao độ âm thanh thật (`PracticeSound`) và dịch hệ quy chiếu chấm điểm Micro (`PlayAlongScorer`, `ChordTrainerView`).
+  - Bộ giải **Ngón trụ (`Hand3DPoseEngine.anchorFingers`)** + chế độ Tay 3D trực tiếp trong **Đổi hợp âm 60s**, cửa sổ **Tay 3D dẫn đường (PiP)** và chấm điểm **chiều quạt `↓/↑`** trong `PlayAlongView`.
+- **Ôn Bài Mỗi Ngày, Radar Điểm Yếu AI & Xuất Gói Dữ liệu Train AI ([WarmupEngine.swift](Sakura%20Guitar/Core/WarmupEngine.swift), [WarmupStore.swift](Sakura%20Guitar/Views/Warmup/WarmupStore.swift), [LearnGuitarView.swift](Sakura%20Guitar/Views/LearnGuitarView.swift), [StudioHubView.swift](Sakura%20Guitar/Views/Studio/StudioHubView.swift), [SettingsSheet.swift](Sakura%20Guitar/Views/SettingsSheet.swift))**:
+  - Nâng cấp thẻ **Ôn bài mỗi ngày** trên màn hình chính, bảng **7 ngày & Radar Điểm yếu AI** trong mục Công cụ, và mục **Xuất gói dữ liệu Train AI (`.json` / `review-events.jsonl` / `placement-results.jsonl`)** trong Cài đặt.
+- **Tối ưu CoreML 8-bit (-30.88 MB), StoreKit 2 & Privacy Manifest ([quantize_coreml_fp16.py](Tools/quantize_coreml_fp16.py), [StoreKitManager.swift](Sakura%20Guitar/Views/Subscription/StoreKitManager.swift), [SakuraGuitar.storekit](SakuraGuitar.storekit), [PrivacyInfo.xcprivacy](Sakura%20Guitar/PrivacyInfo.xcprivacy))**:
+  - Nén `TabSymbols.mlmodel` + `MusicSymbols.mlmodel` từ `61.85 MB` xuống **`30.97 MB`** (giảm `30.88 MB` dung lượng gói ứng dụng, giữ nguyên phát hiện OMR), tích hợp `StoreKit 2` thật kèm Khôi phục giao dịch và `PrivacyInfo.xcprivacy`.
+
+
 
 
 

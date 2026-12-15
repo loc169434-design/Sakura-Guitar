@@ -251,6 +251,67 @@ enum Hand3DTests {
         }
 
         precondition(maxChordFKError < 0.03 && maxGripFKError < 0.03)
+
+        // Phase 19: Anchor Finger Solver, Virtual Capo 3D Offset & Strum Direction / Capo Scoring
+        let chordC = curriculum.chord("C")!
+        let chordAm = curriculum.chord("Am")!
+        let chordE = curriculum.chord("E")!
+        let chordEm = curriculum.chord("Em")!
+        let chordD = curriculum.chord("D")!
+        let chordDm = curriculum.chord("Dm")!
+
+        let cToAmAnchors = Hand3DPoseEngine.anchorFingers(from: chordC, to: chordAm)
+        let fixedFingersCAm = Set(cToAmAnchors.filter { $0.kind == .fixed }.map(\.finger))
+        precondition(fixedFingersCAm == [1, 2], "C <-> Am must keep fixed anchor fingers 1 and 2, got \(fixedFingersCAm)")
+        let cToAmText = Hand3DPoseEngine.anchorCoachingText(from: chordC, to: chordAm) ?? ""
+        precondition(cToAmText.contains("Ngón 1") && cToAmText.contains("Ngón 2"), "Missing anchor coaching text for C -> Am")
+
+        let eToEmAnchors = Hand3DPoseEngine.anchorFingers(from: chordE, to: chordEm)
+        let fixedEEm = Set(eToEmAnchors.filter { $0.kind == .fixed }.map(\.finger))
+        precondition(fixedEEm == [2, 3], "E <-> Em must keep fingers 2 and 3 anchored, got \(fixedEEm)")
+
+        let dToDm = Hand3DPoseEngine.anchorFingers(from: chordD, to: chordDm)
+        precondition(dToDm.contains(where: { $0.finger == 3 && $0.kind == .fixed }), "D <-> Dm must keep finger 3 anchored on D2 P3")
+
+        // Virtual Capo chord name, fret, pitch-class, and monotonic 3D world-X shift
+        precondition(Hand3DPoseEngine.transposedChordName("C", capoFret: 2) == "D")
+        precondition(Hand3DPoseEngine.transposedChordName("Am", capoFret: 2) == "Bm")
+        precondition(Hand3DPoseEngine.transposedChordName("Em", capoFret: 3) == "Gm")
+        precondition(Hand3DPoseEngine.transposedChordName("F·chặn", capoFret: 1) == "F#")
+        precondition(Hand3DPoseEngine.transposedFrets([nil, 3, 2, 0, 1, 0], capoFret: 2) == [nil, 5, 4, 2, 3, 2])
+        precondition(Hand3DPoseEngine.transposedPitchClasses([0, 4, 7], capoFret: 2) == [2, 6, 9])
+
+        var prevOffset: Float = 0
+        for capo in 1...7 {
+            let off = Hand3DPoseEngine.worldXOffset(capoFret: capo, rig: rig)
+            precondition(off > prevOffset, "Virtual capo 3D worldXOffset must strictly increase at fret \(capo)")
+            prevOffset = off
+        }
+
+        // PlayAlongScorer Virtual Capo + Strum Direction grading
+        if let strumLesson = curriculum.lesson("strum-tet-festival") {
+            let track = PlayTrack(lesson: strumLesson)
+            var scorer = PlayAlongScorer(track: track, speed: 1.0, waitMode: false, capoFret: 2)
+            if let firstGroup = track.chords.values.sorted(by: { $0.beat < $1.beat }).first {
+                let t = scorer.songTime(forBeat: firstGroup.beat)
+                let shiftedPCs = Hand3DPoseEngine.transposedPitchClasses(firstGroup.pitchClasses, capoFret: 2)
+                var fakeChroma = [Float](repeating: 0.02, count: 12)
+                for pc in shiftedPCs { fakeChroma[pc] = 1.0 }
+                let hit = scorer.input(time: t, midi: nil, isOnset: true, chroma: fakeChroma, strumDirection: .down)
+                precondition(hit != nil, "Expected capo-shifted chord hit on strum-tet-festival")
+                precondition(scorer.checkedStrumDirections == 1 && scorer.matchedStrumDirections == 1)
+            }
+        }
+
+        // App Store Readiness & Quantized CoreML Size Gate
+        let fm = FileManager.default
+        precondition(fm.fileExists(atPath: "Sakura Guitar/PrivacyInfo.xcprivacy"), "Missing PrivacyInfo.xcprivacy")
+        precondition(fm.fileExists(atPath: "SakuraGuitar.storekit"), "Missing SakuraGuitar.storekit")
+        for modelFile in ["Sakura Guitar/MLModels/TabSymbols.mlmodel", "Sakura Guitar/MLModels/MusicSymbols.mlmodel"] {
+            let attrs = try? fm.attributesOfItem(atPath: modelFile)
+            let bytes = (attrs?[.size] as? NSNumber)?.intValue ?? 0
+            precondition(bytes > 5_000_000 && bytes < 22_000_000, "Expected quantized 8-bit CoreML model < 22 MB for \(modelFile), got \(bytes)")
+        }
     }
 
     private static func computeBoneWorldMatrices(

@@ -36551,6 +36551,8448 @@
         "fingerpicking"
       ],
       "stage": 12
+    },
+    {
+      "schemaVersion": 2,
+      "id": "chords-anchor-c-am-dm-g7",
+      "title": "Chuyển nhanh Ngón trụ C – Am – Dm – G7",
+      "track": "Hợp âm",
+      "detail": "",
+      "coaching": "Giữ nguyên ngón trỏ (ngón 1) ở dây 2 phím 1 làm ngón trụ khi đổi giữa C, Am và G7 để tay không bị lạc phím.",
+      "tempo": 74,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 1200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 2640,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 3600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 5040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        },
+        {
+          "startTick": 6960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 7440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 8400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 8880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 9360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 10800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 11280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 12720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 13200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 14160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        },
+        {
+          "startTick": 14640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        },
+        {
+          "startTick": 14880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 15120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        }
+      ],
+      "unit": "chords",
+      "skills": [
+        "openChords",
+        "chordChanges"
+      ],
+      "stage": 5
+    },
+    {
+      "schemaVersion": 2,
+      "id": "strum-tet-festival",
+      "title": "Điệu Quạt Hội Xuân & Nhạc Tết",
+      "track": "Hợp âm",
+      "detail": "",
+      "coaching": "Quạt rộn ràng xuống–xuống–lên–lên–xuống–lên với sắc thái tươi sáng cho các ca khúc du xuân và sum họp ngày Tết.",
+      "tempo": 98,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 1200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 2
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 1
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3
+            }
+          ],
+          "chord": "G",
+          "stroke": "d"
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 2
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 1
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3
+            }
+          ],
+          "chord": "G",
+          "stroke": "d"
+        },
+        {
+          "startTick": 2640,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "G",
+          "stroke": "u"
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "G",
+          "stroke": "u"
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 2
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 1
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3
+            }
+          ],
+          "chord": "G",
+          "stroke": "d"
+        },
+        {
+          "startTick": 3600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "G",
+          "stroke": "u"
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 5040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "F",
+          "stroke": "d"
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "F",
+          "stroke": "d"
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ],
+          "chord": "F",
+          "stroke": "u"
+        },
+        {
+          "startTick": 6960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ],
+          "chord": "F",
+          "stroke": "u"
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "F",
+          "stroke": "d"
+        },
+        {
+          "startTick": 7440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ],
+          "chord": "F",
+          "stroke": "u"
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 8400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 8880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "d"
+        },
+        {
+          "startTick": 9360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "C",
+          "stroke": "u"
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 10800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ],
+          "chord": "Am",
+          "stroke": "d"
+        },
+        {
+          "startTick": 11280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 3
+            }
+          ],
+          "chord": "Am",
+          "stroke": "u"
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 12720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "d"
+        },
+        {
+          "startTick": 13200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ],
+          "chord": "Dm",
+          "stroke": "u"
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 14160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        },
+        {
+          "startTick": 14640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        },
+        {
+          "startTick": 14880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3
+            },
+            {
+              "string": 5,
+              "fret": 2,
+              "finger": 2
+            },
+            {
+              "string": 4,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            }
+          ],
+          "chord": "G7",
+          "stroke": "d"
+        },
+        {
+          "startTick": 15120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1
+            },
+            {
+              "string": 2,
+              "fret": 0
+            },
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ],
+          "chord": "G7",
+          "stroke": "u"
+        }
+      ],
+      "unit": "strum-styles",
+      "skills": [
+        "strumming",
+        "chordChanges",
+        "rhythm"
+      ],
+      "stage": 6,
+      "style": "pop"
+    },
+    {
+      "schemaVersion": 2,
+      "id": "fs-vn-pentatonic",
+      "title": "Ngũ Cung Dân Ca Việt Nam",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Gảy mềm mại thang 5 âm Hò–Xự–Xang–Xê–Cống (C–D–E–G–A) kết hợp bass trầm ngân vang mang hồn dân ca Việt.",
+      "tempo": 76,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 1920,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "m"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        }
+      ],
+      "unit": "fingerstyle",
+      "skills": [
+        "fingerpicking",
+        "melody"
+      ],
+      "stage": 7
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-beo-dat-may-troi",
+      "title": "Bèo Dạt Mây Trôi",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Ngân dài nốt Sol cao ở chữ 'trôi', giữ tiếng bass Đô và La trầm ấm như tiếng sóng nước đồng bằng Bắc Bộ.",
+      "tempo": 68,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 720,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 7920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 14160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 14880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 15120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 15360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 15840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 16080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 16320,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 16800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 17040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 17280,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 17760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 18240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 18480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 18720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 19200,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 20160,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 21120,
+          "durationTick": 1920,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "m"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody"
+      ],
+      "stage": 8,
+      "credit": {
+        "title": "Bèo Dạt Mây Trôi",
+        "composer": "Dân ca cổ truyền đồng bằng Bắc Bộ",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://vi.wikipedia.org/wiki/B%C3%A8o_d%E1%BA%A1t_m%C3%A2y_tr%C3%B4i",
+        "artist": "Dân ca Việt Nam",
+        "year": 1850,
+        "portraitAsset": "composer_vn_beodat",
+        "eraNote": "Làn điệu dân ca Bắc Bộ · Thế kỷ XIX"
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-trong-com",
+      "title": "Trống Cơm (Hội Xuân)",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Gảy nảy tiếng và dứt khoát ở câu 'Tình bằng có cái trống cơm', giữ nhịp bass vui tươi như tiếng trống hội đầu xuân.",
+      "tempo": 94,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 8400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 9840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 13680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 14160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 14640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 14880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 15360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 15600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 15840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 16080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 16320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 16560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 16800,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 17280,
+          "durationTick": 1440,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody",
+        "rhythm"
+      ],
+      "stage": 7,
+      "credit": {
+        "title": "Trống Cơm (Hội Xuân)",
+        "composer": "Dân ca cổ truyền đồng bằng Bắc Bộ",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://vi.wikipedia.org/wiki/D%C3%A2n_ca_Vi%E1%BB%87t_Nam",
+        "artist": "Dân ca Việt Nam",
+        "year": 1860,
+        "portraitAsset": "composer_vn_trongcom",
+        "eraNote": "Khúc hát hội xuân Bắc Bộ · Thế kỷ XIX"
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-ly-cay-bong",
+      "title": "Lý Cây Bông",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Giai điệu ngũ cung Nam Bộ duyên dáng trên thế bấm đầu; chú ý nhấn nhẹ các phách luyến 'ơi bạn ơi'.",
+      "tempo": 86,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 7440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 8400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 9840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 10800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 11280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 14640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 14880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 15120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 15360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 15600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 15840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 16080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 16320,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody"
+      ],
+      "stage": 6,
+      "credit": {
+        "title": "Lý Cây Bông",
+        "composer": "Dân ca cổ truyền Nam Bộ",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87u_l%C3%BD",
+        "artist": "Dân ca Nam Bộ",
+        "year": 1880,
+        "portraitAsset": "composer_vn_lycaybong",
+        "eraNote": "Điệu Lý miệt vườn phương Nam · Thế kỷ XIX"
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-cay-truc-xinh",
+      "title": "Cây Trúc Xinh",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Thả lỏng bàn tay phải để câu hát Quan họ 'tang tình là cây trúc mọc' ngân mềm mại, tự nhiên.",
+      "tempo": 82,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 2160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 5040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 9840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 13200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody"
+      ],
+      "stage": 8,
+      "credit": {
+        "title": "Cây Trúc Xinh",
+        "composer": "Dân ca Quan họ Bắc Ninh",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://vi.wikipedia.org/wiki/Quan_h%E1%BB%8D",
+        "artist": "Quan họ Bắc Ninh",
+        "year": 1840,
+        "portraitAsset": "composer_vn_caytrucxinh",
+        "eraNote": "Làn điệu Quan họ Kinh Bắc · Thế kỷ XIX"
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-ly-ngua-o",
+      "title": "Lý Ngựa Ô (Du Xuân)",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Giữ tiết tấu móc đơn khỏe khoắn mô phỏng nhịp vó ngựa du xuân rộn rã.",
+      "tempo": 98,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 1200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 6000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 9360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 12720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 14160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            },
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody",
+        "rhythm"
+      ],
+      "stage": 9,
+      "credit": {
+        "title": "Lý Ngựa Ô (Du Xuân)",
+        "composer": "Dân ca cổ truyền Nam Bộ & Trung Bộ",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://vi.wikipedia.org/wiki/%C4%90i%E1%BB%87u_l%C3%BD",
+        "artist": "Dân ca Nam Bộ",
+        "year": 1875,
+        "portraitAsset": "composer_vn_lynguao",
+        "eraNote": "Điệu Lý rộn ràng ngày xuân · Thế kỷ XIX"
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-tet-hoi-xuan",
+      "title": "Khúc Hội Xuân & Múa Lân",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Đánh vang sáng tiếng bass đầu ô nhịp như tiếng trống lân khai hội Tết Nguyên Đán.",
+      "tempo": 102,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 12720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 13200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "m"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody",
+        "rhythm"
+      ],
+      "stage": 6,
+      "credit": {
+        "title": "Khúc Hội Xuân & Múa Lân",
+        "composer": "Nhạc lễ hội Tết cổ truyền Việt Nam",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://vi.wikipedia.org/wiki/T%E1%BA%BFt_Nguy%C3%AAn_%C4%90%C3%A1n",
+        "artist": "Nhạc Tết Cổ Truyền",
+        "year": 1890,
+        "portraitAsset": "composer_vn_tet_hoixuan",
+        "eraNote": "Giai điệu ngũ cung khai hội Tết Nguyên Đán"
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-vivaldi-spring",
+      "title": "Khúc Giao Mùa Xuân (La Primavera)",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Chuyển soạn chủ đề Mùa Xuân nổi tiếng của Vivaldi sang Đô trưởng thế bấm đầu tươi sáng, rộn rã.",
+      "tempo": 98,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3600,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 1440,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7440,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 1440,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9360,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "i"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 720,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 15120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 15360,
+          "durationTick": 1440,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "m"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody"
+      ],
+      "stage": 9,
+      "credit": {
+        "title": "Khúc Giao Mùa Xuân (La Primavera, RV 269)",
+        "composer": "Antonio Vivaldi (1678–1741)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://imslp.org/wiki/Violin_Concerto_in_E_major,_RV_269_(Vivaldi,_Antonio)",
+        "artist": "Antonio Vivaldi",
+        "year": 1725,
+        "portraitAsset": "composer_vivaldi_1723",
+        "eraNote": "Bốn Mùa · Mùa Xuân Op. 8 số 1 · Năm 1725"
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "song-strauss-spring-waltz",
+      "title": "Vũ Khúc Đón Xuân (Danube Waltz)",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "Giữ nhịp Valse 3/4 bồng bềnh đầu năm mới: bass trầm phách 1, giai điệu bay bổng ở phách 2–3.",
+      "tempo": 108,
+      "ticksPerBeat": 480,
+      "meter": [
+        3,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 1440,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 0,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 5,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 15360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 15840,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 16800,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 17280,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 17760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 18240,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 18720,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 19680,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0,
+              "pluck": "a"
+            }
+          ]
+        },
+        {
+          "startTick": 20160,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 6,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 21120,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0,
+              "pluck": "m"
+            }
+          ]
+        },
+        {
+          "startTick": 21600,
+          "durationTick": 1440,
+          "notes": [
+            {
+              "string": 5,
+              "fret": 3,
+              "finger": 3,
+              "pluck": "p"
+            },
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2,
+              "pluck": "i"
+            },
+            {
+              "string": 3,
+              "fret": 0,
+              "pluck": "m"
+            },
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1,
+              "pluck": "a"
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "fingerpicking",
+        "melody"
+      ],
+      "stage": 10,
+      "credit": {
+        "title": "Vũ Khúc Đón Xuân (The Blue Danube, Op. 314)",
+        "composer": "Johann Strauss II (1825–1899)",
+        "arranger": "Sakura Guitar",
+        "license": "public-domain",
+        "source": "https://imslp.org/wiki/An_der_sch%C3%B6nen_blauen_Donau,_Op.314_(Strauss_Jr.,_Johann)",
+        "artist": "Johann Strauss II",
+        "year": 1867,
+        "portraitAsset": "composer_strauss_1875",
+        "eraNote": "Valse Mùa Xuân Vienna Op. 314 · Năm 1867"
+      }
     }
   ],
   "theory": [
@@ -36785,6 +45227,36 @@
           "caption": "Điểm vàng là nốt chủ âm A — điểm dừng an toàn khi solo."
         }
       ]
+    },
+    {
+      "id": "th-anchor-fingers",
+      "unit": "chords",
+      "title": "Bí quyết Ngón trụ (Anchor)",
+      "slides": [
+        {
+          "visual": "chordDiagramAnatomy",
+          "caption": "Ngón trụ là ngón giữ nguyên trên dây khi chuyển sang hợp âm mới (như ngón 1 dây 2 phím 1 giữa C và Am)."
+        },
+        {
+          "visual": "handPosition",
+          "caption": "Không nhấc toàn bộ bàn tay lên không trung — xoay quanh ngón trụ giúp đổi hợp âm nhanh gấp đôi."
+        }
+      ]
+    },
+    {
+      "id": "th-capo-transpose",
+      "unit": "strum-styles",
+      "title": "Kẹp Capo & Nâng tông",
+      "slides": [
+        {
+          "visual": "fretNumbers",
+          "caption": "Mỗi phím kẹp Capo nâng giọng bài hát lên +1 bán âm mà vẫn giữ nguyên thế bấm C–G–Am–F quen thuộc."
+        },
+        {
+          "visual": "barre",
+          "caption": "Đặt Capo ngay sát phía sau thanh phím kim loại để cả 6 dây vang trong, không bị rè hay tăng phô."
+        }
+      ]
     }
   ],
   "drills": [
@@ -36902,6 +45374,23 @@
       "skill": "openChords"
     },
     {
+      "id": "q-capo-anchor",
+      "unit": "chords",
+      "title": "Hợp âm Ngón trụ & Đệm hát",
+      "quiz": "chordName",
+      "params": {
+        "chords": [
+          "C",
+          "Am",
+          "Dm",
+          "G7",
+          "Cadd9",
+          "G"
+        ]
+      },
+      "skill": "chordChanges"
+    },
+    {
       "id": "q-tab-1",
       "unit": "reading",
       "title": "Đọc vị trí Tab",
@@ -36995,6 +45484,9 @@
         "q-chords-2",
         "strum-c-g",
         "strum-g-d-em-c",
+        "th-anchor-fingers",
+        "chords-anchor-c-am-dm-g7",
+        "q-capo-anchor",
         "q-chords-3",
         "q-chords-4",
         "strum-am-dm-e",
@@ -37030,6 +45522,8 @@
         "th-strum-pop-ballad",
         "strum-style-pop",
         "strum-style-ballad",
+        "th-capo-transpose",
+        "strum-tet-festival",
         "strum-style-slow-rock",
         "th-strum-valse-bolero",
         "strum-style-valse",
@@ -37052,6 +45546,9 @@
         "fingerstyle-pima",
         "th-classical-stroke",
         "fs-arpeggio-c-am-g-em",
+        "fs-vn-pentatonic",
+        "song-beo-dat-may-troi",
+        "song-cay-truc-xinh",
         "song-pachelbel-canon",
         "song-rising-sun",
         "fingerstyle-bass-melody",
@@ -37089,6 +45586,14 @@
       "icon": "music.mic",
       "color": "gold",
       "items": [
+        "song-beo-dat-may-troi",
+        "song-trong-com",
+        "song-ly-cay-bong",
+        "song-cay-truc-xinh",
+        "song-ly-ngua-o",
+        "song-tet-hoi-xuan",
+        "song-vivaldi-spring",
+        "song-strauss-spring-waltz",
         "song-ode-to-joy",
         "song-twinkle",
         "song-jingle-bells",
@@ -37186,7 +45691,7 @@
     },
     {
       "index": 5,
-      "title": "C · G · D",
+      "title": "C · G · D & Ngón trụ",
       "skills": [
         "openChords",
         "chordChanges",
@@ -37196,20 +45701,28 @@
         "q-chords-2",
         "strum-c-g",
         "strum-g-d-em-c",
+        "th-anchor-fingers",
+        "chords-anchor-c-am-dm-g7",
+        "q-capo-anchor",
         "th-strum-pop-ballad",
         "strum-style-pop"
       ]
     },
     {
       "index": 6,
-      "title": "Nhịp",
+      "title": "Nhịp & Hội Xuân",
       "skills": [
         "rhythm",
-        "melody"
+        "melody",
+        "strumming"
       ],
       "items": [
         "th-rhythm",
         "q-rhythm-1",
+        "th-capo-transpose",
+        "strum-tet-festival",
+        "song-tet-hoi-xuan",
+        "song-ly-cay-bong",
         "song-twinkle",
         "song-jingle-bells",
         "song-auld-lang-syne",
@@ -37218,28 +45731,34 @@
     },
     {
       "index": 7,
-      "title": "Fingerstyle 1",
+      "title": "Fingerstyle & Dân ca",
       "skills": [
-        "fingerpicking"
+        "fingerpicking",
+        "melody"
       ],
       "items": [
         "th-pima",
         "fingerstyle-pima",
         "th-classical-stroke",
         "fs-arpeggio-c-am-g-em",
+        "fs-vn-pentatonic",
+        "song-trong-com",
         "song-pachelbel-canon"
       ]
     },
     {
       "index": 8,
-      "title": "Đọc khuông",
+      "title": "Đọc khuông & Quan họ",
       "skills": [
-        "sheetReading"
+        "sheetReading",
+        "melody"
       ],
       "items": [
         "th-staff",
         "q-staff-1",
         "q-staff-tab",
+        "song-beo-dat-may-troi",
+        "song-cay-truc-xinh",
         "song-happy-birthday",
         "q-find-notes",
         "song-brahms-lullaby"
@@ -37247,7 +45766,7 @@
     },
     {
       "index": 9,
-      "title": "Bài hát 1",
+      "title": "Bài hát & Giao mùa",
       "skills": [
         "fingerpicking",
         "chordChanges",
@@ -37255,6 +45774,8 @@
       ],
       "items": [
         "q-chords-3",
+        "song-ly-ngua-o",
+        "song-vivaldi-spring",
         "song-rising-sun",
         "strum-style-ballad",
         "strum-style-slow-rock",
@@ -37267,7 +45788,7 @@
     },
     {
       "index": 10,
-      "title": "E · A · Dm",
+      "title": "Valse Xuân & Bolero",
       "skills": [
         "openChords",
         "strumming"
@@ -37275,6 +45796,7 @@
       "items": [
         "q-chords-4",
         "strum-am-dm-e",
+        "song-strauss-spring-waltz",
         "song-amazing-grace",
         "th-strum-valse-bolero",
         "strum-style-valse",

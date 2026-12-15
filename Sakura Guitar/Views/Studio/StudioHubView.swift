@@ -37,6 +37,8 @@ struct StudioHubView: View {
 
                     chordLibraryQuickAccess(isCompactHeight: isCompactHeight)
 
+                    dailyRadarAndWeeklyCard(isCompactHeight: isCompactHeight)
+
                     achievementsStrip(isCompactHeight: isCompactHeight)
                 }
                 .frame(maxWidth: maxW, alignment: .leading)
@@ -210,6 +212,120 @@ struct StudioHubView: View {
         }
         .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 3.0))
         .accessibilityLabel("Cẩm nang 18 Hợp âm 3D")
+    }
+
+    private func dailyRadarAndWeeklyCard(isCompactHeight: Bool) -> some View {
+        let history = WarmupStore.dailyHistory(days: 7)
+        let spots = WarmupStore.weakSpots(curriculum: curriculum, limit: 3)
+        let activeDaysCount = history.filter(\.active).count
+        let maxPts = max(60, history.map(\.points).max() ?? 60)
+
+        return BentoCard("Ôn bài mỗi ngày & Radar Điểm yếu AI", icon: "sparkles", tint: GuitarTheme.teal, padding: isCompactHeight ? 12 : 16) {
+            HStack(alignment: .top, spacing: isCompactHeight ? 12 : 18) {
+                // Left: 7-day activity chart & daily review trigger
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack {
+                        Text("7 ngày gần nhất (\(activeDaysCount)/7 ngày)")
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                        Spacer()
+                        Text("\(warmupSummary.points) đ")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.tangerine)
+                    }
+
+                    HStack(alignment: .bottom, spacing: 8) {
+                        ForEach(Array(history.enumerated()), id: \.offset) { _, day in
+                            let hRatio = day.active ? max(0.24, Double(day.points) / Double(maxPts)) : 0.14
+                            VStack(spacing: 4) {
+                                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                    .fill(day.passed ? GuitarTheme.primary : (day.active ? GuitarTheme.tangerine : GuitarTheme.raised))
+                                    .frame(height: CGFloat(hRatio) * (isCompactHeight ? 38 : 54))
+                                Text(shortWeekday(for: day.date))
+                                    .font(.system(size: 10, weight: .bold, design: .rounded))
+                                    .foregroundStyle(day.active ? GuitarTheme.ink : GuitarTheme.muted)
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .frame(height: isCompactHeight ? 58 : 74, alignment: .bottom)
+
+                    Button {
+                        open(.warmup)
+                    } label: {
+                        Label(
+                            warmupSummary.passedToday ? "Ôn thêm bài cũ & mới" : "Vào Ôn bài mỗi ngày",
+                            systemImage: "arrow.triangle.2.circlepath.circle.fill"
+                        )
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .frame(maxWidth: .infinity)
+                        .background(GuitarTheme.primary, in: Capsule())
+                    }
+                    .buttonStyle(.plain)
+                }
+                .frame(maxWidth: .infinity)
+
+                // Right: Top 3 AI-detected weak spots
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Gợi ý củng cố hôm nay")
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.muted)
+
+                    ForEach(spots) { spot in
+                        HStack(spacing: 8) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(spot.title)
+                                    .font(.system(.caption, design: .rounded, weight: .bold))
+                                    .foregroundStyle(GuitarTheme.ink)
+                                    .lineLimit(1)
+                                Text(spot.subtitle)
+                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                                    .foregroundStyle(GuitarTheme.muted)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 4)
+                            Button {
+                                if spot.skill == "chordChanges" {
+                                    open(.chordTrainer)
+                                } else if let itemID = spot.itemID, curriculum?.lesson(itemID) != nil {
+                                    open(.lesson(itemID))
+                                } else {
+                                    open(.warmup)
+                                }
+                            } label: {
+                                Text("Tập ngay")
+                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                    .foregroundStyle(GuitarTheme.teal)
+                                    .padding(.horizontal, 9)
+                                    .padding(.vertical, 4.5)
+                                    .background(GuitarTheme.teal.opacity(0.13), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    }
+                }
+                .frame(maxWidth: .infinity)
+            }
+        }
+    }
+
+    private func shortWeekday(for date: Date) -> String {
+        let wd = Calendar.current.component(.weekday, from: date)
+        switch wd {
+        case 1: return "CN"
+        case 2: return "T2"
+        case 3: return "T3"
+        case 4: return "T4"
+        case 5: return "T5"
+        case 6: return "T6"
+        default: return "T7"
+        }
     }
 
     private func achievementsStrip(isCompactHeight: Bool) -> some View {

@@ -185,6 +185,10 @@ enum WarmupEngine {
         "th-strum-valse-bolero": "strumming",
         "th-strum-latin-flamenco": "strumming",
         "th-strum-reggae-bossa": "strumming",
+        "th-anchor-fingers": "chordChanges",
+        "th-capo-transpose": "strumming",
+        "th-barre-power": "barreChords",
+        "th-pentatonic-box": "fretNotes",
     ]
 
     private struct StrumBankEntry {
@@ -675,5 +679,189 @@ enum WarmupEngine {
         picked.append(contentsOf: remaining.prefix(3))
         picked.shuffle(using: &rng)
         return (picked, picked.firstIndex(of: answer) ?? 0)
+    }
+
+    // MARK: - Daily Smart Review Deck & AI Weak-Spot Radar
+
+    struct DailyReviewOverview: Equatable {
+        let dueCount: Int
+        let dueTitles: [String]
+        let newSpotlightTitle: String?
+        let weakestSkillLabel: String?
+    }
+
+    struct WeakSpotItem: Equatable, Identifiable {
+        let id: String
+        let title: String
+        let subtitle: String
+        let accuracyPercent: Int
+        let itemID: String?
+        let skill: String
+    }
+
+    private static let vietnameseSkillLabels: [String: String] = [
+        "openStrings": "6 Dây buông",
+        "fretNotes": "Nốt trên cần đàn",
+        "tabReading": "Đọc Tab",
+        "sheetReading": "Đọc khuông nhạc",
+        "openChords": "Hợp âm mở",
+        "chordChanges": "Chuyển hợp âm",
+        "barreChords": "Hợp âm chặn",
+        "strumming": "Nhịp & Điệu quạt",
+        "rhythm": "Trường độ nhịp",
+        "fingerpicking": "Rải dây Fingerstyle",
+        "melody": "Giai điệu bài hát",
+    ]
+
+    static func skillLabel(for skill: String) -> String {
+        vietnameseSkillLabels[skill] ?? skill
+    }
+
+    static func dailyReviewOverview(
+        curriculum: Curriculum,
+        completed: Set<String>,
+        itemStats: [String: WarmupItemStats],
+        skillMastery: [String: Double],
+        today: Int
+    ) -> DailyReviewOverview {
+        var scoredDue: [(id: String, title: String, urgency: Double)] = []
+        let poolIDs = Set(completed).union(itemStats.keys)
+
+        for id in poolIDs {
+            guard let item = curriculum.item(id) else { continue }
+            let stats = itemStats[id]
+            let daysSince = Double(max(0, today - (stats?.lastSeenDay ?? (today - 2))))
+            let acc = stats?.recentAccuracy ?? 0.65
+            // Urgency combines spaced-repetition decay and error rate
+            let urgency = (1.0 - acc) * 0.65 + min(1.0, daysSince / 5.0) * 0.35
+            if daysSince >= 1 || acc < 0.85 {
+                scoredDue.append((id, item.title, urgency))
+            }
+        }
+
+        if scoredDue.isEmpty {
+            let starterDefaults = ["chords-em-am", "strum-tet-festival", "song-beo-dat-may-troi", "open-strings-01"]
+            for id in starterDefaults {
+                if let item = curriculum.item(id) {
+                    scoredDue.append((id, item.title, 0.5))
+                }
+            }
+        }
+
+        scoredDue.sort {
+            if abs($0.urgency - $1.urgency) > 1e-6 { return $0.urgency > $1.urgency }
+            return $0.id < $1.id
+        }
+
+        let topTitles = Array(scoredDue.prefix(3).map(\.title))
+        let newSpotlight = curriculum.lessons.first(where: { !completed.contains($0.id) })?.title
+
+        let weakestSkill = skillMastery
+            .min { lhs, rhs in
+                if abs(lhs.value - rhs.value) > 1e-6 { return lhs.value < rhs.value }
+                return lhs.key < rhs.key
+            }
+            .map { skillLabel(for: $0.key) }
+
+        return DailyReviewOverview(
+            dueCount: max(1, scoredDue.count),
+            dueTitles: topTitles,
+            newSpotlightTitle: newSpotlight,
+            weakestSkillLabel: weakestSkill
+        )
+    }
+
+    static func weakSpots(
+        curriculum: Curriculum,
+        itemStats: [String: WarmupItemStats],
+        skillMastery: [String: Double],
+        limit: Int = 3
+    ) -> [WeakSpotItem] {
+        var spots: [(WeakSpotItem, Double)] = []
+
+        for (id, stat) in itemStats where stat.attempts > 0 {
+            guard let item = curriculum.item(id) else { continue }
+            let acc = stat.recentAccuracy
+            let medianSec = stat.medianResponseMs / 1000.0
+            let score = (1.0 - acc) + min(0.45, max(0, (medianSec - 1.8) * 0.18))
+            guard acc < 0.88 || medianSec > 2.2 else { continue }
+            let pct = Int((acc * 100).rounded())
+            let skill = resolvedSkill(for: item)
+            let sub = String(format: "Chính xác %d%% · Phản xạ %.1fs", pct, medianSec)
+            spots.append((
+                WeakSpotItem(
+                    id: "item-\(id)",
+                    title: item.title,
+                    subtitle: sub,
+                    accuracyPercent: pct,
+                    itemID: id,
+                    skill: skill
+                ),
+                score
+            ))
+        }
+
+        if spots.count < limit {
+            let sortedSkills = skillMastery.sorted {
+                if abs($0.value - $1.value) > 1e-6 { return $0.value < $1.value }
+                return $0.key < $1.key
+            }
+            for (skill, mastery) in sortedSkills where spots.count < limit * 2 {
+                if spots.contains(where: { $0.0.skill == skill }) { continue }
+                let pct = Int((max(0.15, min(0.95, mastery)) * 100).rounded())
+                let label = skillLabel(for: skill)
+                let fallbackLesson = curriculum.lessons.first { ($0.skills ?? []).contains(skill) }
+                spots.append((
+                    WeakSpotItem(
+                        id: "skill-\(skill)",
+                        title: label,
+                        subtitle: "Độ thuần thục \(pct)% · Nên ôn thêm hôm nay",
+                        accuracyPercent: pct,
+                        itemID: fallbackLesson?.id,
+                        skill: skill
+                    ),
+                    1.0 - mastery
+                ))
+            }
+        }
+
+        if spots.isEmpty {
+            let defaults: [(String, String, String)] = [
+                ("chords-anchor-c-am-dm-g7", "chordChanges", "Giữ ngón trụ C ↔ Am để đổi nhanh gấp đôi"),
+                ("strum-tet-festival", "strumming", "Luyện nhịp quạt Hội Xuân đều cổ tay"),
+                ("song-beo-dat-may-troi", "fingerpicking", "Rải ngũ cung Dân ca Việt Nam mềm mại"),
+            ]
+            for (lid, sk, hint) in defaults {
+                if let item = curriculum.item(lid) {
+                    spots.append((
+                        WeakSpotItem(
+                            id: "seed-\(lid)",
+                            title: item.title,
+                            subtitle: hint,
+                            accuracyPercent: 65,
+                            itemID: lid,
+                            skill: sk
+                        ),
+                        0.5
+                    ))
+                }
+            }
+        }
+
+        return spots
+            .sorted {
+                if abs($0.1 - $1.1) > 1e-6 { return $0.1 > $1.1 }
+                return $0.0.id < $1.0.id
+            }
+            .prefix(max(1, limit))
+            .map(\.0)
+    }
+
+    private static func resolvedSkill(for item: CurriculumItem) -> String {
+        switch item {
+        case .lesson(let l): return l.skills?.first ?? "melody"
+        case .drill(let d): return d.skill
+        case .theory(let t): return theorySkillMap[t.id] ?? "openStrings"
+        }
     }
 }

@@ -1,6 +1,20 @@
 import Accelerate
 import Foundation
 
+enum StrumDirection: String, Equatable, Sendable {
+    case down = "d"
+    case up = "u"
+    case unknown = ""
+
+    static func fromStroke(_ stroke: String?) -> StrumDirection? {
+        switch stroke?.lowercased() {
+        case "d": return .down
+        case "u": return .up
+        default: return nil
+        }
+    }
+}
+
 struct ChromaFrame: Equatable, Sendable {
     let bins: [Float]
     let detectedStroke: String?

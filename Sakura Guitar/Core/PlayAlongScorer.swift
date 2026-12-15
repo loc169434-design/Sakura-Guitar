@@ -158,6 +158,8 @@ struct PlayAlongResult: Equatable {
     let accuracy: Double
     let stars: Int
     let meanOffsetMs: Double
+    let matchedStrumDirections: Int
+    let checkedStrumDirections: Int
 
     init(
         perfect: Int,
@@ -167,7 +169,9 @@ struct PlayAlongResult: Equatable {
         maxCombo: Int,
         accuracy: Double,
         stars: Int,
-        meanOffsetMs: Double = 0
+        meanOffsetMs: Double = 0,
+        matchedStrumDirections: Int = 0,
+        checkedStrumDirections: Int = 0
     ) {
         self.perfect = perfect
         self.good = good
@@ -177,6 +181,8 @@ struct PlayAlongResult: Equatable {
         self.accuracy = accuracy
         self.stars = stars
         self.meanOffsetMs = meanOffsetMs
+        self.matchedStrumDirections = matchedStrumDirections
+        self.checkedStrumDirections = checkedStrumDirections
     }
 }
 
@@ -184,17 +190,22 @@ struct PlayAlongScorer {
     let track: PlayTrack
     var speed: Double = 1.0
     var waitMode: Bool = false
+    var capoFret: Int = 0
 
     private(set) var results: [Int: HitGrade] = [:]
     private(set) var combo = 0
     private(set) var maxCombo = 0
     private(set) var lastTimingOffsetMs: Double?
+    private(set) var matchedStrumDirections = 0
+    private(set) var checkedStrumDirections = 0
+    private(set) var lastStrumDirectionMatched: Bool?
     private var offsetSamplesMs: [Double] = []
 
-    init(track: PlayTrack, speed: Double = 1.0, waitMode: Bool = false) {
+    init(track: PlayTrack, speed: Double = 1.0, waitMode: Bool = false, capoFret: Int = 0) {
         self.track = track
         self.speed = speed
         self.waitMode = waitMode
+        self.capoFret = capoFret
     }
 
     func songTime(forBeat beat: Double) -> Double {
@@ -232,7 +243,9 @@ struct PlayAlongScorer {
             maxCombo: maxCombo,
             accuracy: accuracy,
             stars: stars,
-            meanOffsetMs: meanOffsetMs
+            meanOffsetMs: meanOffsetMs,
+            matchedStrumDirections: matchedStrumDirections,
+            checkedStrumDirections: checkedStrumDirections
         )
     }
 
@@ -241,9 +254,11 @@ struct PlayAlongScorer {
         time: Double,
         midi: Int?,
         isOnset: Bool,
-        chroma: [Float]? = nil
+        chroma: [Float]? = nil,
+        strumDirection: StrumDirection? = nil
     ) -> (hitNoteIDs: [Int], grade: HitGrade)? {
         var visitedChords: Set<Int> = []
+        let shift = max(0, min(12, capoFret))
 
         for note in track.notes where results[note.id] == nil {
             let targetTime = songTime(forBeat: note.beat)
@@ -258,17 +273,27 @@ struct PlayAlongScorer {
                 guard !visitedChords.contains(chordID), let group = track.chords[chordID] else { continue }
                 visitedChords.insert(chordID)
                 guard isOnset else { continue }
+                let expectedPCs = Hand3DPoseEngine.transposedPitchClasses(group.pitchClasses, capoFret: shift)
                 if let chroma {
                     let chromaMatches = ChordRecognizer.matches(
                         chroma: chroma,
-                        pitchClasses: group.pitchClasses,
+                        pitchClasses: expectedPCs,
                         threshold: 0.48
                     ).matched
-                    let midiMatches = midi.map { group.pitchClasses.contains(($0 % 12 + 12) % 12) } ?? false
+                    let midiMatches = midi.map { expectedPCs.contains(($0 % 12 + 12) % 12) } ?? false
                     guard chromaMatches || midiMatches else { continue }
                 } else if let midi {
                     let pc = (midi % 12 + 12) % 12
-                    guard group.pitchClasses.contains(pc) else { continue }
+                    guard expectedPCs.contains(pc) else { continue }
+                }
+                if let expectedStroke = group.stroke?.lowercased(),
+                   (expectedStroke == "d" || expectedStroke == "u"),
+                   let strumDirection, strumDirection != .unknown {
+                    checkedStrumDirections += 1
+                    let dirOk = (expectedStroke == "d" && strumDirection == .down)
+                        || (expectedStroke == "u" && strumDirection == .up)
+                    if dirOk { matchedStrumDirections += 1 }
+                    lastStrumDirectionMatched = dirOk
                 }
                 for nid in group.noteIDs {
                     results[nid] = grade
@@ -279,7 +304,7 @@ struct PlayAlongScorer {
                 offsetSamplesMs.append(offsetMs)
                 return (group.noteIDs, grade)
             } else {
-                guard let midi, midi == note.midi else { continue }
+                guard let midi, midi == note.midi + shift else { continue }
                 results[note.id] = grade
                 combo += 1
                 maxCombo = max(maxCombo, combo)

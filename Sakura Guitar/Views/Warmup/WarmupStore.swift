@@ -533,4 +533,101 @@ enum WarmupStore {
             try? Data(line.utf8).write(to: url, options: .atomic)
         }
     }
+
+    // MARK: - Daily Review Deck, Weak Spots & AI Training Data Bundle
+
+    static func dailyOverview(curriculum: Curriculum?, completed: Set<String>, now: Date = .now) -> WarmupEngine.DailyReviewOverview? {
+        guard let curriculum else { return nil }
+        let data = loadData(now: now)
+        let skillsRaw = UserDefaults.standard.data(forKey: skillsDefaultsKey) ?? Data()
+        let tracker = SkillStore.load(from: skillsRaw)
+        let today = WarmupEngine.dayNumber(for: now)
+        return WarmupEngine.dailyReviewOverview(
+            curriculum: curriculum,
+            completed: completed,
+            itemStats: data.itemStats,
+            skillMastery: tracker.mastery,
+            today: today
+        )
+    }
+
+    static func weakSpots(curriculum: Curriculum?, limit: Int = 3, now: Date = .now) -> [WarmupEngine.WeakSpotItem] {
+        guard let curriculum else { return [] }
+        let data = loadData(now: now)
+        let skillsRaw = UserDefaults.standard.data(forKey: skillsDefaultsKey) ?? Data()
+        let tracker = SkillStore.load(from: skillsRaw)
+        return WarmupEngine.weakSpots(
+            curriculum: curriculum,
+            itemStats: data.itemStats,
+            skillMastery: tracker.mastery,
+            limit: limit
+        )
+    }
+
+    static func reviewEventsCount() -> Int {
+        guard let url = reviewEventsURL,
+              let content = try? String(contentsOf: url, encoding: .utf8) else {
+            return 0
+        }
+        return content.split(whereSeparator: \.isNewline).count
+    }
+
+    static func exportTrainingBundleURL(now: Date = .now) -> URL? {
+        let data = loadData(now: now)
+        let skillsRaw = UserDefaults.standard.data(forKey: skillsDefaultsKey) ?? Data()
+        let tracker = SkillStore.load(from: skillsRaw)
+        let starsRaw = UserDefaults.standard.string(forKey: StarProgressStore.storageKey) ?? ""
+        let starStore = StarProgressStore.load(from: starsRaw)
+        let chordRecordsData = UserDefaults.standard.data(forKey: "studio.chordRecords.v1")
+        let chordRecords = chordRecordsData.flatMap { try? JSONDecoder().decode([String: Int].self, from: $0) } ?? [:]
+
+        var reviewLines: [String] = []
+        if let url = reviewEventsURL,
+           let content = try? String(contentsOf: url, encoding: .utf8) {
+            reviewLines = content.split(whereSeparator: \.isNewline).map(String.init)
+        }
+
+        var placementLines: [String] = []
+        if let pUrl = PlacementHistoryStore.fileURL,
+           let content = try? String(contentsOf: pUrl, encoding: .utf8) {
+            placementLines = content.split(whereSeparator: \.isNewline).map(String.init)
+        }
+
+        struct TrainingBundlePayload: Codable {
+            let exportedAt: String
+            let schemaVersion: Int
+            let reviewEventsCount: Int
+            let placementEventsCount: Int
+            let userBias: Double
+            let skillMastery: [String: Double]
+            let chordTrainerBestCPM: [String: Int]
+            let subLessonStars: [String: SubLessonRecord]
+            let itemStats: [String: WarmupItemStats]
+            let recentReviewEventsJSONL: [String]
+            let placementResultsJSONL: [String]
+        }
+
+        let iso = ISO8601DateFormatter()
+        let payload = TrainingBundlePayload(
+            exportedAt: iso.string(from: now),
+            schemaVersion: 1,
+            reviewEventsCount: reviewLines.count,
+            placementEventsCount: placementLines.count,
+            userBias: data.userBias,
+            skillMastery: tracker.mastery,
+            chordTrainerBestCPM: chordRecords,
+            subLessonStars: starStore.records,
+            itemStats: data.itemStats,
+            recentReviewEventsJSONL: Array(reviewLines.suffix(500)),
+            placementResultsJSONL: Array(placementLines.suffix(200))
+        )
+
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        guard let encoded = try? encoder.encode(payload) else { return nil }
+        let outURL = FileManager.default.temporaryDirectory
+            .appendingPathComponent("sakura-guitar-ai-training-bundle.json")
+        try? encoded.write(to: outURL, options: .atomic)
+        return outURL
+    }
 }

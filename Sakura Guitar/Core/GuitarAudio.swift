@@ -8,11 +8,13 @@ private final class PitchCapture: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.sakuraguitar.pitch", qos: .userInitiated)
     private let slots = DispatchSemaphore(value: 2)
     private var samples: [Float] = []
+    private var previousRms: Float = 0
+    private var noiseFloor: Float = 0.005
     private var framesSinceAnalysis = 0
     private let model: CoachAudioModel?
-    private let receive: @Sendable (PitchReading?, ChromaFrame?, Bool, Float) -> Void
+    private let receive: @Sendable (PitchReading?, ChromaFrame?, Bool, Float, StrumDirection?) -> Void
 
-    init(checkOverlap: Bool, receive: @escaping @Sendable (PitchReading?, ChromaFrame?, Bool, Float) -> Void) {
+    init(checkOverlap: Bool, receive: @escaping @Sendable (PitchReading?, ChromaFrame?, Bool, Float, StrumDirection?) -> Void) {
         model = checkOverlap ? Bundle.main.url(forResource: "coach-model", withExtension: "json")
             .flatMap(CoachAudioModel.init(url:)) : nil
         self.receive = receive
@@ -40,7 +42,8 @@ private final class PitchCapture: @unchecked Sendable {
             let overlap = self.model?.hearsOverlap(self.samples) ?? false
             let reading = overlap ? nil : PitchDetector.estimate(self.samples, sampleRate: effectiveRate)
             let chroma = ChordRecognizer.analyze(samples: self.samples, sampleRate: effectiveRate)
-            self.receive(reading, chroma, overlap, rms)
+            let detectedStrum = StrumDirection.fromStroke(chroma?.detectedStroke)
+            self.receive(reading, chroma, overlap, rms, detectedStrum)
         }
     }
 }
@@ -56,6 +59,7 @@ final class GuitarAudio {
     private(set) var level: Float = 0
     private(set) var onsets = 0
     private(set) var lastOnsetTime: TimeInterval?
+    private(set) var lastStrumDirection: StrumDirection?
     private(set) var tick: Int?
     private(set) var error: String?
     private(set) var permissionDenied = false
@@ -93,10 +97,13 @@ final class GuitarAudio {
                 let input = engine.inputNode
                 let format = input.outputFormat(forBus: 0)
                 guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.noInput }
-                let capture = PitchCapture(checkOverlap: checkOverlap) { [weak self] result, chroma, overlap, rms in
+                let capture = PitchCapture(checkOverlap: checkOverlap) { [weak self] result, chroma, overlap, rms, strumDir in
                     guard let self else { return }
                     Task { @MainActor in
                         guard self.generation == token else { return }
+                        if let strumDir, strumDir != .unknown {
+                            self.lastStrumDirection = strumDir
+                        }
                         self.processLevel(rms)
                         self.hearsOverlap = overlap
                         self.chroma = chroma
@@ -267,6 +274,7 @@ final class GuitarAudio {
         level = 0
         onsets = 0
         lastOnsetTime = nil
+        lastStrumDirection = nil
         noiseFloor = 0.005
         previousRms = 0
         lastOnsetTimestamp = 0

@@ -144,6 +144,8 @@ struct PlayAlongView: View {
     @State private var runToken = UUID()
     @State private var runSeed = 0
     @State private var demoMode: Bool
+    @AppStorage("playalong.showHand3D") private var showLiveHand3D: Bool = true
+    @AppStorage("guitar.capoFret") private var capoFret: Int = 0
 
     private static let laneColors: [Color] = [
         GuitarTheme.color(0x66C242), // Green
@@ -206,6 +208,15 @@ struct PlayAlongView: View {
 
                         Spacer(minLength: 4)
 
+                        if showLiveHand3D, !showResult {
+                            HStack {
+                                Spacer()
+                                liveHand3DPiPCard(isCompactHeight: isCompactHeight, containerWidth: proxy.size.width)
+                            }
+                            .padding(.horizontal, 14)
+                            .padding(.bottom, 6)
+                        }
+
                         bottomSimplyDock(isCompactHeight: isCompactHeight)
                             .padding(.horizontal, 14)
                             .padding(.bottom, isCompactHeight ? 6 : 12)
@@ -266,14 +277,31 @@ struct PlayAlongView: View {
             let now = CACurrentMediaTime() - 0.06
             let songTime = clock.songTime(at: now, pendingBeat: scorer.nextPendingBeat)
             let midi = Pitch.midi(reading.frequency)
-            handleInput(time: songTime, midi: midi, isOnset: false, chroma: audio.chroma?.bins, now: CACurrentMediaTime())
+            handleInput(
+                time: songTime,
+                midi: midi,
+                isOnset: false,
+                chroma: audio.chroma?.bins,
+                strumDirection: nil,
+                now: CACurrentMediaTime()
+            )
         }
         .onChange(of: audio.onsets) { _, _ in
             guard countdown == nil, !isPaused, !isViewOnly, !demoMode else { return }
             let now = (audio.lastOnsetTime ?? CACurrentMediaTime()) - 0.06
             let songTime = clock.songTime(at: now, pendingBeat: scorer.nextPendingBeat)
             let midi = audio.reading.map { Pitch.midi($0.frequency) }
-            handleInput(time: songTime, midi: midi, isOnset: true, chroma: audio.chroma?.bins, now: CACurrentMediaTime())
+            handleInput(
+                time: songTime,
+                midi: midi,
+                isOnset: true,
+                chroma: audio.chroma?.bins,
+                strumDirection: audio.lastStrumDirection,
+                now: CACurrentMediaTime()
+            )
+        }
+        .onChange(of: capoFret) { _, newValue in
+            scorer.capoFret = newValue
         }
         .sheet(isPresented: $showResult, onDismiss: {
             if countdown == nil {
@@ -320,6 +348,10 @@ struct PlayAlongView: View {
             }
 
             loopMenu(compact: compactWidth)
+
+            capoMenuButton(compact: compactWidth)
+
+            hand3DToggleButton(compact: compactWidth)
 
             Button {
                 let nextSpeed: Double = clock.speed == 1.0 ? 0.5 : (clock.speed == 0.5 ? 0.75 : 1.0)
@@ -372,6 +404,10 @@ struct PlayAlongView: View {
             Spacer(minLength: 4)
 
             loopMenu(compact: true)
+
+            capoMenuButton(compact: true)
+
+            hand3DToggleButton(compact: true)
 
             Button {
                 let nextSpeed: Double = clock.speed == 1.0 ? 0.5 : (clock.speed == 0.5 ? 0.75 : 1.0)
@@ -543,10 +579,131 @@ struct PlayAlongView: View {
                 comboPill
             }
 
+            if let strumOk = scorer.lastStrumDirectionMatched, !showResult {
+                Label(
+                    strumOk ? "Đúng chiều quạt ✓" : "Ngược chiều quạt",
+                    systemImage: strumOk ? "arrow.up.arrow.down.circle.fill" : "exclamationmark.arrow.trianglehead.2.clockwise.rotate.90"
+                )
+                .font(.system(.caption2, design: .rounded, weight: .bold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(strumOk ? GuitarTheme.mint : GuitarTheme.tangerine, in: Capsule())
+            }
+
             if let offsetMs = lastTimingOffsetMs, !showResult {
                 TimingMeterPill(offsetMs: offsetMs)
             }
         }
+    }
+
+    private func capoMenuButton(compact: Bool) -> some View {
+        Menu {
+            Button {
+                capoFret = 0
+            } label: {
+                Label("Không kẹp Capo (Phím 0)", systemImage: capoFret == 0 ? "checkmark" : "guitars")
+            }
+            ForEach(1...7, id: \.self) { fret in
+                Button {
+                    capoFret = fret
+                } label: {
+                    Label("Capo Phím \(fret) (+\(fret) bán âm)", systemImage: capoFret == fret ? "checkmark" : "paperclip")
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "paperclip")
+                if capoFret > 0 {
+                    Text("C\(capoFret)")
+                        .monospacedDigit()
+                } else if !compact {
+                    Text("Capo")
+                }
+            }
+            .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .bold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(capoFret > 0 ? GuitarTheme.color(0x78350F) : GuitarTheme.ink)
+            .padding(.horizontal, compact ? 9 : 11)
+            .frame(minHeight: 40)
+            .background {
+                ZStack {
+                    Capsule().fill(capoFret > 0 ? GuitarTheme.gold.opacity(0.6) : GuitarTheme.lip).offset(y: 2.5)
+                    Capsule().fill(capoFret > 0 ? GuitarTheme.starGold.opacity(0.45) : GuitarTheme.surface)
+                    Capsule().stroke(capoFret > 0 ? GuitarTheme.gold : GuitarTheme.border, lineWidth: 1.5)
+                }
+            }
+            .padding(.bottom, 2.5)
+        }
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel(capoFret > 0 ? "Capo phím \(capoFret)" : "Kẹp Capo")
+    }
+
+    private func hand3DToggleButton(compact: Bool) -> some View {
+        Button {
+            showLiveHand3D.toggle()
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "hand.raised.fill")
+                if !compact {
+                    Text("Tay 3D")
+                }
+            }
+            .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .bold))
+            .lineLimit(1)
+            .fixedSize(horizontal: true, vertical: false)
+            .foregroundStyle(showLiveHand3D ? .white : GuitarTheme.ink)
+            .padding(.horizontal, compact ? 9 : 11)
+            .frame(minHeight: 40)
+            .background {
+                ZStack {
+                    Capsule().fill(showLiveHand3D ? GuitarTheme.teal : GuitarTheme.lip).offset(y: 2.5)
+                    Capsule().fill(showLiveHand3D ? GuitarTheme.teal : GuitarTheme.surface)
+                    if !showLiveHand3D {
+                        Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                    }
+                }
+            }
+            .padding(.bottom, 2.5)
+        }
+        .buttonStyle(.plain)
+        .fixedSize(horizontal: true, vertical: false)
+        .accessibilityLabel(showLiveHand3D ? "Ẩn tay 3D dẫn đường" : "Hiện tay 3D dẫn đường")
+    }
+
+    private var livePendingHandPose: Hand3DPose {
+        let pending = scorer.nextPendingNotes
+        if let chordName = pending.first?.chordID.flatMap({ activeTrack.chords[$0]?.name }),
+           !chordName.isEmpty,
+           let shape = chords.first(where: { $0.name == chordName }) {
+            return Hand3DPoseEngine.pose(for: shape)
+        }
+        if !pending.isEmpty {
+            let notes = pending.map { p in
+                GuitarNote(string: p.string, fret: p.fret, finger: p.finger, pluck: nil)
+            }
+            let first = pending[0]
+            return Hand3DPoseEngine.pose(for: notes, title: "D\(first.string) · P\(first.fret)")
+        }
+        return Hand3DPoseEngine.pose(for: [], title: lesson.title)
+    }
+
+    private func liveHand3DPiPCard(isCompactHeight: Bool, containerWidth: CGFloat) -> some View {
+        let cardW: CGFloat = isCompactHeight
+            ? min(218, max(172, containerWidth * 0.25))
+            : min(304, max(236, containerWidth * 0.28))
+        let cardH: CGFloat = isCompactHeight ? 116 : 178
+
+        return Hand3DCoachView(
+            poses: [livePendingHandPose],
+            audio: nil,
+            compact: true,
+            minimalOverlay: true
+        )
+        .frame(width: cardW, height: cardH)
+        .shadow(color: Color.black.opacity(0.18), radius: 10, y: 4)
+        .allowsHitTesting(false)
     }
 
     private var comboPill: some View {
@@ -1119,7 +1276,7 @@ struct PlayAlongView: View {
         let initialWaitMode = (uiMode == .easy) ? true : clock.waitMode
         clock.reset()
         clock.waitMode = initialWaitMode
-        scorer = PlayAlongScorer(track: activeTrack, speed: clock.speed, waitMode: initialWaitMode)
+        scorer = PlayAlongScorer(track: activeTrack, speed: clock.speed, waitMode: initialWaitMode, capoFret: capoFret)
         particles.removeAll()
         judgements.removeAll()
         easyParticles.removeAll()
@@ -1188,7 +1345,14 @@ struct PlayAlongView: View {
                 if songTime >= targetTime - 0.01 {
                     let jitter = jitters[demoStep % jitters.count]
                     demoStep += 1
-                    handleInput(time: targetTime + jitter, midi: nextNote.midi, isOnset: true, chroma: nil, now: now)
+                    handleInput(
+                        time: targetTime + jitter,
+                        midi: nextNote.midi + max(0, capoFret),
+                        isOnset: true,
+                        chroma: nil,
+                        strumDirection: nil,
+                        now: now
+                    )
                 }
             }
 
@@ -1233,7 +1397,7 @@ struct PlayAlongView: View {
     private func seamlessRestart(speed: Double, toast: String?) {
         let now = CACurrentMediaTime()
         clock.speed = speed
-        scorer = PlayAlongScorer(track: activeTrack, speed: speed, waitMode: clock.waitMode)
+        scorer = PlayAlongScorer(track: activeTrack, speed: speed, waitMode: clock.waitMode, capoFret: capoFret)
         particles.removeAll()
         judgements.removeAll()
         easyParticles.removeAll()
@@ -1255,9 +1419,22 @@ struct PlayAlongView: View {
         }
     }
 
-    private func handleInput(time: Double, midi: Int?, isOnset: Bool, chroma: [Float]? = nil, now: TimeInterval) {
+    private func handleInput(
+        time: Double,
+        midi: Int?,
+        isOnset: Bool,
+        chroma: [Float]? = nil,
+        strumDirection: StrumDirection? = nil,
+        now: TimeInterval
+    ) {
         guard !isPaused else { return }
-        guard let hit = scorer.input(time: time, midi: midi, isOnset: isOnset, chroma: chroma) else { return }
+        guard let hit = scorer.input(
+            time: time,
+            midi: midi,
+            isOnset: isOnset,
+            chroma: chroma,
+            strumDirection: strumDirection
+        ) else { return }
         if let offset = scorer.lastTimingOffsetMs {
             lastTimingOffsetMs = offset
         }
