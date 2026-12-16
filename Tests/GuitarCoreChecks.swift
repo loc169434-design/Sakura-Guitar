@@ -55,7 +55,8 @@ struct GuitarCoreChecks {
         LessonArtworkTests.runAssetsOnDisk()
         CourseProgressionTests.run(curriculum, rawCurriculumData: data)
         Hand3DTests.run(curriculum)
-        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d")
+        checkLiveTutor(curriculum)
+        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d, livetutor")
     }
 
     private static func checkCatalog(_ data: Data, expectedCount: Int) throws {
@@ -180,25 +181,51 @@ struct GuitarCoreChecks {
     }
 
     private static func checkCoachModel() {
-        let url = URL(fileURLWithPath: "Sakura Guitar/Resources/coach-model.json")
-        guard let model = CoachAudioModel(url: url) else { preconditionFailure("Missing trained weights") }
+        struct CoachCheckDoc: Decodable {
+            struct Check: Decodable {
+                let id: String
+                let frequencies: [Double]
+                let probability: Float
+            }
+            let checks: [Check]
+        }
 
-        func tone(_ frequency: Double) -> [Float] {
+        let url = URL(fileURLWithPath: "Sakura Guitar/Resources/coach-model.json")
+        guard let data = try? Data(contentsOf: url),
+              let model = CoachAudioModel(url: url),
+              let doc = try? JSONDecoder().decode(CoachCheckDoc.self, from: data) else {
+            preconditionFailure("Missing trained weights")
+        }
+        precondition(doc.checks.count >= 4, "Expected >= 4 parity checks in coach-model.json")
+
+        func tone(_ frequencies: [Double]) -> [Float] {
             (0..<840).map { index in
                 let time = Double(index) / 12_000
-                let phase = 2 * Double.pi * frequency * time
-                return Float((0.22 * sin(phase) + 0.11 * sin(2 * phase) + 0.064 * sin(3 * phase)) * exp(-3 * time))
+                var sum = 0.0
+                for frequency in frequencies {
+                    let phase = 2 * Double.pi * frequency * time
+                    sum += (0.22 * sin(phase) + 0.11 * sin(2 * phase) + 0.064 * sin(3 * phase)) * exp(-3 * time)
+                }
+                return Float(sum)
             }
         }
 
-        let a = tone(110)
-        let pair = zip(a, tone(146.83)).map(+)
-        // Expected probabilities come from the Python training feature extractor and exported weights.
-        guard let single = model.overlapProbability(a), let overlap = model.overlapProbability(pair) else {
+        for check in doc.checks {
+            guard let predicted = model.overlapProbability(tone(check.frequencies)) else {
+                preconditionFailure("CoachAudioModel rejected audible check \(check.id)")
+            }
+            precondition(
+                abs(predicted - check.probability) < 5e-5,
+                "CoachAudioModel parity mismatch on \(check.id): got \(predicted), expected \(check.probability)"
+            )
+        }
+
+        guard let single = model.overlapProbability(tone([110])),
+              let overlap = model.overlapProbability(tone([110, 146.83])) else {
             preconditionFailure("The model rejected audible input")
         }
-        precondition(abs(single - 0.000_007_529) < 0.000_001)
-        precondition(abs(overlap - 0.004_717_13) < 0.000_02)
+        precondition(single < overlap, "Expected single-note overlap prob (\(single)) < pair (\(overlap))")
+        precondition(!model.hearsOverlap(tone([110])) && model.hearsOverlap(tone([110, 146.83])))
         precondition(!model.hearsOverlap([Float](repeating: 0, count: 840)))
     }
 

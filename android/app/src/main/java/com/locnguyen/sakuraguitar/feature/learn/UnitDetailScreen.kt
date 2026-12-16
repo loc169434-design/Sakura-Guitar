@@ -28,13 +28,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -69,6 +63,8 @@ import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.LessonArtComposable
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.StarRow
 import com.locnguyen.sakuraguitar.ui.TapHint
 import kotlin.math.max
@@ -170,15 +166,15 @@ fun UnitDetailScreen(
 
                 Box(
                     modifier = Modifier
-                        .size(if (isCompactHeight) 30.dp else 36.dp)
-                        .background(unitColor, RoundedCornerShape(10.dp)),
+                        .size(if (isCompactHeight) 32.dp else 36.dp)
+                        .background(GuitarTheme.surfaceMuted, RoundedCornerShape(10.dp))
+                        .border(1.dp, GuitarTheme.border, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = unitVectorIcon(unit.icon),
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(if (isCompactHeight) 16.dp else 20.dp)
+                    SakuraIcon(
+                        name = unitSakuraIcon(unit.id, unit.icon),
+                        tint = GuitarTheme.ink,
+                        size = if (isCompactHeight) 16.dp else 18.dp
                     )
                 }
 
@@ -201,27 +197,26 @@ fun UnitDetailScreen(
                         Box(
                             modifier = Modifier
                                 .width(if (isCompactHeight) 84.dp else 128.dp)
-                                .height(6.dp)
+                                .height(5.dp)
                                 .clip(RoundedCornerShape(50))
-                                .background(GuitarTheme.raised)
+                                .background(GuitarTheme.surfaceMuted)
                         ) {
                             if (progress > 0f) {
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth(progress.coerceAtLeast(0.08f))
                                         .fillMaxHeight()
-                                        .background(GuitarTheme.starGold, RoundedCornerShape(50))
+                                        .background(GuitarTheme.primary, RoundedCornerShape(50))
                                 )
                             }
                         }
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = GuitarTheme.starGold,
-                            modifier = Modifier.size(12.dp)
+                        SakuraIcon(
+                            name = SakuraIconName.StarFilled,
+                            tint = GuitarTheme.gold,
+                            size = 12.dp
                         )
                         Text(
-                            text = "${unitStars.earned}/${unitStars.max.coerceAtLeast(1)}★",
+                            text = "${unitStars.earned}/${unitStars.max.coerceAtLeast(1)}",
                             style = MaterialTheme.typography.labelSmall,
                             color = GuitarTheme.muted
                         )
@@ -235,7 +230,7 @@ fun UnitDetailScreen(
                         .clip(RoundedCornerShape(50))
                         .background(GuitarTheme.surface, RoundedCornerShape(50))
                         .border(
-                            width = 1.5.dp,
+                            width = 1.dp,
                             color = when {
                                 heartsState.isSubscriber -> GuitarTheme.gold
                                 heartsState.hearts <= 1 -> GuitarTheme.pink
@@ -246,19 +241,22 @@ fun UnitDetailScreen(
                         .clickable(onClick = onOpenPaywall)
                         .padding(horizontal = 11.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Favorite,
-                        contentDescription = null,
+                    SakuraIcon(
+                        name = when {
+                            heartsState.isSubscriber -> SakuraIconName.Crown
+                            heartsState.hearts > 0 -> SakuraIconName.HeartFilled
+                            else -> SakuraIconName.Heart
+                        },
                         tint = if (heartsState.isSubscriber) GuitarTheme.gold else GuitarTheme.pink,
-                        modifier = Modifier.size(14.dp)
+                        size = 14.dp
                     )
                     Text(
                         text = if (heartsState.isSubscriber) "∞ PRO" else "${heartsState.hearts}/${HeartsState.MAX_FREE_HEARTS}",
                         style = MaterialTheme.typography.labelMedium,
                         color = when {
-                            heartsState.isSubscriber -> GuitarTheme.gold
+                            heartsState.isSubscriber -> GuitarTheme.amberDeep
                             heartsState.hearts <= 1 -> GuitarTheme.pink
                             else -> GuitarTheme.ink
                         }
@@ -274,7 +272,7 @@ fun UnitDetailScreen(
                 if (nextSub != null) {
                     GuitarPillButton(
                         text = "Tiếp tục",
-                        icon = Icons.Rounded.PlayArrow,
+                        sakuraIcon = SakuraIconName.Play,
                         isSelected = true,
                         activeTint = GuitarTheme.primary,
                         minHeight = 44.dp,
@@ -329,8 +327,8 @@ private fun EasyHorizontalLevelMap(
     val itemSpacing = if (isCompactHeight) 16.dp else 24.dp
     val stepPitch = itemWidth + itemSpacing
     val horizontalPad = if (isCompactHeight) 28.dp else 46.dp
-    val artHeight = if (isCompactHeight) 74.dp else 110.dp
-    val approxCardHeight = artHeight + if (isCompactHeight) 92.dp else 116.dp
+    val artHeight = if (isCompactHeight) 86.dp else 124.dp
+    val approxCardHeight = artHeight + if (isCompactHeight) 74.dp else 88.dp
     val amplitude = if (isCompactHeight) 10.dp else 34.dp
     val availableHeight = max(
         if (isCompactHeight) 220f else 380f,
@@ -395,21 +393,21 @@ private fun EasyHorizontalLevelMap(
                     if (lit) {
                         drawPath(
                             path = road,
-                            color = unitColor,
+                            color = GuitarTheme.primary,
                             style = Stroke(
-                                width = if (isCompactHeight) 7.dp.toPx() else 9.dp.toPx(),
+                                width = if (isCompactHeight) 6.dp.toPx() else 8.dp.toPx(),
                                 cap = StrokeCap.Round
                             )
                         )
                     } else {
                         drawPath(
                             path = road,
-                            color = GuitarTheme.lip,
+                            color = GuitarTheme.border,
                             style = Stroke(
-                                width = if (isCompactHeight) 6.dp.toPx() else 8.dp.toPx(),
+                                width = if (isCompactHeight) 5.dp.toPx() else 7.dp.toPx(),
                                 cap = StrokeCap.Round,
                                 pathEffect = PathEffect.dashPathEffect(
-                                    floatArrayOf(12.dp.toPx(), 10.dp.toPx()),
+                                    floatArrayOf(10.dp.toPx(), 10.dp.toPx()),
                                     0f
                                 )
                             )
@@ -469,7 +467,6 @@ private fun LevelStoneCard(
     val isCurrent = state == LevelStoneState.CURRENT
     val borderColor = if (isCurrent) GuitarTheme.primary else GuitarTheme.border
     val lipColor = if (isCurrent) GuitarTheme.primaryDeep else GuitarTheme.lip
-    val stepsPreview = subLesson.exercises.take(3).joinToString(" + ") { it.shortLabel }
 
     Box(
         modifier = modifier.width(itemWidth),
@@ -499,14 +496,19 @@ private fun LevelStoneCard(
                 ) {
                     when (state) {
                         LevelStoneState.MASTERED -> {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = null,
-                                tint = unitColor,
+                            Box(
                                 modifier = Modifier
                                     .size(if (isCompactHeight) 22.dp else 26.dp)
-                                    .background(Color.White, CircleShape)
-                            )
+                                    .background(GuitarTheme.primary, CircleShape)
+                                    .border(1.5.dp, Color.White, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                SakuraIcon(
+                                    name = SakuraIconName.Check,
+                                    tint = Color.White,
+                                    size = 13.dp
+                                )
+                            }
                         }
                         LevelStoneState.CURRENT -> {
                             Box(
@@ -516,11 +518,10 @@ private fun LevelStoneCard(
                                     .border(2.dp, Color.White, CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
-                                    contentDescription = null,
+                                SakuraIcon(
+                                    name = SakuraIconName.Play,
                                     tint = Color.White,
-                                    modifier = Modifier.size(16.dp)
+                                    size = 13.dp
                                 )
                             }
                         }
@@ -528,7 +529,7 @@ private fun LevelStoneCard(
                             Box(
                                 modifier = Modifier
                                     .size(23.dp)
-                                    .background(Color.Black.copy(alpha = 0.58f), CircleShape),
+                                    .background(Color(0xBD0F172A), CircleShape),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
@@ -543,33 +544,7 @@ private fun LevelStoneCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(if (isCompactHeight) 5.dp else 7.dp))
-
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(
-                    text = "BÀI ${subLesson.indexInUnit}",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = if (isCurrent) GuitarTheme.mint else GuitarTheme.ink,
-                    modifier = Modifier
-                        .background(
-                            if (isCurrent) GuitarTheme.mintSoft else GuitarTheme.raised,
-                            RoundedCornerShape(50)
-                        )
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                )
-                Text(
-                    text = subLesson.tier.shortTitle,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = unitColor,
-                    modifier = Modifier
-                        .background(unitColor.copy(alpha = 0.13f), RoundedCornerShape(50))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 8.dp))
 
             Text(
                 text = subLesson.title,
@@ -587,30 +562,19 @@ private fun LevelStoneCard(
             Spacer(modifier = Modifier.height(5.dp))
 
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(GuitarTheme.raised.copy(alpha = 0.78f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 StarRow(filled = stars, size = if (isCompactHeight) 14.dp else 17.dp)
                 Text(
-                    text = "${subLesson.exercises.size} bước",
+                    text = tierShortDisplayName(subLesson.tier),
                     fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = GuitarTheme.muted
-                )
-            }
-
-            if (!isCompactHeight) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stepsPreview,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = GuitarTheme.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    fontWeight = FontWeight.SemiBold,
+                    color = GuitarTheme.slateInactiveFg,
+                    modifier = Modifier
+                        .background(GuitarTheme.surfaceMuted, RoundedCornerShape(50))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
                 )
             }
         }
@@ -653,10 +617,9 @@ private fun ProSubLessonGrid(
             items(subLessons, key = { it.id }) { sub ->
                 val stars = starStore.stars(sub.id)
                 val isCurrent = sub.id == nextId
-                val stepsSummary = sub.exercises.joinToString(" · ") { it.shortLabel }
 
                 GuitarCard(
-                    padding = if (isCompactHeight) 10.dp else 14.dp,
+                    padding = if (isCompactHeight) 10.dp else 12.dp,
                     radius = 18.dp,
                     borderColor = if (isCurrent) GuitarTheme.primary else GuitarTheme.border,
                     lipColor = if (isCurrent) GuitarTheme.primaryDeep else GuitarTheme.lip,
@@ -664,7 +627,7 @@ private fun ProSubLessonGrid(
                 ) {
                     LessonArtComposable(
                         spec = sub.coverSpec,
-                        height = if (isCompactHeight) 78.dp else 106.dp,
+                        height = if (isCompactHeight) 88.dp else 120.dp,
                         cornerRadius = 14.dp,
                         tint = unitColor
                     )
@@ -677,28 +640,27 @@ private fun ProSubLessonGrid(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Bài ${sub.indexInUnit}",
+                            text = "${sub.indexInUnit}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             modifier = Modifier
                                 .background(
                                     when {
-                                        stars >= 3 -> unitColor
-                                        isCurrent -> GuitarTheme.primary
-                                        else -> GuitarTheme.muted
+                                        stars >= 3 || isCurrent -> GuitarTheme.primary
+                                        else -> GuitarTheme.slateActive
                                     },
                                     RoundedCornerShape(50)
                                 )
                                 .padding(horizontal = 8.dp, vertical = 2.5.dp)
                         )
                         Text(
-                            text = sub.tier.shortTitle,
+                            text = tierShortDisplayName(sub.tier),
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = unitColor,
+                            fontWeight = FontWeight.SemiBold,
+                            color = GuitarTheme.slateInactiveFg,
                             modifier = Modifier
-                                .background(unitColor.copy(alpha = 0.14f), RoundedCornerShape(50))
+                                .background(GuitarTheme.surfaceMuted, RoundedCornerShape(50))
                                 .padding(horizontal = 7.dp, vertical = 2.5.dp)
                         )
                         Spacer(modifier = Modifier.weight(1f))
@@ -713,16 +675,6 @@ private fun ProSubLessonGrid(
                         color = GuitarTheme.ink,
                         maxLines = 2,
                         minLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = stepsSummary,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = GuitarTheme.muted,
-                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }

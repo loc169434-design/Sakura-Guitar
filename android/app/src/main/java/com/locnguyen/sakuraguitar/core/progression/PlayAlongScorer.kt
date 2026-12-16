@@ -5,6 +5,7 @@ import com.locnguyen.sakuraguitar.core.audio.StrumDirection
 import com.locnguyen.sakuraguitar.core.model.GuitarLesson
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
 import kotlin.math.abs
+import kotlin.math.ceil
 
 data class PlayNote(
     val id: Int,
@@ -47,6 +48,22 @@ data class PlayTrack(
         totalBeats = buildTrackData(lesson).totalBeats,
         chords = buildTrackData(lesson).chords
     )
+
+    val barCount: Int
+        get() = maxOf(1, ceil((totalBeats - 1e-6) / maxOf(1e-6, beatsPerBar)).toInt())
+
+    fun guidedPhraseRanges(barsPerPhrase: Int = 2): List<IntRange> {
+        val totalBars = barCount
+        val step = maxOf(1, barsPerPhrase)
+        val ranges = ArrayList<IntRange>()
+        var start = 0
+        while (start < totalBars) {
+            val end = minOf(totalBars - 1, start + step - 1)
+            ranges.add(start..end)
+            start += step
+        }
+        return ranges
+    }
 
     fun sliced(bars: IntRange): PlayTrack {
         val clampedLower = maxOf(0, bars.first)

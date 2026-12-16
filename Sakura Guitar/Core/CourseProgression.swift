@@ -283,7 +283,7 @@ enum CourseProgression {
                 handTitle: "Giữ tay trái thả lỏng & đổi dây",
                 chords: [],
                 handLessonID: "open-strings-02",
-                itemIDs: ["open-strings-02"],
+                itemIDs: ["th-thumb-neck", "open-strings-02"],
                 reviewIDs: ["open-strings-01", "q-string-names"]
             ),
             Blueprint(
@@ -293,7 +293,7 @@ enum CourseProgression {
                 handTitle: "Mô phỏng 4 ngón phím 1–2–3–4",
                 chords: [],
                 handLessonID: "fret-1234",
-                itemIDs: ["th-frets", "fret-1234"],
+                itemIDs: ["th-arch-no-mute", "th-frets", "fret-1234"],
                 reviewIDs: ["open-strings-01", "open-strings-02"]
             ),
             Blueprint(
@@ -335,7 +335,7 @@ enum CourseProgression {
                 handTitle: "Chuyển nhanh Em ↔ Am",
                 chords: ["Em", "Am"],
                 handLessonID: "strum-em-am-quarters",
-                itemIDs: ["strum-em-am-quarters"],
+                itemIDs: ["th-strum-wrist", "strum-em-am-quarters"],
                 reviewIDs: ["chords-em-am", "q-chords-1"]
             ),
             Blueprint(

@@ -1697,6 +1697,30 @@ def build_theory() -> list[dict]:
                 {"visual": "barre", "caption": "Đặt Capo ngay sát phía sau thanh phím kim loại để cả 6 dây vang trong, không bị rè hay tăng phô."},
             ],
         },
+        {
+            "id": "th-arch-no-mute",
+            "unit": "notes",
+            "title": "Vòm ngón chữ C — Không tịt dây",
+            "slides": [
+                {"visual": "fingerArchTunnel", "caption": "Dựng cong đốt cuối thành chữ C để dây bên dưới ngân thoáng, không bị bụng ngón đè tịt."},
+            ],
+        },
+        {
+            "id": "th-thumb-neck",
+            "unit": "notes",
+            "title": "Điểm tựa Ngón cái sau cần đàn",
+            "slides": [
+                {"visual": "thumbNeckPivot", "caption": "Đặt phần thịt ngón cái tựa thẳng giữa lưng cần đàn làm điểm tựa nhẹ nhàng cho 4 ngón bấm."},
+            ],
+        },
+        {
+            "id": "th-strum-wrist",
+            "unit": "chords",
+            "title": "Thả lỏng cổ tay khi quạt ↓ ↑",
+            "slides": [
+                {"visual": "wristStrumArc", "caption": "Lắc cổ tay mềm như con lắc đồng hồ và bắt đầu quạt từ đúng dây gốc để né dây ×."},
+            ],
+        },
     ]
 
 
@@ -1728,7 +1752,7 @@ def build_units() -> list[dict]:
             "icon": "square.grid.3x3.fill",
             "color": "teal",
             "items": [
-                "th-chord-diagram", "q-chords-1", "chords-em-am", "strum-em-am-quarters",
+                "th-chord-diagram", "q-chords-1", "chords-em-am", "th-strum-wrist", "strum-em-am-quarters",
                 "q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-anchor-fingers",
                 "chords-anchor-c-am-dm-g7", "q-capo-anchor", "q-chords-3",
                 "q-chords-4", "strum-am-dm-e", "th-barre", "strum-f-barre",
@@ -1741,7 +1765,8 @@ def build_units() -> list[dict]:
             "color": "mint",
             "items": [
                 "th-strings", "q-string-names", "open-strings-01", "open-strings-02",
-                "th-frets", "fret-1234", "q-notes-s12", "notes-s1", "notes-s2",
+                "th-thumb-neck", "th-frets", "fret-1234", "th-arch-no-mute",
+                "q-notes-s12", "notes-s1", "notes-s2",
                 "q-notes-s34", "q-find-notes",
             ],
         },
@@ -1819,9 +1844,9 @@ def build_units() -> list[dict]:
 
 def build_stages() -> list[dict]:
     return [
-        {"index": 1, "title": "Làm quen", "skills": ["openStrings"], "items": ["th-strings", "q-string-names", "open-strings-01", "open-strings-02"]},
-        {"index": 2, "title": "Tay trái", "skills": ["fretNotes", "melody"], "items": ["th-frets", "fret-1234", "q-notes-s12", "notes-s1", "notes-s2"]},
-        {"index": 3, "title": "Hợp âm đầu", "skills": ["openChords", "strumming"], "items": ["th-chord-diagram", "q-chords-1", "chords-em-am", "strum-em-am-quarters"]},
+        {"index": 1, "title": "Làm quen", "skills": ["openStrings"], "items": ["th-strings", "q-string-names", "open-strings-01", "th-thumb-neck", "open-strings-02"]},
+        {"index": 2, "title": "Tay trái", "skills": ["fretNotes", "melody"], "items": ["th-frets", "th-arch-no-mute", "fret-1234", "q-notes-s12", "notes-s1", "notes-s2"]},
+        {"index": 3, "title": "Hợp âm đầu", "skills": ["openChords", "strumming"], "items": ["th-chord-diagram", "q-chords-1", "chords-em-am", "th-strum-wrist", "strum-em-am-quarters"]},
         {"index": 4, "title": "Đọc tab", "skills": ["tabReading", "melody"], "items": ["th-tab", "q-tab-1", "q-notes-s34", "song-ode-to-joy"]},
         {"index": 5, "title": "C · G · D & Ngón trụ", "skills": ["openChords", "chordChanges", "strumming"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-anchor-fingers", "chords-anchor-c-am-dm-g7", "q-capo-anchor", "th-strum-pop-ballad", "strum-style-pop"]},
         {"index": 6, "title": "Nhịp & Hội Xuân", "skills": ["rhythm", "melody", "strumming"], "items": ["th-rhythm", "q-rhythm-1", "th-capo-transpose", "strum-newyear-countdown", "strum-tet-festival", "song-auld-lang-syne", "song-radetzky-new-year", "song-tet-hoi-xuan", "song-ly-cay-bong", "song-twinkle", "song-jingle-bells", "song-first-noel"]},

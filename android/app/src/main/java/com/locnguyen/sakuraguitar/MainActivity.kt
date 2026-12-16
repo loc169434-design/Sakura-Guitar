@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_SKIP_STREAK_OVERLAY = "skip_streak_overlay"
         const val EXTRA_INITIAL_CAPO = "initial_capo"
         const val EXTRA_DEMO_AUTOPLAY = "demo_autoplay"
+        const val EXTRA_DEBUG_TUTOR_DEMO = "debug_tutor_demo"
 
         @Volatile
         private var sharedContainer: SakuraGuitarContainer? = null

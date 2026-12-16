@@ -50,16 +50,19 @@ struct ChordLibraryView: View {
                 HStack(spacing: 12) {
                     GuitarBackButton()
                     Text("Thư viện hợp âm")
-                        .font(.system(isCompactHeight ? .title3 : .largeTitle, design: .rounded, weight: .bold))
+                        .font(.system(isCompactHeight ? .title3 : .title, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
                         .lineLimit(1)
                     Spacer(minLength: 8)
-                    Text("\(chords.count) hợp âm")
-                        .font(.caption.weight(.bold).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.mint)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(GuitarTheme.mintSoft, in: Capsule())
+                    HStack(spacing: 5) {
+                        SakuraIcon(.chordGrid, size: 13, color: GuitarTheme.chipInactiveText)
+                        Text("\(chords.count) hợp âm")
+                            .font(.caption.weight(.bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.chipInactiveText)
+                    }
+                    .padding(.horizontal, 11)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.surfaceMuted, in: Capsule())
                 }
 
                 HStack(alignment: .top, spacing: isCompactHeight ? 12 : 18) {
@@ -73,25 +76,25 @@ struct ChordLibraryView: View {
                                     previousSelectedFrets = shape.frets
                                     playChord(shape, fromFrets: prevFrets, capoFret: capoFret, audio: audio, instrument: instrument)
                                 } label: {
+                                    let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     VStack(spacing: 6) {
                                         Text(shape.name)
                                             .font(.system(.headline, design: .rounded, weight: .bold))
-                                            .foregroundStyle(isSelected ? GuitarTheme.mint : GuitarTheme.ink)
+                                            .foregroundStyle(isSelected ? GuitarTheme.primary : GuitarTheme.ink)
                                         ChordDiagramView(shape: shape, size: diagramSize)
                                     }
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, isCompactHeight ? 8 : 12)
                                     .background {
-                                        let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                        ZStack {
-                                            card.fill(isSelected ? GuitarTheme.primaryDeep : GuitarTheme.lip).offset(y: 3)
-                                            card.fill(isSelected ? GuitarTheme.mintSoft : GuitarTheme.surface)
-                                            card.stroke(isSelected ? GuitarTheme.primary : GuitarTheme.border, lineWidth: isSelected ? 2 : 1.5)
-                                        }
+                                        card
+                                            .fill(isSelected ? GuitarTheme.mintSoft.opacity(0.42) : GuitarTheme.surface)
+                                            .shadow(color: Color.black.opacity(0.04), radius: 10, x: 0, y: 3)
                                     }
-                                    .padding(.bottom, 3)
+                                    .overlay {
+                                        card.stroke(isSelected ? GuitarTheme.primary : GuitarTheme.border, lineWidth: isSelected ? 1.5 : 1)
+                                    }
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(TactileCardButtonStyle(radius: 18))
                             }
                         }
                         .padding(.bottom, 12)
@@ -131,9 +134,16 @@ struct ChordLibraryView: View {
         .onDisappear { audio.stop() }
     }
 
+    private struct ChordStringTile: Identifiable {
+        let string: Int
+        let note: String
+        let midi: Int?
+        let isRoot: Bool
+        var id: Int { string }
+    }
+
     private func detailPanel(for shape: ChordShape, isCompactHeight: Bool) -> some View {
-        let notes = chordNotes(for: shape, capoFret: capoFret)
-        let fingers = fingerPlacements(for: shape)
+        let tiles = chordStringTiles(for: shape, capoFret: capoFret)
         let transposedName = Hand3DPoseEngine.transposedChordName(shape.name, capoFret: capoFret)
 
         return ScrollView(showsIndicators: false) {
@@ -145,11 +155,11 @@ struct ChordLibraryView: View {
                             .foregroundStyle(GuitarTheme.ink)
                         Text(
                             capoFret > 0
-                                ? "\(Hand3DPoseEngine.chordDisplayName(shape.name)) · Capo phím \(capoFret)"
+                                ? "\(Hand3DPoseEngine.chordDisplayName(shape.name)) · Capo \(capoFret)"
                                 : Hand3DPoseEngine.chordDisplayName(shape.name)
                         )
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(GuitarTheme.muted)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(GuitarTheme.muted)
                     }
                     Spacer()
                     Text(instrument.title)
@@ -162,96 +172,94 @@ struct ChordLibraryView: View {
 
                 Hand3DCoachView(chord: shape, audio: audio, compact: isCompactHeight, capoFretBinding: $capoFret)
                     .id(shape.id)
-                    .frame(height: isCompactHeight ? 236 : 338)
+                    .frame(height: isCompactHeight ? 256 : 396)
 
-                HStack(alignment: .center, spacing: 12) {
-                    ChordDiagramView(shape: shape, size: isCompactHeight ? 94 : 124)
+                HStack(alignment: .center, spacing: 14) {
+                    ChordDiagramView(shape: shape, size: isCompactHeight ? 98 : 132)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text(capoFret > 0 ? "Nốt vang thực tế (Capo \(capoFret))" : "Nốt trong hợp âm")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GuitarTheme.muted)
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 42), spacing: 6)], alignment: .leading, spacing: 6) {
-                            ForEach(Array(notes.enumerated()), id: \.offset) { _, entry in
-                                VStack(spacing: 1) {
-                                    Text(entry.note)
-                                        .font(.system(.caption, design: .rounded, weight: .bold))
-                                        .foregroundStyle(entry.isRoot ? .white : GuitarTheme.ink)
-                                    Text("D\(entry.string)")
-                                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                                        .foregroundStyle(entry.isRoot ? .white.opacity(0.85) : GuitarTheme.muted)
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack(spacing: 6) {
+                            ForEach(tiles) { entry in
+                                let playable = entry.midi != nil
+                                Button {
+                                    if let midi = entry.midi {
+                                        let samples = PracticeSound.guitar(
+                                            midi: midi,
+                                            reference: 440,
+                                            length: 1.05,
+                                            instrument: instrument
+                                        )
+                                        audio.playSamples(samples)
+                                    }
+                                } label: {
+                                    VStack(spacing: 2) {
+                                        Text(entry.note)
+                                            .font(.system(.caption, design: .rounded, weight: .bold))
+                                            .foregroundStyle(
+                                                entry.isRoot ? .white : (playable ? GuitarTheme.ink : GuitarTheme.muted.opacity(0.6))
+                                            )
+                                        Text("D\(entry.string)")
+                                            .font(.system(size: 10, weight: .semibold).monospacedDigit())
+                                            .foregroundStyle(
+                                                entry.isRoot ? .white.opacity(0.85) : GuitarTheme.muted
+                                            )
+                                    }
+                                    .frame(maxWidth: .infinity, minHeight: 44)
+                                    .background(
+                                        entry.isRoot
+                                            ? GuitarTheme.primary
+                                            : (playable ? GuitarTheme.raised : GuitarTheme.raised.opacity(0.45)),
+                                        in: RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                    )
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                                            .stroke(entry.isRoot ? GuitarTheme.primaryDeep : GuitarTheme.border.opacity(playable ? 1 : 0.5), lineWidth: 1)
+                                    )
                                 }
-                                .frame(maxWidth: .infinity)
-                                .padding(.vertical, 4)
-                                .background(
-                                    entry.isRoot ? GuitarTheme.primary : GuitarTheme.raised,
-                                    in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                )
+                                .buttonStyle(.plain)
+                                .disabled(!playable)
+                                .accessibilityLabel(playable ? "Dây \(entry.string), nốt \(entry.note)" : "Dây \(entry.string), không gảy")
                             }
                         }
 
                         Button {
                             playChord(shape, capoFret: capoFret, audio: audio, instrument: instrument)
                         } label: {
-                            Label("Nghe hợp âm", systemImage: "speaker.wave.2.fill")
-                        }
-                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: 44))
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                }
-
-                FingerLegendRow()
-
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("Ngón bấm")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.muted)
-                    if fingers.isEmpty {
-                        Text("Dây buông")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(GuitarTheme.ink)
-                    } else {
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], alignment: .leading, spacing: 6) {
-                            ForEach(fingers, id: \.string) { item in
-                                let fill = FingerColor.fill(for: item.finger)
-                                Text("Ngón \(item.finger): Dây \(item.string) · P\(item.fret)")
-                                    .font(.caption.weight(.bold).monospacedDigit())
-                                    .foregroundStyle(GuitarTheme.ink)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 5)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(fill.opacity(0.24), in: Capsule())
+                            HStack(spacing: 7) {
+                                SakuraIcon(.speaker, size: 15, color: .white)
+                                Text("Nghe")
                             }
                         }
+                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: 46))
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
             .guitarCard(padding: isCompactHeight ? 12 : 16)
         }
     }
 
-    private func chordNotes(for shape: ChordShape, capoFret: Int = 0) -> [(string: Int, note: String, isRoot: Bool)] {
+    private func chordStringTiles(for shape: ChordShape, capoFret: Int = 0) -> [ChordStringTile] {
         let tuning = Tuning.standard.pitches
         let shift = max(0, min(12, capoFret))
-        var items: [(Int, String, Bool)] = []
-        for string in (1...6).reversed() {
-            guard let fret = shape.frets[6 - string] else { continue }
-            let midi = tuning[6 - string] + fret + shift
-            items.append((string, Pitch.letter(midi), string == shape.root))
-        }
-        return items
-    }
-
-    private func fingerPlacements(for shape: ChordShape) -> [(string: Int, fret: Int, finger: Int)] {
-        var items: [(Int, Int, Int)] = []
-        for string in (1...6).reversed() {
-            guard let fret = shape.frets[6 - string], fret > 0 else { continue }
-            let finger = shape.fingers[6 - string]
-            if finger > 0 {
-                items.append((string, fret, finger))
+        return (1...6).reversed().map { string in
+            if let fret = shape.frets[6 - string] {
+                let midi = tuning[6 - string] + fret + shift
+                return ChordStringTile(
+                    string: string,
+                    note: Pitch.letter(midi),
+                    midi: midi,
+                    isRoot: string == shape.root
+                )
+            } else {
+                return ChordStringTile(
+                    string: string,
+                    note: "×",
+                    midi: nil,
+                    isRoot: false
+                )
             }
         }
-        return items.sorted { $0.2 < $1.2 }
     }
 }
 
@@ -292,7 +300,7 @@ private struct ChordDetailSheet: View {
                     .foregroundStyle(GuitarTheme.ink)
                 Spacer()
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark")
+                    SakuraIcon(.close, size: 16, color: GuitarTheme.ink)
                 }
                 .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 44))
                 .accessibilityLabel("Đóng")
@@ -303,7 +311,10 @@ private struct ChordDetailSheet: View {
             Button {
                 playChord(shape, audio: audio, instrument: instrument)
             } label: {
-                Label("Nghe", systemImage: "speaker.wave.2.fill")
+                HStack(spacing: 7) {
+                    SakuraIcon(.speaker, size: 15, color: .white)
+                    Text("Nghe")
+                }
             }
             .buttonStyle(GuitarButtonStyle(primary: true))
         }

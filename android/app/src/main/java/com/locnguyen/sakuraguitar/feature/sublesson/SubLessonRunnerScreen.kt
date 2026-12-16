@@ -1,14 +1,19 @@
 package com.locnguyen.sakuraguitar.feature.sublesson
 
 import android.Manifest
+import android.app.Activity
 import android.content.pm.PackageManager
+import android.graphics.Paint as NativePaint
+import android.graphics.Typeface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,21 +36,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.ArrowDownward
 import androidx.compose.material.icons.rounded.ArrowUpward
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.HeartBroken
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -62,8 +54,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -72,10 +74,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
+import com.locnguyen.sakuraguitar.MainActivity
 import com.locnguyen.sakuraguitar.core.audio.GuitarAudioEngine
+import com.locnguyen.sakuraguitar.core.audio.GuitarTuning
 import com.locnguyen.sakuraguitar.core.audio.PracticeSoundEngine
+import com.locnguyen.sakuraguitar.core.audio.TutorDiagnosis
 import com.locnguyen.sakuraguitar.core.model.ChordShape
 import com.locnguyen.sakuraguitar.core.model.Curriculum
+import com.locnguyen.sakuraguitar.core.model.DifficultyTier
 import com.locnguyen.sakuraguitar.core.model.Drill
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.GuitarLesson
@@ -83,6 +89,7 @@ import com.locnguyen.sakuraguitar.core.model.GuitarUIMode
 import com.locnguyen.sakuraguitar.core.model.Hand3DPose
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
 import com.locnguyen.sakuraguitar.core.model.QuizParams
+import com.locnguyen.sakuraguitar.core.model.StringPluckState
 import com.locnguyen.sakuraguitar.core.model.TheoryCard
 import com.locnguyen.sakuraguitar.core.progression.HeartsState
 import com.locnguyen.sakuraguitar.core.progression.LessonArtwork
@@ -98,7 +105,6 @@ import com.locnguyen.sakuraguitar.feature.navigation.VietnameseVoiceTutor
 import com.locnguyen.sakuraguitar.feature.playalong.PlayAlongScreen
 import com.locnguyen.sakuraguitar.gl3d.Hand3DCoachComposable
 import com.locnguyen.sakuraguitar.ui.ChordDiagramComposable
-import com.locnguyen.sakuraguitar.ui.FingerLegendRow
 import com.locnguyen.sakuraguitar.ui.FretHighlightUi
 import com.locnguyen.sakuraguitar.ui.FretboardDiagramComposable
 import com.locnguyen.sakuraguitar.ui.GuitarBackButton
@@ -108,6 +114,9 @@ import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.LessonArtComposable
 import com.locnguyen.sakuraguitar.ui.RhythmValuesRowComposable
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
+import com.locnguyen.sakuraguitar.ui.SimpleSegmentedToggle
 import com.locnguyen.sakuraguitar.ui.SingleStaffNoteComposable
 import com.locnguyen.sakuraguitar.ui.SingleTabSnippetComposable
 import com.locnguyen.sakuraguitar.ui.TabAndStaffPreviewComposable
@@ -122,6 +131,25 @@ import kotlinx.coroutines.flow.update
 private const val DEFAULT_FALLBACK_ACCURACY = 0.85
 private const val SELF_CHECK_PRACTICE_ACCURACY = 0.82
 
+private fun exerciseStepIcon(exercise: SubExercise): SakuraIconName {
+    return when (exercise) {
+        is SubExercise.Hand3D -> SakuraIconName.Hand3d
+        is SubExercise.Theory -> SakuraIconName.Theory
+        is SubExercise.Drill -> SakuraIconName.Quiz
+        is SubExercise.Practice -> SakuraIconName.Guitar
+        is SubExercise.SpacedReview -> SakuraIconName.Refresh
+    }
+}
+
+private fun compactTierLabel(tier: DifficultyTier): String {
+    return when (tier) {
+        DifficultyTier.BEGINNER -> "Nhập môn"
+        DifficultyTier.ELEMENTARY -> "Cơ bản"
+        DifficultyTier.INTERMEDIATE -> "Trung cấp"
+        DifficultyTier.ADVANCED -> "Nâng cao"
+    }
+}
+
 sealed interface SubLessonIntent {
     data object MarkMicVerified : SubLessonIntent
     data object CompleteHand3DStep : SubLessonIntent
@@ -132,6 +160,7 @@ sealed interface SubLessonIntent {
     data class CompletePracticeStep(val accuracy: Double) : SubLessonIntent
     data class CompleteReviewStep(val accuracy: Double) : SubLessonIntent
     data class SelectPracticeVisualTab(val tabIndex: Int) : SubLessonIntent
+    data class SetPracticeGuidedMode(val enabled: Boolean) : SubLessonIntent
     data class SetPreviewPlaying(val isPlaying: Boolean) : SubLessonIntent
     data object TriggerHeartShake : SubLessonIntent
     data object ClearHeartShake : SubLessonIntent
@@ -145,6 +174,7 @@ data class SubLessonUiState(
     val isTheoryCompleted: Boolean = false,
     val stepAccuracies: Map<Int, Double> = emptyMap(),
     val practiceVisualTab: Int = 0,
+    val isPracticeGuidedMode: Boolean = true,
     val isPreviewPlaying: Boolean = false,
     val activePlayAlongLesson: GuitarLesson? = null,
     val shouldShakeHeart: Boolean = false,
@@ -176,10 +206,17 @@ data class SubLessonUiState(
 }
 
 class SubLessonViewModel(
-    private val subLesson: SubLesson
+    private val subLesson: SubLesson,
+    initialStepIndex: Int = 0
 ) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(SubLessonUiState())
+    private val _uiState = MutableStateFlow(
+        SubLessonUiState(
+            stepIndex = initialStepIndex.coerceIn(0, (subLesson.exercises.size - 1).coerceAtLeast(0)),
+            isPracticeGuidedMode = subLesson.tier == DifficultyTier.BEGINNER ||
+                subLesson.tier == DifficultyTier.ELEMENTARY
+        )
+    )
     val uiState: StateFlow<SubLessonUiState> = _uiState.asStateFlow()
 
     fun handleIntent(
@@ -248,6 +285,9 @@ class SubLessonViewModel(
             }
             is SubLessonIntent.SelectPracticeVisualTab -> {
                 _uiState.update { it.copy(practiceVisualTab = intent.tabIndex) }
+            }
+            is SubLessonIntent.SetPracticeGuidedMode -> {
+                _uiState.update { it.copy(isPracticeGuidedMode = intent.enabled) }
             }
             is SubLessonIntent.SetPreviewPlaying -> {
                 _uiState.update { it.copy(isPreviewPlaying = intent.isPlaying) }
@@ -326,7 +366,23 @@ fun SubLessonRunnerScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val viewModel = remember(subLesson.id) { SubLessonViewModel(subLesson) }
+    val debugTheoryCardId = remember(context) {
+        val raw = (context as? Activity)?.intent?.getStringExtra(MainActivity.EXTRA_DEBUG_TUTOR_DEMO)?.trim()
+        raw?.takeIf { it.startsWith("th-") }
+    }
+    val initialStepForSubLesson = remember(subLesson.id, debugTheoryCardId) {
+        if (debugTheoryCardId == null) {
+            0
+        } else {
+            val matchedIdx = subLesson.exercises.indexOfFirst {
+                it is SubExercise.Theory && it.cardID == debugTheoryCardId
+            }
+            if (matchedIdx >= 0) matchedIdx else 0
+        }
+    }
+    val viewModel = remember(subLesson.id, initialStepForSubLesson) {
+        SubLessonViewModel(subLesson, initialStepIndex = initialStepForSubLesson)
+    }
     val uiState by viewModel.uiState.collectAsState()
     val isReduceMotionEnabled = rememberReduceMotionEnabled()
 
@@ -383,6 +439,7 @@ fun SubLessonRunnerScreen(
             onCapoChange = onCapoChange,
             onToggleUiMode = onToggleUiMode,
             voiceTutor = voiceTutor,
+            initialGuidedPhraseMode = uiState.isPracticeGuidedMode,
             onFinishResult = { result ->
                 latestPlayAlongAcc = result.accuracy
             },
@@ -462,15 +519,33 @@ fun SubLessonRunnerScreen(
                         }
                     )
                 } else {
+                    val debugOverrideTheory = remember(debugTheoryCardId, subLesson.id, curriculum) {
+                        val id = debugTheoryCardId ?: return@remember null
+                        val existsInExercises = subLesson.exercises.any {
+                            it is SubExercise.Theory && it.cardID == id
+                        }
+                        if (existsInExercises) null else curriculum.theoryCard(id)
+                    }
                     val currentExercise = subLesson.exercises.getOrNull(uiState.stepIndex)
-                    if (currentExercise != null) {
+                    if (debugOverrideTheory != null) {
+                        TheoryStepStage(
+                            card = debugOverrideTheory,
+                            curriculum = curriculum,
+                            soundEngine = soundEngine,
+                            audioEngine = audioEngine,
+                            instrument = instrument,
+                            capoFret = capoFret,
+                            isCompact = isCompact,
+                            voiceTutor = voiceTutor,
+                            onCapoChange = onCapoChange,
+                            onComplete = onClose
+                        )
+                    } else if (currentExercise != null) {
                         when (currentExercise) {
                             is SubExercise.Hand3D -> Hand3DStepStage(
                                 title = currentExercise.title,
                                 chordNames = currentExercise.chordNames,
                                 lessonId = currentExercise.lessonID,
-                                stepIndex = uiState.stepIndex,
-                                totalSteps = subLesson.exercises.size,
                                 isMicVerified = uiState.isHand3DMicVerified,
                                 curriculum = curriculum,
                                 soundEngine = soundEngine,
@@ -537,6 +612,7 @@ fun SubLessonRunnerScreen(
                                     }
                                     EmbeddedQuizStageComposable(
                                         badgeTitle = "Bước ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Kiểm tra nhanh",
+                                        badgeIcon = SakuraIconName.Quiz,
                                         questions = questions,
                                         maxFret = drill.params.maxFret ?: 4,
                                         isCompact = isCompact,
@@ -582,11 +658,15 @@ fun SubLessonRunnerScreen(
                                         instrument = instrument,
                                         capoFret = capoFret,
                                         visualTab = uiState.practiceVisualTab,
+                                        isGuidedPhraseMode = uiState.isPracticeGuidedMode,
                                         isPreviewPlaying = uiState.isPreviewPlaying,
                                         isCompact = isCompact,
                                         onCapoChange = onCapoChange,
                                         onSelectVisualTab = {
                                             viewModel.handleIntent(SubLessonIntent.SelectPracticeVisualTab(it))
+                                        },
+                                        onSelectGuidedMode = { enabled ->
+                                            viewModel.handleIntent(SubLessonIntent.SetPracticeGuidedMode(enabled))
                                         },
                                         onTogglePreview = {
                                             if (uiState.isPreviewPlaying) {
@@ -641,7 +721,8 @@ fun SubLessonRunnerScreen(
                                     )
                                 }
                                 EmbeddedQuizStageComposable(
-                                    badgeTitle = "🔄 Bước ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Ôn bài cũ & Củng cố",
+                                    badgeTitle = "Bước ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Ôn bài cũ & Củng cố",
+                                    badgeIcon = SakuraIconName.Refresh,
                                     questions = reviewQuestions,
                                     maxFret = 5,
                                     isCompact = isCompact,
@@ -700,7 +781,7 @@ private fun SubLessonTopBar(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Text(
-                text = subLesson.tier.shortTitle,
+                text = compactTierLabel(subLesson.tier),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = GuitarTheme.mint,
@@ -721,9 +802,9 @@ private fun SubLessonTopBar(
             )
         }
 
-        // 5-Step Progress Strip
+        // Clean US Step Progress Capsules (1 + SakuraIcon)
         Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             subLesson.exercises.forEachIndexed { idx, ex ->
@@ -732,15 +813,15 @@ private fun SubLessonTopBar(
                 Row(
                     modifier = Modifier
                         .background(
-                            if (isCurrent) GuitarTheme.surface else GuitarTheme.raised.copy(alpha = 0.7f),
-                            RoundedCornerShape(50)
+                            color = if (isCurrent) GuitarTheme.surface else GuitarTheme.surfaceMuted,
+                            shape = RoundedCornerShape(50)
                         )
                         .border(
-                            width = 1.2.dp,
+                            width = if (isCurrent) 1.5.dp else 1.dp,
                             color = if (isCurrent) GuitarTheme.primary else GuitarTheme.border,
                             shape = RoundedCornerShape(50)
                         )
-                        .padding(horizontal = if (isCompact) 6.dp else 8.dp, vertical = 4.dp),
+                        .padding(horizontal = if (isCompact) 7.dp else 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
@@ -751,9 +832,16 @@ private fun SubLessonTopBar(
                                 when {
                                     isDone -> GuitarTheme.mint
                                     isCurrent -> GuitarTheme.primary
-                                    else -> GuitarTheme.raised
+                                    else -> GuitarTheme.surface
                                 },
                                 CircleShape
+                            )
+                            .then(
+                                if (!isDone && !isCurrent) {
+                                    Modifier.border(1.dp, GuitarTheme.border, CircleShape)
+                                } else {
+                                    Modifier
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -764,15 +852,15 @@ private fun SubLessonTopBar(
                             color = if (isDone || isCurrent) Color.White else GuitarTheme.muted
                         )
                     }
-                    if (!isCompact || isCurrent) {
-                        Text(
-                            text = ex.shortLabel,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = if (isCurrent) GuitarTheme.ink else GuitarTheme.muted,
-                            maxLines = 1
-                        )
-                    }
+                    SakuraIcon(
+                        name = exerciseStepIcon(ex),
+                        size = 14.dp,
+                        tint = when {
+                            isCurrent -> GuitarTheme.primary
+                            isDone -> GuitarTheme.mint
+                            else -> GuitarTheme.inkSecondary
+                        }
+                    )
                 }
             }
         }
@@ -785,7 +873,7 @@ private fun SubLessonTopBar(
                 .clip(RoundedCornerShape(50))
                 .background(GuitarTheme.surface, RoundedCornerShape(50))
                 .border(
-                    width = 1.5.dp,
+                    width = 1.dp,
                     color = when {
                         heartsState.isSubscriber -> GuitarTheme.gold
                         heartsState.hearts <= 1 -> GuitarTheme.pink
@@ -796,19 +884,22 @@ private fun SubLessonTopBar(
                 .clickable(onClick = onOpenPaywall)
                 .padding(horizontal = if (isCompact) 10.dp else 13.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Icon(
-                imageVector = Icons.Rounded.Favorite,
-                contentDescription = null,
+            SakuraIcon(
+                name = when {
+                    heartsState.isSubscriber -> SakuraIconName.Crown
+                    heartsState.hearts > 0 -> SakuraIconName.HeartFilled
+                    else -> SakuraIconName.Heart
+                },
                 tint = if (heartsState.isSubscriber) GuitarTheme.gold else GuitarTheme.pink,
-                modifier = Modifier.size(14.dp)
+                size = 14.dp
             )
             Text(
                 text = if (heartsState.isSubscriber) "∞ PRO" else "${heartsState.hearts}/${HeartsState.MAX_FREE_HEARTS}",
                 style = MaterialTheme.typography.labelMedium,
                 color = when {
-                    heartsState.isSubscriber -> GuitarTheme.gold
+                    heartsState.isSubscriber -> GuitarTheme.amberDeep
                     heartsState.hearts <= 1 -> GuitarTheme.pink
                     else -> GuitarTheme.ink
                 }
@@ -822,8 +913,6 @@ private fun Hand3DStepStage(
     title: String,
     chordNames: List<String>,
     lessonId: String?,
-    stepIndex: Int,
-    totalSteps: Int,
     isMicVerified: Boolean,
     curriculum: Curriculum,
     soundEngine: PracticeSoundEngine,
@@ -839,9 +928,52 @@ private fun Hand3DStepStage(
         resolveHand3DPoses(chordNames, lessonId, title, curriculum)
     }
     var selectedPoseIndex by remember(resolvedPoses) { mutableIntStateOf(0) }
-    val activePose = resolvedPoses.getOrNull(
-        selectedPoseIndex.coerceIn(0, (resolvedPoses.size - 1).coerceAtLeast(0))
-    ) ?: resolvedPoses.firstOrNull()
+    var slideSeed by remember(resolvedPoses) { mutableIntStateOf(0) }
+    var liveDiagnosis by remember(resolvedPoses) { mutableStateOf<TutorDiagnosis?>(null) }
+    var verifiedChordIndices by remember(resolvedPoses) { mutableStateOf(emptySet<Int>()) }
+    val clampedIndex = selectedPoseIndex.coerceIn(0, (resolvedPoses.size - 1).coerceAtLeast(0))
+    val activePose = resolvedPoses.getOrNull(clampedIndex) ?: resolvedPoses.firstOrNull()
+    val activeChordShape = remember(activePose, curriculum) {
+        activePose?.chordName?.let { curriculum.chord(it) }
+    }
+    val verifiedStringsForDiagram = remember(liveDiagnosis, verifiedChordIndices, clampedIndex, activeChordShape) {
+        if (clampedIndex in verifiedChordIndices && activeChordShape != null) {
+            buildMap {
+                for (idx in 0 until minOf(6, activeChordShape.frets.size)) {
+                    val fret = activeChordShape.frets[idx]
+                    if (fret != null && fret >= 0) {
+                        put(6 - idx, true)
+                    }
+                }
+            }
+        } else {
+            liveDiagnosis?.stringStatuses.orEmpty()
+        }
+    }
+    val heardWrongFretPair = remember(liveDiagnosis) {
+        val diag = liveDiagnosis
+        if (diag?.problemString != null && diag.problemFret != null &&
+            (diag.problemString != diag.targetString || diag.problemFret != diag.targetFret)
+        ) {
+            diag.problemString to diag.problemFret
+        } else {
+            null
+        }
+    }
+    val fretboardHighlights = remember(activePose, capoFret) {
+        buildPoseFretboardHighlights(activePose, capoFret)
+    }
+    val fretboardRange = remember(fretboardHighlights) {
+        val frettedValues = fretboardHighlights.map { it.fret }.filter { it > 0 }
+        val minFret = frettedValues.minOrNull() ?: 0
+        val maxFret = frettedValues.maxOrNull() ?: 4
+        if (maxFret > 5) {
+            val start = (minFret - 1).coerceAtLeast(0)
+            start..maxOf(start + 4, maxFret)
+        } else {
+            0..maxOf(4, maxFret)
+        }
+    }
     val gap = if (isCompact) 12.dp else 18.dp
 
     Row(
@@ -864,9 +996,19 @@ private fun Hand3DStepStage(
                 onCapoChange = onCapoChange,
                 compact = isCompact,
                 minimalOverlay = false,
-                externalPoseIndex = null,
-                onMicVerified = onMicVerified,
-                onPoseIndexChanged = { idx -> selectedPoseIndex = idx },
+                allChords = curriculum.chords,
+                verifiedPoseIndices = verifiedChordIndices,
+                externalPoseIndex = if (resolvedPoses.size > 1) clampedIndex else null,
+                onMicVerified = {
+                    verifiedChordIndices = verifiedChordIndices + clampedIndex
+                    liveDiagnosis = null
+                    onMicVerified()
+                },
+                onDiagnosisChanged = { diag -> liveDiagnosis = diag },
+                onPoseIndexChanged = { idx ->
+                    selectedPoseIndex = idx
+                    liveDiagnosis = null
+                },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -875,141 +1017,264 @@ private fun Hand3DStepStage(
             modifier = Modifier
                 .weight(0.38f)
                 .fillMaxHeight(),
-            padding = if (isCompact) 12.dp else 18.dp,
-            radius = 22.dp
+            padding = if (isCompact) 10.dp else 16.dp,
+            radius = 20.dp
         ) {
+            val chordDisplayTitle = activeChordShape?.let { Hand3DPoseEngine.chordDisplayName(it.name) }
+                ?: activePose?.title
+                ?: title
+
+            // Top row: Chord tabs (C / G / D) + inline chord full name (Đô trưởng) cleanly aligned
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    text = "BƯỚC ${stepIndex + 1}/$totalSteps",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    modifier = Modifier
-                        .background(GuitarTheme.primary, RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-                Text(
-                    text = "Mô phỏng Tay 3D",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = GuitarTheme.mint
-                )
-            }
-
-            Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 10.dp))
-
-            Text(
-                text = if (resolvedPoses.size > 1 && activePose != null) {
-                    activePose.title
-                } else {
-                    title
-                },
-                style = if (isCompact) {
-                    MaterialTheme.typography.titleSmall
-                } else {
-                    MaterialTheme.typography.titleMedium
-                },
-                color = GuitarTheme.ink,
-                maxLines = 2
-            )
-
-            if (activePose != null) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = activePose.subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GuitarTheme.muted,
-                    maxLines = if (isCompact) 2 else 3
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(rememberScrollState()),
-                    verticalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 6.dp)
-                ) {
-                    activePose.steps.forEach { step ->
-                        val fgFill = GuitarTheme.fingerColor(step.finger)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(GuitarTheme.background, RoundedCornerShape(10.dp))
-                                .padding(horizontal = 8.dp, vertical = if (isCompact) 4.dp else 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(if (isCompact) 20.dp else 22.dp)
-                                    .background(fgFill, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "${step.finger}",
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = GuitarTheme.fingerForeground(step.finger)
-                                )
-                            }
-                            val stepText = if (isCompact) {
-                                if (step.isBarre) {
-                                    "${step.fingerName} chặn phím ${step.fret}"
+                if (resolvedPoses.size > 1) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        resolvedPoses.forEachIndexed { idx, pose ->
+                            val isSelected = idx == clampedIndex
+                            val isChordVerified = idx in verifiedChordIndices
+                            GuitarPillButton(
+                                text = pose.chordName ?: "${idx + 1}",
+                                isSelected = isSelected || isChordVerified,
+                                activeTint = if (isChordVerified && !isSelected) {
+                                    GuitarTheme.primary
                                 } else {
-                                    "${step.fingerName} · Dây ${step.string} · Phím ${step.fret}"
+                                    GuitarTheme.slateActive
+                                },
+                                sakuraIcon = if (isChordVerified) SakuraIconName.Check else null,
+                                minHeight = if (isCompact) 38.dp else 44.dp,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                                onClick = {
+                                    if (idx != clampedIndex) {
+                                        val oldFrets = activePose?.let { Hand3DPoseEngine.fretsForPose(it) } ?: emptyList()
+                                        val newFrets = Hand3DPoseEngine.fretsForPose(pose)
+                                        slideSeed += 1
+                                        soundEngine.playChordWithSlide(
+                                            fromFrets = Hand3DPoseEngine.transposedFrets(oldFrets, capoFret),
+                                            toFrets = Hand3DPoseEngine.transposedFrets(newFrets, capoFret),
+                                            stroke = "d",
+                                            length = 1.4,
+                                            instrument = instrument,
+                                            seed = slideSeed
+                                        )
+                                        selectedPoseIndex = idx
+                                    } else {
+                                        val frets = Hand3DPoseEngine.transposedFrets(
+                                            Hand3DPoseEngine.fretsForPose(pose),
+                                            capoFret
+                                        )
+                                        soundEngine.playChord(
+                                            frets = frets,
+                                            stroke = "d",
+                                            length = 1.4,
+                                            instrument = instrument
+                                        )
+                                    }
                                 }
-                            } else {
-                                step.instruction
-                            }
-                            Text(
-                                text = stepText,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GuitarTheme.ink,
-                                maxLines = 2
                             )
                         }
                     }
+                } else if (activeChordShape != null) {
+                    Box(
+                        modifier = Modifier
+                            .background(GuitarTheme.slateActive, RoundedCornerShape(50))
+                            .padding(horizontal = 11.dp, vertical = 4.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = activeChordShape.name,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
-            } else {
-                Spacer(modifier = Modifier.weight(1f))
+
+                Text(
+                    text = chordDisplayTitle,
+                    style = if (isCompact) {
+                        MaterialTheme.typography.labelLarge
+                    } else {
+                        MaterialTheme.typography.titleSmall
+                    },
+                    color = if (resolvedPoses.size > 1) GuitarTheme.inkSecondary else GuitarTheme.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                if (activeChordShape != null && capoFret > 0) {
+                    Text(
+                        text = "→ ${Hand3DPoseEngine.transposedChordName(activeChordShape.name, capoFret)}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GuitarTheme.brownAmber,
+                        modifier = Modifier
+                            .background(Color(0xFFFFFBEB), RoundedCornerShape(50))
+                            .border(1.dp, Color(0xFFFDE68A), RoundedCornerShape(50))
+                            .padding(horizontal = 8.dp, vertical = 3.dp)
+                    )
+                }
             }
 
-            if (isMicVerified) {
+            Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
+
+            // Centered enlarged ChordDiagramComposable inside subtle #F8FAFC hairline frame
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(GuitarTheme.surfaceSubtle)
+                    .border(1.dp, GuitarTheme.border, RoundedCornerShape(16.dp))
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                if (activeChordShape != null) {
+                    ChordDiagramComposable(
+                        shape = activeChordShape,
+                        size = if (isCompact) 136.dp else 212.dp,
+                        problemString = liveDiagnosis?.problemString,
+                        verifiedStrings = verifiedStringsForDiagram,
+                        modifier = Modifier.clickable {
+                            soundEngine.playChord(
+                                chord = activeChordShape,
+                                instrument = instrument,
+                                capoFret = capoFret
+                            )
+                        }
+                    )
+                } else {
+                    FretboardDiagramComposable(
+                        frets = fretboardRange,
+                        highlights = fretboardHighlights,
+                        rowHeight = if (isCompact) 22.dp else 34.dp,
+                        problemString = liveDiagnosis?.problemString,
+                        heardWrongNote = heardWrongFretPair
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(if (isCompact) 8.dp else 12.dp))
+
+            val diag = liveDiagnosis
+            if (diag != null) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(GuitarTheme.mintSoft, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                        .align(Alignment.CenterHorizontally)
+                        .background(GuitarTheme.pink.copy(alpha = 0.12f), RoundedCornerShape(50))
+                        .border(1.dp, GuitarTheme.pink.copy(alpha = 0.45f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Verified,
-                        contentDescription = null,
-                        tint = GuitarTheme.mint,
-                        modifier = Modifier.size(16.dp)
+                    SakuraIcon(
+                        name = SakuraIconName.TargetFront,
+                        tint = GuitarTheme.pink,
+                        size = 13.dp
                     )
                     Text(
-                        text = "Micro xác nhận: bạn đã bấm đúng trên đàn thật!",
+                        text = diag.badgeText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GuitarTheme.coralRose,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Spacer(modifier = Modifier.height(8.dp))
+            } else if (isMicVerified || clampedIndex in verifiedChordIndices) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.CenterHorizontally)
+                        .background(GuitarTheme.mintSoft, RoundedCornerShape(50))
+                        .border(1.dp, GuitarTheme.primary.copy(alpha = 0.25f), RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    SakuraIcon(
+                        name = SakuraIconName.Check,
+                        tint = GuitarTheme.mint,
+                        size = 13.dp
+                    )
+                    Text(
+                        text = "Chuẩn trên đàn thật",
                         style = MaterialTheme.typography.labelSmall,
                         color = GuitarTheme.mint
                     )
                 }
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
             }
 
             GuitarTactileButton(
-                text = if (isMicVerified) "Tuyệt vời · Tiếp tục" else "Đã hiểu · Tiếp tục",
-                trailingIcon = Icons.AutoMirrored.Rounded.ArrowForward,
+                text = "Tiếp tục →",
                 onClick = onContinue,
                 modifier = Modifier.fillMaxWidth(),
-                minHeight = if (isCompact) 44.dp else 54.dp,
-                radius = 16.dp
+                minHeight = if (isCompact) 44.dp else 52.dp,
+                radius = 14.dp
             )
         }
+    }
+}
+
+private fun buildPoseFretboardHighlights(
+    pose: Hand3DPose?,
+    capoFret: Int
+): List<FretHighlightUi> {
+    if (pose == null) return emptyList()
+    val tuning = GuitarTuning.STANDARD
+    val fretted = mutableListOf<FretHighlightUi>()
+    val open = mutableListOf<FretHighlightUi>()
+
+    for (idx in 0 until minOf(6, pose.stringStates.size)) {
+        val stringNum = 6 - idx
+        when (val state = pose.stringStates[idx]) {
+            is StringPluckState.Fretted -> {
+                fretted.add(
+                    FretHighlightUi(
+                        string = stringNum,
+                        fret = state.fret,
+                        label = "${state.finger}",
+                        color = GuitarTheme.fingerColor(state.finger),
+                        textColor = GuitarTheme.fingerForeground(state.finger)
+                    )
+                )
+            }
+            is StringPluckState.Open -> {
+                val letter = midiNoteLetter(tuning.midiForString(stringNum) + capoFret)
+                open.add(
+                    FretHighlightUi(
+                        string = stringNum,
+                        fret = 0,
+                        label = letter,
+                        color = GuitarTheme.primary,
+                        textColor = Color.White
+                    )
+                )
+            }
+            is StringPluckState.Muted -> Unit
+        }
+    }
+
+    if (fretted.isNotEmpty()) return fretted
+    if (open.isNotEmpty()) return open
+
+    return (6 downTo 1).map { s ->
+        FretHighlightUi(
+            string = s,
+            fret = 0,
+            label = midiNoteLetter(tuning.midiForString(s) + capoFret),
+            color = GuitarTheme.primary,
+            textColor = Color.White
+        )
     }
 }
 
@@ -1104,20 +1369,12 @@ private fun TheoryStepStage(
                 radius = 22.dp
             ) {
                 if (hand3DChordNames != null) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        GuitarPillButton(
-                            text = "🖐 Tay 3D",
-                            isSelected = showHand3D,
-                            minHeight = 44.dp,
-                            onClick = { showHand3D = true }
-                        )
-                        GuitarPillButton(
-                            text = "📘 Sơ đồ",
-                            isSelected = !showHand3D,
-                            minHeight = 44.dp,
-                            onClick = { showHand3D = false }
-                        )
-                    }
+                    SimpleSegmentedToggle(
+                        options = listOf("Tay 3D", "Sơ đồ"),
+                        icons = listOf(SakuraIconName.Hand3d, SakuraIconName.ChordGrid),
+                        selectedIndex = if (showHand3D) 0 else 1,
+                        onSelect = { showHand3D = (it == 0) }
+                    )
                     Spacer(modifier = Modifier.height(8.dp))
                     if (showHand3D) {
                         val poses = remember(hand3DChordNames, curriculum) {
@@ -1206,7 +1463,8 @@ private fun TheoryStepStage(
                         )
                     }
                     GuitarTactileButton(
-                        text = if (isLast) "Hiểu rồi! ✓" else "Tiếp theo →",
+                        text = if (isLast) "Hiểu rồi" else "Tiếp theo →",
+                        trailingSakuraIcon = if (isLast) SakuraIconName.Check else null,
                         onClick = {
                             if (!isLast) {
                                 page += 1
@@ -1215,8 +1473,8 @@ private fun TheoryStepStage(
                             }
                         },
                         modifier = Modifier.weight(1f),
-                        minHeight = if (isCompact) 44.dp else 54.dp,
-                        radius = 16.dp
+                        minHeight = if (isCompact) 44.dp else 52.dp,
+                        radius = 14.dp
                     )
                 }
             }
@@ -1315,6 +1573,9 @@ private fun TheoryDiagramVisual(
                 FretHighlightUi(1, 8, "C", GuitarTheme.primary, Color.White)
             )
         )
+        "fingerArchTunnel" -> FingerArchTunnelVisual(isCompact = isCompact)
+        "thumbNeckPivot" -> ThumbNeckPivotVisual(isCompact = isCompact)
+        "wristStrumArc" -> WristStrumArcVisual(isCompact = isCompact)
         else -> {
             val standardMidis = listOf(64, 59, 55, 50, 45, 40)
             Column(
@@ -1353,6 +1614,531 @@ private fun TheoryDiagramVisual(
 }
 
 @Composable
+private fun FingerArchTunnelVisual(isCompact: Boolean) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp)
+    ) {
+        ArchTunnelComparisonPanel(
+            isCorrect = true,
+            isCompact = isCompact,
+            modifier = Modifier.weight(1f)
+        )
+        ArchTunnelComparisonPanel(
+            isCorrect = false,
+            isCompact = isCompact,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+@Composable
+private fun ArchTunnelComparisonPanel(
+    isCorrect: Boolean,
+    isCompact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (isCorrect) GuitarTheme.primary else GuitarTheme.pink
+    val softFill = if (isCorrect) GuitarTheme.mintSoft else GuitarTheme.pink.copy(alpha = 0.12f)
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(GuitarTheme.surfaceSubtle)
+            .border(1.2.dp, accent.copy(alpha = 0.34f), RoundedCornerShape(16.dp))
+            .padding(if (isCompact) 8.dp else 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 10.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .background(softFill, RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            SakuraIcon(
+                name = if (isCorrect) SakuraIconName.Check else SakuraIconName.Close,
+                size = 12.dp,
+                tint = accent
+            )
+            Text(
+                text = if (isCorrect) "Vòm chữ C · Thoáng" else "Ngón bẹt · Tịt D1",
+                fontSize = if (isCompact) 10.5.sp else 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = accent,
+                maxLines = 1
+            )
+        }
+
+        val rosewoodBrush = remember {
+            Brush.verticalGradient(listOf(GuitarTheme.rosewood, GuitarTheme.rosewoodDeep))
+        }
+        val fingerSkin = Color(0xFFD99B78)
+        val fingerOneTint = GuitarTheme.fingerColor(1)
+        val labelPaint = remember {
+            NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+                textAlign = NativePaint.Align.CENTER
+                typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            }
+        }
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isCompact) 114.dp else 148.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            val boardY = h * 0.74f
+            val boardH = maxOf(16.dp.toPx(), h * 0.17f)
+            val boardLeft = w * 0.08f
+            val boardWidth = w * 0.84f
+
+            drawRoundRect(
+                brush = rosewoodBrush,
+                topLeft = Offset(boardLeft, boardY),
+                size = Size(boardWidth, boardH),
+                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx())
+            )
+            drawRoundRect(
+                color = GuitarTheme.mapleEdge,
+                topLeft = Offset(boardLeft, boardY),
+                size = Size(boardWidth, boardH),
+                cornerRadius = CornerRadius(6.dp.toPx(), 6.dp.toPx()),
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+
+            val s3X = w * 0.24f
+            val s2X = w * 0.50f
+            val s1X = w * 0.76f
+            val stringY = boardY - 3.dp.toPx()
+
+            if (isCorrect) {
+                // Dashed emerald tunnel clearance arc over D1
+                val tunnelR = (s1X - s2X) * 0.62f
+                val tunnelCenter = Offset((s2X + s1X) * 0.5f + 4.dp.toPx(), stringY)
+                drawArc(
+                    color = GuitarTheme.primary.copy(alpha = 0.48f),
+                    startAngle = 185f,
+                    sweepAngle = 170f,
+                    useCenter = false,
+                    topLeft = Offset(tunnelCenter.x - tunnelR, tunnelCenter.y - tunnelR),
+                    size = Size(tunnelR * 2f, tunnelR * 2f),
+                    style = Stroke(
+                        width = 2.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f)
+                    )
+                )
+
+                // Arched C-curve finger pressing D2 cleanly at ~85 deg
+                val fingerPath = Path().apply {
+                    moveTo(w * 0.88f, h * 0.22f)
+                    cubicTo(
+                        w * 0.72f, h * 0.06f,
+                        s2X + 2.dp.toPx(), h * 0.18f,
+                        s2X, stringY - 2.dp.toPx()
+                    )
+                }
+                drawPath(
+                    path = fingerPath,
+                    color = fingerSkin,
+                    style = Stroke(
+                        width = (if (isCompact) 12.dp else 15.dp).toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            } else {
+                // Collapsed flat finger belly muting D1
+                val fingerPath = Path().apply {
+                    moveTo(w * 0.90f, h * 0.54f)
+                    cubicTo(
+                        w * 0.78f, h * 0.64f,
+                        s2X + 18.dp.toPx(), stringY - 1.dp.toPx(),
+                        s2X, stringY - 1.dp.toPx()
+                    )
+                }
+                drawPath(
+                    path = fingerPath,
+                    color = fingerSkin,
+                    style = Stroke(
+                        width = (if (isCompact) 12.dp else 15.dp).toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+
+                val haloR = 11.dp.toPx()
+                drawCircle(
+                    color = GuitarTheme.pink.copy(alpha = 0.22f),
+                    radius = haloR,
+                    center = Offset(s1X, stringY)
+                )
+                drawCircle(
+                    color = GuitarTheme.pink,
+                    radius = haloR,
+                    center = Offset(s1X, stringY),
+                    style = Stroke(width = 1.6.dp.toPx())
+                )
+            }
+
+            labelPaint.textSize = 10.sp.toPx()
+            labelPaint.color = Color.White.copy(alpha = 0.94f).toArgb()
+            val specs = listOf(
+                Triple(s3X, "D3", GuitarTheme.bronzeString),
+                Triple(s2X, "D2", fingerOneTint),
+                Triple(s1X, "D1", if (isCorrect) GuitarTheme.primary else GuitarTheme.pink)
+            )
+            for ((sx, label, dotCol) in specs) {
+                val r = (if (sx == s2X) 5.5.dp else 4.8.dp).toPx()
+                drawCircle(color = dotCol, radius = r, center = Offset(sx, stringY))
+                drawCircle(
+                    color = Color.White,
+                    radius = r,
+                    center = Offset(sx, stringY),
+                    style = Stroke(width = 1.2.dp.toPx())
+                )
+
+                if (sx == s1X && isCorrect) {
+                    for (waveDp in listOf(9.dp, 13.dp)) {
+                        val wr = waveDp.toPx()
+                        drawArc(
+                            color = GuitarTheme.primary.copy(alpha = 0.68f),
+                            startAngle = 215f,
+                            sweepAngle = 110f,
+                            useCenter = false,
+                            topLeft = Offset(sx - wr, stringY - 1.dp.toPx() - wr),
+                            size = Size(wr * 2f, wr * 2f),
+                            style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round)
+                        )
+                    }
+                }
+
+                drawContext.canvas.nativeCanvas.drawText(
+                    label,
+                    sx,
+                    boardY + boardH * 0.66f,
+                    labelPaint
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThumbNeckPivotVisual(isCompact: Boolean) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp)
+        ) {
+            ThumbNeckPanel(
+                title = "Hợp âm mở · Giữa cần",
+                isBarre = false,
+                isCompact = isCompact,
+                modifier = Modifier.weight(1f)
+            )
+            ThumbNeckPanel(
+                title = "Hợp âm chặn · Hạ thấp",
+                isBarre = true,
+                isCompact = isCompact,
+                modifier = Modifier.weight(1f)
+            )
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TechniqueMicroBadge(text = "Điểm tựa đối lực", color = GuitarTheme.primary)
+            TechniqueMicroBadge(text = "Không gồng lòng bàn tay", color = GuitarTheme.teal)
+        }
+    }
+}
+
+@Composable
+private fun ThumbNeckPanel(
+    title: String,
+    isBarre: Boolean,
+    isCompact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val accent = if (isBarre) GuitarTheme.teal else GuitarTheme.primary
+    val neckBrush = remember {
+        Brush.verticalGradient(
+            listOf(GuitarTheme.mapleEdge, Color(0xFFB98B56), GuitarTheme.mapleEdge)
+        )
+    }
+    val thumbTextPaint = remember {
+        NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+            textAlign = NativePaint.Align.CENTER
+            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            color = android.graphics.Color.WHITE
+        }
+    }
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(GuitarTheme.surfaceSubtle)
+            .border(1.dp, GuitarTheme.border, RoundedCornerShape(16.dp))
+            .padding(if (isCompact) 8.dp else 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (isCompact) 6.dp else 8.dp)
+    ) {
+        Text(
+            text = title,
+            fontSize = if (isCompact) 10.5.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            maxLines = 1,
+            modifier = Modifier
+                .background(accent.copy(alpha = 0.12f), RoundedCornerShape(50))
+                .padding(horizontal = 10.dp, vertical = 4.dp)
+        )
+
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(if (isCompact) 96.dp else 124.dp)
+        ) {
+            val w = size.width
+            val h = size.height
+            val neckLeft = w * 0.08f
+            val neckTop = h * 0.24f
+            val neckW = w * 0.84f
+            val neckH = h * 0.50f
+            val neckMidY = neckTop + neckH * 0.5f
+
+            drawRoundRect(
+                brush = neckBrush,
+                topLeft = Offset(neckLeft, neckTop),
+                size = Size(neckW, neckH),
+                cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx())
+            )
+            drawRoundRect(
+                color = GuitarTheme.rosewood.copy(alpha = 0.55f),
+                topLeft = Offset(neckLeft, neckTop),
+                size = Size(neckW, neckH),
+                cornerRadius = CornerRadius(12.dp.toPx(), 12.dp.toPx()),
+                style = Stroke(width = 1.4.dp.toPx())
+            )
+
+            // Dashed midline guide
+            drawLine(
+                color = Color.White.copy(alpha = 0.58f),
+                start = Offset(neckLeft + 6.dp.toPx(), neckMidY),
+                end = Offset(neckLeft + neckW - 6.dp.toPx(), neckMidY),
+                strokeWidth = 1.2.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 7f), 0f)
+            )
+
+            for (step in 1..3) {
+                val fx = neckLeft + neckW * (step.toFloat() / 3.6f)
+                drawLine(
+                    color = GuitarTheme.rosewood.copy(alpha = 0.22f),
+                    start = Offset(fx, neckTop + 3.dp.toPx()),
+                    end = Offset(fx, neckTop + neckH - 3.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+
+            val padX = neckLeft + neckW * (if (isBarre) 0.34f else 0.50f)
+            val padY = if (isBarre) neckMidY + neckH * 0.16f else neckMidY
+
+            drawLine(
+                color = Color(0xFFD99B78),
+                start = Offset(padX, h * 0.94f),
+                end = Offset(padX, padY + 4.dp.toPx()),
+                strokeWidth = (if (isCompact) 15.dp else 18.dp).toPx(),
+                cap = StrokeCap.Round
+            )
+
+            val padRadius = 12.dp.toPx()
+            drawCircle(color = accent, radius = padRadius, center = Offset(padX, padY))
+            drawCircle(
+                color = Color.White,
+                radius = padRadius,
+                center = Offset(padX, padY),
+                style = Stroke(width = 2.dp.toPx())
+            )
+            thumbTextPaint.textSize = 11.sp.toPx()
+            drawContext.canvas.nativeCanvas.drawText(
+                "T",
+                padX,
+                padY + 4.dp.toPx(),
+                thumbTextPaint
+            )
+        }
+    }
+}
+
+@Composable
+private fun WristStrumArcVisual(isCompact: Boolean) {
+    val stringLabelPaint = remember {
+        NativePaint(NativePaint.ANTI_ALIAS_FLAG).apply {
+            textAlign = NativePaint.Align.CENTER
+            typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(16.dp))
+                .background(GuitarTheme.surfaceSubtle)
+                .border(1.dp, GuitarTheme.border, RoundedCornerShape(16.dp))
+                .padding(horizontal = 6.dp)
+        ) {
+            Canvas(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(if (isCompact) 122.dp else 156.dp)
+            ) {
+                val w = size.width
+                val h = size.height
+                val leftX = w * 0.16f
+                val rightX = w * 0.90f
+                val topY = h * 0.16f
+                val rowGap = (h * 0.68f) / 5.0f
+
+                val holeR = minOf(w, h) * 0.34f
+                val holeCenter = Offset(w * 0.54f, h * 0.50f)
+                drawCircle(
+                    color = GuitarTheme.rosewoodDeep.copy(alpha = 0.10f),
+                    radius = holeR,
+                    center = holeCenter
+                )
+                drawCircle(
+                    color = GuitarTheme.mapleEdge.copy(alpha = 0.58f),
+                    radius = holeR + 4.dp.toPx(),
+                    center = holeCenter,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+
+                stringLabelPaint.textSize = 10.5.sp.toPx()
+                for (idx in 0 until 6) {
+                    val stringNum = 6 - idx
+                    val y = topY + idx * rowGap
+                    val isMutedBass = stringNum == 6
+                    drawLine(
+                        color = if (isMutedBass) {
+                            GuitarTheme.pink.copy(alpha = 0.58f)
+                        } else {
+                            GuitarTheme.ink.copy(alpha = 0.32f)
+                        },
+                        start = Offset(leftX, y),
+                        end = Offset(rightX, y),
+                        strokeWidth = if (isMutedBass) {
+                            2.2.dp.toPx()
+                        } else {
+                            (0.9f + (6 - idx) * 0.25f).dp.toPx()
+                        },
+                        pathEffect = if (isMutedBass) {
+                            PathEffect.dashPathEffect(floatArrayOf(12f, 9f), 0f)
+                        } else {
+                            null
+                        }
+                    )
+
+                    stringLabelPaint.color = (if (isMutedBass) GuitarTheme.pink else GuitarTheme.inkSecondary).toArgb()
+                    drawContext.canvas.nativeCanvas.drawText(
+                        if (isMutedBass) "D6 ×" else "D$stringNum",
+                        leftX * 0.52f,
+                        y + 3.5.dp.toPx(),
+                        stringLabelPaint
+                    )
+                }
+
+                val pivot = Offset(w * 0.28f, topY + rowGap * 1.1f)
+                val arcStartY = topY + rowGap * 0.92f
+                val arcEndY = topY + rowGap * 5.15f
+
+                // Curved emerald downstroke arc D5 -> D1
+                val downArc = Path().apply {
+                    moveTo(w * 0.48f, arcStartY)
+                    quadraticTo(w * 0.58f, (arcStartY + arcEndY) * 0.5f, w * 0.48f, arcEndY)
+                }
+                drawPath(
+                    path = downArc,
+                    color = GuitarTheme.primary,
+                    style = Stroke(width = 3.5.dp.toPx(), cap = StrokeCap.Round)
+                )
+                val downHead = Path().apply {
+                    moveTo(w * 0.48f - 6.dp.toPx(), arcEndY - 7.dp.toPx())
+                    lineTo(w * 0.48f, arcEndY + 2.dp.toPx())
+                    lineTo(w * 0.48f + 7.dp.toPx(), arcEndY - 6.dp.toPx())
+                }
+                drawPath(
+                    path = downHead,
+                    color = GuitarTheme.primary,
+                    style = Stroke(width = 3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+
+                // Dashed teal upstroke arc D1 -> D5
+                val upTipY = arcStartY + rowGap * 0.9f
+                val upArc = Path().apply {
+                    moveTo(w * 0.68f, arcEndY)
+                    quadraticTo(w * 0.76f, (arcStartY + arcEndY) * 0.54f, w * 0.68f, upTipY)
+                }
+                drawPath(
+                    path = upArc,
+                    color = GuitarTheme.teal,
+                    style = Stroke(
+                        width = 3.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(13f, 9f), 0f)
+                    )
+                )
+                val upHead = Path().apply {
+                    moveTo(w * 0.68f - 6.dp.toPx(), upTipY + 7.dp.toPx())
+                    lineTo(w * 0.68f, upTipY - 2.dp.toPx())
+                    lineTo(w * 0.68f + 6.dp.toPx(), upTipY + 7.dp.toPx())
+                }
+                drawPath(
+                    path = upHead,
+                    color = GuitarTheme.teal,
+                    style = Stroke(width = 2.8.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                )
+
+                drawCircle(color = GuitarTheme.ink, radius = 6.dp.toPx(), center = pivot)
+                drawCircle(
+                    color = Color.White,
+                    radius = 6.dp.toPx(),
+                    center = pivot,
+                    style = Stroke(width = 2.dp.toPx())
+                )
+            }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TechniqueMicroBadge(text = "Quạt từ D5 → D1", color = GuitarTheme.primary)
+            TechniqueMicroBadge(text = "Né D6 (×)", color = GuitarTheme.pink)
+            TechniqueMicroBadge(text = "Cổ tay mềm ↓ ↑", color = GuitarTheme.teal)
+        }
+    }
+}
+
+@Composable
+private fun TechniqueMicroBadge(text: String, color: Color) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = color,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .background(color.copy(alpha = 0.14f), RoundedCornerShape(50))
+            .padding(horizontal = 10.dp, vertical = 5.dp)
+    )
+}
+
+@Composable
 private fun PracticeStepStage(
     lesson: GuitarLesson,
     curriculum: Curriculum,
@@ -1361,10 +2147,12 @@ private fun PracticeStepStage(
     instrument: GuitarInstrument,
     capoFret: Int,
     visualTab: Int,
+    isGuidedPhraseMode: Boolean,
     isPreviewPlaying: Boolean,
     isCompact: Boolean,
     onCapoChange: (Int) -> Unit,
     onSelectVisualTab: (Int) -> Unit,
+    onSelectGuidedMode: (Boolean) -> Unit,
     onTogglePreview: () -> Unit,
     onLaunchPlayAlong: () -> Unit,
     onSelfComplete: () -> Unit
@@ -1397,19 +2185,16 @@ private fun PracticeStepStage(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                GuitarPillButton(
-                    text = "🖐 Tay 3D",
-                    isSelected = visualTab == 0,
-                    minHeight = 44.dp,
-                    onClick = { onSelectVisualTab(0) }
-                )
-                GuitarPillButton(
-                    text = if (chords.isEmpty()) "🎸 Bản Tab" else "🎸 Hợp âm gỗ",
-                    isSelected = visualTab == 1,
-                    minHeight = 44.dp,
-                    onClick = { onSelectVisualTab(1) }
+                SimpleSegmentedToggle(
+                    options = listOf("Tay 3D", if (chords.isEmpty()) "Bản Tab" else "Hợp âm gỗ"),
+                    icons = listOf(
+                        SakuraIconName.Hand3d,
+                        if (chords.isEmpty()) SakuraIconName.TabStaff else SakuraIconName.ChordGrid
+                    ),
+                    selectedIndex = visualTab,
+                    onSelect = onSelectVisualTab
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
@@ -1436,34 +2221,29 @@ private fun PracticeStepStage(
                         capoFret = capoFret,
                         onCapoChange = onCapoChange,
                         compact = isCompact,
+                        allChords = curriculum.chords,
                         modifier = Modifier.fillMaxSize()
                     )
                 } else if (chords.isNotEmpty()) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            chords.take(4).forEach { shape ->
-                                Column(
-                                    modifier = Modifier
-                                        .background(GuitarTheme.background, RoundedCornerShape(14.dp))
-                                        .padding(8.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                ) {
-                                    ChordDiagramComposable(
-                                        shape = shape,
-                                        size = if (isCompact) 80.dp else 112.dp
-                                    )
-                                    Text(
-                                        text = shape.name,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = GuitarTheme.ink
-                                    )
-                                }
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        chords.take(4).forEach { shape ->
+                            Column(
+                                modifier = Modifier
+                                    .background(GuitarTheme.background, RoundedCornerShape(14.dp))
+                                    .padding(8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                ChordDiagramComposable(
+                                    shape = shape,
+                                    size = if (isCompact) 84.dp else 116.dp
+                                )
+                                Text(
+                                    text = shape.name,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = GuitarTheme.ink
+                                )
                             }
                         }
-                        FingerLegendRow()
                     }
                 } else {
                     TabAndStaffPreviewComposable(
@@ -1515,24 +2295,48 @@ private fun PracticeStepStage(
             val eraNote = lesson.credit?.eraNote
             if (!eraNote.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "📜 $eraNote",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = GuitarTheme.amberDeep,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    SakuraIcon(
+                        name = SakuraIconName.TabStaff,
+                        size = 12.dp,
+                        tint = GuitarTheme.inkSecondary
+                    )
+                    Text(
+                        text = eraNote,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GuitarTheme.inkSecondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.weight(1f))
 
+            if (barCount > 2) {
+                SimpleSegmentedToggle(
+                    options = listOf("Từng câu 2 ô", "Cả bài"),
+                    icons = listOf(SakuraIconName.TargetFront, SakuraIconName.Songs),
+                    selectedIndex = if (isGuidedPhraseMode) 0 else 1,
+                    onSelect = { idx -> onSelectGuidedMode(idx == 0) }
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+            }
+
             GuitarTactileButton(
-                text = "VÀO CHƠI ĐÀN 3D",
-                icon = Icons.Rounded.PlayArrow,
+                text = if (barCount > 2 && isGuidedPhraseMode) {
+                    "TẬP TỪNG CÂU 3D"
+                } else {
+                    "VÀO CHƠI ĐÀN 3D"
+                },
+                sakuraIcon = SakuraIconName.Play,
                 onClick = onLaunchPlayAlong,
                 modifier = Modifier.fillMaxWidth(),
-                minHeight = if (isCompact) 44.dp else 54.dp,
-                radius = 16.dp
+                minHeight = if (isCompact) 44.dp else 52.dp,
+                radius = 14.dp
             )
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -1543,7 +2347,7 @@ private fun PracticeStepStage(
             ) {
                 GuitarTactileButton(
                     text = if (isPreviewPlaying) "Dừng" else "Nghe mẫu",
-                    icon = if (isPreviewPlaying) Icons.Rounded.Stop else Icons.Rounded.Headphones,
+                    sakuraIcon = if (isPreviewPlaying) SakuraIconName.Pause else SakuraIconName.Speaker,
                     isPrimary = false,
                     onClick = onTogglePreview,
                     modifier = Modifier.weight(1f),
@@ -1551,7 +2355,8 @@ private fun PracticeStepStage(
                     radius = 14.dp
                 )
                 GuitarTactileButton(
-                    text = "Tự đánh dấu ✓",
+                    text = "Tự đánh dấu",
+                    sakuraIcon = SakuraIconName.Check,
                     isPrimary = false,
                     onClick = onSelfComplete,
                     modifier = Modifier.weight(1f),
@@ -1569,6 +2374,7 @@ fun EmbeddedQuizStageComposable(
     questions: List<QuizQuestion>,
     maxFret: Int,
     isCompact: Boolean,
+    badgeIcon: SakuraIconName = SakuraIconName.Quiz,
     voiceTutor: VietnameseVoiceTutor? = null,
     canInteract: Boolean = true,
     onOpenPaywall: () -> Unit = {},
@@ -1699,15 +2505,26 @@ fun EmbeddedQuizStageComposable(
                 padding = if (isCompact) 12.dp else 18.dp,
                 radius = 22.dp
             ) {
-                Text(
-                    text = badgeTitle,
-                    fontSize = 10.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = GuitarTheme.sky,
+                Row(
                     modifier = Modifier
-                        .background(GuitarTheme.sky.copy(alpha = 0.14f), RoundedCornerShape(50))
-                        .padding(horizontal = 10.dp, vertical = 3.5.dp)
-                )
+                        .background(GuitarTheme.surfaceMuted, RoundedCornerShape(50))
+                        .border(1.dp, GuitarTheme.border, RoundedCornerShape(50))
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    SakuraIcon(
+                        name = badgeIcon,
+                        size = 13.dp,
+                        tint = GuitarTheme.slateInactiveFg
+                    )
+                    Text(
+                        text = badgeTitle,
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GuitarTheme.slateInactiveFg
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(6.dp))
 
@@ -1753,15 +2570,14 @@ fun EmbeddedQuizStageComposable(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.HeartBroken,
-                            contentDescription = null,
+                        SakuraIcon(
+                            name = SakuraIconName.Heart,
                             tint = GuitarTheme.pink,
-                            modifier = Modifier.size(20.dp)
+                            size = 20.dp
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Đã hết tim (0/${HeartsState.MAX_FREE_HEARTS} ❤️)",
+                                text = "Đã hết tim (0/${HeartsState.MAX_FREE_HEARTS})",
                                 style = MaterialTheme.typography.labelLarge,
                                 color = GuitarTheme.pink,
                                 fontWeight = FontWeight.Bold
@@ -1789,13 +2605,13 @@ fun EmbeddedQuizStageComposable(
                         if (tapped == null || ans == null) {
                             emptyList()
                         } else if (tapped.first == ans.string && tapped.second == ans.fret) {
-                            listOf(FretHighlightUi(tapped.first, tapped.second, "✓", GuitarTheme.primary))
+                            listOf(FretHighlightUi(tapped.first, tapped.second, "OK", GuitarTheme.primary))
                         } else if (lostLastHeartOnCurrentAttempt) {
                             listOf(FretHighlightUi(tapped.first, tapped.second, "×", GuitarTheme.pink))
                         } else {
                             listOf(
                                 FretHighlightUi(tapped.first, tapped.second, "×", GuitarTheme.pink),
-                                FretHighlightUi(ans.string, ans.fret, "✓", GuitarTheme.primary)
+                                FretHighlightUi(ans.string, ans.fret, "OK", GuitarTheme.primary)
                             )
                         }
                     }
@@ -1996,7 +2812,7 @@ private fun SubLessonVictoryCard(
         3 -> "Xuất sắc! 3 Sao Vàng!"
         2 -> "Tuyệt vời! 2 Sao!"
         1 -> "Hoàn thành! 1 Sao!"
-        else -> "Cố thêm chút nữa để lấy 1★!"
+        else -> "Cố thêm chút nữa để lấy 1 sao!"
     }
 
     val isReduceMotionEnabled = rememberReduceMotionEnabled()
@@ -2041,13 +2857,11 @@ private fun SubLessonVictoryCard(
                             animationSpec = spring(dampingRatio = 0.55f),
                             label = "victoryStar$star"
                         )
-                        Icon(
-                            imageVector = Icons.Rounded.Star,
-                            contentDescription = null,
-                            tint = if (lit) GuitarTheme.starGold else GuitarTheme.border,
-                            modifier = Modifier
-                                .size(if (isCompact) 52.dp else 72.dp)
-                                .scale(scale)
+                        SakuraIcon(
+                            name = if (lit) SakuraIconName.StarFilled else SakuraIconName.Star,
+                            tint = if (lit) GuitarTheme.gold else GuitarTheme.border,
+                            size = if (isCompact) 52.dp else 72.dp,
+                            modifier = Modifier.scale(scale)
                         )
                     }
                 }
@@ -2076,14 +2890,25 @@ private fun SubLessonVictoryCard(
                             .background(GuitarTheme.primary, RoundedCornerShape(50))
                             .padding(horizontal = 14.dp, vertical = 5.dp)
                     )
-                    Text(
-                        text = "★ ${totalStars.earned}/${totalStars.max} sao",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = GuitarTheme.amberDeep,
+                    Row(
                         modifier = Modifier
-                            .background(GuitarTheme.starGold.copy(alpha = 0.25f), RoundedCornerShape(50))
-                            .padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
+                            .background(Color(0xFFFFFBEB), RoundedCornerShape(50))
+                            .border(1.dp, Color(0xFFFDE68A), RoundedCornerShape(50))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        SakuraIcon(
+                            name = SakuraIconName.StarFilled,
+                            size = 14.dp,
+                            tint = GuitarTheme.gold
+                        )
+                        Text(
+                            text = "${totalStars.earned}/${totalStars.max} sao",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = GuitarTheme.amberDeep
+                        )
+                    }
                 }
             }
         }
@@ -2128,39 +2953,36 @@ private fun SubLessonVictoryCard(
             ) {
                 if (hasHand3DStep) {
                     VictorySummaryRow(
-                        icon = Icons.Rounded.PanTool,
+                        sakuraIcon = SakuraIconName.Hand3d,
                         title = "Mô phỏng Tay 3D",
-                        status = if (uiState.isHand3DCompleted) "✓" else "—",
-                        tint = GuitarTheme.sky
+                        status = if (uiState.isHand3DCompleted) "OK" else "—",
+                        showCheckIcon = uiState.isHand3DCompleted
                     )
                 }
                 if (drillAcc != null) {
                     VictorySummaryRow(
-                        icon = Icons.Rounded.CheckCircle,
+                        sakuraIcon = SakuraIconName.Quiz,
                         title = "Kiểm tra nhanh",
-                        status = "${(drillAcc * 100.0).toInt()}%",
-                        tint = GuitarTheme.lavender
+                        status = "${(drillAcc * 100.0).toInt()}%"
                     )
                 }
                 if (practiceAcc != null) {
                     VictorySummaryRow(
-                        icon = Icons.Rounded.MusicNote,
+                        sakuraIcon = SakuraIconName.Guitar,
                         title = "Thực hành đàn",
-                        status = "${(practiceAcc * 100.0).toInt()}%",
-                        tint = GuitarTheme.primary
+                        status = "${(practiceAcc * 100.0).toInt()}%"
                     )
                 }
                 if (reviewAcc != null) {
                     VictorySummaryRow(
-                        icon = Icons.Rounded.Autorenew,
+                        sakuraIcon = SakuraIconName.Refresh,
                         title = "Ôn bài cũ & mới",
-                        status = "${(reviewAcc * 100.0).toInt()}%",
-                        tint = GuitarTheme.tangerine
+                        status = "${(reviewAcc * 100.0).toInt()}%"
                     )
                 }
                 if (uiState.earnedStars == 0) {
                     Text(
-                        text = "Cần đạt từ 60% trở lên để mở 1★ và hoàn thành bài học.",
+                        text = "Cần đạt từ 60% trở lên để mở 1 sao và hoàn thành bài học.",
                         style = MaterialTheme.typography.bodySmall,
                         color = GuitarTheme.pink
                     )
@@ -2171,44 +2993,46 @@ private fun SubLessonVictoryCard(
 
             if (uiState.earnedStars == 0) {
                 GuitarTactileButton(
-                    text = "🔄 Chơi lại lấy 3★",
-                    icon = Icons.Rounded.Refresh,
+                    text = "Chơi lại lấy 3 sao",
+                    sakuraIcon = SakuraIconName.Refresh,
                     isPrimary = true,
                     onClick = onReplay,
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = if (isCompact) 44.dp else 52.dp,
-                    radius = 16.dp
+                    radius = 14.dp
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GuitarTactileButton(
-                    text = "Bài tiếp theo ▶",
+                    text = "Bài tiếp theo",
+                    trailingSakuraIcon = SakuraIconName.Play,
                     isPrimary = false,
                     onClick = onNextSubLesson,
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = if (isCompact) 44.dp else 46.dp,
-                    radius = 16.dp
+                    radius = 14.dp
                 )
             } else {
                 GuitarTactileButton(
-                    text = "Bài tiếp theo ▶",
+                    text = "Bài tiếp theo",
+                    trailingSakuraIcon = SakuraIconName.Play,
                     onClick = onNextSubLesson,
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = if (isCompact) 44.dp else 52.dp,
-                    radius = 16.dp
+                    radius = 14.dp
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GuitarTactileButton(
-                    text = "🔄 Chơi lại lấy 3★",
-                    icon = Icons.Rounded.Refresh,
+                    text = "Chơi lại lấy 3 sao",
+                    sakuraIcon = SakuraIconName.Refresh,
                     isPrimary = false,
                     onClick = onReplay,
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = if (isCompact) 44.dp else 46.dp,
-                    radius = 16.dp
+                    radius = 14.dp
                 )
             }
         }
@@ -2217,30 +3041,31 @@ private fun SubLessonVictoryCard(
 
 @Composable
 private fun VictorySummaryRow(
-    icon: ImageVector,
+    sakuraIcon: SakuraIconName,
     title: String,
     status: String,
-    tint: Color
+    showCheckIcon: Boolean = false
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(GuitarTheme.background, RoundedCornerShape(12.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .background(GuitarTheme.surfaceSubtle, RoundedCornerShape(12.dp))
+            .border(1.dp, GuitarTheme.border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 10.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(26.dp)
-                .background(tint, CircleShape),
+                .size(28.dp)
+                .background(GuitarTheme.surfaceMuted, RoundedCornerShape(8.dp))
+                .border(1.dp, GuitarTheme.border, RoundedCornerShape(8.dp)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(14.dp)
+            SakuraIcon(
+                name = sakuraIcon,
+                tint = GuitarTheme.ink,
+                size = 15.dp
             )
         }
         Text(
@@ -2249,11 +3074,19 @@ private fun VictorySummaryRow(
             color = GuitarTheme.ink,
             modifier = Modifier.weight(1f)
         )
-        Text(
-            text = status,
-            style = MaterialTheme.typography.titleSmall,
-            color = tint
-        )
+        if (showCheckIcon) {
+            SakuraIcon(
+                name = SakuraIconName.Check,
+                tint = GuitarTheme.mint,
+                size = 16.dp
+            )
+        } else {
+            Text(
+                text = status,
+                style = MaterialTheme.typography.titleSmall,
+                color = GuitarTheme.ink
+            )
+        }
     }
 }
 

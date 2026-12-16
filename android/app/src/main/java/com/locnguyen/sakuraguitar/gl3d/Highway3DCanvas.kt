@@ -388,6 +388,8 @@ fun Highway3DCanvas(
     results: Map<Int, HitGrade>,
     combo: Int,
     capoFret: Int = 0,
+    problemString: Int? = null,
+    problemFlashToken: Int = 0,
     modifier: Modifier = Modifier,
     isPaused: Boolean = false,
     shouldShowMinimap: Boolean = true
@@ -439,6 +441,12 @@ fun Highway3DCanvas(
         if (abs(currentBeat - lastObservedBeat) > 1e-4) {
             lastObservedBeat = currentBeat
             lastBeatMoveSec = nowSec
+        }
+    }
+
+    LaunchedEffect(problemFlashToken, problemString) {
+        if (problemString != null && problemString in 1..6) {
+            laneFlashes[problemString] = nowSec
         }
     }
 
@@ -563,7 +571,8 @@ fun Highway3DCanvas(
             slab = slab,
             nowSec = nowSec,
             laneFlashes = laneFlashes,
-            stringVibrations = stringVibrations
+            stringVibrations = stringVibrations,
+            problemString = problemString
         )
         drawGlowingHitLine(
             proj = proj,
@@ -572,6 +581,7 @@ fun Highway3DCanvas(
             capoFret = capoFret,
             nowSec = nowSec,
             stringVibrations = stringVibrations,
+            problemString = problemString,
             paints = textPaints
         )
         drawHighwayBlocks(
@@ -978,7 +988,8 @@ private fun DrawScope.drawStringsAndVibrations(
     slab: BoardSlab,
     nowSec: Double,
     laneFlashes: Map<Int, Double>,
-    stringVibrations: Map<Int, Double>
+    stringVibrations: Map<Int, Double>,
+    problemString: Int? = null
 ) {
     val d = density
     val boardSpanY = max(1f, slab.bottomY - slab.topY)
@@ -989,11 +1000,17 @@ private fun DrawScope.drawStringsAndVibrations(
         val uMid = (y - slab.topY) / boardSpanY
         val leftX = slab.farLeft + (slab.nearLeft - slab.farLeft) * uMid
         val rightX = slab.farRight + (slab.nearRight - slab.farRight) * uMid
+        val isProblemLane = problemString == string
 
         val flashAt = laneFlashes[string]
-        if (flashAt != null && nowSec - flashAt in 0.0..LANE_FLASH_DURATION_SEC) {
-            val alpha = (0.34 * (1.0 - (nowSec - flashAt) / LANE_FLASH_DURATION_SEC)).toFloat()
-            val bandHalfH = 7f * d * s
+        val isTransientFlash = flashAt != null && nowSec - flashAt in 0.0..LANE_FLASH_DURATION_SEC
+        if (isProblemLane || isTransientFlash) {
+            val alpha = if (isProblemLane) {
+                0.34f
+            } else {
+                (0.34 * (1.0 - (nowSec - (flashAt ?: nowSec)) / LANE_FLASH_DURATION_SEC)).toFloat()
+            }
+            val bandHalfH = (if (isProblemLane) 8.5f else 7f) * d * s
             val y0 = max(slab.topY, y - bandHalfH)
             val y1 = min(slab.bottomY, y + bandHalfH)
             val u0 = (y0 - slab.topY) / boardSpanY
@@ -1012,10 +1029,10 @@ private fun DrawScope.drawStringsAndVibrations(
         }
 
         val isWound = string >= 4
-        val stringColor = if (isWound) {
-            WOUND_BRONZE_STRING.copy(alpha = 0.86f)
-        } else {
-            TREBLE_STEEL_STRING.copy(alpha = 0.84f)
+        val stringColor = when {
+            isProblemLane -> GuitarTheme.pink
+            isWound -> WOUND_BRONZE_STRING.copy(alpha = 0.86f)
+            else -> TREBLE_STEEL_STRING.copy(alpha = 0.84f)
         }
         val thickness = (1.1f + (string - 1) * 0.42f) * d
 
@@ -1056,11 +1073,20 @@ private fun DrawScope.drawStringsAndVibrations(
                 style = Stroke(width = thickness + 0.6f * d, cap = StrokeCap.Round)
             )
         } else {
+            if (isProblemLane) {
+                drawLine(
+                    color = GuitarTheme.pink.copy(alpha = 0.42f),
+                    start = Offset(leftX, y),
+                    end = Offset(rightX, y),
+                    strokeWidth = thickness + 3.6f * d,
+                    cap = StrokeCap.Round
+                )
+            }
             drawLine(
                 color = stringColor,
                 start = Offset(leftX, y),
                 end = Offset(rightX, y),
-                strokeWidth = thickness
+                strokeWidth = if (isProblemLane) thickness + 0.9f * d else thickness
             )
         }
     }
@@ -1073,6 +1099,7 @@ private fun DrawScope.drawGlowingHitLine(
     capoFret: Int,
     nowSec: Double,
     stringVibrations: Map<Int, Double>,
+    problemString: Int? = null,
     paints: HighwayTextPaints
 ) {
     val d = density
@@ -1157,21 +1184,45 @@ private fun DrawScope.drawGlowingHitLine(
         val u = (stringY - pTop.y) / spanY
         val stringX = pTop.x + (pBottom.x - pTop.x) * u
         val s = proj.scaleForString(string)
+        val isProblemDot = problemString == string
         val isPlucked = stringVibrations[string]?.let { nowSec - it in 0.0..HIT_PULSE_DURATION_SEC } ?: false
-        val r = (if (isPlucked) 4.4f else 3.4f) * d * s
+        val r = when {
+            isProblemDot -> 5.0f
+            isPlucked -> 4.4f
+            else -> 3.4f
+        } * d * s
         val center = Offset(stringX, stringY)
-        drawCircle(
-            color = if (isPlucked) Color.White else GuitarTheme.primary,
-            radius = r,
-            center = center
-        )
-        if (isPlucked) {
+        if (isProblemDot) {
             drawCircle(
-                color = GuitarTheme.primary,
+                color = GuitarTheme.pink.copy(alpha = 0.32f),
+                radius = r * 1.55f,
+                center = center
+            )
+            drawCircle(
+                color = GuitarTheme.pink,
+                radius = r,
+                center = center
+            )
+            drawCircle(
+                color = Color.White,
                 radius = r,
                 center = center,
-                style = Stroke(width = 1.5f * d)
+                style = Stroke(width = 1.6f * d)
             )
+        } else {
+            drawCircle(
+                color = if (isPlucked) Color.White else GuitarTheme.primary,
+                radius = r,
+                center = center
+            )
+            if (isPlucked) {
+                drawCircle(
+                    color = GuitarTheme.primary,
+                    radius = r,
+                    center = center,
+                    style = Stroke(width = 1.5f * d)
+                )
+            }
         }
     }
 }

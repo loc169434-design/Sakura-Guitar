@@ -82,20 +82,22 @@ struct TunerView: View {
         return value
     }
 
-    private var status: (text: String, icon: String, color: Color) {
+    private var status: (text: String, icon: SakuraIconName, color: Color) {
         if let offset {
             if abs(offset) <= 5 {
-                return ("Chuẩn rồi! ✓", "checkmark.circle.fill", GuitarTheme.mint)
+                return ("Đã chuẩn", .check, GuitarTheme.primary)
             }
             if offset < 0 {
-                return ("Vặn căng thêm ↑", "arrow.up.circle.fill", GuitarTheme.gold)
+                let ccw = PegTurnDirection.isCounterClockwise(string: activeCoachString, direction: .tighten)
+                return ("Vặn căng", ccw ? .rotateCcw : .rotateCw, GuitarTheme.gold)
             }
-            return ("Nới lỏng xuống ↓", "arrow.down.circle.fill", GuitarTheme.pink)
+            let ccw = PegTurnDirection.isCounterClockwise(string: activeCoachString, direction: .loosen)
+            return ("Nới dây", ccw ? .rotateCcw : .rotateCw, GuitarTheme.pink)
         }
         if heardMIDI != nil, !autoMode, let targetMIDI {
-            return ("Gảy dây \(Pitch.letter(targetMIDI))", "waveform", GuitarTheme.muted)
+            return ("Gảy \(Pitch.letter(targetMIDI))", .tuner, GuitarTheme.muted)
         }
-        return ("Gảy một dây bất kỳ", "waveform", GuitarTheme.muted)
+        return ("Gảy dây", .tuner, GuitarTheme.muted)
     }
 
     var body: some View {
@@ -217,24 +219,25 @@ struct TunerView: View {
                 pegCoachEnabled.toggle()
             } label: {
                 HStack(spacing: 6) {
-                    Text("🎓")
-                        .font(isCompactHeight ? .caption : .subheadline)
-                    Text("Hướng dẫn vặn khóa")
-                        .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
-                    Image(systemName: pegCoachEnabled ? "checkmark.circle.fill" : "circle")
-                        .font(.caption.weight(.bold))
+                    SakuraIcon(.tuner, size: 14, color: pegCoachEnabled ? .white : GuitarTheme.ink)
+                    Text("Chỉ khóa")
+                        .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: pegCoachEnabled ? .bold : .semibold))
+                    if pegCoachEnabled {
+                        SakuraIcon(.check, size: 12, color: .white)
+                    }
                 }
                 .foregroundStyle(pegCoachEnabled ? .white : GuitarTheme.ink)
                 .padding(.horizontal, 12)
-                .frame(minHeight: isCompactHeight ? 32 : 36)
+                .frame(height: isCompactHeight ? 32 : 36)
                 .background(
-                    pegCoachEnabled ? GuitarTheme.primary : GuitarTheme.surface,
+                    pegCoachEnabled ? GuitarTheme.chipActive : GuitarTheme.surface,
                     in: Capsule()
                 )
-                .overlay(
-                    Capsule()
-                        .stroke(pegCoachEnabled ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1.5)
-                )
+                .overlay {
+                    if !pegCoachEnabled {
+                        Capsule().stroke(GuitarTheme.border, lineWidth: 1)
+                    }
+                }
                 .frame(minHeight: 44)
                 .contentShape(Capsule())
             }
@@ -243,14 +246,12 @@ struct TunerView: View {
             if pegCoachEnabled {
                 let s = activeCoachString
                 let noteName = Pitch.name(tuning.midi(for: s))
-                Text("Đang chỉnh: Dây \(s) (\(noteName)) · \(pegPositionLabel(for: s))")
-                    .font(.system(.caption, design: .rounded, weight: .semibold))
-                    .foregroundStyle(GuitarTheme.ink.opacity(0.85))
-                    .lineLimit(1)
+                Text("D\(s) · \(noteName)")
+                    .font(.system(.caption, design: .rounded, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.ink)
                     .padding(.horizontal, 10)
-                    .padding(.vertical, 5)
-                    .background(GuitarTheme.surface, in: Capsule())
-                    .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+                    .padding(.vertical, 6)
+                    .guitarHairlinePill()
             }
 
             Spacer(minLength: 4)
@@ -259,26 +260,35 @@ struct TunerView: View {
                 Button {
                     tunedStrings.removeAll()
                 } label: {
-                    Text("Đặt lại")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.teal)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
-                        .background(GuitarTheme.surface, in: Capsule())
-                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
-                        .frame(minHeight: 44)
-                        .contentShape(Capsule())
+                    HStack(spacing: 4) {
+                        SakuraIcon(.refresh, size: 12, color: GuitarTheme.ink)
+                        Text("Đặt lại")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GuitarTheme.ink)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .guitarHairlinePill()
+                    .frame(minHeight: 44)
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
 
-            Text("\(tunedStrings.count)/6 dây chuẩn")
-                .font(.caption.weight(.bold).monospacedDigit())
-                .foregroundStyle(tunedStrings.count == 6 ? GuitarTheme.mint : GuitarTheme.muted)
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(tunedStrings.count == 6 ? GuitarTheme.mintSoft : GuitarTheme.surface, in: Capsule())
-                .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+            HStack(spacing: 4) {
+                SakuraIcon(
+                    .check,
+                    size: 13,
+                    color: tunedStrings.count == 6 ? GuitarTheme.primary : GuitarTheme.inkSecondary
+                )
+                Text("\(tunedStrings.count)/6")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(tunedStrings.count == 6 ? GuitarTheme.primary : GuitarTheme.inkSecondary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(tunedStrings.count == 6 ? GuitarTheme.mintSoft : GuitarTheme.surface, in: Capsule())
+            .overlay(Capsule().stroke(tunedStrings.count == 6 ? GuitarTheme.primary.opacity(0.35) : GuitarTheme.border, lineWidth: 1))
         }
     }
 
@@ -306,7 +316,7 @@ struct TunerView: View {
                     showPegCoach: pegCoachEnabled,
                     onSelect: selectString
                 )
-                .frame(maxHeight: isCompactHeight ? (pegCoachEnabled ? 168 : 210) : 280)
+                .frame(maxHeight: isCompactHeight ? (pegCoachEnabled ? 192 : 216) : 292)
                 .frame(maxWidth: .infinity)
 
                 if pegCoachEnabled {
@@ -367,23 +377,13 @@ struct TunerView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
                         ForEach(Tuning.allCases) { preset in
-                            let selected = tuning == preset
-                            Button {
+                            SakuraFilterChip(
+                                title: preset.rawValue,
+                                isSelected: tuning == preset,
+                                compact: isCompactHeight
+                            ) {
                                 selectTuningPreset(preset)
-                            } label: {
-                                Text(preset.rawValue)
-                                    .font(.system(.caption, design: .rounded, weight: .bold))
-                                    .foregroundStyle(selected ? .white : GuitarTheme.ink)
-                                    .padding(.horizontal, 11)
-                                    .padding(.vertical, 6)
-                                    .background(
-                                        selected ? GuitarTheme.primary : GuitarTheme.raised,
-                                        in: Capsule()
-                                    )
-                                    .frame(minHeight: 44)
-                                    .contentShape(Capsule())
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -397,83 +397,66 @@ struct TunerView: View {
         let s = activeCoachString
         let stringH: CGFloat = isCompactHeight ? 18 : 20
 
-        return VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 6) {
-                Image(systemName: "hand.point.right.fill")
-                    .font(.caption2.weight(.bold))
-                    .foregroundStyle(GuitarTheme.tangerine)
-                Text("Gảy dây số \(s) — đếm từ dưới lên")
-                    .font(.system(.caption2, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.ink)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                if !isCompactHeight {
-                    Text("Chạm dây để nghe mẫu")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(GuitarTheme.muted)
-                }
-            }
+        return VStack(spacing: 0) {
+            ForEach((1...6).reversed(), id: \.self) { string in
+                let isActive = s == string
+                let isTuned = tunedStrings.contains(string)
+                let thickness = CGFloat(string) * 0.45 + 0.9
+                let midi = tuning.midi(for: string)
+                let baseColor: Color = isActive
+                    ? GuitarTheme.primary
+                    : (instrument == .acoustic && string >= 3 ? GuitarTheme.color(0xD9A55B) : GuitarTheme.color(0xCBD5E1))
 
-            VStack(spacing: 0) {
-                ForEach((1...6).reversed(), id: \.self) { string in
-                    let isActive = s == string
-                    let isTuned = tunedStrings.contains(string)
-                    let thickness = CGFloat(string) * 0.45 + 0.9
-                    let midi = tuning.midi(for: string)
-                    let baseColor: Color = isActive
-                        ? GuitarTheme.primary
-                        : (instrument == .acoustic && string >= 3 ? GuitarTheme.color(0xD9A55B) : GuitarTheme.color(0xCBD5E1))
+                Button {
+                    selectString(string)
+                } label: {
+                    HStack(spacing: 8) {
+                        Text("D\(string)")
+                            .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
+                            .foregroundStyle(isActive ? .white : (isTuned ? GuitarTheme.mint : GuitarTheme.muted))
+                            .frame(width: 24, height: stringH)
+                            .background(
+                                isActive ? GuitarTheme.primary : (isTuned ? GuitarTheme.mintSoft : GuitarTheme.surface),
+                                in: Capsule()
+                            )
 
-                    Button {
-                        selectString(string)
-                    } label: {
-                        HStack(spacing: 8) {
-                            Text("D\(string)")
-                                .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
-                                .foregroundStyle(isActive ? .white : (isTuned ? GuitarTheme.mint : GuitarTheme.muted))
-                                .frame(width: 24, height: stringH)
-                                .background(
-                                    isActive ? GuitarTheme.primary : (isTuned ? GuitarTheme.mintSoft : GuitarTheme.surface),
-                                    in: Capsule()
-                                )
+                        ZStack(alignment: .center) {
+                            Rectangle()
+                                .fill(GuitarTheme.rosewoodDeep.opacity(0.92))
+                                .frame(height: stringH)
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
 
-                            ZStack(alignment: .center) {
-                                Rectangle()
-                                    .fill(GuitarTheme.rosewoodDeep.opacity(0.92))
-                                    .frame(height: stringH)
-                                    .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                            Rectangle()
+                                .fill(baseColor)
+                                .frame(height: thickness)
+                                .shadow(color: isActive ? GuitarTheme.primary.opacity(0.65) : .clear, radius: 3)
 
-                                Rectangle()
-                                    .fill(baseColor)
-                                    .frame(height: thickness)
-                                    .shadow(color: isActive ? GuitarTheme.primary.opacity(0.65) : .clear, radius: 3)
-
-                                if isActive {
-                                    Text("👉 Gảy dây \(string) (\(Pitch.name(midi)))")
-                                        .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                        .foregroundStyle(.white)
-                                        .padding(.horizontal, 7)
-                                        .padding(.vertical, 1)
-                                        .background(GuitarTheme.primaryDeep.opacity(0.95), in: Capsule())
-                                }
+                            if isActive {
+                                Text("D\(string) · \(Pitch.name(midi))")
+                                    .font(.system(size: 9.5, weight: .heavy, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 1.5)
+                                    .background(GuitarTheme.primaryDeep.opacity(0.95), in: Capsule())
                             }
-                            .frame(maxWidth: .infinity)
-
-                            Text(Pitch.letter(midi))
-                                .font(.system(size: 10, weight: .bold, design: .rounded))
-                                .foregroundStyle(isActive ? GuitarTheme.primaryDeep : GuitarTheme.muted)
-                                .frame(width: 18)
                         }
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+                        .frame(maxWidth: .infinity)
+
+                        Text(Pitch.letter(midi))
+                            .font(.system(size: 10, weight: .bold, design: .rounded))
+                            .foregroundStyle(isActive ? GuitarTheme.primaryDeep : GuitarTheme.muted)
+                            .frame(width: 18)
                     }
-                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Dây \(string), \(Pitch.name(midi))")
             }
-            .padding(6)
-            .background(GuitarTheme.color(0xFAF6EC), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1))
         }
+        .padding(6)
+        .background(GuitarTheme.subSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1))
     }
 
     private func pegCoachPanel(isCompactHeight: Bool) -> some View {
@@ -481,62 +464,70 @@ struct TunerView: View {
         let noteName = Pitch.name(tuning.midi(for: s))
         let ccwTighten = PegTurnDirection.isCounterClockwise(string: s, direction: .tighten)
         let ccwLoosen = PegTurnDirection.isCounterClockwise(string: s, direction: .loosen)
-        let tightenArrow = ccwTighten ? "↺" : "↻"
-        let tightenWords = ccwTighten ? "ngược chiều kim đồng hồ" : "xuôi chiều kim đồng hồ"
-        let loosenArrow = ccwLoosen ? "↺" : "↻"
-        let loosenWords = ccwLoosen ? "ngược chiều kim đồng hồ" : "xuôi chiều kim đồng hồ"
+        let tightenIcon: SakuraIconName = ccwTighten ? .rotateCcw : .rotateCw
+        let loosenIcon: SakuraIconName = ccwLoosen ? .rotateCcw : .rotateCw
 
         let nextUntuned = nextUntunedString(after: s)
-        let turnLine: (text: String, tint: Color, fill: Color) = switch activeTurnDirection {
+        let turnStyle: (tint: Color, fill: Color, border: Color) = switch activeTurnDirection {
         case .tighten:
-            ("\(tightenArrow) Vặn \(tightenWords) để CĂNG dây lên", GuitarTheme.color(0xB45309), GuitarTheme.gold.opacity(0.14))
+            (GuitarTheme.color(0xB45309), GuitarTheme.amberSoft.opacity(0.75), GuitarTheme.starGold.opacity(0.5))
         case .loosen:
-            ("\(loosenArrow) Vặn \(loosenWords) để NỚI LỎNG dây", GuitarTheme.pink, GuitarTheme.pink.opacity(0.12))
+            (GuitarTheme.pink, GuitarTheme.roseSoft, GuitarTheme.pink.opacity(0.4))
         case .tuned:
-            (nextUntuned == nil ? "✓ Cả 6 dây đã chuẩn! Sẵn sàng chơi đàn 🎉" : "✓ Đã chuẩn — Chuyển sang dây tiếp theo →", GuitarTheme.primaryDeep, GuitarTheme.mintSoft)
+            (GuitarTheme.primary, GuitarTheme.mintSoft, GuitarTheme.primary.opacity(0.4))
         case nil:
-            ("Âm trầm → vặn \(tightenArrow) căng lên · Âm cao → vặn \(loosenArrow) nới xuống", GuitarTheme.teal, GuitarTheme.raised)
+            (GuitarTheme.ink, GuitarTheme.subSurface, GuitarTheme.border)
         }
 
         let listening = isListening
 
-        return VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                HStack(spacing: 6) {
-                    Text("1. Tay phải:")
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.tangerine)
-                    Text(stringBodyDescription(for: s, noteName: noteName))
-                        .font(.system(.caption2, design: .rounded, weight: .semibold))
-                        .foregroundStyle(GuitarTheme.ink)
-                        .lineLimit(1)
-                }
+        return VStack(spacing: isCompactHeight ? 8 : 10) {
+            HStack(spacing: 10) {
+                Text("D\(s) · \(noteName)")
+                    .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.chipActive, in: Capsule())
 
-                HStack(alignment: .top, spacing: 6) {
-                    Text("2. Tay trái:")
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.teal)
-                    Text("Cầm \(pegPositionLabel(for: s)) (\(noteName)) đang sáng trên đầu đàn")
-                        .font(.system(.caption2, design: .rounded, weight: .semibold))
-                        .foregroundStyle(GuitarTheme.ink)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
+                Group {
+                    switch activeTurnDirection {
+                    case .tighten:
+                        HStack(spacing: 6) {
+                            SakuraIcon(tightenIcon, size: isCompactHeight ? 16 : 18, color: turnStyle.tint)
+                            Text("Vặn căng")
+                        }
+                    case .loosen:
+                        HStack(spacing: 6) {
+                            SakuraIcon(loosenIcon, size: isCompactHeight ? 16 : 18, color: turnStyle.tint)
+                            Text("Nới dây")
+                        }
+                    case .tuned:
+                        HStack(spacing: 6) {
+                            SakuraIcon(.check, size: isCompactHeight ? 16 : 18, color: turnStyle.tint)
+                            Text("Đã chuẩn")
+                        }
+                    case nil:
+                        HStack(spacing: 5) {
+                            SakuraIcon(tightenIcon, size: 15, color: GuitarTheme.inkSecondary)
+                            Text("Căng ·")
+                            SakuraIcon(loosenIcon, size: 15, color: GuitarTheme.inkSecondary)
+                            Text("Nới")
+                        }
+                    }
                 }
+                .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
+                .foregroundStyle(turnStyle.tint)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
 
-                HStack(spacing: 6) {
-                    Text("3. Xoay khóa:")
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                        .foregroundStyle(turnLine.tint)
-                    Text(turnLine.text)
-                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                        .foregroundStyle(turnLine.tint)
-                        .lineLimit(2)
-                }
+                Spacer(minLength: 0)
             }
-            .padding(isCompactHeight ? 8 : 10)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(turnLine.fill, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(turnLine.tint.opacity(0.35), lineWidth: 1))
+            .padding(.horizontal, 12)
+            .padding(.vertical, isCompactHeight ? 8 : 10)
+            .frame(maxWidth: .infinity)
+            .background(turnStyle.fill, in: Capsule())
+            .overlay(Capsule().stroke(turnStyle.border, lineWidth: 1))
 
             HStack(spacing: 8) {
                 Button {
@@ -547,14 +538,17 @@ struct TunerView: View {
                         resumeListening: !micPaused
                     )
                 } label: {
-                    Label("Nghe tiếng mẫu", systemImage: "speaker.wave.2.fill")
-                        .font(.system(.caption, design: .rounded, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 12)
-                        .frame(minHeight: isCompactHeight ? 36 : 38)
-                        .background(GuitarTheme.primary, in: Capsule())
-                        .frame(minHeight: 44)
-                        .contentShape(Capsule())
+                    HStack(spacing: 6) {
+                        SakuraIcon(.speaker, size: 14, color: .white)
+                        Text("Nghe mẫu")
+                    }
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 13)
+                    .frame(height: isCompactHeight ? 34 : 38)
+                    .background(GuitarTheme.primary, in: Capsule())
+                    .frame(minHeight: 44)
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
 
@@ -562,17 +556,21 @@ struct TunerView: View {
                     Button {
                         selectString(next)
                     } label: {
-                        Text("Dây tiếp: D\(next) →")
-                            .font(.system(.caption, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                            .padding(.horizontal, 10)
-                            .frame(minHeight: isCompactHeight ? 36 : 38)
-                            .background(GuitarTheme.raised, in: Capsule())
-                            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
-                            .frame(minHeight: 44)
-                            .contentShape(Capsule())
+                        HStack(spacing: 4) {
+                            Text("D\(next)")
+                            SakuraIcon(.back, size: 12, color: GuitarTheme.ink)
+                                .scaleEffect(x: -1, y: 1)
+                        }
+                        .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.ink)
+                        .padding(.horizontal, 12)
+                        .frame(height: isCompactHeight ? 34 : 38)
+                        .guitarHairlinePill()
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Chuyển sang dây \(next)")
                 }
 
                 Spacer(minLength: 4)
@@ -580,7 +578,7 @@ struct TunerView: View {
                 Button {
                     toggleMicrophone()
                 } label: {
-                    Image(systemName: listening ? "mic.fill" : "mic.slash.fill")
+                    SakuraIcon(listening ? .mic : .micOff, size: 18, color: listening ? .white : GuitarTheme.ink)
                 }
                 .buttonStyle(CircleIconButtonStyle(
                     fill: listening ? GuitarTheme.primary : GuitarTheme.surface,
@@ -589,28 +587,6 @@ struct TunerView: View {
                 ))
                 .accessibilityLabel(listening ? "Tắt micro" : "Bật micro")
             }
-        }
-    }
-
-    private func stringBodyDescription(for string: Int, noteName: String) -> String {
-        switch string {
-        case 6: "Dây 6 (\(noteName)) — Dây to nhất nằm trên cùng"
-        case 5: "Dây 5 (\(noteName)) — Dây thứ 2 từ trên xuống"
-        case 4: "Dây 4 (\(noteName)) — Dây thứ 3 từ trên xuống"
-        case 3: "Dây 3 (\(noteName)) — Dây thứ 3 từ dưới lên"
-        case 2: "Dây 2 (\(noteName)) — Dây thứ 2 từ dưới lên"
-        default: "Dây 1 (\(noteName)) — Dây mảnh nhất nằm dưới cùng"
-        }
-    }
-
-    private func pegPositionLabel(for string: Int) -> String {
-        switch string {
-        case 6: "Khóa dưới-trái"
-        case 5: "Khóa giữa-trái"
-        case 4: "Khóa trên-trái"
-        case 3: "Khóa trên-phải"
-        case 2: "Khóa giữa-phải"
-        default: "Khóa dưới-phải"
         }
     }
 
@@ -630,13 +606,16 @@ struct TunerView: View {
                     .frame(height: isCompactHeight ? 88 : 112)
 
                 if pitchTrace.isEmpty {
-                    Text(audio.error == nil ? "Gảy dây để xem biểu đồ cao độ" : "Chưa có micro")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(GuitarTheme.muted)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(GuitarTheme.surface.opacity(0.92), in: Capsule())
-                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+                    HStack(spacing: 6) {
+                        SakuraIcon(audio.error == nil ? .mic : .micOff, size: 13, color: GuitarTheme.inkSecondary)
+                        Text(audio.error == nil ? "Gảy dây để đo cao độ" : "Chưa có micro")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GuitarTheme.inkSecondary)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.surface.opacity(0.94), in: Capsule())
+                    .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
                 }
             }
         } trailing: {
@@ -671,20 +650,18 @@ struct TunerView: View {
                         Spacer(minLength: 2)
 
                         if isTuned {
-                            Image(systemName: "checkmark.circle.fill")
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(GuitarTheme.primary)
+                            SakuraIcon(.check, size: 14, color: GuitarTheme.primary)
                         }
                     }
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .background(
-                        isTuned ? GuitarTheme.mintSoft : (isSelected ? GuitarTheme.sky.opacity(0.16) : GuitarTheme.raised),
+                        isTuned ? GuitarTheme.mintSoft : (isSelected ? GuitarTheme.surface : GuitarTheme.subSurface),
                         in: RoundedRectangle(cornerRadius: 12, style: .continuous)
                     )
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(isTuned ? GuitarTheme.primary : (isSelected ? GuitarTheme.teal : GuitarTheme.border), lineWidth: 1.2)
+                            .stroke(isTuned ? GuitarTheme.primary : (isSelected ? GuitarTheme.chipActive : GuitarTheme.border), lineWidth: isSelected || isTuned ? 1.5 : 1)
                     )
                     .accessibilityElement(children: .ignore)
                     .accessibilityLabel("Dây \(string), \(Pitch.name(midi)), \(isTuned ? "đã chuẩn" : "chưa chuẩn")")
@@ -712,34 +689,23 @@ struct TunerView: View {
     }
 
     private var instrumentSwitch: some View {
-        HStack(spacing: 4) {
-            ForEach(GuitarInstrument.allCases) { item in
-                let selected = instrument == item
-                Button { instrument = item } label: {
-                    Text(item.title)
-                        .font(.system(.caption, design: .rounded, weight: .bold))
-                        .padding(.horizontal, 14)
-                        .frame(minHeight: 34)
-                        .foregroundStyle(selected ? .white : GuitarTheme.ink)
-                        .background {
-                            if selected { Capsule().fill(GuitarTheme.primary) }
-                        }
-                        .frame(minHeight: 44)
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(GuitarTheme.raised, in: Capsule())
+        SakuraSegmentedControl(
+            selection: $instrument,
+            options: GuitarInstrument.allCases.map {
+                SakuraSegmentOption(value: $0, title: $0.title, icon: .guitar)
+            },
+            compact: true
+        )
     }
 
     private var statusLine: some View {
         HStack(spacing: 8) {
-            Label(status.text, systemImage: status.icon)
-                .font(.system(.headline, design: .rounded, weight: .bold))
-                .foregroundStyle(status.color)
+            HStack(spacing: 6) {
+                SakuraIcon(status.icon, size: 16, color: status.color)
+                Text(status.text)
+            }
+            .font(.system(.headline, design: .rounded, weight: .bold))
+            .foregroundStyle(status.color)
             if let reading = audio.reading {
                 Text("· \(reading.frequency, format: .number.precision(.fractionLength(1))) Hz")
                     .font(.caption.weight(.semibold).monospacedDigit())
@@ -754,7 +720,7 @@ struct TunerView: View {
             Button {
                 toggleMicrophone()
             } label: {
-                Image(systemName: listening ? "mic.fill" : "mic.slash.fill")
+                SakuraIcon(listening ? .mic : .micOff, size: 19, color: listening ? .white : GuitarTheme.ink)
             }
             .buttonStyle(CircleIconButtonStyle(
                 fill: listening ? GuitarTheme.primary : GuitarTheme.surface,
@@ -772,7 +738,7 @@ struct TunerView: View {
                     resumeListening: !micPaused
                 )
             } label: {
-                Image(systemName: "speaker.wave.2.fill")
+                SakuraIcon(.speaker, size: 19, color: GuitarTheme.ink)
             }
             .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 46))
             .accessibilityLabel("Nghe âm mẫu")

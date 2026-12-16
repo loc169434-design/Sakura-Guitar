@@ -34,16 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.MicOff
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -88,6 +79,8 @@ import com.locnguyen.sakuraguitar.core.model.Pitch
 import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.SimpleSegmentedToggle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -485,6 +478,7 @@ fun TunerScreen(
                     options = listOf(GuitarInstrument.ACOUSTIC, GuitarInstrument.CLASSICAL),
                     selected = uiState.instrument,
                     labelFor = { it.title },
+                    iconFor = { SakuraIconName.Guitar },
                     onSelect = onInstrumentChange
                 )
 
@@ -493,7 +487,8 @@ fun TunerScreen(
                     GuitarPillButton(
                         text = tuning.title,
                         isSelected = isSelected,
-                        accent = GuitarTheme.teal,
+                        activeTint = GuitarTheme.slateActive,
+                        minHeight = 44.dp,
                         onClick = { viewModel.handleIntent(TunerIntent.SelectTuning(tuning)) }
                     )
                 }
@@ -503,17 +498,19 @@ fun TunerScreen(
                 GuitarPillButton(
                     text = if (uiState.isAutoDetect) "Tự động" else "Thủ công",
                     isSelected = uiState.isAutoDetect,
-                    accent = GuitarTheme.mint,
+                    activeTint = GuitarTheme.slateActive,
+                    minHeight = 44.dp,
                     onClick = {
                         viewModel.handleIntent(TunerIntent.SetAutoDetect(!uiState.isAutoDetect))
                     }
                 )
 
                 GuitarPillButton(
-                    text = "Hướng dẫn vặn khóa",
-                    icon = Icons.Rounded.School,
+                    text = "Khóa đàn",
+                    sakuraIcon = SakuraIconName.Theory,
                     isSelected = uiState.shouldShowBeginnerGuide,
-                    accent = GuitarTheme.gold,
+                    activeTint = GuitarTheme.slateActive,
+                    minHeight = 44.dp,
                     onClick = {
                         viewModel.handleIntent(
                             TunerIntent.ToggleBeginnerGuide(!uiState.shouldShowBeginnerGuide)
@@ -523,9 +520,10 @@ fun TunerScreen(
 
                 GuitarPillButton(
                     text = if (isListening) "Đang nghe" else "Bật Micro",
-                    icon = if (isListening) Icons.Rounded.Mic else Icons.Rounded.MicOff,
+                    sakuraIcon = if (isListening) SakuraIconName.Mic else SakuraIconName.MicOff,
                     isSelected = isListening,
-                    accent = if (isListening) GuitarTheme.primary else GuitarTheme.coralRose,
+                    activeTint = if (isListening) GuitarTheme.primary else GuitarTheme.coralRose,
+                    minHeight = 44.dp,
                     onClick = { requestOrToggleMicrophone() }
                 )
             }
@@ -553,33 +551,39 @@ fun TunerScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
                                     text = if (uiState.instrument == GuitarInstrument.CLASSICAL) {
-                                        "Đầu đàn Classical (Dây Nylon)"
+                                        "Classical"
                                     } else {
-                                        "Đầu đàn Acoustic (Dây Kim loại)"
+                                        "Acoustic"
                                     },
                                     color = GuitarTheme.ink,
-                                    fontSize = if (isCompactHeight) 13.sp else 15.sp,
-                                    fontWeight = FontWeight.Bold
+                                    fontSize = if (isCompactHeight) 14.sp else 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
-                                    text = "${uiState.selectedTuning.title}: ${uiState.selectedTuning.noteLetters} · Chạm khóa nghe mẫu",
+                                    text = uiState.selectedTuning.noteLetters,
                                     color = GuitarTheme.inkMuted,
                                     fontSize = 11.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(GuitarTheme.surfaceRaised)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
 
                             if (uiState.tunedStrings.isNotEmpty()) {
                                 Row(
                                     modifier = Modifier
-                                        .defaultMinSize(minHeight = 44.dp)
+                                        .defaultMinSize(minHeight = 40.dp)
                                         .clip(CircleShape)
-                                        .background(GuitarTheme.mint.copy(alpha = 0.14f))
-                                        .border(1.dp, GuitarTheme.mint.copy(alpha = 0.45f), CircleShape)
+                                        .background(GuitarTheme.mintSoft)
+                                        .border(1.dp, GuitarTheme.mint.copy(alpha = 0.35f), CircleShape)
                                         .clickable {
                                             viewModel.handleIntent(TunerIntent.ResetTunedMarks)
                                         }
@@ -587,17 +591,22 @@ fun TunerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Refresh,
-                                        contentDescription = "Đặt lại dây đã chuẩn",
+                                    SakuraIcon(
+                                        name = SakuraIconName.Check,
                                         tint = GuitarTheme.mint,
-                                        modifier = Modifier.size(13.dp)
+                                        size = 12.dp
                                     )
                                     Text(
-                                        text = "Đã chuẩn ${uiState.tunedStrings.size}/6 · Đặt lại",
+                                        text = "${uiState.tunedStrings.size}/6",
                                         color = GuitarTheme.mint,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold
+                                    )
+                                    SakuraIcon(
+                                        name = SakuraIconName.Refresh,
+                                        contentDescription = "Đặt lại dây đã chuẩn",
+                                        tint = GuitarTheme.mint,
+                                        size = 12.dp
                                     )
                                 }
                             }
@@ -630,12 +639,12 @@ fun TunerScreen(
                                 val isActive = uiState.activeString == stringNum
                                 val isTuned = uiState.tunedStrings.contains(stringNum)
                                 val pillBg = when {
-                                    isActive -> GuitarTheme.teal.copy(alpha = 0.16f)
-                                    isTuned -> GuitarTheme.mint.copy(alpha = 0.14f)
-                                    else -> GuitarTheme.surfaceRaised
+                                    isActive -> GuitarTheme.slateActive
+                                    isTuned -> GuitarTheme.mintSoft
+                                    else -> GuitarTheme.surfaceSubtle
                                 }
                                 val borderCol = when {
-                                    isActive -> GuitarTheme.teal
+                                    isActive -> GuitarTheme.slateActive
                                     isTuned -> GuitarTheme.mint
                                     else -> GuitarTheme.border
                                 }
@@ -645,7 +654,7 @@ fun TunerScreen(
                                         .defaultMinSize(minHeight = 44.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(pillBg)
-                                        .border(1.5.dp, borderCol, RoundedCornerShape(10.dp))
+                                        .border(1.dp, borderCol, RoundedCornerShape(10.dp))
                                         .clickable {
                                             pluckReferenceString(stringNum, switchToManual = true)
                                         }
@@ -654,10 +663,10 @@ fun TunerScreen(
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Text(
-                                        text = "Dây $stringNum",
-                                        color = GuitarTheme.inkMuted,
+                                        text = "D$stringNum",
+                                        color = if (isActive) Color.White.copy(alpha = 0.78f) else GuitarTheme.inkMuted,
                                         fontSize = 10.sp,
-                                        fontWeight = FontWeight.SemiBold
+                                        fontWeight = FontWeight.Bold
                                     )
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
@@ -665,16 +674,15 @@ fun TunerScreen(
                                     ) {
                                         Text(
                                             text = noteName,
-                                            color = if (isActive) GuitarTheme.teal else GuitarTheme.ink,
+                                            color = if (isActive) Color.White else GuitarTheme.ink,
                                             fontSize = if (isCompactHeight) 12.sp else 13.sp,
                                             fontWeight = FontWeight.ExtraBold
                                         )
                                         if (isTuned) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Check,
-                                                contentDescription = null,
-                                                tint = GuitarTheme.mint,
-                                                modifier = Modifier.size(12.dp)
+                                            SakuraIcon(
+                                                name = SakuraIconName.Check,
+                                                tint = if (isActive) Color.White else GuitarTheme.mint,
+                                                size = 11.dp
                                             )
                                         }
                                     }
@@ -715,12 +723,13 @@ fun TunerScreen(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
-                                        .background(GuitarTheme.teal.copy(alpha = 0.14f))
-                                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                                        .background(GuitarTheme.surfaceMuted)
+                                        .border(1.dp, GuitarTheme.border, RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 10.dp, vertical = 5.dp)
                                 ) {
                                     Text(
-                                        text = "DÂY ${uiState.activeString} · $targetNoteLabel",
-                                        color = GuitarTheme.teal,
+                                        text = "D${uiState.activeString} · $targetNoteLabel",
+                                        color = GuitarTheme.ink,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
@@ -729,21 +738,21 @@ fun TunerScreen(
                                     modifier = Modifier
                                         .defaultMinSize(minHeight = 44.dp)
                                         .clip(CircleShape)
-                                        .background(GuitarTheme.surfaceRaised)
+                                        .background(GuitarTheme.surfaceSubtle)
                                         .border(1.dp, GuitarTheme.border, CircleShape)
                                         .clickable(onClick = onOpenSettings)
-                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                        .padding(horizontal = 11.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Tune,
+                                    SakuraIcon(
+                                        name = SakuraIconName.Tuner,
                                         contentDescription = "Chỉnh A4 chuẩn",
                                         tint = GuitarTheme.inkMuted,
-                                        modifier = Modifier.size(13.dp)
+                                        size = 13.dp
                                     )
                                     Text(
-                                        text = String.format("Chuẩn %.1f Hz (A4=%d Hz)", targetHz, uiState.referenceA4Hz),
+                                        text = String.format("%.1f Hz", targetHz),
                                         color = GuitarTheme.inkMuted,
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold
@@ -755,22 +764,22 @@ fun TunerScreen(
                                 modifier = Modifier
                                     .defaultMinSize(minHeight = 44.dp)
                                     .clip(CircleShape)
-                                    .background(GuitarTheme.sky.copy(alpha = 0.14f))
-                                    .border(1.dp, GuitarTheme.sky.copy(alpha = 0.45f), CircleShape)
+                                    .background(GuitarTheme.surface)
+                                    .border(1.dp, GuitarTheme.border, CircleShape)
                                     .clickable { pluckReferenceString(uiState.activeString) }
                                     .padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+                                SakuraIcon(
+                                    name = SakuraIconName.Speaker,
                                     contentDescription = "Nghe âm mẫu",
-                                    tint = GuitarTheme.sky,
-                                    modifier = Modifier.size(15.dp)
+                                    tint = GuitarTheme.ink,
+                                    size = 15.dp
                                 )
                                 Text(
                                     text = "Âm mẫu",
-                                    color = GuitarTheme.sky,
+                                    color = GuitarTheme.ink,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -790,41 +799,101 @@ fun TunerScreen(
                             compact = isCompactHeight,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(if (isCompactHeight) 118.dp else 156.dp)
+                                .height(if (isCompactHeight) 132.dp else 184.dp)
                         )
 
-                        // Peg-turn coaching banner (accurate direction & cents even beyond ±160 cents)
-                        val (coachingText, coachingTint) = when {
-                            !isListening -> "Micro đang tắt · Chạm 'Bật Micro' hoặc chạm khóa đàn nghe mẫu" to GuitarTheme.inkMuted
-                            !uiState.isSignalPresent -> "Gảy rõ Dây ${uiState.activeString} ($targetNoteLabel) gần Micro để đo cao độ..." to GuitarTheme.inkSecondary
-                            uiState.isInTune -> "Chuẩn rồi! ✓ Giữ nguyên khóa Dây ${uiState.activeString}" to GuitarTheme.mint
+                        // Crisp US vector turn-direction badge (RotateCcw / RotateCw / Check)
+                        val coachingIcon: SakuraIconName
+                        val turnDirectionLabel: String
+                        val centsChipText: String?
+                        val coachingTint: Color
+                        when {
+                            !isListening -> {
+                                coachingIcon = SakuraIconName.MicOff
+                                turnDirectionLabel = "Bật Micro"
+                                centsChipText = null
+                                coachingTint = GuitarTheme.inkMuted
+                            }
+                            !uiState.isSignalPresent -> {
+                                coachingIcon = SakuraIconName.Guitar
+                                turnDirectionLabel = "D${uiState.activeString} · $targetNoteLabel"
+                                centsChipText = null
+                                coachingTint = GuitarTheme.ink
+                            }
+                            uiState.isInTune -> {
+                                coachingIcon = SakuraIconName.Check
+                                turnDirectionLabel = "Chuẩn"
+                                centsChipText = null
+                                coachingTint = GuitarTheme.mint
+                            }
                             uiState.rawDeviationCents < -IN_TUNE_THRESHOLD_CENTS -> {
                                 val centsInt = abs(uiState.rawDeviationCents).toInt()
-                                "Dây đang chùng (-$centsInt cent) · Vặn căng thêm ↑" to GuitarTheme.gold
+                                coachingIcon = SakuraIconName.RotateCcw
+                                turnDirectionLabel = "Vặn căng"
+                                centsChipText = "-$centsInt¢"
+                                coachingTint = GuitarTheme.gold
                             }
                             else -> {
                                 val centsInt = abs(uiState.rawDeviationCents).toInt()
-                                "Dây đang căng (+$centsInt cent) · Nới lỏng xuống ↓" to GuitarTheme.coralRose
+                                coachingIcon = SakuraIconName.RotateCw
+                                turnDirectionLabel = "Nới dây"
+                                centsChipText = "+$centsInt¢"
+                                coachingTint = GuitarTheme.coralRose
                             }
                         }
+                        val effectiveCoachingFg = if (coachingTint == GuitarTheme.gold) GuitarTheme.amberDeep else coachingTint
 
-                        Box(
+                        Row(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(coachingTint.copy(alpha = 0.13f))
-                                .border(1.dp, coachingTint.copy(alpha = 0.38f), RoundedCornerShape(12.dp))
-                                .padding(horizontal = 12.dp, vertical = if (isCompactHeight) 6.dp else 9.dp),
-                            contentAlignment = Alignment.Center
+                                .clip(RoundedCornerShape(50))
+                                .background(
+                                    if (coachingTint == GuitarTheme.ink || coachingTint == GuitarTheme.inkMuted) {
+                                        GuitarTheme.surfaceMuted
+                                    } else {
+                                        coachingTint.copy(alpha = 0.12f)
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    if (coachingTint == GuitarTheme.ink || coachingTint == GuitarTheme.inkMuted) {
+                                        GuitarTheme.border
+                                    } else {
+                                        coachingTint.copy(alpha = 0.38f)
+                                    },
+                                    RoundedCornerShape(50)
+                                )
+                                .padding(
+                                    horizontal = if (isCompactHeight) 16.dp else 22.dp,
+                                    vertical = if (isCompactHeight) 6.dp else 9.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
+                            SakuraIcon(
+                                name = coachingIcon,
+                                tint = effectiveCoachingFg,
+                                size = if (isCompactHeight) 16.dp else 18.dp
+                            )
                             Text(
-                                text = coachingText,
-                                color = if (coachingTint == GuitarTheme.gold) Color(0xFFB45309) else coachingTint,
-                                fontSize = if (isCompactHeight) 13.sp else 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 2,
+                                text = turnDirectionLabel,
+                                color = effectiveCoachingFg,
+                                fontSize = if (isCompactHeight) 15.sp else 18.sp,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
+                            if (centsChipText != null) {
+                                Text(
+                                    text = centsChipText,
+                                    color = Color.White,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(50))
+                                        .background(effectiveCoachingFg)
+                                        .padding(horizontal = 8.dp, vertical = 2.5.dp)
+                                )
+                            }
                         }
 
                         // Expandable Beginner Guide OR 6s Pitch Trace Sparkline
@@ -1197,14 +1266,14 @@ private fun CentMeterGaugeComposable(
             )
             Text(
                 text = when {
-                    !isListening -> "Micro đang tạm dừng"
+                    !isListening -> "Tắt mic"
                     isSignalPresent -> {
                         val sign = if (displayCents >= 0) "+" else ""
-                        String.format("%.1f Hz (%s%.0f cent)", currentHz, sign, displayCents)
+                        String.format("%.1f Hz (%s%.0f¢)", currentHz, sign, displayCents)
                     }
                     else -> {
                         val vuPct = (micLevel * 100f).toInt().coerceIn(0, 100)
-                        "Đang nghe Micro: $vuPct%"
+                        if (vuPct > 0) "Mic $vuPct%" else "— Hz"
                     }
                 },
                 color = GuitarTheme.inkSecondary,
@@ -1250,12 +1319,6 @@ private fun PitchTraceSparklineComposable(
                 )
             }
         }
-        Text(
-            text = "Đồ thị cao độ 6 giây",
-            color = GuitarTheme.inkMuted,
-            fontSize = 9.sp,
-            modifier = Modifier.align(Alignment.TopStart)
-        )
     }
 }
 
@@ -1265,36 +1328,41 @@ private fun BeginnerPegGuideCard(
     modifier: Modifier = Modifier
 ) {
     val isLeftBank = activeString >= 4
-    val pegSideInfo = if (isLeftBank) {
-        "Dây $activeString nằm ở HÀNG KHÓA TRÁI (Dây 6-5-4): Vặn ngược chiều kim đồng hồ để CĂNG dây (tăng cao độ), thuận chiều để NỚI LỎNG."
-    } else {
-        "Dây $activeString nằm ở HÀNG KHÓA PHẢI (Dây 3-2-1): Vặn thuận chiều kim đồng hồ để CĂNG dây (tăng cao độ), ngược chiều để NỚI LỎNG."
-    }
-    Column(
+    val bankTitle = if (isLeftBank) "Khóa trái (D6–D4)" else "Khóa phải (D3–D1)"
+    val tightenIcon = if (isLeftBank) SakuraIconName.RotateCcw else SakuraIconName.RotateCw
+    val loosenIcon = if (isLeftBank) SakuraIconName.RotateCw else SakuraIconName.RotateCcw
+
+    Row(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(GuitarTheme.gold.copy(alpha = 0.12f))
-            .border(1.dp, GuitarTheme.gold.copy(alpha = 0.42f), RoundedCornerShape(12.dp))
-            .padding(10.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .background(GuitarTheme.surfaceSubtle)
+            .border(1.dp, GuitarTheme.border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            text = "Mẹo vặn khóa an toàn cho người mới",
-            color = Color(0xFF92400E),
-            fontSize = 12.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Text(
-            text = pegSideInfo,
+            text = "D$activeString · $bankTitle · ",
             color = GuitarTheme.ink,
-            fontSize = 11.sp,
-            lineHeight = 15.sp
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+        SakuraIcon(name = tightenIcon, size = 13.dp, tint = GuitarTheme.amberDeep)
         Text(
-            text = "Lưu ý: Mỗi lần chỉ vặn 1/8 vòng rồi gảy lại để tránh đứt dây số 1 (E4).",
-            color = GuitarTheme.inkSecondary,
-            fontSize = 10.sp
+            text = " Căng · ",
+            color = GuitarTheme.amberDeep,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
+        )
+        SakuraIcon(name = loosenIcon, size = 13.dp, tint = GuitarTheme.coralRose)
+        Text(
+            text = " Nới",
+            color = GuitarTheme.coralRose,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold
         )
     }
 }

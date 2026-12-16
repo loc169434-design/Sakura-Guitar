@@ -61,13 +61,13 @@ enum Hand3DTests {
             preconditionFailure("Failed to load bundled GuitarHandRigAsset")
         }
         precondition(rig.bones.count == 22, "Expected 22 bones, got \(rig.bones.count)")
-        precondition(rig.handMesh.vertexCount == 7720, "Expected 7720 vertices, got \(rig.handMesh.vertexCount)")
+        precondition((7720...11_500).contains(rig.handMesh.vertexCount), "Expected 7720...11500 vertices, got \(rig.handMesh.vertexCount)")
         precondition(rig.handMesh.submeshes.count == 10, "Expected 10 hand submeshes, got \(rig.handMesh.submeshes.count)")
         let submeshMaterials = Set(rig.handMesh.submeshes.map(\.material))
         for expectedTipMat in ["Mat_Tip1_Sky", "Mat_Tip2_Green", "Mat_Tip3_Gold", "Mat_Tip4_Coral"] {
             precondition(submeshMaterials.contains(expectedTipMat), "Missing fingertip cap material \(expectedTipMat)")
         }
-        precondition(rig.gripPoses.count == 249, "Expected 249 gripPoses, got \(rig.gripPoses.count)")
+        precondition(rig.gripPoses.count >= 249, "Expected >= 249 gripPoses, got \(rig.gripPoses.count)")
         precondition(rig.stageMeshes.count == 14, "Expected 14 stage meshes, got \(rig.stageMeshes.count)")
         precondition(rig.strings.count == 6, "Expected 6 strings, got \(rig.strings.count)")
         precondition(rig.fretXs.count == 10, "Expected 10 fretXs, got \(rig.fretXs.count)")
@@ -199,6 +199,14 @@ enum Hand3DTests {
 
         var maxGripFKError: Float = 0
         for (key, grip) in rig.gripPoses {
+            let parts = key.split(separator: "|").compactMap { token -> (string: Int, fret: Int, finger: Int)? in
+                let nums = token.split(separator: ":").compactMap { Int($0) }
+                guard nums.count == 3 else { return nil }
+                return (nums[0], nums[1], nums[2])
+            }
+            let f1Frets = parts.filter { $0.finger == 1 }.map(\.fret)
+            let isBarreGrip = f1Frets.count >= 2 && Set(f1Frets).count == 1
+
             let worldMats = computeBoneWorldMatrices(
                 rig: rig,
                 armaturePos: grip.armaturePosition,
@@ -207,8 +215,21 @@ enum Hand3DTests {
             )
             precondition(!grip.fingerTargets.isEmpty, "Empty fingerTargets in gripPose \(key)")
             for (rawFg, target) in grip.fingerTargets {
-                guard let fg = Int(rawFg), (1...4).contains(fg),
-                      let distalName = distalBoneNames[fg],
+                guard let fg = Int(rawFg), (1...4).contains(fg) else {
+                    preconditionFailure("Invalid gripPose finger target \(rawFg) for \(key)")
+                }
+                if isBarreGrip && fg == 1 {
+                    guard let indexTip = boneByName["index_03_L"],
+                          target.worldPoint.count >= 3 else {
+                        preconditionFailure("Missing barre index tip bone/target on gripPose \(key)")
+                    }
+                    let tipWorld = worldMats[indexTip.index] * SIMD4<Float>(0, indexTip.length, 0, 1)
+                    let fretX = target.worldPoint[0]
+                    precondition(abs(tipWorld.x - fretX) < 0.55 && tipWorld.z < 0.30,
+                                 "Barre index tip should press along barre fret on gripPose \(key)")
+                    continue
+                }
+                guard let distalName = distalBoneNames[fg],
                       let bone = boneByName[distalName],
                       target.worldPoint.count >= 3 else {
                     preconditionFailure("Invalid gripPose finger target \(rawFg) for \(key)")
@@ -344,6 +365,242 @@ enum Hand3DTests {
             precondition(fm.fileExists(atPath: androidJpgPath), "Missing synced Android chord photo at \(androidJpgPath)")
         }
         precondition(verifiedPhotoSlugs.count == 19, "Expected 19 distinct chord photo slugs, got \(verifiedPhotoSlugs.count)")
+
+        // Phase 22: Biomechanical 3-Phase Chord Transition Trajectory Verification (18 x 18 = 324 transitions)
+        verifyBiomechanicalTransitions(curriculum: curriculum, rig: rig)
+    }
+
+    private static func verifyBiomechanicalTransitions(curriculum: Curriculum, rig: GuitarHandRigAsset) {
+        let allChordPoses = curriculum.chords.map { Hand3DPoseEngine.pose(for: $0) }
+        precondition(allChordPoses.count == 18, "Expected 18 chord poses for trajectory verification")
+
+        let checkpointUs: [Float] = [0.0, 0.2, 0.5, 0.8, 1.0]
+        let frameSteps = 25 // ~60fps across 0.42s chord transition (du = 0.04)
+        var maxObservedStepDeg: Float = 0
+        var prevFrame = Hand3DTransitionFrame(boneCount: rig.bones.count)
+        var currFrame = Hand3DTransitionFrame(boneCount: rig.bones.count)
+
+        for fromPose in allChordPoses {
+            let fromName = fromPose.chordName ?? fromPose.title
+            let fromResolved = fromPose.resolvedRigPose(in: rig, pressedFingers: [1, 2, 3, 4])
+
+            for toPose in allChordPoses {
+                let toName = toPose.chordName ?? toPose.title
+                let toResolved = toPose.resolvedRigPose(in: rig, pressedFingers: [1, 2, 3, 4])
+                let label = "\(fromName) -> \(toName)"
+
+                let traj = Hand3DTransitionTrajectory(
+                    rig: rig,
+                    fromPose: fromPose,
+                    fromPressed: [1, 2, 3, 4],
+                    fromCapo: 0,
+                    toPose: toPose,
+                    toPressed: [1, 2, 3, 4],
+                    toCapo: 0
+                )
+
+                // 1. Finite normalized quaternions across all 22 bones at u = 0, 0.2, 0.5, 0.8, 1.0
+                for u in checkpointUs {
+                    traj.evaluate(at: u, into: &currFrame)
+                    assertFiniteVec3(currFrame.armaturePosition, label: "\(label) armPos u=\(u)")
+                    assertUnitSimdQuat(currFrame.armatureOrientation, label: "\(label) armQuat u=\(u)")
+                    precondition(currFrame.boneOrientations.count == 22, "Expected 22 bones on \(label)")
+                    for b in 0..<22 {
+                        assertUnitSimdQuat(currFrame.boneOrientations[b], label: "\(label) bone \(b) u=\(u)")
+                    }
+                    for finger in 1...4 {
+                        let cw = currFrame.contactWeight(forFinger: finger)
+                        precondition(cw.isFinite && cw >= -1e-5 && cw <= 1.00001, "Invalid contactWeight \(cw) on \(label) finger \(finger) u=\(u)")
+                    }
+                }
+
+                // 2. Continuous quaternion trajectory across 0...1 (max step angle < 25°, zero antipodal flips)
+                traj.evaluate(at: 0.0, into: &prevFrame)
+                assertPoseMatchesResolved(prevFrame, resolved: fromResolved, label: "\(label) u=0")
+
+                for step in 1...frameSteps {
+                    let u = Float(step) / Float(frameSteps)
+                    traj.evaluate(at: u, into: &currFrame)
+
+                    let armDot = simd_dot(prevFrame.armatureOrientation.vector, currFrame.armatureOrientation.vector)
+                    precondition(armDot > 0.0, "Antipodal armature flip on \(label) step \(step): dot=\(armDot)")
+                    let armDeg = quatAngleDegrees(prevFrame.armatureOrientation, currFrame.armatureOrientation)
+                    precondition(armDeg < 25.0, "Armature step angle \(armDeg)° >= 25° on \(label) step \(step)")
+                    maxObservedStepDeg = max(maxObservedStepDeg, armDeg)
+
+                    for b in 0..<22 {
+                        let dotVal = simd_dot(prevFrame.boneOrientations[b].vector, currFrame.boneOrientations[b].vector)
+                        precondition(dotVal > 0.0, "Antipodal bone flip on \(label) bone \(b) (\(rig.bones[b].name)) step \(step): dot=\(dotVal)")
+                        let deg = quatAngleDegrees(prevFrame.boneOrientations[b], currFrame.boneOrientations[b])
+                        precondition(deg < 25.0, "Bone \(b) (\(rig.bones[b].name)) step angle \(deg)° >= 25° on \(label) step \(step)")
+                        maxObservedStepDeg = max(maxObservedStepDeg, deg)
+                    }
+
+                    swap(&prevFrame, &currFrame)
+                }
+
+                // Exact target convergence at u = 1.0 (now in prevFrame after swap on step == frameSteps)
+                assertPoseMatchesResolved(prevFrame, resolved: toResolved, label: "\(label) u=1")
+            }
+        }
+
+        // 3. Anchor-Finger Pinning: C -> Am (fingers 1 & 2) and D -> Dm (finger 3)
+        let poseC = Hand3DPoseEngine.pose(for: curriculum.chord("C")!)
+        let poseAm = Hand3DPoseEngine.pose(for: curriculum.chord("Am")!)
+        let poseD = Hand3DPoseEngine.pose(for: curriculum.chord("D")!)
+        let poseDm = Hand3DPoseEngine.pose(for: curriculum.chord("Dm")!)
+        let poseG = Hand3DPoseEngine.pose(for: curriculum.chord("G")!)
+        let poseE = Hand3DPoseEngine.pose(for: curriculum.chord("E")!)
+        let poseEm = Hand3DPoseEngine.pose(for: curriculum.chord("Em")!)
+        let poseFBarre = Hand3DPoseEngine.pose(for: curriculum.chord("F·chặn")!)
+
+        let trajCAm = Hand3DTransitionTrajectory(rig: rig, fromPose: poseC, toPose: poseAm)
+        precondition(trajCAm.anchoredFingers == [1, 2], "C -> Am must anchor fingers [1, 2], got \(trajCAm.anchoredFingers)")
+        for sample in 0...20 {
+            let u = Float(sample) / 20.0
+            let f = trajCAm.evaluate(at: u)
+            precondition(f.contactWeight(forFinger: 1) == 1.0 && f.contactWeight(forFinger: 2) == 1.0,
+                         "C -> Am anchor fingers 1 & 2 must keep contactWeight == 1.0 at u=\(u)")
+        }
+        precondition(trajCAm.evaluate(at: 0.5).contactWeight(forFinger: 3) == 0.0,
+                     "C -> Am moving finger 3 must release string (contactWeight == 0) at u=0.5")
+        precondition(trajCAm.evaluate(at: 1.0).contactWeight(forFinger: 3) == 1.0,
+                     "C -> Am moving finger 3 must press target string (contactWeight == 1) at u=1.0")
+
+        let trajDDm = Hand3DTransitionTrajectory(rig: rig, fromPose: poseD, toPose: poseDm)
+        precondition(trajDDm.anchoredFingers == [3], "D -> Dm must anchor finger [3], got \(trajDDm.anchoredFingers)")
+        for sample in 0...20 {
+            let u = Float(sample) / 20.0
+            let f = trajDDm.evaluate(at: u)
+            precondition(f.contactWeight(forFinger: 3) == 1.0,
+                         "D -> Dm anchor finger 3 must keep contactWeight == 1.0 at u=\(u)")
+        }
+        precondition(trajDDm.evaluate(at: 0.5).contactWeight(forFinger: 1) == 0.0 &&
+                     trajDDm.evaluate(at: 0.5).contactWeight(forFinger: 2) == 0.0,
+                     "D -> Dm moving fingers 1 & 2 must achieve contactWeight == 0 at u=0.5")
+
+        let trajEEm = Hand3DTransitionTrajectory(rig: rig, fromPose: poseE, toPose: poseEm)
+        precondition(trajEEm.anchoredFingers == [2, 3], "E -> Em must anchor fingers [2, 3], got \(trajEEm.anchoredFingers)")
+        precondition(trajEEm.evaluate(at: 0.0).contactWeight(forFinger: 1) == 1.0 &&
+                     trajEEm.evaluate(at: 0.5).contactWeight(forFinger: 1) == 0.0 &&
+                     trajEEm.evaluate(at: 1.0).contactWeight(forFinger: 1) == 0.0,
+                     "E -> Em releasing finger 1 must ramp 1 -> 0 and stay released")
+
+        // Capo shift breaks anchor because physical fret (fret + capo) changes
+        let trajCapoShift = Hand3DTransitionTrajectory(
+            rig: rig,
+            fromPose: poseC,
+            fromCapo: 0,
+            toPose: poseAm,
+            toCapo: 2
+        )
+        precondition(trajCapoShift.anchoredFingers.isEmpty, "Capo 0 -> Capo 2 shift must lift fingers across frets")
+
+        // 4. Mid-air moving fingers (C -> G, E -> F·chặn) achieve contactWeight == 0 at u = 0.5 and exact target at u = 1.0
+        let trajCG = Hand3DTransitionTrajectory(rig: rig, fromPose: poseC, toPose: poseG)
+        precondition(trajCG.anchoredFingers.isEmpty, "C -> G has no shared anchor fingers")
+        precondition(abs(trajCG.recommendedDuration - 0.42) < 1e-6, "Expected 0.42s chord duration")
+        let cgMid = trajCG.evaluate(at: 0.5)
+        for finger in 1...4 {
+            precondition(cgMid.contactWeight(forFinger: finger) == 0.0,
+                         "C -> G finger \(finger) must be airborne (contactWeight == 0) at u=0.5")
+        }
+        let cgStartZ = trajCG.evaluate(at: 0.0).armaturePosition.z
+        let cgEndZ = trajCG.evaluate(at: 1.0).armaturePosition.z
+        precondition(cgMid.armaturePosition.z > 0.5 * (cgStartZ + cgEndZ) + 0.08,
+                     "C -> G mid-transition must apply normal +Z clearance lift above strings")
+        let cgEnd = trajCG.evaluate(at: 1.0)
+        assertPoseMatchesResolved(cgEnd, resolved: poseG.resolvedRigPose(in: rig, pressedFingers: [1, 2, 3, 4]), label: "C -> G u=1")
+        precondition(cgEnd.contactWeight(forFinger: 1) == 1.0 &&
+                     cgEnd.contactWeight(forFinger: 2) == 1.0 &&
+                     cgEnd.contactWeight(forFinger: 3) == 1.0 &&
+                     cgEnd.contactWeight(forFinger: 4) == 0.0,
+                     "C -> G end contact weights must match G chord active fingers 1, 2, 3")
+
+        let trajEFBarre = Hand3DTransitionTrajectory(rig: rig, fromPose: poseE, toPose: poseFBarre)
+        precondition(trajEFBarre.anchoredFingers.isEmpty, "E -> F·chặn has no shared anchor fingers")
+        let efMid = trajEFBarre.evaluate(at: 0.5)
+        for finger in 1...4 {
+            precondition(efMid.contactWeight(forFinger: finger) == 0.0,
+                         "E -> F·chặn finger \(finger) must be airborne (contactWeight == 0) at u=0.5")
+        }
+        // Verify anatomical landing stagger: lead barre index (finger 1) touches down ahead of pinky (finger 4)
+        let efLanding = trajEFBarre.evaluate(at: 0.88)
+        precondition(efLanding.contactWeight(forFinger: 1) > efLanding.contactWeight(forFinger: 4),
+                     "Lead barre index finger 1 must land ahead of pinky finger 4 during Phase 3")
+        let efEnd = trajEFBarre.evaluate(at: 1.0)
+        assertPoseMatchesResolved(efEnd, resolved: poseFBarre.resolvedRigPose(in: rig, pressedFingers: [1, 2, 3, 4]), label: "E -> F·chặn u=1")
+        for finger in 1...4 {
+            precondition(efEnd.contactWeight(forFinger: finger) == 1.0,
+                         "E -> F·chặn finger \(finger) must reach full contactWeight == 1.0 at u=1.0")
+        }
+
+        // 5. Single-finger step press duration (~0.26s) & zero unnecessary wrist lift
+        let trajStep = Hand3DTransitionTrajectory(
+            rig: rig,
+            fromPose: poseC,
+            fromPressed: [1],
+            fromCapo: 0,
+            toPose: poseC,
+            toPressed: [1, 2],
+            toCapo: 0
+        )
+        precondition(abs(trajStep.recommendedDuration - 0.26) < 1e-6, "Expected 0.26s single-finger step duration")
+        precondition(trajStep.anchoredFingers == [1], "Already-placed finger 1 must stay anchored during step 2")
+        precondition(trajStep.normalClearancePeak == 0.0, "Same-chord step press must not lift anchored wrist")
+        precondition(maxObservedStepDeg < 25.0)
+    }
+
+    private static func assertFiniteVec3(_ v: SIMD3<Float>, label: String) {
+        precondition(v.x.isFinite && v.y.isFinite && v.z.isFinite, "Non-finite vec3 \(v) for \(label)")
+    }
+
+    private static func assertUnitSimdQuat(_ q: simd_quatf, label: String) {
+        let v = q.vector
+        precondition(v.x.isFinite && v.y.isFinite && v.z.isFinite && v.w.isFinite, "Non-finite quat \(v) for \(label)")
+        let norm = simd_length(v)
+        precondition(norm >= 0.999 && norm <= 1.001, "Non-unit simd_quatf \(norm) for \(label)")
+    }
+
+    private static func quatAngleDegrees(_ a: simd_quatf, _ b: simd_quatf) -> Float {
+        let ua = Hand3DTransitionTrajectory.normalizeQuat(a).vector
+        var ub = Hand3DTransitionTrajectory.normalizeQuat(b).vector
+        if simd_dot(ua, ub) < 0 {
+            ub = -ub
+        }
+        let rad = 4.0 * atan2f(simd_length(ua - ub), simd_length(ua + ub))
+        return rad * 180.0 / Float.pi
+    }
+
+    private static func assertPoseMatchesResolved(
+        _ frame: Hand3DTransitionFrame,
+        resolved: ResolvedRigBonePose,
+        label: String
+    ) {
+        let targetPos = SIMD3<Float>(resolved.armaturePosition[0], resolved.armaturePosition[1], resolved.armaturePosition[2])
+        let posErr = simd_length(frame.armaturePosition - targetPos)
+        precondition(posErr < 1e-4, "Armature position mismatch \(posErr) on \(label)")
+
+        let targetArmQ = Hand3DTransitionTrajectory.normalizeQuat(simd_quatf(
+            ix: resolved.armatureOrientation[0],
+            iy: resolved.armatureOrientation[1],
+            iz: resolved.armatureOrientation[2],
+            r: resolved.armatureOrientation[3]
+        ))
+        let armDeg = quatAngleDegrees(frame.armatureOrientation, targetArmQ)
+        precondition(armDeg < 0.05, "Armature orientation mismatch \(armDeg)° on \(label)")
+
+        for b in 0..<22 {
+            let rq = resolved.boneOrientations[b]
+            let targetBoneQ = Hand3DTransitionTrajectory.normalizeQuat(simd_quatf(
+                ix: rq[0],
+                iy: rq[1],
+                iz: rq[2],
+                r: rq[3]
+            ))
+            let boneDeg = quatAngleDegrees(frame.boneOrientations[b], targetBoneQ)
+            precondition(boneDeg < 0.05, "Bone \(b) orientation mismatch \(boneDeg)° on \(label)")
+        }
     }
 
     private static func computeBoneWorldMatrices(

@@ -22,13 +22,11 @@ struct TapHint: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .background {
-            ZStack {
-                Capsule().fill(GuitarTheme.lipColor(for: GuitarTheme.tangerine)).offset(y: 2)
-                Capsule().fill(GuitarTheme.tangerine)
-            }
-        }
-        .padding(.bottom, 2)
+        .background(
+            Capsule()
+                .fill(GuitarTheme.chipActive)
+                .shadow(color: Color.black.opacity(0.14), radius: 6, x: 0, y: 3)
+        )
         .offset(y: reduceMotion ? 0 : (bouncing ? -4 : 0))
         .onAppear {
             guard !reduceMotion else { return }
@@ -101,10 +99,14 @@ struct PulsingPlayButton: View {
                     .fill(tint)
                     .frame(width: size, height: size)
 
-                Image(systemName: systemImage)
-                    .font(.system(size: size * 0.36, weight: .bold))
-                    .foregroundStyle(fg)
-                    .offset(x: systemImage == "play.fill" ? size * 0.03 : 0)
+                if systemImage == "play.fill" {
+                    SakuraIcon(.play, size: size * 0.36, color: fg)
+                        .offset(x: size * 0.02)
+                } else {
+                    Image(systemName: systemImage)
+                        .font(.system(size: size * 0.36, weight: .bold))
+                        .foregroundStyle(fg)
+                }
             }
             .frame(width: size * 1.24, height: size * 1.24)
             .contentShape(Circle())
@@ -131,9 +133,11 @@ struct StarRow: View {
     var body: some View {
         HStack(spacing: max(3, size * 0.2)) {
             ForEach(0..<total, id: \.self) { index in
-                Image(systemName: "star.fill")
-                    .font(.system(size: size, weight: .bold))
-                    .foregroundStyle(index < filled ? GuitarTheme.starGold : GuitarTheme.lip)
+                SakuraIcon(
+                    .starFilled,
+                    size: size,
+                    color: index < filled ? GuitarTheme.starGold : GuitarTheme.color(0xE2E8F0)
+                )
             }
         }
         .accessibilityElement(children: .ignore)
@@ -162,24 +166,21 @@ struct EasyModeToggleButton: View {
             mode = nextMode
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: mode.icon)
-                    .font(.system(.caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(mode == .easy ? GuitarTheme.mint : GuitarTheme.teal)
+                SakuraIcon(
+                    mode == .easy ? .sparkles : .tabStaff,
+                    size: 14,
+                    color: mode == .easy ? GuitarTheme.primary : GuitarTheme.inkSecondary
+                )
                 Text(currentLabel)
-                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .font(.system(.caption, design: .rounded, weight: .semibold))
                     .foregroundStyle(GuitarTheme.ink)
                     .lineLimit(1)
             }
             .padding(.horizontal, 12)
+            .frame(height: 36)
+            .guitarHairlinePill()
             .frame(minHeight: 44)
-            .background {
-                ZStack {
-                    Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
-                    Capsule().fill(GuitarTheme.surface)
-                    Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
-                }
-            }
-            .padding(.bottom, 2.5)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)
@@ -552,7 +553,7 @@ private struct FretboardNotesVectorCover: View {
 
         ZStack {
             LinearGradient(
-                colors: [GuitarTheme.color(0xEDF5FF), GuitarTheme.color(0xF6F3EC)],
+                colors: [GuitarTheme.color(0xF0F7FF), GuitarTheme.subSurface],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -743,8 +744,8 @@ private struct StrumPatternVectorCover: View {
     }
 
     private func arrowColor(for token: String) -> Color {
-        if token.contains("🌸") { return GuitarTheme.pink }
-        if token.contains("✕") || token == "x" { return GuitarTheme.pink }
+        if token.contains("\u{1F338}") { return GuitarTheme.pink }
+        if token.contains("\u{2715}") || token == "x" { return GuitarTheme.pink }
         if token.contains("⇣") { return GuitarTheme.gold }
         if token.contains("↓↑") { return GuitarTheme.lavender }
         if token.contains("↑") { return GuitarTheme.teal }
@@ -920,7 +921,7 @@ private struct StudioToolVectorCover: View {
 
         ZStack {
             LinearGradient(
-                colors: [tint.opacity(0.14), GuitarTheme.color(0xFAF7F0)],
+                colors: [tint.opacity(0.10), GuitarTheme.subSurface],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -987,12 +988,10 @@ private struct StudioToolVectorCover: View {
                 ZStack {
                     ForEach(0..<3, id: \.self) { ring in
                         Circle()
-                            .stroke(GuitarTheme.pink.opacity(0.28 - Double(ring) * 0.07), lineWidth: 2)
+                            .stroke(GuitarTheme.pink.opacity(0.24 - Double(ring) * 0.06), lineWidth: 1.5)
                             .frame(width: min(size.height, size.width) * CGFloat(0.54 + Double(ring) * 0.22))
                     }
-                    Image(systemName: "headphones")
-                        .font(.system(size: min(32, size.height * 0.44), weight: .bold))
-                        .foregroundStyle(GuitarTheme.pink)
+                    SakuraIcon(.ear, size: min(32, size.height * 0.44), color: GuitarTheme.pink)
                 }
 
             default:

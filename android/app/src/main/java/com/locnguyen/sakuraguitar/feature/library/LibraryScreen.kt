@@ -28,19 +28,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalance
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.Lightbulb
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -73,6 +63,8 @@ import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.LessonArtComposable
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.SectionHeader
 import com.locnguyen.sakuraguitar.ui.SimpleSegmentedToggle
 import com.locnguyen.sakuraguitar.ui.TabAndStaffPreviewComposable
@@ -364,8 +356,9 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     verticalAlignment = Alignment.Top
                 ) {
-                    // Master Column: Scan Dropzone + 2-column Song/Strum/Scanned list
+                    // Master Column: 2-column Song/Strum/Scanned list
                     LibraryMasterListColumn(
+                        activeFilter = uiState.filter,
                         visibleScanned = visibleScanned,
                         visibleSongs = visibleSongs,
                         visibleStrums = visibleStrums,
@@ -389,12 +382,13 @@ fun LibraryScreen(
                             .fillMaxHeight()
                     )
 
-                    // Detail Column: Portrait + EraNote + Tab/Staff Preview + Practice / Play CTAs
+                    // Detail Column: Portrait + 1-line Meta + Tall Tab/Staff Score Preview + CTAs
                     LibraryDetailColumn(
                         lesson = selectedLesson,
                         isScanned = selectedLesson != null && scannedLessons.any { it.id == selectedLesson.id },
                         showStaff = uiState.shouldShowStaffNotation,
                         isPreviewPlaying = selectedLesson != null && uiState.previewPlayingLessonId == selectedLesson.id,
+                        isCompactHeight = isCompactHeight,
                         onToggleNotation = { showStaff ->
                             viewModel.handleIntent(LibraryIntent.SetShowStaffNotation(showStaff))
                         },
@@ -426,6 +420,7 @@ fun LibraryScreen(
             } else {
                 // Compact Phone Landscape Grid
                 LibraryMasterListColumn(
+                    activeFilter = uiState.filter,
                     visibleScanned = visibleScanned,
                     visibleSongs = visibleSongs,
                     visibleStrums = visibleStrums,
@@ -490,6 +485,7 @@ private fun LibraryHeaderBar(
                         GuitarPillButton(
                             text = chip.title,
                             isSelected = uiState.filter == chip,
+                            activeTint = GuitarTheme.slateActive,
                             minHeight = 44.dp,
                             onClick = { onSelectFilter(chip) }
                         )
@@ -498,16 +494,15 @@ private fun LibraryHeaderBar(
 
                 LibrarySearchPill(
                     query = uiState.searchQuery,
-                    isCompact = isCompactHeight,
                     onQueryChange = onSearchChange,
                     modifier = Modifier
                         .weight(1f)
-                        .widthIn(min = 180.dp, max = 330.dp)
+                        .widthIn(min = 180.dp, max = 300.dp)
                 )
 
                 GuitarPillButton(
-                    text = if (isCompactHeight) "Quét Tab" else "Quét Tab từ Ảnh / PDF",
-                    icon = Icons.Rounded.CameraAlt,
+                    text = "Quét Tab",
+                    sakuraIcon = SakuraIconName.ScanTab,
                     isSelected = true,
                     activeTint = GuitarTheme.primary,
                     minHeight = 44.dp,
@@ -530,6 +525,7 @@ private fun LibraryHeaderBar(
                         GuitarPillButton(
                             text = chip.title,
                             isSelected = uiState.filter == chip,
+                            activeTint = GuitarTheme.slateActive,
                             minHeight = 44.dp,
                             onClick = { onSelectFilter(chip) }
                         )
@@ -537,15 +533,15 @@ private fun LibraryHeaderBar(
                 }
                 GuitarPillButton(
                     text = "Quét Tab",
-                    icon = Icons.Rounded.CameraAlt,
+                    sakuraIcon = SakuraIconName.ScanTab,
                     isSelected = true,
+                    activeTint = GuitarTheme.primary,
                     minHeight = 44.dp,
                     onClick = onOpenScanner
                 )
             }
             LibrarySearchPill(
                 query = uiState.searchQuery,
-                isCompact = true,
                 onQueryChange = onSearchChange,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -558,38 +554,27 @@ private fun LibraryHeaderBar(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 item(key = "artist_label") {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        modifier = Modifier.padding(end = 2.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = null,
-                            tint = GuitarTheme.gold,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "Nghệ sĩ",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = GuitarTheme.muted
-                        )
-                    }
+                    Text(
+                        text = "Nghệ sĩ",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = GuitarTheme.muted,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
                 }
 
                 item(key = "artist_all") {
                     val allActive = uiState.selectedArtist == null
                     Box(
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 44.dp)
+                            .defaultMinSize(minHeight = 40.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
-                                if (allActive) GuitarTheme.mintSoft else GuitarTheme.surface,
+                                if (allActive) GuitarTheme.slateActive else GuitarTheme.surface,
                                 RoundedCornerShape(50)
                             )
                             .border(
-                                1.3.dp,
-                                if (allActive) GuitarTheme.primary else GuitarTheme.border,
+                                1.dp,
+                                if (allActive) GuitarTheme.slateActive else GuitarTheme.border,
                                 RoundedCornerShape(50)
                             )
                             .clickable { onSelectArtist(null) }
@@ -600,7 +585,7 @@ private fun LibraryHeaderBar(
                             text = "Tất cả nghệ sĩ",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (allActive) GuitarTheme.primaryDeep else GuitarTheme.ink
+                            color = if (allActive) Color.White else GuitarTheme.slateInactiveFg
                         )
                     }
                 }
@@ -609,15 +594,15 @@ private fun LibraryHeaderBar(
                     val isSelected = uiState.selectedArtist == item.artist
                     Row(
                         modifier = Modifier
-                            .defaultMinSize(minHeight = 44.dp)
+                            .defaultMinSize(minHeight = 40.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
-                                if (isSelected) GuitarTheme.mintSoft else GuitarTheme.surface,
+                                if (isSelected) GuitarTheme.slateActive else GuitarTheme.surface,
                                 RoundedCornerShape(50)
                             )
                             .border(
-                                1.3.dp,
-                                if (isSelected) GuitarTheme.primary else GuitarTheme.border,
+                                1.dp,
+                                if (isSelected) GuitarTheme.slateActive else GuitarTheme.border,
                                 RoundedCornerShape(50)
                             )
                             .clickable { onSelectArtist(item.artist) }
@@ -636,17 +621,17 @@ private fun LibraryHeaderBar(
                             text = item.artist,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelected) GuitarTheme.primaryDeep else GuitarTheme.ink,
+                            color = if (isSelected) Color.White else GuitarTheme.slateInactiveFg,
                             maxLines = 1
                         )
                         Text(
                             text = "${item.count}",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = if (isSelected) GuitarTheme.primaryDeep else GuitarTheme.muted,
+                            color = if (isSelected) Color.White else GuitarTheme.muted,
                             modifier = Modifier
                                 .background(
-                                    if (isSelected) GuitarTheme.surface else GuitarTheme.raised,
+                                    if (isSelected) Color.White.copy(alpha = 0.20f) else GuitarTheme.surfaceMuted,
                                     RoundedCornerShape(50)
                                 )
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
@@ -661,7 +646,6 @@ private fun LibraryHeaderBar(
 @Composable
 private fun LibrarySearchPill(
     query: String,
-    isCompact: Boolean,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -690,7 +674,7 @@ private fun LibrarySearchPill(
         ) {
             if (query.isEmpty()) {
                 Text(
-                    text = "Tìm bài hát, nghệ sĩ, năm (vd: Tết, Strauss, 1848)...",
+                    text = "Tìm bài hát, nghệ sĩ...",
                     fontSize = 11.5.sp,
                     color = GuitarTheme.muted,
                     maxLines = 1,
@@ -725,6 +709,7 @@ private fun LibrarySearchPill(
 
 @Composable
 private fun LibraryMasterListColumn(
+    activeFilter: LibraryFilterChip,
     visibleScanned: List<GuitarLesson>,
     visibleSongs: List<GuitarLesson>,
     visibleStrums: List<GuitarLesson>,
@@ -740,53 +725,11 @@ private fun LibraryMasterListColumn(
         modifier = modifier.verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Scan Photo / PDF Banner
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
-                .background(GuitarTheme.surface, RoundedCornerShape(16.dp))
-                .border(1.4.dp, GuitarTheme.border, RoundedCornerShape(16.dp))
-                .clickable(onClick = onOpenScanner)
-                .padding(11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(38.dp)
-                    .background(GuitarTheme.mintSoft, RoundedCornerShape(11.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.UploadFile,
-                    contentDescription = null,
-                    tint = GuitarTheme.mint,
-                    modifier = Modifier.size(20.dp)
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Bấm để quét Tab từ Ảnh hoặc PDF",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = GuitarTheme.ink
-                )
-                Text(
-                    text = "Nhận diện tự động bản Tab 6 dây & Khuông nhạc offline trên máy",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = GuitarTheme.muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
         // Scanned Tabs Section
         if (visibleScanned.isNotEmpty()) {
             SectionHeader(
                 title = "Đã quét",
-                icon = Icons.Rounded.Description,
-                tint = GuitarTheme.mint
+                sakuraIcon = SakuraIconName.ScanTab
             ) {
                 Text(
                     text = "${visibleScanned.size}",
@@ -808,8 +751,7 @@ private fun LibraryMasterListColumn(
         if (visibleSongs.isNotEmpty()) {
             SectionHeader(
                 title = "Bài hát",
-                icon = Icons.Rounded.MusicNote,
-                tint = GuitarTheme.gold
+                sakuraIcon = SakuraIconName.Songs
             ) {
                 Text(
                     text = "${visibleSongs.size} bài",
@@ -822,9 +764,9 @@ private fun LibraryMasterListColumn(
                 selectedLessonId = selectedLessonId,
                 badgeProvider = { song ->
                     if (song.track.equals("fingerstyle", ignoreCase = true)) {
-                        "Fingerstyle" to GuitarTheme.pink
+                        "Fingerstyle" to GuitarTheme.slateInactiveFg
                     } else {
-                        "Giai điệu" to GuitarTheme.gold
+                        "Giai điệu" to GuitarTheme.slateInactiveFg
                     }
                 },
                 onTapCard = onTapCard,
@@ -836,8 +778,7 @@ private fun LibraryMasterListColumn(
         if (visibleStrums.isNotEmpty()) {
             SectionHeader(
                 title = "Điệu quạt",
-                icon = Icons.Rounded.MusicNote,
-                tint = GuitarTheme.teal
+                sakuraIcon = SakuraIconName.Guitar
             ) {
                 Text(
                     text = "${visibleStrums.size} điệu",
@@ -848,30 +789,69 @@ private fun LibraryMasterListColumn(
             TwoColumnLessonGrid(
                 lessons = visibleStrums,
                 selectedLessonId = selectedLessonId,
-                badgeProvider = { item -> strumStyleLabel(item.style) to GuitarTheme.teal },
+                badgeProvider = { item -> strumStyleLabel(item.style) to GuitarTheme.slateInactiveFg },
                 onTapCard = onTapCard,
                 onPlayNow = onPlayNow
             )
         }
 
         if (visibleScanned.isEmpty() && visibleSongs.isEmpty() && visibleStrums.isEmpty()) {
-            GuitarCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
+            if (activeFilter == LibraryFilterChip.SCANNED) {
+                GuitarCard(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    padding = 20.dp,
+                    onClick = onOpenScanner
                 ) {
-                    Text(
-                        text = "Không tìm thấy bài phù hợp",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = GuitarTheme.ink
-                    )
-                    GuitarTactileButton(
-                        text = "Xoá bộ lọc",
-                        isPrimary = false,
-                        minHeight = 44.dp,
-                        onClick = onClearFilters
-                    )
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(54.dp)
+                                .background(GuitarTheme.surfaceMuted, RoundedCornerShape(16.dp))
+                                .border(1.dp, GuitarTheme.border, RoundedCornerShape(16.dp)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            SakuraIcon(
+                                name = SakuraIconName.ScanTab,
+                                tint = GuitarTheme.ink,
+                                size = 26.dp
+                            )
+                        }
+                        Text(
+                            text = "Ảnh / PDF → Tab 6 dây",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = GuitarTheme.ink
+                        )
+                        GuitarTactileButton(
+                            text = "Quét Tab",
+                            sakuraIcon = SakuraIconName.ScanTab,
+                            minHeight = 44.dp,
+                            onClick = onOpenScanner
+                        )
+                    }
+                }
+            } else {
+                GuitarCard(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = "Không tìm thấy bài phù hợp",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = GuitarTheme.ink
+                        )
+                        GuitarTactileButton(
+                            text = "Xoá bộ lọc",
+                            isPrimary = false,
+                            minHeight = 44.dp,
+                            onClick = onClearFilters
+                        )
+                    }
                 }
             }
         }
@@ -1009,10 +989,10 @@ private fun LibrarySongCard(
             Text(
                 text = badge,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = tint,
                 modifier = Modifier
-                    .background(tint.copy(alpha = 0.14f), RoundedCornerShape(50))
+                    .background(GuitarTheme.surfaceMuted, RoundedCornerShape(50))
                     .padding(horizontal = 8.dp, vertical = 2.5.dp)
             )
             Text(
@@ -1023,7 +1003,7 @@ private fun LibrarySongCard(
             Spacer(modifier = Modifier.weight(1f))
             Row(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 44.dp)
+                    .defaultMinSize(minHeight = 36.dp)
                     .clip(RoundedCornerShape(50))
                     .background(GuitarTheme.primary, RoundedCornerShape(50))
                     .clickable(onClick = onPlayNow)
@@ -1031,15 +1011,14 @@ private fun LibrarySongCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.PlayArrow,
-                    contentDescription = null,
+                SakuraIcon(
+                    name = SakuraIconName.Play,
                     tint = Color.White,
-                    modifier = Modifier.size(13.dp)
+                    size = 12.dp
                 )
                 Text(
                     text = "Chơi",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
                 )
@@ -1054,6 +1033,7 @@ private fun LibraryDetailColumn(
     isScanned: Boolean,
     showStaff: Boolean,
     isPreviewPlaying: Boolean,
+    isCompactHeight: Boolean,
     onToggleNotation: (Boolean) -> Unit,
     onToggleAudioPreview: (GuitarLesson) -> Unit,
     onPractice: (GuitarLesson) -> Unit,
@@ -1061,12 +1041,16 @@ private fun LibraryDetailColumn(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState())
+        modifier = if (isCompactHeight) {
+            modifier.verticalScroll(rememberScrollState())
+        } else {
+            modifier.padding(bottom = 12.dp)
+        }
     ) {
         if (lesson == null) {
             GuitarCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Chọn một bài hát để xem trước",
+                    text = "Chọn một bài hát",
                     style = MaterialTheme.typography.titleMedium,
                     color = GuitarTheme.muted
                 )
@@ -1079,27 +1063,38 @@ private fun LibraryDetailColumn(
             val barCount = ((maxEnd + ticksPerBar - 1) / ticksPerBar.coerceAtLeast(1)).coerceAtLeast(1)
 
             GuitarCard(
-                modifier = Modifier.fillMaxWidth(),
-                padding = 16.dp,
+                modifier = if (isCompactHeight) {
+                    Modifier.fillMaxWidth()
+                } else {
+                    Modifier.fillMaxSize()
+                },
+                padding = 14.dp,
                 radius = 20.dp
             ) {
                 val credit = lesson.credit
                 if (credit != null) {
                     val asset = portraitAssetForLesson(lesson)
+                    val artistName = credit.artist?.takeIf { it.isNotBlank() } ?: credit.composer
+                    val metaLine = buildList {
+                        add(artistName)
+                        credit.year?.let { add(it.toString()) }
+                        add("${lesson.tempo} BPM")
+                    }.joinToString(" · ")
+
                     Row(
-                        verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(13.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         ComposerAssetPortrait(
                             assetName = asset,
                             modifier = Modifier
-                                .size(74.dp)
-                                .clip(RoundedCornerShape(16.dp))
-                                .border(1.5.dp, GuitarTheme.border, RoundedCornerShape(16.dp))
+                                .size(64.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(1.5.dp, GuitarTheme.border, RoundedCornerShape(14.dp))
                         )
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 val trackColor = GuitarTheme.trackColor(lesson.track)
@@ -1108,69 +1103,57 @@ private fun LibraryDetailColumn(
                                     fill = trackColor.copy(alpha = 0.14f),
                                     textColor = trackColor
                                 )
-                                credit.year?.let { yr ->
-                                    DetailBadgePill(
-                                        text = "Sáng tác năm $yr",
-                                        fill = GuitarTheme.gold.copy(alpha = 0.16f),
-                                        textColor = GuitarTheme.amberDeep
-                                    )
-                                }
+                                DetailBadgePill("$barCount ô", GuitarTheme.raised, GuitarTheme.muted)
                             }
                             Text(
                                 text = lesson.title,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = GuitarTheme.ink
+                                color = GuitarTheme.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = credit.artist?.takeIf { it.isNotBlank() } ?: credit.composer,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = GuitarTheme.muted
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(10.dp))
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        DetailBadgePill("${lesson.tempo} BPM", GuitarTheme.raised, GuitarTheme.ink)
-                        DetailBadgePill("$barCount ô nhịp", GuitarTheme.raised, GuitarTheme.muted)
-                    }
-
-                    if (!credit.eraNote.isNullOrBlank()) {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFFFDF8EC), RoundedCornerShape(12.dp))
-                                .border(1.dp, GuitarTheme.border, RoundedCornerShape(12.dp))
-                                .padding(10.dp),
-                            verticalAlignment = Alignment.Top,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AccountBalance,
-                                contentDescription = null,
-                                tint = GuitarTheme.gold,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = credit.eraNote,
+                                text = metaLine,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = GuitarTheme.ink
+                                color = GuitarTheme.muted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 } else {
                     LessonArtComposable(
                         spec = LessonArtwork.coverSpecForLesson(lesson),
-                        height = 120.dp,
-                        cornerRadius = 15.dp,
+                        height = if (isCompactHeight) 84.dp else 104.dp,
+                        cornerRadius = 14.dp,
                         tint = if (lesson.style != null) GuitarTheme.teal else GuitarTheme.primary
                     )
 
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(8.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = lesson.title,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = GuitarTheme.ink,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "${lesson.tempo} BPM · $barCount ô",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GuitarTheme.muted
+                        )
+                    }
+
+                    if (isScanned || lesson.style != null) {
+                        Spacer(modifier = Modifier.height(4.dp))
                         if (isScanned) {
                             DetailBadgePill("TAB ĐÃ QUÉT", GuitarTheme.mintSoft, GuitarTheme.mint)
                         } else if (lesson.style != null) {
@@ -1180,51 +1163,10 @@ private fun LibraryDetailColumn(
                                 GuitarTheme.teal
                             )
                         }
-                        DetailBadgePill("${lesson.tempo} BPM", GuitarTheme.raised, GuitarTheme.ink)
-                        DetailBadgePill("$barCount ô nhịp", GuitarTheme.raised, GuitarTheme.muted)
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    Text(
-                        text = lesson.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = GuitarTheme.ink
-                    )
-                    if (lesson.detail.isNotBlank()) {
-                        Text(
-                            text = lesson.detail,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = GuitarTheme.muted
-                        )
                     }
                 }
 
-                if (lesson.coaching.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(GuitarTheme.raised, RoundedCornerShape(12.dp))
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Lightbulb,
-                            contentDescription = null,
-                            tint = GuitarTheme.gold,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Text(
-                            text = lesson.coaching,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = GuitarTheme.ink
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Bar 1 Tab / Staff Preview Header
                 Row(
@@ -1239,6 +1181,7 @@ private fun LibraryDetailColumn(
                     )
                     SimpleSegmentedToggle(
                         options = listOf("Tab", "Khuông"),
+                        icons = listOf(SakuraIconName.ChordGrid, SakuraIconName.TabStaff),
                         selectedIndex = if (showStaff) 1 else 0,
                         onSelect = { idx -> onToggleNotation(idx == 1) }
                     )
@@ -1249,10 +1192,20 @@ private fun LibraryDetailColumn(
                 TabAndStaffPreviewComposable(
                     lesson = lesson,
                     barIndex = 0,
-                    showStaff = showStaff
+                    showStaff = showStaff,
+                    modifier = if (isCompactHeight) {
+                        Modifier
+                            .fillMaxWidth()
+                            .height(176.dp)
+                    } else {
+                        Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 180.dp)
+                    }
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -1260,7 +1213,7 @@ private fun LibraryDetailColumn(
                 ) {
                     GuitarTactileButton(
                         text = if (isPreviewPlaying) "Dừng" else "Nghe",
-                        icon = if (isPreviewPlaying) Icons.Rounded.Stop else Icons.Rounded.Headphones,
+                        sakuraIcon = if (isPreviewPlaying) SakuraIconName.Pause else SakuraIconName.Speaker,
                         isPrimary = false,
                         minHeight = 44.dp,
                         onClick = { onToggleAudioPreview(lesson) },
@@ -1268,6 +1221,7 @@ private fun LibraryDetailColumn(
                     )
                     GuitarTactileButton(
                         text = "Luyện",
+                        sakuraIcon = SakuraIconName.Hand3d,
                         isPrimary = false,
                         minHeight = 44.dp,
                         onClick = { onPractice(lesson) },
@@ -1275,7 +1229,7 @@ private fun LibraryDetailColumn(
                     )
                     GuitarTactileButton(
                         text = "Chơi ngay",
-                        icon = Icons.Rounded.PlayArrow,
+                        sakuraIcon = SakuraIconName.Play,
                         minHeight = 44.dp,
                         onClick = { onPlayNow(lesson) },
                         modifier = Modifier.weight(1.3f)
@@ -1283,7 +1237,9 @@ private fun LibraryDetailColumn(
                 }
             }
         }
-        Spacer(modifier = Modifier.height(16.dp))
+        if (isCompactHeight) {
+            Spacer(modifier = Modifier.height(16.dp))
+        }
     }
 }
 
@@ -1319,7 +1275,7 @@ private fun lessonSubtitleLine(lesson: GuitarLesson): String {
     val credit = lesson.credit
     if (credit != null) {
         val artist = resolveLessonArtist(lesson) ?: credit.composer
-        return if (credit.year != null) "$artist · Năm ${credit.year}" else artist
+        return if (credit.year != null) "$artist · ${credit.year}" else artist
     }
     return lesson.detail
 }

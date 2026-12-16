@@ -56,6 +56,7 @@ import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -104,7 +105,7 @@ private val PRO_PLAN_OPTIONS: List<ProPlanOption> = listOf(
 )
 
 private val PRO_BENEFIT_ITEMS: List<String> = listOf(
-    "Trái tim vô hạn (♾️) — Luyện tập & trả lời câu hỏi thoải mái không lo hết lượt",
+    "Trái tim vô hạn (∞) — Luyện tập & trả lời câu hỏi thoải mái không lo hết lượt",
     "Huấn luyện viên Tay 3D 360° & Capo ảo 0–7 cho toàn bộ 18 hợp âm và 29 bản nhạc",
     "Quét ảnh & PDF Tab/Sheet (OMR AI ngoại tuyến) thành bài tập tương tác tức thì",
     "Lộ trình AI 60/90 ngày, Rada điểm yếu & Gia sư giọng nói Tiếng Việt trọn vẹn"
@@ -299,7 +300,7 @@ fun SubscriptionPaywallDialog(
                                     Column {
                                         Text(
                                             text = if (heartsState.isSubscriber) {
-                                                "Trái tim hiện tại: ♾️ Vô hạn (Sakura Pro)"
+                                                "Trái tim hiện tại: ∞ Vô hạn (Sakura Pro)"
                                             } else {
                                                 "Trái tim hiện tại: ${heartsState.hearts}/${HeartsState.MAX_FREE_HEARTS}"
                                             },
@@ -312,7 +313,7 @@ fun SubscriptionPaywallDialog(
                                             text = if (heartsState.isSubscriber) {
                                                 "Bạn có thể học mọi bài không giới hạn lượt sai"
                                             } else if (countdown != null) {
-                                                "Hồi thêm +1 ❤️ sau $countdown (3 giờ / tim)"
+                                                "Hồi thêm +1 tim sau $countdown (3 giờ / tim)"
                                             } else {
                                                 "Trái tim đã đầy sẵn sàng cho bài học mới"
                                             },
@@ -355,7 +356,8 @@ fun SubscriptionPaywallDialog(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     GuitarPillButton(
-                                        text = "Debug: +5 ❤️",
+                                        text = "Debug: +5 Tim",
+                                        sakuraIcon = SakuraIconName.HeartFilled,
                                         isSelected = false,
                                         accent = GuitarTheme.coralRose,
                                         minHeight = 44.dp,

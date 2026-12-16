@@ -7,7 +7,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,17 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Stop
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -55,7 +45,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -64,6 +53,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.locnguyen.sakuraguitar.core.audio.ChordRecognizer
 import com.locnguyen.sakuraguitar.core.audio.GuitarAudioEngine
 import com.locnguyen.sakuraguitar.core.audio.PracticeSoundEngine
+import com.locnguyen.sakuraguitar.core.model.AnchorFingerKind
+import com.locnguyen.sakuraguitar.core.model.AnchorFingerTip
 import com.locnguyen.sakuraguitar.core.model.ChordShape
 import com.locnguyen.sakuraguitar.core.model.Curriculum
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
@@ -75,6 +66,8 @@ import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.SimpleSegmentedToggle
 import com.locnguyen.sakuraguitar.ui.StarRow
 import kotlinx.coroutines.delay
@@ -99,7 +92,7 @@ data class ChordDrillPreset(
 )
 
 private val CHORD_DRILL_PRESETS: List<ChordDrillPreset> = listOf(
-    ChordDrillPreset("c-am", "C ↔ Am (Ngón trụ)", listOf("C", "Am")),
+    ChordDrillPreset("c-am", "C ↔ Am", listOf("C", "Am")),
     ChordDrillPreset("em-am", "Em ↔ Am", listOf("Em", "Am")),
     ChordDrillPreset("c-g", "C ↔ G", listOf("C", "G")),
     ChordDrillPreset("g-cadd9", "G ↔ Cadd9", listOf("G", "Cadd9")),
@@ -108,6 +101,27 @@ private val CHORD_DRILL_PRESETS: List<ChordDrillPreset> = listOf(
     ChordDrillPreset("pop-4", "C → G → Am → F", listOf("C", "G", "Am", "F")),
     ChordDrillPreset("custom", "Tuỳ chọn", listOf("D", "A"), isCustom = true)
 )
+
+private fun circledFingerBadge(finger: Int): String {
+    return when (finger) {
+        1 -> "①"
+        2 -> "②"
+        3 -> "③"
+        4 -> "④"
+        else -> "$finger"
+    }
+}
+
+private fun formatCompactAnchorChip(tips: List<AnchorFingerTip>): String? {
+    if (tips.isEmpty()) return null
+    val fixed = tips.filter { it.kind == AnchorFingerKind.FIXED }
+    if (fixed.isNotEmpty()) {
+        val icons = fixed.joinToString(" ") { circledFingerBadge(it.finger) }
+        return "Ngón trụ: $icons"
+    }
+    val guide = tips.firstOrNull() ?: return null
+    return "Ngón dẫn: ${circledFingerBadge(guide.finger)} P${guide.fromFret}→P${guide.toFret}"
+}
 
 sealed interface ChordTrainerIntent {
     data class SelectPreset(val preset: ChordDrillPreset) : ChordTrainerIntent
@@ -318,8 +332,8 @@ fun ChordTrainerScreen(
     val sequencePoses = remember(resolvedChords) {
         resolvedChords.map { Hand3DPoseEngine.poseForChord(it) }
     }
-    val anchorCoaching = remember(currentChord, nextChord) {
-        Hand3DPoseEngine.anchorCoachingText(currentChord, nextChord)
+    val anchorChipLabel = remember(currentChord, nextChord) {
+        formatCompactAnchorChip(Hand3DPoseEngine.anchorFingers(currentChord, nextChord))
     }
 
     // 60s countdown loop
@@ -450,7 +464,8 @@ fun ChordTrainerScreen(
                     GuitarPillButton(
                         text = preset.label,
                         isSelected = uiState.selectedPreset.id == preset.id,
-                        accent = GuitarTheme.lavender,
+                        activeTint = GuitarTheme.slateActive,
+                        minHeight = 44.dp,
                         onClick = { viewModel.handleIntent(ChordTrainerIntent.SelectPreset(preset)) }
                     )
                 }
@@ -459,8 +474,8 @@ fun ChordTrainerScreen(
                     Box {
                         GuitarPillButton(
                             text = "Hợp âm 1: ${uiState.customChordA}",
-                            isSelected = true,
-                            accent = GuitarTheme.teal,
+                            isSelected = false,
+                            minHeight = 44.dp,
                             onClick = { isPickerAExpanded = true }
                         )
                         DropdownMenu(
@@ -481,8 +496,8 @@ fun ChordTrainerScreen(
                     Box {
                         GuitarPillButton(
                             text = "Hợp âm 2: ${uiState.customChordB}",
-                            isSelected = true,
-                            accent = GuitarTheme.pink,
+                            isSelected = false,
+                            minHeight = 44.dp,
                             onClick = { isPickerBExpanded = true }
                         )
                         DropdownMenu(
@@ -506,58 +521,31 @@ fun ChordTrainerScreen(
                     options = listOf(true, false),
                     selected = uiState.shouldShowHand3D,
                     labelFor = { if (it) "Tay 3D" else "Sơ đồ" },
+                    iconFor = { if (it) SakuraIconName.Hand3d else SakuraIconName.ChordGrid },
                     onSelect = { viewModel.handleIntent(ChordTrainerIntent.SetShowHand3D(it)) }
                 )
 
                 GuitarPillButton(
-                    text = if (uiState.shouldUseMicrophone) "Micro tự chấm" else "Chạm tay",
-                    icon = if (uiState.shouldUseMicrophone) Icons.Rounded.Mic else Icons.Rounded.TouchApp,
+                    text = if (uiState.shouldUseMicrophone) "Micro" else "Chạm",
+                    sakuraIcon = if (uiState.shouldUseMicrophone) SakuraIconName.Mic else SakuraIconName.Hand3d,
                     isSelected = uiState.shouldUseMicrophone,
-                    accent = GuitarTheme.teal,
+                    activeTint = GuitarTheme.primary,
+                    minHeight = 44.dp,
                     onClick = { setMicMode(!uiState.shouldUseMicrophone) }
                 )
             }
 
-            // Anchor Finger Coaching Banner (Ngón trụ)
-            if (anchorCoaching != null) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(GuitarTheme.gold.copy(alpha = 0.14f))
-                        .border(1.dp, GuitarTheme.gold.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PushPin,
-                        contentDescription = null,
-                        tint = Color(0xFFB45309),
-                        modifier = Modifier.size(16.dp)
-                    )
-                    Text(
-                        text = anchorCoaching,
-                        color = Color(0xFF92400E),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // Main 2-column stage: Left = Live 3D Hand Coach / Chord Diagram, Right = 60s Ring + Next Chord + Controls
+            // Main 2-column stage: Left = Live 3D Hand Coach / Chord Diagram, Right = 60s Ring + Enlarged Next Chord + Controls
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Left 62%: Live 3D Hand Coach or Large 2D Chord Diagram
+                // Left 58%: Live 3D Hand Coach or Large 2D Chord Diagram
                 GuitarCard(
                     modifier = Modifier
-                        .weight(0.60f)
+                        .weight(0.58f)
                         .fillMaxHeight(),
                     padding = 8.dp
                 ) {
@@ -574,26 +562,28 @@ fun ChordTrainerScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.PanTool,
-                                        contentDescription = null,
-                                        tint = GuitarTheme.lavender,
-                                        modifier = Modifier.size(16.dp)
-                                    )
                                     Text(
-                                        text = "Bấm ngay: ${Hand3DPoseEngine.chordDisplayName(currentChord.name)}",
+                                        text = Hand3DPoseEngine.chordDisplayName(currentChord.name),
                                         color = GuitarTheme.ink,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
+                                    if (uiState.capoFret > 0) {
+                                        Text(
+                                            text = "→ ${Hand3DPoseEngine.transposedChordName(currentChord.name, uiState.capoFret)}",
+                                            color = Color(0xFF92400E),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(GuitarTheme.gold.copy(alpha = 0.22f))
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        )
+                                    }
                                 }
-                                if (uiState.capoFret > 0) {
-                                    Text(
-                                        text = "Vang thực tế: ${Hand3DPoseEngine.transposedChordName(currentChord.name, uiState.capoFret)}",
-                                        color = Color(0xFF92400E),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+
+                                if (anchorChipLabel != null) {
+                                    AnchorFingerBadgePill(label = anchorChipLabel)
                                 }
                             }
                             Hand3DCoachComposable(
@@ -619,28 +609,35 @@ fun ChordTrainerScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center
                         ) {
-                            Text(
-                                text = Hand3DPoseEngine.chordDisplayName(currentChord.name),
-                                color = GuitarTheme.ink,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = Hand3DPoseEngine.chordDisplayName(currentChord.name),
+                                    color = GuitarTheme.ink,
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                                if (anchorChipLabel != null) {
+                                    AnchorFingerBadgePill(label = anchorChipLabel)
+                                }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
                             ChordDiagramComposable(
-                                chord = currentChord,
-                                showFingers = true,
-                                modifier = Modifier.size(width = 160.dp, height = 190.dp)
+                                shape = currentChord,
+                                size = if (isCompactHeight) 140.dp else 188.dp
                             )
                         }
                     }
                 }
 
-                // Right 40%: 60s Countdown Ring + Next Chord Preview + Action Buttons / Celebration Card
+                // Right 42%: 60s Countdown Ring + Enlarged Next Chord Diagram + Crisp Action Buttons
                 GuitarCard(
                     modifier = Modifier
-                        .weight(0.40f)
+                        .weight(0.42f)
                         .fillMaxHeight(),
-                    padding = if (isCompactHeight) 10.dp else 12.dp
+                    padding = if (isCompactHeight) 10.dp else 14.dp
                 ) {
                     if (uiState.isFinished) {
                         // 3-Star Result Celebration
@@ -652,27 +649,37 @@ fun ChordTrainerScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                         ) {
                             Text(
-                                text = "HOÀN THÀNH 60 GIÂY!",
-                                color = GuitarTheme.lavender,
-                                fontSize = 13.sp,
+                                text = "60 GIÂY",
+                                color = GuitarTheme.inkSecondary,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             StarRow(earned = uiState.earnedStars, max = 3, starSize = 32.dp)
                             Text(
-                                text = "${uiState.changeCount} lần đổi / phút",
+                                text = "${uiState.changeCount} CPM",
                                 color = GuitarTheme.ink,
-                                fontSize = 24.sp,
+                                fontSize = 26.sp,
                                 fontWeight = FontWeight.Black
                             )
-                            Text(
-                                text = "Kỷ lục cá nhân: ${maxOf(bestChordCpm, uiState.changeCount)} CPM",
-                                color = GuitarTheme.inkSecondary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                SakuraIcon(
+                                    name = SakuraIconName.Trophy,
+                                    tint = GuitarTheme.gold,
+                                    size = 15.dp
+                                )
+                                Text(
+                                    text = "${maxOf(bestChordCpm, uiState.changeCount)} CPM",
+                                    color = GuitarTheme.inkSecondary,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
                             GuitarTactileButton(
-                                text = "Thử lại 60 giây",
-                                icon = Icons.Rounded.Refresh,
+                                text = "Thử lại 60s",
+                                sakuraIcon = SakuraIconName.Refresh,
                                 color = GuitarTheme.primary,
                                 lipColor = GuitarTheme.primaryLip,
                                 onClick = {
@@ -683,111 +690,151 @@ fun ChordTrainerScreen(
                         }
                     } else {
                         Column(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .verticalScroll(rememberScrollState()),
+                            modifier = Modifier.fillMaxSize(),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceBetween
+                            verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 12.dp)
                         ) {
-                            // Top: 60s Ring + Next Chord Mini Diagram side-by-side
+                            // Visual Hero Row: 60s Ring + Enlarged Next Chord Diagram filling vertical space
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceEvenly,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                // 60s Ring
-                                Box(
-                                    modifier = Modifier.size(if (isCompactHeight) 82.dp else 98.dp),
-                                    contentAlignment = Alignment.Center
+                                // Left: 60s CPM Ring + Record/Mic Badge
+                                Column(
+                                    modifier = Modifier.weight(0.46f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    val progress = uiState.remainingSeconds.toFloat() / CHALLENGE_DURATION_SEC.toFloat()
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        drawCircle(
-                                            color = GuitarTheme.border,
-                                            style = Stroke(width = 8.dp.toPx())
-                                        )
-                                        drawArc(
-                                            color = if (uiState.isRunning) GuitarTheme.lavender else GuitarTheme.teal,
-                                            startAngle = -90f,
-                                            sweepAngle = 360f * progress,
-                                            useCenter = false,
-                                            style = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
-                                        )
+                                    Box(
+                                        modifier = Modifier.size(if (isCompactHeight) 90.dp else 126.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        val progress = uiState.remainingSeconds.toFloat() / CHALLENGE_DURATION_SEC.toFloat()
+                                        Canvas(modifier = Modifier.fillMaxSize()) {
+                                            drawCircle(
+                                                color = GuitarTheme.border,
+                                                style = Stroke(width = 9.dp.toPx())
+                                            )
+                                            drawArc(
+                                                color = if (uiState.isRunning) GuitarTheme.primary else GuitarTheme.slateActive,
+                                                startAngle = -90f,
+                                                sweepAngle = 360f * progress,
+                                                useCenter = false,
+                                                style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round)
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = "${uiState.remainingSeconds}s",
+                                                color = GuitarTheme.ink,
+                                                fontSize = if (isCompactHeight) 19.sp else 26.sp,
+                                                fontWeight = FontWeight.Black
+                                            )
+                                            Text(
+                                                text = "${uiState.changeCount} CPM",
+                                                color = GuitarTheme.inkSecondary,
+                                                fontSize = if (isCompactHeight) 11.sp else 12.5.sp,
+                                                fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
                                     }
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text(
-                                            text = "${uiState.remainingSeconds}s",
-                                            color = GuitarTheme.ink,
-                                            fontSize = if (isCompactHeight) 18.sp else 22.sp,
-                                            fontWeight = FontWeight.Black
-                                        )
-                                        Text(
-                                            text = "${uiState.changeCount} CPM",
-                                            color = GuitarTheme.lavender,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
+
+                                    if (uiState.shouldUseMicrophone) {
+                                        val pct = (uiState.liveMicScore * 100f).toInt().coerceIn(0, 100)
+                                        val micActiveTint = if (pct >= 48) GuitarTheme.mint else GuitarTheme.inkSecondary
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(GuitarTheme.surfaceMuted)
+                                                .border(1.dp, GuitarTheme.border, CircleShape)
+                                                .padding(horizontal = 9.dp, vertical = 3.5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            SakuraIcon(
+                                                name = SakuraIconName.Mic,
+                                                size = 12.dp,
+                                                tint = micActiveTint
+                                            )
+                                            Text(
+                                                text = "${currentChord.name} · $pct%",
+                                                color = micActiveTint,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    } else if (bestChordCpm > 0) {
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(CircleShape)
+                                                .background(GuitarTheme.surfaceMuted)
+                                                .border(1.dp, GuitarTheme.border, CircleShape)
+                                                .padding(horizontal = 9.dp, vertical = 3.5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            SakuraIcon(
+                                                name = SakuraIconName.Trophy,
+                                                size = 12.dp,
+                                                tint = GuitarTheme.gold
+                                            )
+                                            Text(
+                                                text = "$bestChordCpm CPM",
+                                                color = GuitarTheme.inkSecondary,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
                                     }
                                 }
 
-                                // Next Chord Preview
+                                // Right: Enlarged Visual Next-Chord Rosewood Diagram
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(GuitarTheme.surfaceRaised)
-                                        .padding(8.dp)
+                                        .weight(0.54f)
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(GuitarTheme.surfaceSubtle)
+                                        .border(1.dp, GuitarTheme.border, RoundedCornerShape(16.dp))
+                                        .padding(
+                                            horizontal = 8.dp,
+                                            vertical = if (isCompactHeight) 6.dp else 10.dp
+                                        )
                                 ) {
                                     Text(
-                                        text = "Tiếp theo: ${nextChord.name}",
-                                        color = GuitarTheme.inkSecondary,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold
+                                        text = "Tiếp → ${nextChord.name}",
+                                        color = GuitarTheme.ink,
+                                        fontSize = if (isCompactHeight) 11.5.sp else 13.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        maxLines = 1
                                     )
                                     ChordDiagramComposable(
-                                        chord = nextChord,
-                                        showFingers = true,
-                                        modifier = Modifier.size(
-                                            width = if (isCompactHeight) 62.dp else 72.dp,
-                                            height = if (isCompactHeight) 74.dp else 86.dp
-                                        )
+                                        shape = nextChord,
+                                        size = if (isCompactHeight) 88.dp else 132.dp
                                     )
                                 }
                             }
 
-                            if (uiState.shouldUseMicrophone) {
-                                val pct = (uiState.liveMicScore * 100f).toInt().coerceIn(0, 100)
-                                Text(
-                                    text = "Độ khớp tiếng đàn Micro (${currentChord.name}): $pct%",
-                                    color = if (pct >= 48) GuitarTheme.mint else GuitarTheme.inkSecondary,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            } else if (bestChordCpm > 0) {
-                                Text(
-                                    text = "Kỷ lục của bạn: $bestChordCpm CPM · Mục tiêu 3 sao: $THREE_STAR_CPM CPM",
-                                    color = GuitarTheme.inkMuted,
-                                    fontSize = 11.sp
-                                )
-                            }
-
-                            // Action buttons
+                            // Crisp US Action Buttons
                             Column(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 GuitarTactileButton(
-                                    text = "Đã bấm ${currentChord.name} → Đổi sang ${nextChord.name}",
-                                    color = GuitarTheme.teal,
-                                    lipColor = Color(0xFF0F766E),
+                                    text = "Đổi → ${nextChord.name}",
+                                    isPrimary = false,
                                     onClick = { triggerManualChordSwitch() },
                                     modifier = Modifier.fillMaxWidth()
                                 )
 
                                 if (!uiState.isRunning) {
                                     GuitarTactileButton(
-                                        text = "Bắt đầu thử thách 60s",
-                                        icon = Icons.Rounded.PlayArrow,
+                                        text = "Bắt đầu 60s",
+                                        sakuraIcon = SakuraIconName.Play,
                                         color = GuitarTheme.primary,
                                         lipColor = GuitarTheme.primaryLip,
                                         onClick = {
@@ -802,8 +849,8 @@ fun ChordTrainerScreen(
                                     )
                                 } else {
                                     GuitarTactileButton(
-                                        text = "Dừng lượt tập",
-                                        icon = Icons.Rounded.Stop,
+                                        text = "Dừng",
+                                        sakuraIcon = SakuraIconName.Pause,
                                         color = GuitarTheme.coralRose,
                                         lipColor = Color(0xFFBE123C),
                                         onClick = {
@@ -818,5 +865,34 @@ fun ChordTrainerScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AnchorFingerBadgePill(
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .clip(CircleShape)
+            .background(Color(0xFFFFFBEB))
+            .border(1.dp, Color(0xFFFDE68A), CircleShape)
+            .padding(horizontal = 10.dp, vertical = 3.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        SakuraIcon(
+            name = SakuraIconName.AnchorPin,
+            size = 12.dp,
+            tint = GuitarTheme.brownAmber
+        )
+        Text(
+            text = label,
+            color = GuitarTheme.brownAmber,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
     }
 }

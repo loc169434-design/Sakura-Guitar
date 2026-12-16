@@ -1,0 +1,624 @@
+{
+  "name": "SakuraIconKit",
+  "version": "1.0.0",
+  "grid": "24x24 (2px optical padding, 2px round stroke)",
+  "count": 44,
+  "icons": [
+    {
+      "kebab": "learn",
+      "snake": "learn",
+      "swift": "learn",
+      "kotlin": "Learn",
+      "category": "Navigation & Chrome",
+      "label": "Open Book / Learn",
+      "svg": "svg/learn.svg",
+      "png": {
+        "24": "png/24/learn.png",
+        "48": "png/48/learn.png",
+        "96": "png/96/learn.png"
+      }
+    },
+    {
+      "kebab": "songs",
+      "snake": "songs",
+      "swift": "songs",
+      "kotlin": "Songs",
+      "category": "Navigation & Chrome",
+      "label": "Beamed Music Notes",
+      "svg": "svg/songs.svg",
+      "png": {
+        "24": "png/24/songs.png",
+        "48": "png/48/songs.png",
+        "96": "png/96/songs.png"
+      }
+    },
+    {
+      "kebab": "tuner",
+      "snake": "tuner",
+      "swift": "tuner",
+      "kotlin": "Tuner",
+      "category": "Navigation & Chrome",
+      "label": "Resonating Tuning Fork",
+      "svg": "svg/tuner.svg",
+      "png": {
+        "24": "png/24/tuner.png",
+        "48": "png/48/tuner.png",
+        "96": "png/96/tuner.png"
+      }
+    },
+    {
+      "kebab": "studio",
+      "snake": "studio",
+      "swift": "studio",
+      "kotlin": "Studio",
+      "category": "Navigation & Chrome",
+      "label": "Studio Mixing Sliders",
+      "svg": "svg/studio.svg",
+      "png": {
+        "24": "png/24/studio.png",
+        "48": "png/48/studio.png",
+        "96": "png/96/studio.png"
+      }
+    },
+    {
+      "kebab": "settings",
+      "snake": "settings",
+      "swift": "settings",
+      "kotlin": "Settings",
+      "category": "Navigation & Chrome",
+      "label": "Precision Gear",
+      "svg": "svg/settings.svg",
+      "png": {
+        "24": "png/24/settings.png",
+        "48": "png/48/settings.png",
+        "96": "png/96/settings.png"
+      }
+    },
+    {
+      "kebab": "back",
+      "snake": "back",
+      "swift": "back",
+      "kotlin": "Back",
+      "category": "Navigation & Chrome",
+      "label": "Back Arrow",
+      "svg": "svg/back.svg",
+      "png": {
+        "24": "png/24/back.png",
+        "48": "png/48/back.png",
+        "96": "png/96/back.png"
+      }
+    },
+    {
+      "kebab": "close",
+      "snake": "close",
+      "swift": "close",
+      "kotlin": "Close",
+      "category": "Navigation & Chrome",
+      "label": "Close X",
+      "svg": "svg/close.svg",
+      "png": {
+        "24": "png/24/close.png",
+        "48": "png/48/close.png",
+        "96": "png/96/close.png"
+      }
+    },
+    {
+      "kebab": "flame",
+      "snake": "flame",
+      "swift": "flame",
+      "kotlin": "Flame",
+      "category": "Gamification & Status",
+      "label": "Streak Flame",
+      "svg": "svg/flame.svg",
+      "png": {
+        "24": "png/24/flame.png",
+        "48": "png/48/flame.png",
+        "96": "png/96/flame.png"
+      }
+    },
+    {
+      "kebab": "star",
+      "snake": "star",
+      "swift": "star",
+      "kotlin": "Star",
+      "category": "Gamification & Status",
+      "label": "Star Outline",
+      "svg": "svg/star.svg",
+      "png": {
+        "24": "png/24/star.png",
+        "48": "png/48/star.png",
+        "96": "png/96/star.png"
+      }
+    },
+    {
+      "kebab": "star-filled",
+      "snake": "star_filled",
+      "swift": "starFilled",
+      "kotlin": "StarFilled",
+      "category": "Gamification & Status",
+      "label": "Star Filled",
+      "svg": "svg/star-filled.svg",
+      "png": {
+        "24": "png/24/star-filled.png",
+        "48": "png/48/star-filled.png",
+        "96": "png/96/star-filled.png"
+      }
+    },
+    {
+      "kebab": "heart",
+      "snake": "heart",
+      "swift": "heart",
+      "kotlin": "Heart",
+      "category": "Gamification & Status",
+      "label": "Heart Outline",
+      "svg": "svg/heart.svg",
+      "png": {
+        "24": "png/24/heart.png",
+        "48": "png/48/heart.png",
+        "96": "png/96/heart.png"
+      }
+    },
+    {
+      "kebab": "heart-filled",
+      "snake": "heart_filled",
+      "swift": "heartFilled",
+      "kotlin": "HeartFilled",
+      "category": "Gamification & Status",
+      "label": "Heart Filled",
+      "svg": "svg/heart-filled.svg",
+      "png": {
+        "24": "png/24/heart-filled.png",
+        "48": "png/48/heart-filled.png",
+        "96": "png/96/heart-filled.png"
+      }
+    },
+    {
+      "kebab": "trophy",
+      "snake": "trophy",
+      "swift": "trophy",
+      "kotlin": "Trophy",
+      "category": "Gamification & Status",
+      "label": "Trophy Cup",
+      "svg": "svg/trophy.svg",
+      "png": {
+        "24": "png/24/trophy.png",
+        "48": "png/48/trophy.png",
+        "96": "png/96/trophy.png"
+      }
+    },
+    {
+      "kebab": "crown",
+      "snake": "crown",
+      "swift": "crown",
+      "kotlin": "Crown",
+      "category": "Gamification & Status",
+      "label": "Mastery Crown",
+      "svg": "svg/crown.svg",
+      "png": {
+        "24": "png/24/crown.png",
+        "48": "png/48/crown.png",
+        "96": "png/96/crown.png"
+      }
+    },
+    {
+      "kebab": "check",
+      "snake": "check",
+      "swift": "check",
+      "kotlin": "Check",
+      "category": "Gamification & Status",
+      "label": "Checkmark",
+      "svg": "svg/check.svg",
+      "png": {
+        "24": "png/24/check.png",
+        "48": "png/48/check.png",
+        "96": "png/96/check.png"
+      }
+    },
+    {
+      "kebab": "lock",
+      "snake": "lock",
+      "swift": "lock",
+      "kotlin": "Lock",
+      "category": "Gamification & Status",
+      "label": "Padlock",
+      "svg": "svg/lock.svg",
+      "png": {
+        "24": "png/24/lock.png",
+        "48": "png/48/lock.png",
+        "96": "png/96/lock.png"
+      }
+    },
+    {
+      "kebab": "hand-3d",
+      "snake": "hand_3d",
+      "swift": "hand3d",
+      "kotlin": "Hand3d",
+      "category": "Guitar & Music Domain",
+      "label": "3D Hand Coach",
+      "svg": "svg/hand-3d.svg",
+      "png": {
+        "24": "png/24/hand-3d.png",
+        "48": "png/48/hand-3d.png",
+        "96": "png/96/hand-3d.png"
+      }
+    },
+    {
+      "kebab": "camera-photo",
+      "snake": "camera_photo",
+      "swift": "cameraPhoto",
+      "kotlin": "CameraPhoto",
+      "category": "Guitar & Music Domain",
+      "label": "Real Photo Camera",
+      "svg": "svg/camera-photo.svg",
+      "png": {
+        "24": "png/24/camera-photo.png",
+        "48": "png/48/camera-photo.png",
+        "96": "png/96/camera-photo.png"
+      }
+    },
+    {
+      "kebab": "capo",
+      "snake": "capo",
+      "swift": "capo",
+      "kotlin": "Capo",
+      "category": "Guitar & Music Domain",
+      "label": "Guitar Trigger Capo",
+      "svg": "svg/capo.svg",
+      "png": {
+        "24": "png/24/capo.png",
+        "48": "png/48/capo.png",
+        "96": "png/96/capo.png"
+      }
+    },
+    {
+      "kebab": "anchor-pin",
+      "snake": "anchor_pin",
+      "swift": "anchorPin",
+      "kotlin": "AnchorPin",
+      "category": "Guitar & Music Domain",
+      "label": "Anchor Finger Pin",
+      "svg": "svg/anchor-pin.svg",
+      "png": {
+        "24": "png/24/anchor-pin.png",
+        "48": "png/48/anchor-pin.png",
+        "96": "png/96/anchor-pin.png"
+      }
+    },
+    {
+      "kebab": "guitar",
+      "snake": "guitar",
+      "swift": "guitar",
+      "kotlin": "Guitar",
+      "category": "Guitar & Music Domain",
+      "label": "Acoustic Guitar",
+      "svg": "svg/guitar.svg",
+      "png": {
+        "24": "png/24/guitar.png",
+        "48": "png/48/guitar.png",
+        "96": "png/96/guitar.png"
+      }
+    },
+    {
+      "kebab": "chord-grid",
+      "snake": "chord_grid",
+      "swift": "chordGrid",
+      "kotlin": "ChordGrid",
+      "category": "Guitar & Music Domain",
+      "label": "Chord Diagram Grid",
+      "svg": "svg/chord-grid.svg",
+      "png": {
+        "24": "png/24/chord-grid.png",
+        "48": "png/48/chord-grid.png",
+        "96": "png/96/chord-grid.png"
+      }
+    },
+    {
+      "kebab": "tab-staff",
+      "snake": "tab_staff",
+      "swift": "tabStaff",
+      "kotlin": "TabStaff",
+      "category": "Guitar & Music Domain",
+      "label": "Tab & Staff Notation",
+      "svg": "svg/tab-staff.svg",
+      "png": {
+        "24": "png/24/tab-staff.png",
+        "48": "png/48/tab-staff.png",
+        "96": "png/96/tab-staff.png"
+      }
+    },
+    {
+      "kebab": "scan-tab",
+      "snake": "scan_tab",
+      "swift": "scanTab",
+      "kotlin": "ScanTab",
+      "category": "Guitar & Music Domain",
+      "label": "Scan Tab OMR",
+      "svg": "svg/scan-tab.svg",
+      "png": {
+        "24": "png/24/scan-tab.png",
+        "48": "png/48/scan-tab.png",
+        "96": "png/96/scan-tab.png"
+      }
+    },
+    {
+      "kebab": "metronome",
+      "snake": "metronome",
+      "swift": "metronome",
+      "kotlin": "Metronome",
+      "category": "Guitar & Music Domain",
+      "label": "Metronome",
+      "svg": "svg/metronome.svg",
+      "png": {
+        "24": "png/24/metronome.png",
+        "48": "png/48/metronome.png",
+        "96": "png/96/metronome.png"
+      }
+    },
+    {
+      "kebab": "ear",
+      "snake": "ear",
+      "swift": "ear",
+      "kotlin": "Ear",
+      "category": "Guitar & Music Domain",
+      "label": "Ear Training",
+      "svg": "svg/ear.svg",
+      "png": {
+        "24": "png/24/ear.png",
+        "48": "png/48/ear.png",
+        "96": "png/96/ear.png"
+      }
+    },
+    {
+      "kebab": "rotate-cw",
+      "snake": "rotate_cw",
+      "swift": "rotateCw",
+      "kotlin": "RotateCw",
+      "category": "Guitar & Music Domain",
+      "label": "Rotate Clockwise",
+      "svg": "svg/rotate-cw.svg",
+      "png": {
+        "24": "png/24/rotate-cw.png",
+        "48": "png/48/rotate-cw.png",
+        "96": "png/96/rotate-cw.png"
+      }
+    },
+    {
+      "kebab": "rotate-ccw",
+      "snake": "rotate_ccw",
+      "swift": "rotateCcw",
+      "kotlin": "RotateCcw",
+      "category": "Guitar & Music Domain",
+      "label": "Rotate Counter-Clockwise",
+      "svg": "svg/rotate-ccw.svg",
+      "png": {
+        "24": "png/24/rotate-ccw.png",
+        "48": "png/48/rotate-ccw.png",
+        "96": "png/96/rotate-ccw.png"
+      }
+    },
+    {
+      "kebab": "speed",
+      "snake": "speed",
+      "swift": "speed",
+      "kotlin": "Speed",
+      "category": "Guitar & Music Domain",
+      "label": "Tempo Speed Gauge",
+      "svg": "svg/speed.svg",
+      "png": {
+        "24": "png/24/speed.png",
+        "48": "png/48/speed.png",
+        "96": "png/96/speed.png"
+      }
+    },
+    {
+      "kebab": "mic",
+      "snake": "mic",
+      "swift": "mic",
+      "kotlin": "Mic",
+      "category": "Controls & Studio Views",
+      "label": "Microphone",
+      "svg": "svg/mic.svg",
+      "png": {
+        "24": "png/24/mic.png",
+        "48": "png/48/mic.png",
+        "96": "png/96/mic.png"
+      }
+    },
+    {
+      "kebab": "mic-off",
+      "snake": "mic_off",
+      "swift": "micOff",
+      "kotlin": "MicOff",
+      "category": "Controls & Studio Views",
+      "label": "Microphone Muted",
+      "svg": "svg/mic-off.svg",
+      "png": {
+        "24": "png/24/mic-off.png",
+        "48": "png/48/mic-off.png",
+        "96": "png/96/mic-off.png"
+      }
+    },
+    {
+      "kebab": "speaker",
+      "snake": "speaker",
+      "swift": "speaker",
+      "kotlin": "Speaker",
+      "category": "Controls & Studio Views",
+      "label": "Audio Speaker",
+      "svg": "svg/speaker.svg",
+      "png": {
+        "24": "png/24/speaker.png",
+        "48": "png/48/speaker.png",
+        "96": "png/96/speaker.png"
+      }
+    },
+    {
+      "kebab": "play",
+      "snake": "play",
+      "swift": "play",
+      "kotlin": "Play",
+      "category": "Controls & Studio Views",
+      "label": "Play",
+      "svg": "svg/play.svg",
+      "png": {
+        "24": "png/24/play.png",
+        "48": "png/48/play.png",
+        "96": "png/96/play.png"
+      }
+    },
+    {
+      "kebab": "pause",
+      "snake": "pause",
+      "swift": "pause",
+      "kotlin": "Pause",
+      "category": "Controls & Studio Views",
+      "label": "Pause",
+      "svg": "svg/pause.svg",
+      "png": {
+        "24": "png/24/pause.png",
+        "48": "png/48/pause.png",
+        "96": "png/96/pause.png"
+      }
+    },
+    {
+      "kebab": "refresh",
+      "snake": "refresh",
+      "swift": "refresh",
+      "kotlin": "Refresh",
+      "category": "Controls & Studio Views",
+      "label": "Spaced Review Refresh",
+      "svg": "svg/refresh.svg",
+      "png": {
+        "24": "png/24/refresh.png",
+        "48": "png/48/refresh.png",
+        "96": "png/96/refresh.png"
+      }
+    },
+    {
+      "kebab": "quiz",
+      "snake": "quiz",
+      "swift": "quiz",
+      "kotlin": "Quiz",
+      "category": "Controls & Studio Views",
+      "label": "Quiz Question",
+      "svg": "svg/quiz.svg",
+      "png": {
+        "24": "png/24/quiz.png",
+        "48": "png/48/quiz.png",
+        "96": "png/96/quiz.png"
+      }
+    },
+    {
+      "kebab": "theory",
+      "snake": "theory",
+      "swift": "theory",
+      "kotlin": "Theory",
+      "category": "Controls & Studio Views",
+      "label": "Music Theory Lightbulb",
+      "svg": "svg/theory.svg",
+      "png": {
+        "24": "png/24/theory.png",
+        "48": "png/48/theory.png",
+        "96": "png/96/theory.png"
+      }
+    },
+    {
+      "kebab": "eye-pov",
+      "snake": "eye_pov",
+      "swift": "eyePov",
+      "kotlin": "EyePov",
+      "category": "Controls & Studio Views",
+      "label": "Player POV Eye",
+      "svg": "svg/eye-pov.svg",
+      "png": {
+        "24": "png/24/eye-pov.png",
+        "48": "png/48/eye-pov.png",
+        "96": "png/96/eye-pov.png"
+      }
+    },
+    {
+      "kebab": "cube-angle",
+      "snake": "cube_angle",
+      "swift": "cubeAngle",
+      "kotlin": "CubeAngle",
+      "category": "Controls & Studio Views",
+      "label": "3/4 Isometric Cube",
+      "svg": "svg/cube-angle.svg",
+      "png": {
+        "24": "png/24/cube-angle.png",
+        "48": "png/48/cube-angle.png",
+        "96": "png/96/cube-angle.png"
+      }
+    },
+    {
+      "kebab": "arch-tunnel",
+      "snake": "arch_tunnel",
+      "swift": "archTunnel",
+      "kotlin": "ArchTunnel",
+      "category": "Controls & Studio Views",
+      "label": "Finger Arch Tunnel",
+      "svg": "svg/arch-tunnel.svg",
+      "png": {
+        "24": "png/24/arch-tunnel.png",
+        "48": "png/48/arch-tunnel.png",
+        "96": "png/96/arch-tunnel.png"
+      }
+    },
+    {
+      "kebab": "target-front",
+      "snake": "target_front",
+      "swift": "targetFront",
+      "kotlin": "TargetFront",
+      "category": "Controls & Studio Views",
+      "label": "Front Crosshair Target",
+      "svg": "svg/target-front.svg",
+      "png": {
+        "24": "png/24/target-front.png",
+        "48": "png/48/target-front.png",
+        "96": "png/96/target-front.png"
+      }
+    },
+    {
+      "kebab": "palette-band",
+      "snake": "palette_band",
+      "swift": "paletteBand",
+      "kotlin": "PaletteBand",
+      "category": "Controls & Studio Views",
+      "label": "Finger Color Swatch",
+      "svg": "svg/palette-band.svg",
+      "png": {
+        "24": "png/24/palette-band.png",
+        "48": "png/48/palette-band.png",
+        "96": "png/96/palette-band.png"
+      }
+    },
+    {
+      "kebab": "calendar-plan",
+      "snake": "calendar_plan",
+      "swift": "calendarPlan",
+      "kotlin": "CalendarPlan",
+      "category": "Controls & Studio Views",
+      "label": "Practice Roadmap Calendar",
+      "svg": "svg/calendar-plan.svg",
+      "png": {
+        "24": "png/24/calendar-plan.png",
+        "48": "png/48/calendar-plan.png",
+        "96": "png/96/calendar-plan.png"
+      }
+    },
+    {
+      "kebab": "sparkles",
+      "snake": "sparkles",
+      "swift": "sparkles",
+      "kotlin": "Sparkles",
+      "category": "Controls & Studio Views",
+      "label": "Sparkles Highlight",
+      "svg": "svg/sparkles.svg",
+      "png": {
+        "24": "png/24/sparkles.png",
+        "48": "png/48/sparkles.png",
+        "96": "png/96/sparkles.png"
+      }
+    }
+  ]
+}

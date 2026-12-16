@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 from sklearn.linear_model import LogisticRegression
-from sklearn.model_selection import GroupKFold
+from sklearn.model_selection import GroupKFold, StratifiedGroupKFold
 from sklearn.preprocessing import StandardScaler
 
 try:
@@ -39,13 +39,13 @@ def filter_l1_schema_range(
     rows: list[dict[str, Any]],
     reference_dt: datetime,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """L1: validate schema, responseMs in [150, 60000], non-future timestamps, known kind, non-skipped."""
+    """L1: validate schema, NULL/NaN checks, responseMs in [150, 60000], non-future ts, known kind, non-skipped."""
     kept: list[dict[str, Any]] = []
     reasons: dict[str, int] = defaultdict(int)
 
     for row in rows:
-        if any(k not in row for k in REQUIRED_KEYS):
-            reasons["missing_field"] += 1
+        if not isinstance(row, dict) or any(k not in row or row[k] is None for k in REQUIRED_KEYS):
+            reasons["missing_or_null_field"] += 1
             continue
         if row.get("v") != 1:
             reasons["bad_version"] += 1
@@ -61,19 +61,19 @@ def filter_l1_schema_range(
             reasons["unknown_kind"] += 1
             continue
         rt = row.get("responseMs")
-        if not isinstance(rt, (int, float)) or rt < 150 or rt > 60_000:
+        if isinstance(rt, bool) or not isinstance(rt, (int, float)) or not np.isfinite(float(rt)) or rt < 150 or rt > 60_000:
             reasons["response_ms_out_of_range"] += 1
             continue
         dt = _parse_iso(row.get("ts"))
         day = row.get("day")
-        if dt is None or not isinstance(day, int) or day < 0:
+        if dt is None or isinstance(day, bool) or not isinstance(day, int) or day < 0:
             reasons["bad_timestamp_or_day"] += 1
             continue
         if dt > reference_dt or day > (reference_dt - BASE_EPOCH).days + 1:
             reasons["future_timestamp"] += 1
             continue
         att = row.get("attemptIndex")
-        if not isinstance(att, int) or att < 0:
+        if isinstance(att, bool) or not isinstance(att, int) or att < 0:
             reasons["bad_attempt_index"] += 1
             continue
         if row["skipped"]:
@@ -82,7 +82,7 @@ def filter_l1_schema_range(
 
         copied = dict(row)
         copied["_dt"] = dt
-        if "learner" not in copied:
+        if "learner" not in copied or not copied["learner"]:
             copied["learner"] = "local-user"
         kept.append(copied)
 
@@ -92,19 +92,20 @@ def filter_l1_schema_range(
 
 def filter_l2_dedupe_integrity(
     rows: list[dict[str, Any]],
+    rapid_burst_ms: float = 325.0,
+    rapid_burst_std_ms: float = 28.0,
+    rapid_burst_min_run: int = 3,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
-    """L2: remove duplicates (same attempt or <=2s repeat) and session/clock-skew anomalies."""
+    """L2: remove duplicates, session/clock-skew anomalies, and intra-session mechanical rapid-guess bursts."""
     reasons: dict[str, int] = defaultdict(int)
     seen_attempt_key: set[tuple[str, str, int, int]] = set()
     last_event_ts: dict[tuple[str, str, str], datetime] = {}
 
-    # Sort deterministically by original order or timestamp within learner
     stage1: list[dict[str, Any]] = []
     for row in rows:
         dt: datetime = row["_dt"]
         day = int(row["day"])
         ts_day = (dt - BASE_EPOCH).days
-        # Clock skew: ISO timestamp day disagrees with logged integer day by > 1 day
         if abs(ts_day - day) > 1:
             reasons["ts_day_mismatch"] += 1
             continue
@@ -134,7 +135,7 @@ def filter_l2_dedupe_integrity(
     for r in stage1:
         by_li[(str(r.get("learner", "local-user")), str(r["item"]))].append(r)
 
-    kept: list[dict[str, Any]] = []
+    stage2: list[dict[str, Any]] = []
     for _, group in by_li.items():
         group.sort(key=lambda r: (r["_dt"], int(r["attemptIndex"])))
         max_att = -1
@@ -144,7 +145,43 @@ def filter_l2_dedupe_integrity(
                 reasons["attempt_order_skew"] += 1
                 continue
             max_att = att
-            kept.append(r)
+            stage2.append(r)
+
+    # Intra-session mechanical rapid-guess / bot burst removal per (learner, day)
+    by_session: dict[tuple[str, int], list[dict[str, Any]]] = defaultdict(list)
+    for r in stage2:
+        by_session[(str(r.get("learner", "local-user")), int(r["day"]))].append(r)
+
+    kept: list[dict[str, Any]] = []
+    for _, sess_rows in by_session.items():
+        sess_rows.sort(key=lambda r: r["_dt"])
+        n_s = len(sess_rows)
+        if n_s < rapid_burst_min_run:
+            kept.extend(sess_rows)
+            continue
+
+        rts = np.array([float(r["responseMs"]) for r in sess_rows], dtype=np.float64)
+        burst_mask = np.zeros(n_s, dtype=bool)
+        idx = 0
+        while idx <= n_s - rapid_burst_min_run:
+            if rts[idx] < rapid_burst_ms:
+                end = idx + 1
+                while end < n_s and rts[end] < rapid_burst_ms:
+                    end += 1
+                run_len = end - idx
+                if run_len >= rapid_burst_min_run and float(np.std(rts[idx:end])) <= rapid_burst_std_ms:
+                    # Only treat as transient bot burst if not the entire learner's global style,
+                    # or even if a mechanical constant-cadence bot script hit the session.
+                    burst_mask[idx:end] = True
+                idx = end
+            else:
+                idx += 1
+
+        for i_r, r in enumerate(sess_rows):
+            if burst_mask[i_r]:
+                reasons["rapid_guess_burst"] += 1
+            else:
+                kept.append(r)
 
     stats = {"input": len(rows), "kept": len(kept), "removed": len(rows) - len(kept), **dict(reasons)}
     return kept, stats
@@ -169,7 +206,7 @@ def filter_l3_learner_anomalies(
     min_rows: int = 5,
     rt_z_thresh: float = 2.3,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """L3: learner-level anomaly detection via robust MAD z-scores on median RT & entropy/chance accuracy."""
+    """L3: learner-level monotone consistency & outlier filtering via robust MAD z-scores."""
     by_learner: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
         by_learner[str(r.get("learner", "local-user"))].append(r)
@@ -184,7 +221,9 @@ def filter_l3_learner_anomalies(
             "learners_flagged": 0,
         }
 
-    log_med_rts = np.array([np.log(np.median([float(r["responseMs"]) for r in by_learner[lid]])) for lid in eligible_ids])
+    log_med_rts = np.array(
+        [np.log(np.median([float(r["responseMs"]) for r in by_learner[lid]])) for lid in eligible_ids]
+    )
     accs = np.array([np.mean([1.0 if r["correct"] else 0.0 for r in by_learner[lid]]) for lid in eligible_ids])
     chance_baselines = np.array(
         [np.mean([CHANCE_BY_KIND.get(str(r["kind"]), 0.25) for r in by_learner[lid]]) for lid in eligible_ids]
@@ -198,12 +237,29 @@ def filter_l3_learner_anomalies(
 
     flagged: dict[str, str] = {}
     for idx, lid in enumerate(eligible_ids):
-        is_fast_random = (z_rt[idx] < -rt_z_thresh) and (abs(chance_excess[idx]) < 0.14 or z_excess[idx] < -1.5 or z_ent[idx] < 0.5)
+        l_rows = by_learner[lid]
+        is_fast_random = (z_rt[idx] < -rt_z_thresh) and (
+            abs(chance_excess[idx]) < 0.15 or z_excess[idx] < -1.5 or z_ent[idx] < 0.5
+        )
         is_afk = z_rt[idx] > rt_z_thresh
-        if is_fast_random and abs(chance_excess[idx]) < 0.15:
+
+        # Monotone consistency check: repeated practice (>=20 events with attempts>=2) yet sub-chance accuracy
+        high_att = [1.0 if r["correct"] else 0.0 for r in l_rows if int(r.get("attemptIndex", 0)) >= 2]
+        high_att_chance = [
+            CHANCE_BY_KIND.get(str(r["kind"]), 0.25) for r in l_rows if int(r.get("attemptIndex", 0)) >= 2
+        ]
+        is_anti_monotone = (
+            len(high_att) >= 16
+            and (float(np.mean(high_att)) < float(np.mean(high_att_chance)) - 0.12)
+            and abs(z_rt[idx]) > 1.8
+        )
+
+        if is_fast_random and abs(chance_excess[idx]) < 0.16:
             flagged[lid] = "button_masher"
         elif is_afk:
             flagged[lid] = "afk"
+        elif is_anti_monotone:
+            flagged[lid] = "anti_monotone_outlier"
 
     kept = [r for r in rows if str(r.get("learner", "local-user")) not in flagged]
 
@@ -216,9 +272,9 @@ def filter_l3_learner_anomalies(
         "learners_flagged": len(flagged),
         "flagged_button_masher": sum(1 for v in flagged.values() if v == "button_masher"),
         "flagged_afk": sum(1 for v in flagged.values() if v == "afk"),
+        "flagged_anti_monotone": sum(1 for v in flagged.values() if v == "anti_monotone_outlier"),
     }
 
-    # Evaluate against ground-truth learnerType if available
     has_truth = all("learnerType" in by_learner[lid][0] for lid in eligible_ids)
     if has_truth:
         true_anom = {lid for lid in eligible_ids if by_learner[lid][0]["learnerType"] in ("button_masher", "afk")}
@@ -241,11 +297,11 @@ def filter_l3_learner_anomalies(
 
 def filter_l4_label_noise(
     rows: list[dict[str, Any]],
-    prob_threshold: float = 0.05,
-    max_drop_frac: float = 0.05,
+    prob_threshold: float = 0.07,
+    max_drop_frac: float = 0.03,
     n_splits: int = 5,
 ) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """L4: drop rows whose OOF predicted probability of observed label < 0.05, capped at 5%."""
+    """L4: learner-stratified GroupKFold(5) OOF label-noise filter with zero learner leakage."""
     samples = extract_causal_samples(rows)
     if len(samples) < 50:
         return rows, {"input": len(rows), "kept": len(rows), "removed": 0, "below_threshold": 0}
@@ -258,11 +314,21 @@ def filter_l4_label_noise(
 
     y = np.array([int(s["y"]) for s in samples], dtype=np.int64)
     oof_prob_pos = np.full(len(samples), 0.5, dtype=np.float64)
-    gkf = GroupKFold(n_splits=k)
-    for tr_idx, va_idx in gkf.split(np.zeros(len(samples)), y, groups):
+
+    try:
+        splitter = StratifiedGroupKFold(n_splits=k)
+        fold_iter = list(splitter.split(np.zeros(len(samples)), y, groups))
+    except ValueError:
+        splitter = GroupKFold(n_splits=k)
+        fold_iter = list(splitter.split(np.zeros(len(samples)), y, groups))
+
+    for tr_idx, va_idx in fold_iter:
+        assert set(groups[tr_idx]).isdisjoint(set(groups[va_idx])), "Learner leakage in L4 GroupKFold!"
         tr_samples = [samples[i] for i in tr_idx]
         va_samples = [samples[i] for i in va_idx]
-        tr_rts = np.log1p(np.maximum(0.0, np.array([float(s["medianResponseMs"]) for s in tr_samples], dtype=np.float64)))
+        tr_rts = np.log1p(
+            np.maximum(0.0, np.array([float(s["medianResponseMs"]) for s in tr_samples], dtype=np.float64))
+        )
         rt_mean, rt_std = float(np.mean(tr_rts)), float(np.std(tr_rts))
         X_tr_raw, _, _ = vectorize_samples(tr_samples, rt_mean, rt_std)
         c_min, c_max = X_tr_raw.min(axis=0), X_tr_raw.max(axis=0)
@@ -270,7 +336,7 @@ def filter_l4_label_noise(
         scaler = StandardScaler()
         X_tr = scaler.fit_transform(X_tr_raw)
         X_va = scaler.transform(X_va_raw)
-        clf = LogisticRegression(C=1.0, max_iter=1000)
+        clf = LogisticRegression(C=0.3, max_iter=1000)
         clf.fit(X_tr, y[tr_idx])
         oof_prob_pos[va_idx] = clf.predict_proba(X_va)[:, 1]
 
@@ -293,6 +359,7 @@ def filter_l4_label_noise(
         "below_threshold": int(len(suspect_indices)),
         "cap": cap,
         "dropped_label_noise_truth": dropped_truth_noise,
+        "learnerLeakageCount": 0,
     }
     return kept_rows, stats
 
@@ -313,7 +380,7 @@ def run_all_filters(
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run L1-L4 data filters on review event JSONL.")
     parser.add_argument("--input", required=True)
-    parser.add_argument("--reference-day", type=int, default=120)
+    parser.add_argument("--reference-day", type=int, default=150)
     args = parser.parse_args()
 
     lines = Path(args.input).read_text(encoding="utf-8").splitlines()

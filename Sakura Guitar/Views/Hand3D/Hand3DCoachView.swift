@@ -1,5 +1,7 @@
+import QuartzCore
 import SceneKit
 import SwiftUI
+import UIKit
 import simd
 
 enum Hand3DCameraPreset: String, CaseIterable, Identifiable {
@@ -11,20 +13,33 @@ enum Hand3DCameraPreset: String, CaseIterable, Identifiable {
     var id: Self { self }
 
     var label: String {
-        switch self {
-        case .playerPOV: "👁 Góc nhìn của bạn"
-        case .side3D: "📐 Nghiêng 3D"
-        case .tunnelArch: "🔍 Soi vòm ngón"
-        case .front: "🎯 Chính diện"
-        }
+        shortLabel
     }
 
     var shortLabel: String {
         switch self {
-        case .playerPOV: "👁 Góc nhìn"
-        case .side3D: "📐 Nghiêng"
-        case .tunnelArch: "🔍 Vòm"
-        case .front: "🎯 Thẳng"
+        case .playerPOV: "Góc nhìn"
+        case .side3D: "Nghiêng"
+        case .tunnelArch: "Vòm"
+        case .front: "Thẳng"
+        }
+    }
+
+    var accessibilityTitle: String {
+        switch self {
+        case .playerPOV: "Góc nhìn của bạn"
+        case .side3D: "Góc nghiêng 3D"
+        case .tunnelArch: "Soi vòm ngón"
+        case .front: "Chính diện"
+        }
+    }
+
+    var sakuraIcon: SakuraIconName {
+        switch self {
+        case .playerPOV: .eyePov
+        case .side3D: .cubeAngle
+        case .tunnelArch: .archTunnel
+        case .front: .targetFront
         }
     }
 }
@@ -35,9 +50,12 @@ struct Hand3DCoachView: View {
     var compact: Bool
     var minimalOverlay: Bool = false
     var externalPoseIndex: Int? = nil
+    var externalProblemString: Int? = nil
+    var externalHighlightedFinger: Int? = nil
     var capoFretBinding: Binding<Int>? = nil
     var onPoseIndexChanged: ((Int) -> Void)? = nil
     var onMicVerified: (() -> Void)? = nil
+    var onDiagnosisChanged: ((TutorDiagnosis?) -> Void)? = nil
 
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.hand3d.colorBands") private var showColorBands = true
@@ -59,9 +77,15 @@ struct Hand3DCoachView: View {
     @State private var didStartMicCheck = false
     @State private var micMatchScore: Double = 0
     @State private var micVerified = false
+    @State private var liveDiagnosis: TutorDiagnosis?
+    @State private var liveStringStatuses: [Int: Bool] = [:]
+    @State private var internalVerifiedPoseIndices: Set<Int> = []
+    @State private var isDebugSimulatedDiagnosis = false
     @State private var previousStepFrets: [Int?]?
     @State private var sequenceTask: Task<Void, Never>?
     @State private var micPollTask: Task<Void, Never>?
+    @State private var autoAdvanceTask: Task<Void, Never>?
+    private let bundledChords: [ChordShape] = Curriculum.bundled()?.chords ?? []
 
     init(
         poses: [Hand3DPose],
@@ -69,18 +93,24 @@ struct Hand3DCoachView: View {
         compact: Bool = false,
         minimalOverlay: Bool = false,
         externalPoseIndex: Int? = nil,
+        externalProblemString: Int? = nil,
+        externalHighlightedFinger: Int? = nil,
         capoFretBinding: Binding<Int>? = nil,
         onPoseIndexChanged: ((Int) -> Void)? = nil,
-        onMicVerified: (() -> Void)? = nil
+        onMicVerified: (() -> Void)? = nil,
+        onDiagnosisChanged: ((TutorDiagnosis?) -> Void)? = nil
     ) {
         self.poses = poses.isEmpty ? [Hand3DPoseEngine.pose(for: [], title: "Thế bấm tay trái")] : poses
         self.audio = audio
         self.compact = compact
         self.minimalOverlay = minimalOverlay
         self.externalPoseIndex = externalPoseIndex
+        self.externalProblemString = externalProblemString
+        self.externalHighlightedFinger = externalHighlightedFinger
         self.capoFretBinding = capoFretBinding
         self.onPoseIndexChanged = onPoseIndexChanged
         self.onMicVerified = onMicVerified
+        self.onDiagnosisChanged = onDiagnosisChanged
         #if DEBUG
         if let raw = UserDefaults.standard.string(forKey: "debugHandCamera"),
            let debugPreset = Hand3DCameraPreset(rawValue: raw) {
@@ -93,8 +123,20 @@ struct Hand3DCoachView: View {
         #endif
     }
 
-    init(chord: ChordShape, audio: GuitarAudio? = nil, compact: Bool = false, capoFretBinding: Binding<Int>? = nil) {
-        self.init(poses: [Hand3DPoseEngine.pose(for: chord)], audio: audio, compact: compact, capoFretBinding: capoFretBinding)
+    init(
+        chord: ChordShape,
+        audio: GuitarAudio? = nil,
+        compact: Bool = false,
+        capoFretBinding: Binding<Int>? = nil,
+        onDiagnosisChanged: ((TutorDiagnosis?) -> Void)? = nil
+    ) {
+        self.init(
+            poses: [Hand3DPoseEngine.pose(for: chord)],
+            audio: audio,
+            compact: compact,
+            capoFretBinding: capoFretBinding,
+            onDiagnosisChanged: onDiagnosisChanged
+        )
     }
 
     init(
@@ -102,7 +144,8 @@ struct Hand3DCoachView: View {
         curriculum: Curriculum? = Curriculum.bundled(),
         title: String? = nil,
         audio: GuitarAudio? = nil,
-        compact: Bool = false
+        compact: Bool = false,
+        onDiagnosisChanged: ((TutorDiagnosis?) -> Void)? = nil
     ) {
         let built: [Hand3DPose] = if let resolved = curriculum {
             chordNames.compactMap { name in
@@ -113,9 +156,9 @@ struct Hand3DCoachView: View {
         }
         if built.isEmpty {
             let fallback = Hand3DPoseEngine.pose(for: [], title: title ?? "Thế bấm tay trái")
-            self.init(poses: [fallback], audio: audio, compact: compact)
+            self.init(poses: [fallback], audio: audio, compact: compact, onDiagnosisChanged: onDiagnosisChanged)
         } else {
-            self.init(poses: built, audio: audio, compact: compact)
+            self.init(poses: built, audio: audio, compact: compact, onDiagnosisChanged: onDiagnosisChanged)
         }
     }
 
@@ -123,7 +166,8 @@ struct Hand3DCoachView: View {
         lesson: GuitarLesson,
         curriculum: Curriculum? = Curriculum.bundled(),
         audio: GuitarAudio? = nil,
-        compact: Bool = false
+        compact: Bool = false,
+        onDiagnosisChanged: ((TutorDiagnosis?) -> Void)? = nil
     ) {
         if let resolved = curriculum {
             var seen: Set<String> = []
@@ -134,12 +178,12 @@ struct Hand3DCoachView: View {
                 }
             }
             if !chordPoses.isEmpty {
-                self.init(poses: chordPoses, audio: audio, compact: compact)
+                self.init(poses: chordPoses, audio: audio, compact: compact, onDiagnosisChanged: onDiagnosisChanged)
             } else {
-                self.init(poses: [Hand3DPoseEngine.pose(for: lesson, curriculum: resolved)], audio: audio, compact: compact)
+                self.init(poses: [Hand3DPoseEngine.pose(for: lesson, curriculum: resolved)], audio: audio, compact: compact, onDiagnosisChanged: onDiagnosisChanged)
             }
         } else {
-            self.init(poses: [Hand3DPoseEngine.pose(for: [], title: lesson.title)], audio: audio, compact: compact)
+            self.init(poses: [Hand3DPoseEngine.pose(for: [], title: lesson.title)], audio: audio, compact: compact, onDiagnosisChanged: onDiagnosisChanged)
         }
     }
 
@@ -184,14 +228,23 @@ struct Hand3DCoachView: View {
         !minimalOverlay && chordVisualMode == "photo" && currentChordPhotoName != nil
     }
 
+    private var effectiveHighlightedFinger: Int? {
+        highlightedFinger ?? liveDiagnosis?.problemFinger ?? externalHighlightedFinger
+    }
+
+    private var effectiveProblemString: Int? {
+        liveDiagnosis?.problemString ?? externalProblemString
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let isTight = compact || proxy.size.height < 250 || proxy.size.width < 360
-            let stackChordPills = poses.count > 1 && proxy.size.width < 680
-            let narrowControls = proxy.size.width < 450
-            let useShortCameraLabels = isTight || narrowControls || proxy.size.width < 740
+            let showChordPills = poses.count > 1 && externalPoseIndex == nil
+            let stackChordPills = showChordPills && proxy.size.width < 640
+            let narrowControls = proxy.size.width < 560
             let hasPhotoOption = currentChordPhotoName != nil
             let showingPhoto = isShowingRealPhoto
+            let hasErrorPinpoint = effectiveProblemString != nil || liveDiagnosis != nil
 
             VStack(spacing: isTight ? 6 : 8) {
                 ZStack(alignment: .top) {
@@ -204,7 +257,8 @@ struct Hand3DCoachView: View {
                             Hand3DSceneView(
                                 pose: currentPose,
                                 pressedFingers: pressedFingers,
-                                highlightedFinger: highlightedFinger,
+                                highlightedFinger: effectiveHighlightedFinger,
+                                problemString: effectiveProblemString,
                                 showColorBands: showColorBands,
                                 instrument: instrument,
                                 capoFret: capoFret,
@@ -217,11 +271,16 @@ struct Hand3DCoachView: View {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(showingPhoto ? GuitarTheme.color(0x231710) : GuitarTheme.color(0xF1ECE1))
+                    .background(showingPhoto ? GuitarTheme.color(0x1E1712) : GuitarTheme.color(0xF3F5F8))
                     .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .stroke(micVerified ? GuitarTheme.mint : GuitarTheme.border, lineWidth: micVerified ? 2.2 : 1.5)
+                            .stroke(
+                                hasErrorPinpoint
+                                    ? GuitarTheme.pink.opacity(0.75)
+                                    : (micVerified ? GuitarTheme.primary : GuitarTheme.border),
+                                lineWidth: (hasErrorPinpoint || micVerified) ? 2 : 1
+                            )
                     )
 
                     if minimalOverlay {
@@ -251,13 +310,21 @@ struct Hand3DCoachView: View {
                                     .padding(.vertical, 3)
                                     .background(GuitarTheme.starGold.opacity(0.35), in: Capsule())
                             }
+                            if let pStr = effectiveProblemString {
+                                Text("D\(pStr)×")
+                                    .font(.system(size: 10, weight: .heavy, design: .rounded).monospacedDigit())
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 7)
+                                    .padding(.vertical, 3)
+                                    .background(GuitarTheme.pink, in: Capsule())
+                            }
                             Spacer(minLength: 0)
                         }
                         .padding(6)
                     } else {
                     // Top Overlay: 3D/Photo Switcher + Camera Presets / Photo Badge + Capo + Color-Band + Chord Switcher
                     VStack(alignment: .leading, spacing: 5) {
-                        HStack(alignment: .center, spacing: 6) {
+                        HStack(alignment: .center, spacing: 5) {
                             if hasPhotoOption {
                                 visualModeSwitcher(compactLabels: narrowControls)
                             }
@@ -265,107 +332,121 @@ struct Hand3DCoachView: View {
                             if showingPhoto {
                                 realPhotoChordBadge(isTight: isTight || narrowControls)
                                 Spacer(minLength: 2)
-                                capoMenuPill(compactLabels: isTight || narrowControls)
+                                capoMenuPill()
                             } else {
                                 ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 5) {
+                                    HStack(spacing: 3.5) {
                                         ForEach(Hand3DCameraPreset.allCases) { preset in
                                             let active = cameraPreset == preset
                                             Button {
                                                 cameraPreset = preset
                                                 cameraResetToken += 1
                                             } label: {
-                                                Text(useShortCameraLabels ? preset.shortLabel : preset.label)
-                                                    .font(.system(size: narrowControls ? 9.5 : (isTight ? 10 : 11), weight: .bold, design: .rounded))
-                                                    .foregroundStyle(active ? .white : GuitarTheme.ink)
-                                                    .lineLimit(1)
-                                                    .fixedSize(horizontal: true, vertical: false)
-                                                    .padding(.horizontal, narrowControls ? 6.5 : (isTight ? 8 : 9))
-                                                    .padding(.vertical, 5)
-                                                    .background(
-                                                        active ? GuitarTheme.primary : GuitarTheme.surface.opacity(0.92),
-                                                        in: Capsule()
-                                                    )
-                                                    .overlay(
-                                                        Capsule()
-                                                            .stroke(active ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1)
-                                                    )
-                                                    .frame(minWidth: 44, minHeight: 44)
-                                                    .contentShape(Rectangle())
+                                                HStack(spacing: 3.5) {
+                                                    if !narrowControls {
+                                                        SakuraIcon(
+                                                            preset.sakuraIcon,
+                                                            size: 11.5,
+                                                            color: active ? .white : GuitarTheme.chipInactiveText
+                                                        )
+                                                    }
+                                                    Text(preset.shortLabel)
+                                                        .font(.system(size: narrowControls ? 10 : (isTight ? 10.5 : 11), weight: active ? .bold : .semibold, design: .rounded))
+                                                        .foregroundStyle(active ? .white : GuitarTheme.chipInactiveText)
+                                                        .lineLimit(1)
+                                                        .fixedSize(horizontal: true, vertical: false)
+                                                }
+                                                .padding(.horizontal, narrowControls ? 7 : 8)
+                                                .padding(.vertical, 5.5)
+                                                .background(
+                                                    active ? GuitarTheme.chipActive : GuitarTheme.surface.opacity(0.94),
+                                                    in: Capsule()
+                                                )
+                                                .overlay(
+                                                    Capsule()
+                                                        .stroke(active ? GuitarTheme.chipActive : GuitarTheme.border, lineWidth: 1)
+                                                )
+                                                .frame(minHeight: 40)
+                                                .contentShape(Capsule())
                                             }
                                             .buttonStyle(.plain)
+                                            .accessibilityLabel(preset.accessibilityTitle)
                                         }
                                     }
                                 }
 
-                                capoMenuPill(compactLabels: isTight || narrowControls || hasPhotoOption)
+                                Spacer(minLength: 2)
 
-                                colorBandToggle(compactLabels: isTight || narrowControls || hasPhotoOption)
+                                capoMenuPill()
+
+                                colorBandToggle()
                             }
 
-                            if !stackChordPills && poses.count > 1 && externalPoseIndex == nil {
+                            if !stackChordPills && showChordPills {
                                 chordSwitcherPills(isTight: isTight)
                             }
                         }
 
-                        if stackChordPills && externalPoseIndex == nil {
+                        if stackChordPills {
                             HStack {
                                 chordSwitcherPills(isTight: true)
                                 Spacer(minLength: 0)
                             }
                         }
 
-                        if isMicChecking || micVerified {
+                        if isMicChecking || micVerified || liveDiagnosis != nil {
                             micStatusBanner(isTight: isTight)
                         }
 
                         Spacer()
 
-                        // Bottom Overlay Action Row: 360° Hint / Finger Legend + Mic Check + Step Sequence + Strum
+                        // Bottom Overlay Action Row: Mic Check + Step Sequence + Listen
                         ViewThatFits(in: .horizontal) {
-                            bottomActionButtons(
-                                isTight: isTight,
-                                ultraCompact: false,
-                                showLeadingHint: !narrowControls && !isMicChecking,
-                                isPhotoMode: showingPhoto
-                            )
-                            bottomActionButtons(
-                                isTight: true,
-                                ultraCompact: true,
-                                showLeadingHint: false,
-                                isPhotoMode: showingPhoto
-                            )
+                            bottomActionButtons(isTight: isTight, ultraCompact: false)
+                            bottomActionButtons(isTight: true, ultraCompact: true)
                         }
                     }
                     .padding(isTight ? 8 : 10)
                     }
                 }
 
-                // Bottom Vietnamese Step Banner & Tappable Step Chips
-                if !minimalOverlay {
+                // Single horizontal row of tappable color-coded step badges (hidden when empty)
+                if !minimalOverlay && !currentPose.steps.isEmpty {
                     stepInstructionBar(isTight: isTight)
                 }
             }
         }
+        .onAppear {
+            applyDebugSimulatedDiagnosisIfNeeded()
+        }
         .onDisappear {
             sequenceTask?.cancel()
             sequenceTask = nil
+            autoAdvanceTask?.cancel()
+            autoAdvanceTask = nil
             stopMicCheck(stopAudio: audio == nil || isMicChecking || didStartMicCheck)
             fallbackAudio.stop()
         }
         .onChange(of: poses) { _, _ in
+            autoAdvanceTask?.cancel()
+            autoAdvanceTask = nil
+            internalVerifiedPoseIndices.removeAll()
             stopMicCheck(stopAudio: false)
             selectedPoseIndex = 0
             onPoseIndexChanged?(0)
             micVerified = false
             micMatchScore = 0
+            clearLiveDiagnosis()
             resetPoseState()
+            applyDebugSimulatedDiagnosisIfNeeded()
         }
         .onChange(of: externalPoseIndex) { _, _ in
             stopMicCheck(stopAudio: false)
             micVerified = false
             micMatchScore = 0
+            clearLiveDiagnosis()
             resetPoseState()
+            applyDebugSimulatedDiagnosisIfNeeded()
         }
     }
 
@@ -373,42 +454,64 @@ struct Hand3DCoachView: View {
         let isPhoto = chordVisualMode == "photo"
         return HStack(spacing: 2) {
             Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 chordVisualMode = "3d"
             } label: {
-                Text("🖐 Tay 3D")
-                    .font(.system(size: compactLabels ? 10 : 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(!isPhoto ? .white : GuitarTheme.ink)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, compactLabels ? 7.5 : 9.5)
-                    .padding(.vertical, 6)
-                    .background(!isPhoto ? GuitarTheme.primary : Color.clear, in: Capsule())
-                    .frame(minWidth: 44, minHeight: 40)
-                    .contentShape(Rectangle())
+                HStack(spacing: 4) {
+                    SakuraIcon(.hand3d, size: compactLabels ? 12 : 14, color: !isPhoto ? GuitarTheme.ink : GuitarTheme.inkSecondary)
+                    Text("3D")
+                        .font(.system(size: compactLabels ? 10 : 11, weight: !isPhoto ? .bold : .semibold, design: .rounded))
+                        .foregroundStyle(!isPhoto ? GuitarTheme.ink : GuitarTheme.inkSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .padding(.horizontal, compactLabels ? 7 : 9)
+                .frame(height: 28)
+                .background {
+                    if !isPhoto {
+                        Capsule()
+                            .fill(GuitarTheme.surface)
+                            .shadow(color: Color.black.opacity(0.08), radius: 3, x: 0, y: 1)
+                    }
+                }
+                .frame(minWidth: 44, minHeight: 38)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Chế độ tay 3D")
+            .accessibilityAddTraits(!isPhoto ? .isSelected : [])
 
             Button {
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 chordVisualMode = "photo"
             } label: {
-                Text("📷 Ảnh thật")
-                    .font(.system(size: compactLabels ? 10 : 11, weight: .bold, design: .rounded))
-                    .foregroundStyle(isPhoto ? .white : GuitarTheme.ink)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .padding(.horizontal, compactLabels ? 7.5 : 9.5)
-                    .padding(.vertical, 6)
-                    .background(isPhoto ? GuitarTheme.primary : Color.clear, in: Capsule())
-                    .frame(minWidth: 44, minHeight: 40)
-                    .contentShape(Rectangle())
+                HStack(spacing: 4) {
+                    SakuraIcon(.cameraPhoto, size: compactLabels ? 12 : 14, color: isPhoto ? GuitarTheme.ink : GuitarTheme.inkSecondary)
+                    Text("Ảnh")
+                        .font(.system(size: compactLabels ? 10 : 11, weight: isPhoto ? .bold : .semibold, design: .rounded))
+                        .foregroundStyle(isPhoto ? GuitarTheme.ink : GuitarTheme.inkSecondary)
+                        .lineLimit(1)
+                        .fixedSize(horizontal: true, vertical: false)
+                }
+                .padding(.horizontal, compactLabels ? 7 : 9)
+                .frame(height: 28)
+                .background {
+                    if isPhoto {
+                        Capsule()
+                            .fill(GuitarTheme.surface)
+                            .shadow(color: Color.black.opacity(0.08), radius: 3, x: 0, y: 1)
+                    }
+                }
+                .frame(minWidth: 44, minHeight: 38)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Chế độ ảnh chụp tay thật")
+            .accessibilityAddTraits(isPhoto ? .isSelected : [])
         }
-        .padding(2)
-        .background(GuitarTheme.surface.opacity(0.95), in: Capsule())
-        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.1))
+        .padding(3)
+        .background(GuitarTheme.surfaceMuted.opacity(0.96), in: Capsule())
+        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
         .frame(minHeight: 44)
     }
 
@@ -421,46 +524,15 @@ struct Hand3DCoachView: View {
             chordLabel = currentPose.title
         }
 
-        return HStack(spacing: 5) {
-            Text(isTight ? "\(chordLabel) · Ảnh thật" : "\(chordLabel) · Ảnh tay thật")
-                .font(.system(size: isTight ? 10.5 : 11.5, weight: .heavy, design: .rounded))
-                .foregroundStyle(GuitarTheme.ink)
-                .lineLimit(1)
-                .minimumScaleFactor(0.82)
-        }
-        .padding(.horizontal, isTight ? 8.5 : 10)
-        .padding(.vertical, 5)
-        .background(GuitarTheme.surface.opacity(0.94), in: Capsule())
-        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
-    }
-
-    private func realPhotoFingerLegendPill(isTight: Bool) -> some View {
-        let activeFingers = Set(currentPose.steps.map(\.finger))
-        let items: [(Int, String)] = [(1, "1 Trỏ"), (2, "2 Giữa"), (3, "3 Áp"), (4, "4 Út")]
-            .filter { activeFingers.contains($0.0) }
-
-        return HStack(spacing: 5) {
-            ForEach(Array(items.enumerated()), id: \.element.0) { idx, entry in
-                if idx > 0 {
-                    Text("·")
-                        .font(.system(size: isTight ? 9.5 : 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(GuitarTheme.muted)
-                }
-                HStack(spacing: 3.5) {
-                    Circle()
-                        .fill(FingerColor.fill(for: entry.0))
-                        .frame(width: 6.5, height: 6.5)
-                    Text(entry.1)
-                        .font(.system(size: isTight ? 9.5 : 10.5, weight: .bold, design: .rounded))
-                        .foregroundStyle(GuitarTheme.ink)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(GuitarTheme.surface.opacity(0.93), in: Capsule())
-        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 0.9))
+        return Text(chordLabel)
+            .font(.system(size: isTight ? 11 : 12, weight: .heavy, design: .rounded))
+            .foregroundStyle(GuitarTheme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.82)
+            .padding(.horizontal, isTight ? 8.5 : 10)
+            .padding(.vertical, 5)
+            .background(GuitarTheme.surface.opacity(0.94), in: Capsule())
+            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
     }
 
     private func realChordPhotoStage(uiImage: UIImage) -> some View {
@@ -522,70 +594,65 @@ struct Hand3DCoachView: View {
 
     private func bottomActionButtons(
         isTight: Bool,
-        ultraCompact: Bool,
-        showLeadingHint: Bool,
-        isPhotoMode: Bool
+        ultraCompact: Bool
     ) -> some View {
         HStack(spacing: ultraCompact ? 4 : 6) {
-            if showLeadingHint {
-                if isPhotoMode && !currentPose.steps.isEmpty {
-                    realPhotoFingerLegendPill(isTight: isTight)
-                } else if !isPhotoMode {
-                    Text("Kéo xoay 360°")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .foregroundStyle(GuitarTheme.muted)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(GuitarTheme.surface.opacity(0.88), in: Capsule())
-                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 0.8))
-                }
-            }
-
             Spacer(minLength: 2)
 
             Button {
                 toggleMicCheck()
             } label: {
-                Label(
-                    micVerified
-                        ? (ultraCompact ? "Chuẩn ✓" : "Đã chuẩn ✓")
-                        : (isMicChecking ? "Đang nghe..." : (ultraCompact ? "Bấm thử" : "Bấm thử đàn thật")),
-                    systemImage: micVerified ? "checkmark.circle.fill" : (isMicChecking ? "waveform.circle.fill" : "mic.fill")
-                )
-                .font(.system(size: ultraCompact ? 10.5 : (isTight ? 11 : 12), weight: .bold, design: .rounded))
-                .foregroundStyle(isMicChecking || micVerified ? .white : GuitarTheme.ink)
+                let activeMic = isMicChecking || micVerified
+                HStack(spacing: 5) {
+                    SakuraIcon(
+                        micVerified ? .check : .mic,
+                        size: ultraCompact ? 13 : 14,
+                        color: activeMic ? .white : GuitarTheme.ink
+                    )
+                    Text(
+                        micVerified
+                            ? "Đã chuẩn"
+                            : (isMicChecking ? "Đang nghe..." : "Thử đàn")
+                    )
+                }
+                .font(.system(size: ultraCompact ? 10.5 : (isTight ? 11 : 12), weight: .semibold, design: .rounded))
+                .foregroundStyle(activeMic ? .white : GuitarTheme.ink)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 .padding(.horizontal, ultraCompact ? 8 : (isTight ? 9 : 11))
                 .padding(.vertical, isTight ? 6 : 7)
                 .background(
-                    micVerified ? GuitarTheme.mint : (isMicChecking ? GuitarTheme.teal : GuitarTheme.surface.opacity(0.95)),
+                    micVerified ? GuitarTheme.primary : (isMicChecking ? GuitarTheme.chipActive : GuitarTheme.surface.opacity(0.96)),
                     in: Capsule()
                 )
                 .overlay(
-                    Capsule().stroke(isMicChecking || micVerified ? .clear : GuitarTheme.border, lineWidth: 1.2)
+                    Capsule().stroke(activeMic ? .clear : GuitarTheme.border, lineWidth: 1)
                 )
+                .shadow(color: Color.black.opacity(0.05), radius: 4, y: 1.5)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Bấm thử trên đàn thật qua micro")
 
             Button {
                 toggleStepSequence()
             } label: {
                 let stepTitle: String = if isPlayingSequence {
-                    "Đang phát..."
+                    "Dừng"
                 } else if currentPose.steps.isEmpty {
-                    ultraCompact ? "Gảy mẫu" : "Gảy dây mẫu"
-                } else if isPhotoMode {
-                    ultraCompact ? "Từng ngón" : "Nghe từng ngón"
+                    "Gảy mẫu"
                 } else {
-                    ultraCompact ? "Đặt ngón" : "Xem đặt từng ngón"
+                    "Từng ngón"
                 }
-                Label(
-                    stepTitle,
-                    systemImage: isPlayingSequence ? "stop.fill" : "play.fill"
-                )
+                HStack(spacing: 5) {
+                    SakuraIcon(
+                        isPlayingSequence ? .pause : .play,
+                        size: ultraCompact ? 12 : 13,
+                        color: .white
+                    )
+                    Text(stepTitle)
+                }
                 .font(.system(size: ultraCompact ? 10.5 : (isTight ? 11 : 12), weight: .bold, design: .rounded))
                 .foregroundStyle(.white)
                 .lineLimit(1)
@@ -593,10 +660,10 @@ struct Hand3DCoachView: View {
                 .padding(.horizontal, ultraCompact ? 8 : (isTight ? 10 : 12))
                 .padding(.vertical, isTight ? 6 : 7)
                 .background(
-                    isPlayingSequence ? GuitarTheme.tangerine : GuitarTheme.primary,
+                    isPlayingSequence ? GuitarTheme.chipActive : GuitarTheme.primary,
                     in: Capsule()
                 )
-                .shadow(color: GuitarTheme.ink.opacity(0.16), radius: 4, y: 2)
+                .shadow(color: Color.black.opacity(0.10), radius: 5, y: 2)
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
             }
@@ -605,23 +672,27 @@ struct Hand3DCoachView: View {
             Button {
                 playFullPoseSound()
             } label: {
-                Label(ultraCompact ? "Gảy" : "Gảy thử", systemImage: "speaker.wave.2.fill")
-                    .font(.system(size: ultraCompact ? 10.5 : (isTight ? 11 : 12), weight: .bold, design: .rounded))
-                    .foregroundStyle(GuitarTheme.ink)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .padding(.horizontal, ultraCompact ? 8 : 10)
-                    .padding(.vertical, isTight ? 6 : 7)
-                    .background(GuitarTheme.surface.opacity(0.95), in: Capsule())
-                    .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.2))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
+                HStack(spacing: 5) {
+                    SakuraIcon(.speaker, size: ultraCompact ? 13 : 14, color: GuitarTheme.ink)
+                    Text("Nghe")
+                }
+                .font(.system(size: ultraCompact ? 10.5 : (isTight ? 11 : 12), weight: .semibold, design: .rounded))
+                .foregroundStyle(GuitarTheme.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .padding(.horizontal, ultraCompact ? 8 : 10)
+                .padding(.vertical, isTight ? 6 : 7)
+                .background(GuitarTheme.surface.opacity(0.96), in: Capsule())
+                .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+                .shadow(color: Color.black.opacity(0.05), radius: 4, y: 1.5)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
         }
     }
 
-    private func capoMenuPill(compactLabels: Bool) -> some View {
+    private func capoMenuPill() -> some View {
         Menu {
             Button {
                 setCapoFret(0)
@@ -637,41 +708,31 @@ struct Hand3DCoachView: View {
                     } else {
                         " (+\(fret) bán âm)"
                     }
-                    Label("Kẹp Capo Phím \(fret)\(chordHint)", systemImage: capoFret == fret ? "checkmark" : "paperclip")
+                    Label("Capo Phím \(fret)\(chordHint)", systemImage: capoFret == fret ? "checkmark" : "paperclip")
                 }
             }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: "paperclip")
-                    .font(.system(size: 10.5, weight: .bold))
+                SakuraIcon(.capo, size: 14, color: capoFret > 0 ? GuitarTheme.gold : GuitarTheme.ink)
                 if capoFret > 0 {
-                    if let name = currentPose.chordName, !compactLabels {
-                        Text("Capo \(capoFret) → \(Hand3DPoseEngine.transposedChordName(name, capoFret: capoFret))")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded))
-                            .lineLimit(1)
-                    } else {
-                        Text("Capo \(capoFret)")
-                            .font(.system(size: 10.5, weight: .bold, design: .rounded).monospacedDigit())
-                            .lineLimit(1)
-                    }
-                } else if !compactLabels {
-                    Text("Capo")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
+                    Text("Capo \(capoFret)")
+                        .font(.system(size: 10.5, weight: .bold, design: .rounded).monospacedDigit())
                         .lineLimit(1)
                 }
             }
-            .foregroundStyle(capoFret > 0 ? GuitarTheme.color(0x78350F) : GuitarTheme.ink)
-            .padding(.horizontal, compactLabels ? 7.5 : 9)
+            .foregroundStyle(capoFret > 0 ? GuitarTheme.gold : GuitarTheme.ink)
+            .padding(.horizontal, capoFret > 0 ? 9 : 0)
             .padding(.vertical, 5)
+            .frame(minWidth: capoFret > 0 ? 44 : 32, minHeight: 30)
             .background(
-                capoFret > 0 ? GuitarTheme.starGold.opacity(0.42) : GuitarTheme.surface.opacity(0.92),
+                capoFret > 0 ? GuitarTheme.amberSoft : GuitarTheme.surface.opacity(0.94),
                 in: Capsule()
             )
             .overlay(
                 Capsule()
-                    .stroke(capoFret > 0 ? GuitarTheme.gold : GuitarTheme.border, lineWidth: 1)
+                    .stroke(capoFret > 0 ? GuitarTheme.starGold : GuitarTheme.border, lineWidth: 1)
             )
-            .frame(minWidth: 44, minHeight: 44)
+            .frame(minWidth: 36, minHeight: 40)
             .contentShape(Rectangle())
         }
         .accessibilityLabel(capoFret > 0 ? "Đang kẹp Capo phím \(capoFret)" : "Chọn phím kẹp Capo")
@@ -680,53 +741,146 @@ struct Hand3DCoachView: View {
     private func micStatusBanner(isTight: Bool) -> some View {
         let targetTitle: String = if let name = currentPose.chordName {
             capoFret > 0
-                ? "\(name) (Capo \(capoFret) · âm \(Hand3DPoseEngine.transposedChordName(name, capoFret: capoFret)))"
+                ? "\(name) → \(Hand3DPoseEngine.transposedChordName(name, capoFret: capoFret))"
                 : name
         } else {
             currentPose.title
         }
-        let pct = Int((min(1.0, max(0, micMatchScore)) * 100).rounded())
 
-        return HStack(spacing: 7) {
-            Image(systemName: micVerified ? "checkmark.seal.fill" : "waveform")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundStyle(micVerified ? GuitarTheme.mint : GuitarTheme.teal)
+        let hasDiag = liveDiagnosis != nil && !micVerified
+        let iconName: SakuraIconName = micVerified ? .check : (hasDiag ? .targetFront : .mic)
+        let iconColor: Color = micVerified ? GuitarTheme.primary : (hasDiag ? GuitarTheme.pink : GuitarTheme.primary)
+        let labelText: String = if micVerified {
+            "\(targetTitle) · Đã chuẩn"
+        } else if let diag = liveDiagnosis {
+            diag.badgeText
+        } else {
+            "\(targetTitle) · Gảy đàn thật"
+        }
+        let borderColor: Color = micVerified
+            ? GuitarTheme.primary
+            : (hasDiag ? GuitarTheme.pink.opacity(0.68) : GuitarTheme.border)
 
-            Text(
-                micVerified
-                    ? "Bấm chuẩn \(targetTitle)! Tiếng dây vang sạch ✓"
-                    : "Gảy \(targetTitle) trên đàn thật... (\(pct)%)"
-            )
-            .font(.system(size: isTight ? 10.5 : 11.5, weight: .bold, design: .rounded).monospacedDigit())
-            .foregroundStyle(GuitarTheme.ink)
-            .lineLimit(1)
+        let diagnosticPill = HStack(spacing: 6) {
+            SakuraIcon(iconName, size: 13, color: iconColor)
+            Text(labelText)
+                .font(.system(size: isTight ? 10.5 : 11.5, weight: .bold, design: .rounded).monospacedDigit())
+                .foregroundStyle(GuitarTheme.ink)
+                .lineLimit(1)
         }
         .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(GuitarTheme.surface.opacity(0.95), in: Capsule())
+        .padding(.vertical, 5.5)
+        .background(GuitarTheme.surface.opacity(0.97), in: Capsule())
         .overlay(
-            Capsule().stroke(micVerified ? GuitarTheme.mint : GuitarTheme.teal, lineWidth: 1.3)
+            Capsule().stroke(borderColor, lineWidth: (micVerified || hasDiag) ? 1.4 : 1)
         )
+        .shadow(color: Color.black.opacity(0.06), radius: 5, y: 1.5)
+
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 6) {
+                diagnosticPill
+                sixStringLiveDotBar(isTight: isTight)
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 4) {
+                diagnosticPill
+                sixStringLiveDotBar(isTight: true)
+            }
+        }
+    }
+
+    private func sixStringLiveDotBar(isTight: Bool) -> some View {
+        let dotD: CGFloat = isTight ? 17 : 19
+        return HStack(spacing: isTight ? 3 : 4) {
+            ForEach([6, 5, 4, 3, 2, 1], id: \.self) { s in
+                let idx = 6 - s
+                let isMutedInShape = currentPose.stringStates.indices.contains(idx) && currentPose.stringStates[idx] == .muted
+                let isProblem = (effectiveProblemString == s) || (!isMutedInShape && liveStringStatuses[s] == false)
+                let isClean = !isProblem && !isMutedInShape && (micVerified || liveStringStatuses[s] == true)
+
+                let fill: Color = if isProblem {
+                    GuitarTheme.pink
+                } else if isClean {
+                    GuitarTheme.primary
+                } else {
+                    GuitarTheme.surfaceMuted
+                }
+
+                let textColor: Color = (isProblem || isClean) ? .white : GuitarTheme.inkSecondary
+                let symbolText = (isMutedInShape && !isProblem) ? "×" : "\(s)"
+
+                Text(symbolText)
+                    .font(.system(size: isTight ? 9.5 : 10.5, weight: .bold, design: .rounded).monospacedDigit())
+                    .foregroundStyle(textColor)
+                    .frame(width: dotD, height: dotD)
+                    .background(fill, in: Circle())
+            }
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 4)
+        .background(GuitarTheme.surface.opacity(0.96), in: Capsule())
+        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+        .shadow(color: Color.black.opacity(0.05), radius: 4, y: 1)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Trạng thái 6 dây đàn từ dây 6 đến dây 1")
+    }
+
+    private func updateLiveDiagnosis(_ diagnosis: TutorDiagnosis?) {
+        if liveDiagnosis != diagnosis {
+            liveDiagnosis = diagnosis
+            onDiagnosisChanged?(diagnosis)
+        }
+    }
+
+    private func clearLiveDiagnosis() {
+        isDebugSimulatedDiagnosis = false
+        liveStringStatuses.removeAll()
+        updateLiveDiagnosis(nil)
+    }
+
+    private func applyDebugSimulatedDiagnosisIfNeeded() {
+        #if DEBUG
+        guard !minimalOverlay,
+              let rawKind = UserDefaults.standard.string(forKey: "debugSimulateDiagnosis"),
+              !rawKind.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return
+        }
+        let sim = TutorDiagnosisDebugFactory.make(
+            rawKind: rawKind,
+            pose: currentPose,
+            chordName: currentPose.chordName,
+            pendingNotes: []
+        )
+        isDebugSimulatedDiagnosis = true
+        isMicChecking = true
+        liveStringStatuses = sim.stringStatuses
+        updateLiveDiagnosis(sim)
+        #endif
     }
 
     private func toggleMicCheck() {
         if isMicChecking {
-            stopMicCheck(stopAudio: true)
+            let wasDebugSim = isDebugSimulatedDiagnosis
+            stopMicCheck(stopAudio: !wasDebugSim)
+            clearLiveDiagnosis()
             return
         }
+        autoAdvanceTask?.cancel()
+        autoAdvanceTask = nil
         sequenceTask?.cancel()
         sequenceTask = nil
         isPlayingSequence = false
         micVerified = false
         micMatchScore = 0
+        clearLiveDiagnosis()
         isMicChecking = true
         didStartMicCheck = true
         if activeAudio.mode != .listening && activeAudio.mode != .requesting {
-            activeAudio.listen()
+            activeAudio.listen(checkOverlap: currentPose.chordName == nil)
         }
         micPollTask?.cancel()
         micPollTask = Task { @MainActor in
-            while !Task.isCancelled && isMicChecking {
+            while !Task.isCancelled && isMicChecking && !isDebugSimulatedDiagnosis {
                 if activeAudio.mode != .listening && activeAudio.mode != .requesting {
                     if let err = activeAudio.error, !err.isEmpty {
                         stepBannerText = err
@@ -743,7 +897,7 @@ struct Hand3DCoachView: View {
     }
 
     private func stopMicCheck(stopAudio: Bool) {
-        let shouldStop = stopAudio && (didStartMicCheck || isMicChecking)
+        let shouldStop = stopAudio && (didStartMicCheck || isMicChecking) && !isDebugSimulatedDiagnosis
         isMicChecking = false
         didStartMicCheck = false
         micPollTask?.cancel()
@@ -755,26 +909,77 @@ struct Hand3DCoachView: View {
 
     private func evaluateLiveMic() {
         let baseFrets = fretsForPose(currentPose)
-        let activeFrets = baseFrets.enumerated().compactMap { idx, fret -> (string: Int, fret: Int)? in
+        let fingers: [Int] = (0..<6).map { idx in
+            guard currentPose.stringStates.indices.contains(idx) else { return 0 }
+            if case .fretted(_, let fg) = currentPose.stringStates[idx] {
+                return fg
+            }
+            return 0
+        }
+        let activeFrets = baseFrets.enumerated().compactMap { idx, fret -> (string: Int, fret: Int, finger: Int?)? in
             guard let fret else { return nil }
-            return (6 - idx, fret + max(0, capoFret))
+            let fg: Int? = fingers[idx] > 0 ? fingers[idx] : nil
+            return (6 - idx, fret, fg)
         }
         guard !activeFrets.isEmpty else { return }
 
-        if activeFrets.count >= 2, let chroma = activeAudio.chroma {
-            let shiftedFrets = Hand3DPoseEngine.transposedFrets(baseFrets, capoFret: capoFret)
-            let targetPCs = ChordRecognizer.pitchClasses(frets: shiftedFrets)
-            let evaluation = ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: targetPCs, threshold: 0.48)
-            micMatchScore = Double(evaluation.score)
-            if evaluation.matched {
-                confirmMicVerified()
+        if activeFrets.count >= 2 {
+            let samples = activeAudio.recentSamples
+            if samples.count >= 256 && activeAudio.level > 0.008 {
+                let evaluation = LiveTutorEngine.diagnoseChord(
+                    chordName: currentPose.chordName,
+                    frets: baseFrets,
+                    fingers: fingers,
+                    capoFret: capoFret,
+                    samples: samples,
+                    sampleRate: activeAudio.recentSampleRate,
+                    reading: activeAudio.reading,
+                    allChords: bundledChords,
+                    expectedStroke: nil,
+                    detectedStroke: activeAudio.chroma?.detectedStroke,
+                    referenceA4: GuitarAudio.storedReferenceA4
+                )
+                micMatchScore = Double(evaluation.score)
+                if !evaluation.stringStatuses.isEmpty {
+                    liveStringStatuses = evaluation.stringStatuses
+                }
+                if evaluation.matched && evaluation.diagnosis == nil {
+                    confirmMicVerified()
+                } else if let diag = evaluation.diagnosis {
+                    if !diag.stringStatuses.isEmpty {
+                        liveStringStatuses = diag.stringStatuses
+                    }
+                    updateLiveDiagnosis(diag)
+                }
+            } else if let chroma = activeAudio.chroma {
+                let shiftedFrets = Hand3DPoseEngine.transposedFrets(baseFrets, capoFret: capoFret)
+                let targetPCs = ChordRecognizer.pitchClasses(frets: shiftedFrets)
+                let evaluation = ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: targetPCs, threshold: 0.50)
+                micMatchScore = Double(evaluation.score)
+                if evaluation.matched {
+                    confirmMicVerified()
+                }
             }
-        } else if let reading = activeAudio.reading, let first = activeFrets.first {
-            let tuning = Tuning.standard.pitches
-            let targetMidi = tuning[6 - first.string] + first.fret
-            let centsOff = abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi, reference: 440)))
-            micMatchScore = max(0, 1.0 - centsOff / 100.0)
-            if centsOff <= 38 {
+        } else if let first = activeFrets.first, let reading = activeAudio.reading {
+            let overlapProb = activeAudio.lastOverlapProbability ?? (activeAudio.hearsOverlap ? 0.85 : 0.0)
+            let diagnosis = LiveTutorEngine.diagnoseSingleNote(
+                expectedString: first.string,
+                expectedFret: first.fret,
+                expectedFinger: first.finger,
+                capoFret: capoFret,
+                reading: reading,
+                overlapProbability: overlapProb,
+                tuning: Tuning.standard.pitches,
+                referenceA4: GuitarAudio.storedReferenceA4
+            )
+            if let diag = diagnosis {
+                let tuning = Tuning.standard.pitches
+                let targetMidi = tuning[6 - first.string] + first.fret + max(0, capoFret)
+                let centsOff = abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi, reference: GuitarAudio.storedReferenceA4)))
+                micMatchScore = max(0, 1.0 - centsOff / 120.0)
+                liveStringStatuses = diag.stringStatuses.isEmpty ? [diag.problemString ?? first.string: false] : diag.stringStatuses
+                updateLiveDiagnosis(diag)
+            } else {
                 confirmMicVerified()
             }
         }
@@ -784,209 +989,173 @@ struct Hand3DCoachView: View {
         guard !micVerified else { return }
         micVerified = true
         micMatchScore = 1.0
+        var verifiedMap: [Int: Bool] = [:]
+        for idx in 0..<min(6, currentPose.stringStates.count) where currentPose.stringStates[idx] != .muted {
+            verifiedMap[6 - idx] = true
+        }
+        liveStringStatuses = verifiedMap
+        updateLiveDiagnosis(nil)
         micVerifiedGlowToken += 1
-        stepBannerText = "Micro xác nhận: bạn đã bấm đúng thế tay trên đàn thật!"
+        let activeIdx = min(max(0, externalPoseIndex ?? selectedPoseIndex), max(0, poses.count - 1))
+        internalVerifiedPoseIndices.insert(activeIdx)
+        UINotificationFeedbackGenerator().notificationOccurred(.success)
         stopMicCheck(stopAudio: true)
         onMicVerified?()
+
+        if externalPoseIndex == nil && poses.count > 1 && activeIdx + 1 < poses.count {
+            let nextIdx = activeIdx + 1
+            autoAdvanceTask?.cancel()
+            autoAdvanceTask = Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(900))
+                guard !Task.isCancelled else { return }
+                selectPose(at: nextIdx)
+            }
+        }
     }
 
-    private func colorBandToggle(compactLabels: Bool) -> some View {
+    private func colorBandToggle() -> some View {
         Button {
             showColorBands.toggle()
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: "paintpalette.fill")
-                    .font(.system(size: 11, weight: .bold))
-                if !compactLabels {
-                    Text("Đai màu")
-                        .font(.system(size: 11, weight: .bold, design: .rounded))
-                        .lineLimit(1)
-                }
-            }
-            .foregroundStyle(showColorBands ? .white : GuitarTheme.ink)
-            .padding(.horizontal, compactLabels ? 8 : 9)
-            .padding(.vertical, 5)
-            .background(
-                showColorBands ? GuitarTheme.teal : GuitarTheme.surface.opacity(0.92),
-                in: Capsule()
-            )
-            .overlay(
-                Capsule()
-                    .stroke(showColorBands ? GuitarTheme.teal : GuitarTheme.border, lineWidth: 1)
-            )
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
+            SakuraIcon(.paletteBand, size: 15, color: showColorBands ? .white : GuitarTheme.ink)
+                .frame(width: 32, height: 30)
+                .background(
+                    showColorBands ? GuitarTheme.chipActive : GuitarTheme.surface.opacity(0.94),
+                    in: Capsule()
+                )
+                .overlay(
+                    Capsule()
+                        .stroke(showColorBands ? GuitarTheme.chipActive : GuitarTheme.border, lineWidth: 1)
+                )
+                .frame(minWidth: 36, minHeight: 40)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(showColorBands ? "Ẩn đai màu ngón tay" : "Hiện đai màu ngón tay")
     }
 
     private func chordSwitcherPills(isTight: Bool) -> some View {
-        HStack(spacing: 4) {
+        let activePoseIdx = min(max(0, externalPoseIndex ?? selectedPoseIndex), max(0, poses.count - 1))
+        return HStack(spacing: 4) {
             ForEach(Array(poses.enumerated()), id: \.offset) { idx, item in
-                let active = idx == selectedPoseIndex
+                let active = idx == activePoseIdx
+                let verified = internalVerifiedPoseIndices.contains(idx)
                 Button {
+                    autoAdvanceTask?.cancel()
+                    autoAdvanceTask = nil
                     selectPose(at: idx)
                 } label: {
-                    Text(item.chordName ?? "\(idx + 1)")
-                        .font(.system(size: isTight ? 10.5 : 12, weight: .bold, design: .rounded))
-                        .foregroundStyle(active ? .white : GuitarTheme.ink)
-                        .lineLimit(1)
-                        .padding(.horizontal, isTight ? 8 : 9)
-                        .padding(.vertical, 4)
-                        .background(
-                            active ? GuitarTheme.teal : GuitarTheme.surface.opacity(0.92),
-                            in: Capsule()
-                        )
-                        .overlay(
-                            Capsule()
-                                .stroke(active ? GuitarTheme.teal : GuitarTheme.border, lineWidth: 1)
-                        )
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+                    HStack(spacing: 4) {
+                        if verified {
+                            SakuraIcon(.check, size: 10.5, color: active ? .white : GuitarTheme.primary)
+                        }
+                        Text(item.chordName ?? "\(idx + 1)")
+                            .font(.system(size: isTight ? 10.5 : 12, weight: active ? .bold : .semibold, design: .rounded))
+                            .foregroundStyle(active ? .white : GuitarTheme.ink)
+                            .lineLimit(1)
+                    }
+                    .padding(.horizontal, isTight ? 8 : 9)
+                    .padding(.vertical, 4)
+                    .background(
+                        active ? GuitarTheme.chipActive : GuitarTheme.surface.opacity(0.94),
+                        in: Capsule()
+                    )
+                    .overlay(
+                        Capsule()
+                            .stroke(
+                                active ? GuitarTheme.chipActive : (verified ? GuitarTheme.primary.opacity(0.55) : GuitarTheme.border),
+                                lineWidth: 1
+                            )
+                    )
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
     }
 
-    private func stepInstructionBar(isTight: Bool) -> some View {
-        let banner = stepBannerText ?? currentPose.subtitle
-        let highlightColor: Color = if let finger = highlightedFinger {
-            FingerColor.fill(for: finger)
-        } else {
-            GuitarTheme.primary
+    private func circledFingerSymbol(_ finger: Int) -> String {
+        switch finger {
+        case 1: "①"
+        case 2: "②"
+        case 3: "③"
+        case 4: "④"
+        default: "\(finger)"
         }
+    }
 
-        return VStack(alignment: .leading, spacing: isTight ? 4 : 6) {
-            HStack(spacing: 8) {
-                Circle()
-                    .fill(highlightColor)
-                    .frame(width: 8, height: 8)
+    private func stepInstructionBar(isTight: Bool) -> some View {
+        let activeFingerSet = Set(currentPose.steps.map(\.finger))
+        let isFilteredFingers = !isPlayingSequence && pressedFingers.intersection(activeFingerSet).count < activeFingerSet.count
 
-                Text(banner)
-                    .font(.system(isTight ? .caption2 : .caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.ink)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
+        return ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(Array(currentPose.steps.enumerated()), id: \.element.id) { idx, step in
+                    let isCurrent = activeStepIndex == idx
+                    let isPlaced = pressedFingers.contains(step.finger)
+                    let chipColor = FingerColor.fill(for: step.finger)
+                    let symbol = circledFingerSymbol(step.finger)
+                    let stepLabel = if step.isBarre, let range = step.barreStringRange {
+                        "\(symbol) Chặn D\(range.upperBound)–D\(range.lowerBound) · P\(step.fret)"
+                    } else if step.isBarre {
+                        "\(symbol) Chặn · P\(step.fret)"
+                    } else {
+                        "\(symbol) D\(step.string)·P\(step.fret)"
+                    }
 
-                Spacer(minLength: 4)
+                    Button {
+                        focusStep(at: idx)
+                    } label: {
+                        HStack(spacing: 5) {
+                            Circle()
+                                .fill(isCurrent ? .white : chipColor)
+                                .frame(width: 8, height: 8)
+                            Text(stepLabel)
+                                .font(.system(size: isTight ? 11 : 12, weight: .bold, design: .rounded).monospacedDigit())
+                                .foregroundStyle(isCurrent ? .white : GuitarTheme.ink)
+                        }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(
+                            isCurrent ? GuitarTheme.chipActive : (isPlaced ? GuitarTheme.surface : GuitarTheme.surfaceMuted),
+                            in: Capsule()
+                        )
+                        .overlay(
+                            Capsule()
+                                .stroke(isCurrent ? GuitarTheme.chipActive : (isPlaced ? chipColor.opacity(0.6) : GuitarTheme.border), lineWidth: 1)
+                        )
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(step.instruction)
+                }
 
-                if !currentPose.steps.isEmpty && !isPlayingSequence && pressedFingers.count < 4 {
+                if isFilteredFingers {
                     Button {
                         resetPoseState()
                     } label: {
-                        Text("Hiện đủ ngón")
-                            .font(.system(size: 10, weight: .bold, design: .rounded))
-                            .foregroundStyle(GuitarTheme.teal)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
+                        SakuraIcon(.refresh, size: 14, color: GuitarTheme.ink)
+                            .frame(width: 30, height: 30)
+                            .background(GuitarTheme.surfaceMuted, in: Circle())
+                            .overlay(Circle().stroke(GuitarTheme.border, lineWidth: 1))
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .accessibilityLabel("Hiện đủ ngón")
                 }
             }
-
-            if !currentPose.steps.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 5) {
-                        ForEach(Array(currentPose.steps.enumerated()), id: \.element.id) { idx, step in
-                            let isCurrent = activeStepIndex == idx
-                            let isPlaced = pressedFingers.contains(step.finger)
-                            let chipColor = FingerColor.fill(for: step.finger)
-                            Button {
-                                focusStep(at: idx)
-                            } label: {
-                                HStack(spacing: 4) {
-                                    Circle()
-                                        .fill(chipColor)
-                                        .frame(width: 7, height: 7)
-                                    let stepLabel = if step.isBarre, let range = step.barreStringRange {
-                                        "B\(idx + 1): Ngón \(step.finger) · Chặn D\(range.upperBound)–D\(range.lowerBound) P\(step.fret)"
-                                    } else {
-                                        "B\(idx + 1): Ngón \(step.finger) · D\(step.string) P\(step.fret)"
-                                    }
-                                    Text(stepLabel)
-                                        .font(.system(size: 10, weight: .bold, design: .rounded).monospacedDigit())
-                                        .foregroundStyle(isCurrent ? .white : GuitarTheme.ink)
-                                }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(
-                                    isCurrent ? GuitarTheme.primary : (isPlaced ? chipColor.opacity(0.16) : GuitarTheme.raised),
-                                    in: Capsule()
-                                )
-                                .overlay(
-                                    Capsule()
-                                        .stroke(isCurrent ? GuitarTheme.primaryDeep : chipColor.opacity(0.55), lineWidth: 1)
-                                )
-                                .frame(minWidth: 44, minHeight: 44)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-
-            if showColorBands && !currentPose.steps.isEmpty {
-                let activeFingers = Set(currentPose.steps.map(\.finger))
-                let barreRange = currentPose.steps.first(where: { $0.isBarre && $0.finger == 1 })?.barreStringRange
-                let legendItems: [(Int, String)] = [(1, "1 Trỏ"), (2, "2 Giữa"), (3, "3 Áp"), (4, "4 Út")]
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
-                        ForEach(legendItems.filter { activeFingers.contains($0.0) }, id: \.0) { finger, label in
-                            let fingerColor = FingerColor.fill(for: finger)
-                            HStack(spacing: 3) {
-                                Circle()
-                                    .fill(fingerColor)
-                                    .frame(width: 6, height: 6)
-                                Text(label)
-                                    .font(.system(size: 9.5, weight: .bold, design: .rounded))
-                                    .foregroundStyle(GuitarTheme.ink)
-                                if finger == 1, let range = barreRange {
-                                    Text("CHẶN HẾT D\(range.upperBound)–D\(range.lowerBound)")
-                                        .font(.system(size: 9.5, weight: .heavy, design: .rounded))
-                                        .foregroundStyle(fingerColor)
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 1.5)
-                                        .background(fingerColor.opacity(0.16), in: Capsule())
-                                        .overlay(
-                                            Capsule()
-                                                .stroke(fingerColor.opacity(0.55), lineWidth: 0.8)
-                                        )
-                                }
-                            }
-                        }
-
-                        if !isShowingRealPhoto && activeFingers.count < 4 {
-                            HStack(spacing: 3) {
-                                Circle()
-                                    .fill(GuitarTheme.color(0xDC9C77))
-                                    .frame(width: 6, height: 6)
-                                Text("Màu da = Ngón nghỉ")
-                                    .font(.system(size: 9.5, weight: .medium, design: .rounded))
-                                    .foregroundStyle(GuitarTheme.muted)
-                            }
-                        }
-                    }
-                }
-            }
+            .padding(.horizontal, 4)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, isTight ? 6 : 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(GuitarTheme.border, lineWidth: 1.2)
-        )
     }
 
     // MARK: - Playback & Step Sequence
 
     private func selectPose(at index: Int) {
+        autoAdvanceTask?.cancel()
+        autoAdvanceTask = nil
         stopMicCheck(stopAudio: false)
         sequenceTask?.cancel()
         sequenceTask = nil
@@ -996,6 +1165,7 @@ struct Hand3DCoachView: View {
         onPoseIndexChanged?(index)
         micVerified = false
         micMatchScore = 0
+        clearLiveDiagnosis()
         resetPoseState()
         let clampedIndex = min(max(0, index), max(0, poses.count - 1))
         let newFrets = Hand3DPoseEngine.transposedFrets(fretsForPose(poses[clampedIndex]), capoFret: capoFret)
@@ -1181,6 +1351,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
     let pose: Hand3DPose
     let pressedFingers: Set<Int>
     let highlightedFinger: Int?
+    let problemString: Int?
     let showColorBands: Bool
     let instrument: GuitarInstrument
     let capoFret: Int
@@ -1199,6 +1370,9 @@ private struct Hand3DSceneView: UIViewRepresentable {
         let bgColor = UIColor(red: 0xF1 / 255.0, green: 0xEC / 255.0, blue: 0xE1 / 255.0, alpha: 1)
         scnView.backgroundColor = bgColor
         scnView.antialiasingMode = .multisampling4X
+        scnView.preferredFramesPerSecond = 120
+        scnView.rendersContinuously = false
+        scnView.isPlaying = false
         scnView.allowsCameraControl = !fretboardOnly
         scnView.autoenablesDefaultLighting = false
 
@@ -1211,6 +1385,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pose: pose,
             pressedFingers: pressedFingers,
             highlightedFinger: highlightedFinger,
+            problemString: problemString,
             showColorBands: showColorBands,
             instrument: instrument,
             capoFret: capoFret,
@@ -1230,6 +1405,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pose: pose,
             pressedFingers: pressedFingers,
             highlightedFinger: highlightedFinger,
+            problemString: problemString,
             showColorBands: showColorBands,
             instrument: instrument,
             capoFret: capoFret,
@@ -1244,9 +1420,10 @@ private struct Hand3DSceneView: UIViewRepresentable {
 
     // MARK: - Coordinator & Rig Builder
 
-    final class Coordinator {
+    final class Coordinator: NSObject, SCNSceneRendererDelegate {
         private weak var scnView: SCNView?
         private var rig: GuitarHandRigAsset?
+        private let renderLock = NSLock()
 
         private let cameraNode = SCNNode()
         private let armatureRootNode = SCNNode()
@@ -1276,6 +1453,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private var lastPose: Hand3DPose?
         private var lastPressed: Set<Int> = []
         private var lastHighlighted: Int?
+        private var lastProblemString: Int?
         private var lastShowColorBands = true
         private var lastInstrument: GuitarInstrument?
         private var lastCapoFret: Int = -1
@@ -1284,6 +1462,26 @@ private struct Hand3DSceneView: UIViewRepresentable {
         private var lastResetToken = -1
         private var lastStrumToken = 0
         private var lastMicVerifiedToken = 0
+        private let coralProblemUIColor = UIColor(red: 0xF4 / 255.0, green: 0x3F / 255.0, blue: 0x5E / 255.0, alpha: 1)
+
+        // Biomechanical 60/120fps transition state (synchronized via renderLock)
+        private var activeTrajectory: Hand3DTransitionTrajectory?
+        private var transitionFromPose: Hand3DPose?
+        private var transitionFromResolved: ResolvedRigBonePose?
+        private var transitionFromCapoOffsetX: Float = 0
+        private var transitionToPose: Hand3DPose?
+        private var transitionToPressed: Set<Int> = []
+        private var transitionToHighlighted: Int?
+        private var transitionToResolved: ResolvedRigBonePose?
+        private var transitionToCapoOffsetX: Float = 0
+        private var transitionStartTime: CFTimeInterval = 0
+        private var transitionDuration: CFTimeInterval = 0
+        private var settleDuration: CFTimeInterval = 0
+        private var extraRenderUntil: CFTimeInterval = 0
+        private var workingFrame = Hand3DTransitionFrame(boneCount: 22)
+        private var hasCurrentFrame = false
+        private var isMotionSettled = true
+        private var isRenderLoopRunning = false
 
         private let skinColor = UIColor(red: 0xDC / 255.0, green: 0x9C / 255.0, blue: 0x77 / 255.0, alpha: 1)
         private let fingernailColor = UIColor(red: 0xF8 / 255.0, green: 0xE4 / 255.0, blue: 0xDA / 255.0, alpha: 1)
@@ -1296,6 +1494,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
 
         func buildScene(in scene: SCNScene, scnView: SCNView) {
             self.scnView = scnView
+            scnView.delegate = self
             self.rig = GuitarHandRigAsset.bundled()
 
             setupLights(in: scene)
@@ -1698,8 +1897,8 @@ private struct Hand3DSceneView: UIViewRepresentable {
             var materials: [SCNMaterial] = []
             for sub in mesh.submeshes {
                 if sub.material == "Mat_HumanSkin" {
-                    // Partition skin triangles into palm/fingers (bind_z >= 0.72) vs forearm/wrist (bind_z < 0.72)
-                    // so PlayAlong fretboardOnly PiP can cleanly hide the lower forearm below the guitar neck.
+                    // Partition skin triangles into palm/fingers (bind_z >= 0.78) vs forearm/wrist (bind_z < 0.78)
+                    // matching the planar wrist bisect cut so PlayAlong fretboardOnly PiP has a 100% smooth seam.
                     var handIndices: [Int32] = []
                     var forearmIndices: [Int32] = []
                     handIndices.reserveCapacity(sub.indices.count)
@@ -1710,7 +1909,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
                         let z0 = mesh.positions[Int(i0) * 3 + 2]
                         let z1 = mesh.positions[Int(i1) * 3 + 2]
                         let z2 = mesh.positions[Int(i2) * 3 + 2]
-                        if z0 >= 0.72 && z1 >= 0.72 && z2 >= 0.72 {
+                        if z0 >= 0.78 && z1 >= 0.78 && z2 >= 0.78 {
                             handIndices.append(i0)
                             handIndices.append(i1)
                             handIndices.append(i2)
@@ -1820,6 +2019,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             pose: Hand3DPose,
             pressedFingers: Set<Int>,
             highlightedFinger: Int?,
+            problemString: Int?,
             showColorBands: Bool,
             instrument: GuitarInstrument,
             capoFret: Int,
@@ -1831,9 +2031,14 @@ private struct Hand3DSceneView: UIViewRepresentable {
             animated: Bool
         ) {
             let clampedCapo = max(0, min(7, capoFret))
-            let poseChanged = lastPose != pose
-            let pressedChanged = lastPressed != pressedFingers
+            let prevPose = lastPose
+            let prevPressed = lastPressed
+            let prevCapo = lastCapoFret >= 0 ? lastCapoFret : clampedCapo
+
+            let poseChanged = prevPose != pose
+            let pressedChanged = prevPressed != pressedFingers
             let highlightChanged = lastHighlighted != highlightedFinger
+            let problemStringChanged = lastProblemString != problemString
             let bandsChanged = lastShowColorBands != showColorBands
             let instrumentChanged = lastInstrument != instrument
             let capoChanged = lastCapoFret != clampedCapo
@@ -1845,6 +2050,7 @@ private struct Hand3DSceneView: UIViewRepresentable {
             lastPose = pose
             lastPressed = pressedFingers
             lastHighlighted = highlightedFinger
+            lastProblemString = problemString
             lastShowColorBands = showColorBands
             lastInstrument = instrument
             lastCapoFret = clampedCapo
@@ -1855,43 +2061,148 @@ private struct Hand3DSceneView: UIViewRepresentable {
             lastMicVerifiedToken = micVerifiedGlowToken
 
             guard let rig else { return }
+            let reduceMotion = UIAccessibility.isReduceMotionEnabled
+            let allowMotion = animated && !reduceMotion
             let resolved = pose.resolvedRigPose(in: rig, pressedFingers: pressedFingers)
             let capoOffsetX = Hand3DPoseEngine.worldXOffset(capoFret: clampedCapo, rig: rig)
 
-            if instrumentChanged || fretboardOnlyChanged {
-                updateInstrumentStyle(instrument, fretboardOnly: fretboardOnly)
+            if instrumentChanged || fretboardOnlyChanged || problemStringChanged {
+                updateInstrumentStyle(instrument, fretboardOnly: fretboardOnly, problemString: problemString)
             }
 
-            if poseChanged || pressedChanged || highlightChanged || bandsChanged || capoChanged {
-                SCNTransaction.begin()
-                SCNTransaction.animationDuration = animated ? 0.36 : 0.0
-                SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            if poseChanged || pressedChanged || capoChanged {
+                let sourcePose = prevPose ?? pose
+                let sourcePressed = prevPose != nil ? prevPressed : pressedFingers
+                let sourceCapo = prevPose != nil ? prevCapo : clampedCapo
+                let sourceResolved = sourcePose.resolvedRigPose(in: rig, pressedFingers: sourcePressed)
+                let sourceCapoOffsetX = Hand3DPoseEngine.worldXOffset(capoFret: sourceCapo, rig: rig)
 
+                SCNTransaction.begin()
+                SCNTransaction.animationDuration = allowMotion ? 0.24 : 0.0
+                SCNTransaction.animationTimingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 updateCapoClamp(capoFret: clampedCapo, rig: rig)
-                applyRigPose(resolved, rig: rig, capoOffsetX: capoOffsetX)
-                updateNutIndicators(for: pose)
+                updateNutIndicators(for: pose, problemString: problemString)
                 updateBandMaterials(
                     for: pose,
                     pressedFingers: pressedFingers,
                     highlightedFinger: highlightedFinger,
+                    hasProblemPinpoint: problemString != nil,
                     showColorBands: showColorBands
                 )
-                updateTargetHalos(
-                    for: pose,
+                SCNTransaction.commit()
+
+                let now = CACurrentMediaTime()
+                var needLoop = false
+
+                renderLock.lock()
+                let shouldRunTrajectory = allowMotion && hasCurrentFrame && prevPose != nil
+                let midFlightStart: Hand3DTransitionFrame? = (shouldRunTrajectory && !isMotionSettled) ? workingFrame : nil
+                let trajectory = Hand3DTransitionTrajectory(
                     rig: rig,
-                    resolved: resolved,
-                    pressedFingers: pressedFingers,
-                    highlightedFinger: highlightedFinger,
-                    capoOffsetX: capoOffsetX
-                )
-                updateStrings(
-                    for: pose,
-                    pressedFingers: pressedFingers,
-                    resolved: resolved,
-                    capoOffsetX: capoOffsetX
+                    fromPose: sourcePose,
+                    fromPressed: sourcePressed,
+                    fromCapo: sourceCapo,
+                    toPose: pose,
+                    toPressed: pressedFingers,
+                    toCapo: clampedCapo,
+                    startFrameOverride: midFlightStart
                 )
 
+                activeTrajectory = trajectory
+                transitionFromPose = sourcePose
+                transitionFromResolved = sourceResolved
+                transitionFromCapoOffsetX = sourceCapoOffsetX
+                transitionToPose = pose
+                transitionToPressed = pressedFingers
+                transitionToHighlighted = highlightedFinger
+                transitionToResolved = resolved
+                transitionToCapoOffsetX = capoOffsetX
+                transitionStartTime = now
+                transitionDuration = trajectory.recommendedDuration
+                settleDuration = shouldRunTrajectory ? 1.6 : 0.0
+
+                let initialU: Float = shouldRunTrajectory ? 0.0 : 1.0
+                trajectory.evaluate(at: initialU, into: &workingFrame)
+                hasCurrentFrame = true
+                isMotionSettled = !shouldRunTrajectory
+                needLoop = shouldRunTrajectory
+
+                SCNTransaction.begin()
+                SCNTransaction.disableActions = true
+                applyEvaluatedFrame(workingFrame, breathOffsetZ: 0, breathPitchRad: 0)
+                updateTargetHalosProgressive(
+                    u: initialU,
+                    frame: workingFrame,
+                    anchoredFingers: trajectory.anchoredFingers,
+                    fromPose: sourcePose,
+                    fromResolved: sourceResolved,
+                    fromCapoOffsetX: sourceCapoOffsetX,
+                    toPose: pose,
+                    toResolved: resolved,
+                    toPressed: pressedFingers,
+                    highlightedFinger: highlightedFinger,
+                    toCapoOffsetX: capoOffsetX,
+                    rig: rig
+                )
+                updateStringsProgressive(
+                    u: initialU,
+                    frame: workingFrame,
+                    anchoredFingers: trajectory.anchoredFingers,
+                    fromPose: sourcePose,
+                    fromResolved: sourceResolved,
+                    fromCapoOffsetX: sourceCapoOffsetX,
+                    toPose: pose,
+                    toResolved: resolved,
+                    toCapoOffsetX: capoOffsetX
+                )
                 SCNTransaction.commit()
+                renderLock.unlock()
+
+                if needLoop {
+                    startRenderLoopIfNeeded()
+                }
+            } else if highlightChanged || bandsChanged || problemStringChanged {
+                SCNTransaction.begin()
+                SCNTransaction.animationDuration = allowMotion ? 0.18 : 0.0
+                updateNutIndicators(for: pose, problemString: problemString)
+                updateBandMaterials(
+                    for: pose,
+                    pressedFingers: pressedFingers,
+                    highlightedFinger: highlightedFinger,
+                    hasProblemPinpoint: problemString != nil,
+                    showColorBands: showColorBands
+                )
+                SCNTransaction.commit()
+
+                renderLock.lock()
+                transitionToHighlighted = highlightedFinger
+                if isMotionSettled, let trajectory = activeTrajectory {
+                    SCNTransaction.begin()
+                    SCNTransaction.disableActions = true
+                    updateTargetHalosProgressive(
+                        u: 1.0,
+                        frame: workingFrame,
+                        anchoredFingers: trajectory.anchoredFingers,
+                        fromPose: pose,
+                        fromResolved: resolved,
+                        fromCapoOffsetX: capoOffsetX,
+                        toPose: pose,
+                        toResolved: resolved,
+                        toPressed: pressedFingers,
+                        highlightedFinger: highlightedFinger,
+                        toCapoOffsetX: capoOffsetX,
+                        rig: rig
+                    )
+                    SCNTransaction.commit()
+                }
+                renderLock.unlock()
+            }
+
+            if highlightChanged || problemStringChanged || poseChanged {
+                updateProblemFingerPulse(
+                    highlightedFinger: highlightedFinger,
+                    hasProblemPinpoint: problemString != nil && allowMotion
+                )
             }
 
             if cameraChanged {
@@ -1901,19 +2212,156 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     preset: cameraPreset,
                     fretboardOnly: fretboardOnly,
                     capoOffsetX: capoOffsetX,
-                    animated: animated
+                    animated: allowMotion
                 )
+                if allowMotion {
+                    extendExtraRenderWindow(duration: 0.50)
+                }
             }
 
             if strumChanged {
                 triggerStrumGlow(for: pose, isMicVerified: false)
+                extendExtraRenderWindow(duration: 0.90)
             }
             if micVerifiedChanged && micVerifiedGlowToken > 0 {
                 triggerStrumGlow(for: pose, isMicVerified: true)
+                extendExtraRenderWindow(duration: 0.90)
             }
         }
 
-        private func updateInstrumentStyle(_ instrument: GuitarInstrument, fretboardOnly: Bool) {
+        // MARK: - 60/120fps SCNSceneRendererDelegate Render Loop
+
+        func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
+            let now = CACurrentMediaTime()
+            renderLock.lock()
+            guard let rig,
+                  let trajectory = activeTrajectory,
+                  let toPose = transitionToPose,
+                  let toResolved = transitionToResolved else {
+                let keepAlive = now < extraRenderUntil
+                renderLock.unlock()
+                if !keepAlive {
+                    stopRenderLoopOnMain()
+                }
+                return
+            }
+
+            let fromPose = transitionFromPose ?? toPose
+            let fromResolved = transitionFromResolved ?? toResolved
+            let fromOffsetX = transitionFromCapoOffsetX
+            let toOffsetX = transitionToCapoOffsetX
+            let toPressed = transitionToPressed
+            let toHighlighted = transitionToHighlighted
+
+            if !isMotionSettled {
+                let elapsed = max(0.0, now - transitionStartTime)
+                let dur = max(0.001, transitionDuration)
+                let u = Float(min(1.0, elapsed / dur))
+                trajectory.evaluate(at: u, into: &workingFrame)
+                hasCurrentFrame = true
+
+                var breathOffsetZ: Float = 0.0
+                var breathPitchRad: Float = 0.0
+                if elapsed >= dur {
+                    let settleElapsed = elapsed - dur
+                    if settleDuration > 0.01 && settleElapsed < settleDuration {
+                        let s = Float(settleElapsed)
+                        let window = sinf(Float.pi * min(1.0, s / Float(settleDuration)))
+                        let envelope = expf(-1.8 * s) * window
+                        breathOffsetZ = 0.0032 * sinf(s * 4.1) * envelope
+                        breathPitchRad = 0.0038 * sinf(s * 3.6) * envelope
+                    } else {
+                        isMotionSettled = true
+                    }
+                }
+
+                SCNTransaction.begin()
+                SCNTransaction.disableActions = true
+                applyEvaluatedFrame(
+                    workingFrame,
+                    breathOffsetZ: breathOffsetZ,
+                    breathPitchRad: breathPitchRad
+                )
+                updateTargetHalosProgressive(
+                    u: u,
+                    frame: workingFrame,
+                    anchoredFingers: trajectory.anchoredFingers,
+                    fromPose: fromPose,
+                    fromResolved: fromResolved,
+                    fromCapoOffsetX: fromOffsetX,
+                    toPose: toPose,
+                    toResolved: toResolved,
+                    toPressed: toPressed,
+                    highlightedFinger: toHighlighted,
+                    toCapoOffsetX: toOffsetX,
+                    rig: rig
+                )
+                updateStringsProgressive(
+                    u: u,
+                    frame: workingFrame,
+                    anchoredFingers: trajectory.anchoredFingers,
+                    fromPose: fromPose,
+                    fromResolved: fromResolved,
+                    fromCapoOffsetX: fromOffsetX,
+                    toPose: toPose,
+                    toResolved: toResolved,
+                    toCapoOffsetX: toOffsetX
+                )
+                SCNTransaction.commit()
+            }
+
+            let shouldStop = isMotionSettled && now >= extraRenderUntil
+            renderLock.unlock()
+
+            if shouldStop {
+                stopRenderLoopOnMain()
+            }
+        }
+
+        private func extendExtraRenderWindow(duration: CFTimeInterval) {
+            let deadline = CACurrentMediaTime() + duration
+            renderLock.lock()
+            if deadline > extraRenderUntil {
+                extraRenderUntil = deadline
+            }
+            renderLock.unlock()
+            startRenderLoopIfNeeded()
+        }
+
+        private func startRenderLoopIfNeeded() {
+            guard let scnView else { return }
+            isRenderLoopRunning = true
+            if !scnView.rendersContinuously {
+                scnView.rendersContinuously = true
+            }
+            if !scnView.isPlaying {
+                scnView.isPlaying = true
+            }
+        }
+
+        private func stopRenderLoopOnMain() {
+            DispatchQueue.main.async { [weak self] in
+                guard let self else { return }
+                let now = CACurrentMediaTime()
+                self.renderLock.lock()
+                let stillActive = !self.isMotionSettled || now < self.extraRenderUntil
+                self.renderLock.unlock()
+                guard !stillActive else { return }
+                self.isRenderLoopRunning = false
+                if self.scnView?.rendersContinuously == true {
+                    self.scnView?.rendersContinuously = false
+                }
+                if self.scnView?.isPlaying == true {
+                    self.scnView?.isPlaying = false
+                }
+            }
+        }
+
+        private func updateInstrumentStyle(
+            _ instrument: GuitarInstrument,
+            fretboardOnly: Bool,
+            problemString: Int? = nil
+        ) {
             let isClassical = (instrument == .classical)
             forearmSkinMaterial?.transparency = fretboardOnly ? 0.0 : 1.0
             forearmSkinMaterial?.writesToDepthBuffer = !fretboardOnly
@@ -1926,18 +2374,25 @@ private struct Hand3DSceneView: UIViewRepresentable {
             }
             pickNode.isHidden = fretboardOnly || isClassical
 
-            for (_, entry) in stringMaterials {
+            for (stringNum, entry) in stringMaterials {
                 let mat = entry.material
-                if entry.isBass {
+                if problemString == stringNum {
+                    mat.diffuse.contents = coralProblemUIColor
+                    mat.emission.contents = coralProblemUIColor.withAlphaComponent(0.78)
+                    mat.metalness.contents = 0.24
+                    mat.roughness.contents = 0.22
+                } else if entry.isBass {
                     mat.diffuse.contents = isClassical
                         ? UIColor(red: 0xD2 / 255.0, green: 0xD0 / 255.0, blue: 0xCA / 255.0, alpha: 1)
                         : UIColor(red: 0xD8 / 255.0, green: 0x9C / 255.0, blue: 0x4E / 255.0, alpha: 1)
+                    mat.emission.contents = UIColor.black
                     mat.metalness.contents = isClassical ? 0.68 : 0.80
                     mat.roughness.contents = 0.34
                 } else {
                     mat.diffuse.contents = isClassical
                         ? UIColor(red: 0xF5 / 255.0, green: 0xF2 / 255.0, blue: 0xEA / 255.0, alpha: 1)
                         : UIColor(red: 0xEC / 255.0, green: 0xEF / 255.0, blue: 0xF5 / 255.0, alpha: 1)
+                    mat.emission.contents = UIColor.black
                     mat.metalness.contents = isClassical ? 0.15 : 0.80
                     mat.roughness.contents = isClassical ? 0.38 : 0.20
                 }
@@ -1956,34 +2411,43 @@ private struct Hand3DSceneView: UIViewRepresentable {
             capoGroupNode.position = SCNVector3(capoX, 0, 0)
         }
 
-        private func applyRigPose(_ resolved: ResolvedRigBonePose, rig: GuitarHandRigAsset, capoOffsetX: Float = 0) {
-            if resolved.armaturePosition.count >= 3 {
-                armatureRootNode.simdPosition = SIMD3<Float>(
-                    resolved.armaturePosition[0] + capoOffsetX,
-                    resolved.armaturePosition[1],
-                    resolved.armaturePosition[2]
-                )
+        private func applyEvaluatedFrame(
+            _ frame: Hand3DTransitionFrame,
+            breathOffsetZ: Float,
+            breathPitchRad: Float
+        ) {
+            armatureRootNode.simdPosition = SIMD3<Float>(
+                frame.armaturePosition.x,
+                frame.armaturePosition.y,
+                frame.armaturePosition.z + breathOffsetZ
+            )
+            if abs(breathPitchRad) > 1e-6 {
+                let micro = simd_quatf(angle: breathPitchRad, axis: SIMD3<Float>(1, 0, 0))
+                armatureRootNode.simdOrientation = simd_mul(frame.armatureOrientation, micro)
+            } else {
+                armatureRootNode.simdOrientation = frame.armatureOrientation
             }
-            if resolved.armatureOrientation.count >= 4 {
-                armatureRootNode.simdOrientation = simd_quatf(
-                    ix: resolved.armatureOrientation[0],
-                    iy: resolved.armatureOrientation[1],
-                    iz: resolved.armatureOrientation[2],
-                    r: resolved.armatureOrientation[3]
-                )
+            let count = min(boneNodes.count, frame.boneOrientations.count)
+            for idx in 0..<count {
+                boneNodes[idx].simdOrientation = frame.boneOrientations[idx]
             }
-            for bone in rig.bones {
-                let idx = bone.index
-                guard idx >= 0, idx < boneNodes.count else { continue }
-                let node = boneNodes[idx]
-                node.simdPosition = SIMD3<Float>(
-                    bone.restLocalPosition[0],
-                    bone.restLocalPosition[1],
-                    bone.restLocalPosition[2]
-                )
-                if idx < resolved.boneOrientations.count, resolved.boneOrientations[idx].count >= 4 {
-                    let q = resolved.boneOrientations[idx]
-                    node.simdOrientation = simd_quatf(ix: q[0], iy: q[1], iz: q[2], r: q[3])
+        }
+
+        private func updateProblemFingerPulse(
+            highlightedFinger: Int?,
+            hasProblemPinpoint: Bool
+        ) {
+            let actionKey = "tutorFingerPulse"
+            for finger in 1...4 {
+                guard let halo = targetHaloNodes[finger] else { continue }
+                halo.removeAction(forKey: actionKey)
+                if hasProblemPinpoint && highlightedFinger == finger {
+                    let up = SCNAction.scale(to: 1.42, duration: 0.32)
+                    up.timingMode = .easeInEaseOut
+                    let down = SCNAction.scale(to: 1.12, duration: 0.32)
+                    down.timingMode = .easeInEaseOut
+                    halo.runAction(.repeatForever(.sequence([up, down])), forKey: actionKey)
+                    extendExtraRenderWindow(duration: 2.6)
                 }
             }
         }
@@ -1992,21 +2456,24 @@ private struct Hand3DSceneView: UIViewRepresentable {
             for pose: Hand3DPose,
             pressedFingers: Set<Int>,
             highlightedFinger: Int?,
+            hasProblemPinpoint: Bool = false,
             showColorBands: Bool
         ) {
             let activeFingers = Set(pose.steps.map(\.finger))
             for finger in 1...4 {
                 guard let bandColor = fingerUIColors[finger] else { continue }
                 let isHighlighted = highlightedFinger == finger
+                let isProblemFinger = isHighlighted && hasProblemPinpoint
                 let isUsed = activeFingers.contains(finger)
                 let isPressed = pressedFingers.contains(finger)
                 let shouldColor = (showColorBands && isUsed) || isHighlighted
+                let activeColor = isProblemFinger ? coralProblemUIColor : bandColor
 
                 if let mat = bandMaterials[finger] {
                     if shouldColor {
-                        mat.diffuse.contents = bandColor
-                        mat.emission.contents = bandColor.withAlphaComponent(
-                            isHighlighted ? 0.85 : (isPressed ? 0.22 : 0.10)
+                        mat.diffuse.contents = activeColor
+                        mat.emission.contents = activeColor.withAlphaComponent(
+                            isProblemFinger ? 0.92 : (isHighlighted ? 0.85 : (isPressed ? 0.22 : 0.10))
                         )
                         mat.roughness.contents = 0.34
                     } else {
@@ -2018,9 +2485,9 @@ private struct Hand3DSceneView: UIViewRepresentable {
 
                 if let tipMat = tipMaterials[finger] {
                     if shouldColor {
-                        tipMat.diffuse.contents = bandColor
-                        tipMat.emission.contents = bandColor.withAlphaComponent(
-                            isHighlighted ? 0.85 : (isPressed ? 0.24 : 0.12)
+                        tipMat.diffuse.contents = activeColor
+                        tipMat.emission.contents = activeColor.withAlphaComponent(
+                            isProblemFinger ? 0.92 : (isHighlighted ? 0.85 : (isPressed ? 0.24 : 0.12))
                         )
                         tipMat.roughness.contents = 0.26
                     } else {
@@ -2032,11 +2499,17 @@ private struct Hand3DSceneView: UIViewRepresentable {
             }
         }
 
-        private func updateNutIndicators(for pose: Hand3DPose) {
+        private func updateNutIndicators(for pose: Hand3DPose, problemString: Int? = nil) {
             for index in 0..<6 {
                 let string = 6 - index
                 guard let node = nutBadgeNodes[string],
                       let mat = node.geometry?.firstMaterial else { continue }
+                if problemString == string {
+                    node.isHidden = false
+                    mat.diffuse.contents = coralProblemUIColor
+                    mat.emission.contents = coralProblemUIColor.withAlphaComponent(0.75)
+                    continue
+                }
                 switch pose.stringStates[index] {
                 case .open:
                     node.isHidden = false
@@ -2078,82 +2551,147 @@ private struct Hand3DSceneView: UIViewRepresentable {
             return ringNode
         }
 
-        private func updateTargetHalos(
-            for pose: Hand3DPose,
-            rig: GuitarHandRigAsset,
-            resolved: ResolvedRigBonePose,
-            pressedFingers: Set<Int>,
+        private func updateTargetHalosProgressive(
+            u: Float,
+            frame: Hand3DTransitionFrame,
+            anchoredFingers: Set<Int>,
+            fromPose: Hand3DPose,
+            fromResolved: ResolvedRigBonePose,
+            fromCapoOffsetX: Float,
+            toPose: Hand3DPose,
+            toResolved: ResolvedRigBonePose,
+            toPressed: Set<Int>,
             highlightedFinger: Int?,
-            capoOffsetX: Float = 0
+            toCapoOffsetX: Float,
+            rig: GuitarHandRigAsset
         ) {
-            let barreStep = pose.steps.first(where: { $0.isBarre && $0.finger == 1 })
-            let barreRange = barreStep?.barreStringRange
+            let toBarreStep = toPose.steps.first(where: { $0.isBarre && $0.finger == 1 })
+            let toBarreRange = toBarreStep?.barreStringRange
+            let fromBarreStep = fromPose.steps.first(where: { $0.isBarre && $0.finger == 1 })
+            let fromBarreRange = fromBarreStep?.barreStringRange
 
             for finger in 1...4 {
                 guard let halo = targetHaloNodes[finger] else { continue }
-                if finger == 1 && barreRange != nil {
+                if finger == 1 && toBarreRange != nil {
                     halo.isHidden = true
                     continue
                 }
-                if let target = resolved.fingerTargets[finger], target.worldPoint.count >= 3 {
+                if let target = toResolved.fingerTargets[finger], target.worldPoint.count >= 3 {
                     halo.isHidden = false
                     halo.position = SCNVector3(
-                        target.worldPoint[0] + capoOffsetX,
+                        target.worldPoint[0] + toCapoOffsetX,
                         target.worldPoint[1],
                         target.worldPoint[2] - 0.015
                     )
                     let isHighlighted = highlightedFinger == finger
-                    let isPressed = pressedFingers.contains(finger)
-                    halo.scale = isHighlighted
-                        ? SCNVector3(1.25, 1.25, 1.25)
-                        : (isPressed ? SCNVector3(1.0, 1.0, 1.0) : SCNVector3(0.86, 0.86, 0.86))
+                    let cw = frame.contactWeight(forFinger: finger)
+                    let isAnchored = anchoredFingers.contains(finger)
+                    let reveal: Float = isAnchored ? 1.0 : min(1.0, max(0.24, (u - 0.15) / 0.55))
+                    halo.opacity = CGFloat(reveal)
+                    let baseScale: Float = 0.86 + 0.14 * cw
+                    let s: Float = isHighlighted ? max(1.25, baseScale * 1.25) : baseScale
+                    halo.scale = SCNVector3(s, s, s)
                 } else {
                     halo.isHidden = true
                 }
             }
 
-            if let barreStep, let barreRange {
-                let bx: Float
-                if let t1 = resolved.fingerTargets[1], t1.worldPoint.count >= 3 {
-                    bx = t1.worldPoint[0] + capoOffsetX
+            if let barreStep = toBarreStep, let barreRange = toBarreRange {
+                let isAnchoredBarre = anchoredFingers.contains(1)
+                let pressW1 = frame.toPressWeight(forFinger: 1)
+                let approachFade = Hand3DTransitionTrajectory.smoothStep((u - 0.26) / 0.52)
+                let opacity: Float = isAnchoredBarre
+                    ? 1.0
+                    : (toPressed.contains(1) ? (0.30 * approachFade + 0.70 * pressW1) : (0.55 * approachFade))
+                let clampScale: Float = (highlightedFinger == 1)
+                    ? 1.15
+                    : (isAnchoredBarre ? 1.0 : (0.88 + 0.12 * pressW1))
+                layoutBarreClampNodes(
+                    barreStep: barreStep,
+                    barreRange: barreRange,
+                    resolved: toResolved,
+                    capoOffsetX: toCapoOffsetX,
+                    rig: rig,
+                    scale: clampScale,
+                    opacity: opacity
+                )
+            } else if let oldBarreStep = fromBarreStep, let oldBarreRange = fromBarreRange {
+                let relW1 = frame.fromReleaseWeight(forFinger: 1)
+                if relW1 > 0.015 {
+                    layoutBarreClampNodes(
+                        barreStep: oldBarreStep,
+                        barreRange: oldBarreRange,
+                        resolved: fromResolved,
+                        capoOffsetX: fromCapoOffsetX,
+                        rig: rig,
+                        scale: 0.88 + 0.12 * relW1,
+                        opacity: relW1
+                    )
                 } else {
-                    bx = barreFretWorldX(fret: barreStep.fret, rig: rig) + capoOffsetX
-                }
-
-                let isHighlighted = highlightedFinger == 1
-                let isPressed = pressedFingers.contains(1)
-                let clampScale: Float = isHighlighted ? 1.15 : (isPressed ? 1.0 : 0.88)
-
-                var lowPoint: SCNVector3?
-                var highPoint: SCNVector3?
-                for string in 1...6 {
-                    guard let clampNode = barreStringClampNodes[string] else { continue }
-                    if barreRange.contains(string),
-                       let pt = stringWorldPoint(string: string, worldX: bx, rig: rig) {
-                        clampNode.isHidden = false
-                        clampNode.position = SCNVector3(pt.x, pt.y, pt.z - 0.012)
-                        clampNode.scale = SCNVector3(clampScale, clampScale, clampScale)
-                        if string == barreRange.lowerBound { lowPoint = clampNode.position }
-                        if string == barreRange.upperBound { highPoint = clampNode.position }
-                    } else {
-                        clampNode.isHidden = true
-                    }
-                }
-
-                if let rail = barreClampRailNode, let pLow = lowPoint, let pHigh = highPoint {
-                    let dy = pHigh.y - pLow.y
-                    let sign: Float = dy >= 0 ? 1 : -1
-                    let start = SCNVector3(pLow.x, pLow.y - sign * 0.07, pLow.z)
-                    let end = SCNVector3(pHigh.x, pHigh.y + sign * 0.07, pHigh.z)
-                    alignSegment(rail, from: start, to: end)
-                } else {
-                    barreClampRailNode?.isHidden = true
+                    hideBarreClampNodes()
                 }
             } else {
-                barreClampRailNode?.isHidden = true
-                for string in 1...6 {
-                    barreStringClampNodes[string]?.isHidden = true
+                hideBarreClampNodes()
+            }
+        }
+
+        private func layoutBarreClampNodes(
+            barreStep: FingerPlacementStep,
+            barreRange: ClosedRange<Int>,
+            resolved: ResolvedRigBonePose,
+            capoOffsetX: Float,
+            rig: GuitarHandRigAsset,
+            scale: Float,
+            opacity: Float
+        ) {
+            guard opacity > 0.01 else {
+                hideBarreClampNodes()
+                return
+            }
+            let bx: Float
+            if let t1 = resolved.fingerTargets[1], t1.worldPoint.count >= 3 {
+                bx = t1.worldPoint[0] + capoOffsetX
+            } else {
+                bx = barreFretWorldX(fret: barreStep.fret, rig: rig) + capoOffsetX
+            }
+
+            var lowPoint: SCNVector3?
+            var highPoint: SCNVector3?
+            for string in 1...6 {
+                guard let clampNode = barreStringClampNodes[string] else { continue }
+                if barreRange.contains(string),
+                   let pt = stringWorldPoint(string: string, worldX: bx, rig: rig) {
+                    clampNode.isHidden = false
+                    clampNode.opacity = CGFloat(opacity)
+                    clampNode.position = SCNVector3(pt.x, pt.y, pt.z - 0.012)
+                    clampNode.scale = SCNVector3(scale, scale, scale)
+                    if string == barreRange.lowerBound { lowPoint = clampNode.position }
+                    if string == barreRange.upperBound { highPoint = clampNode.position }
+                } else {
+                    clampNode.isHidden = true
+                    clampNode.opacity = 1.0
                 }
+            }
+
+            if let rail = barreClampRailNode, let pLow = lowPoint, let pHigh = highPoint {
+                let dy = pHigh.y - pLow.y
+                let sign: Float = dy >= 0 ? 1 : -1
+                let start = SCNVector3(pLow.x, pLow.y - sign * 0.07, pLow.z)
+                let end = SCNVector3(pHigh.x, pHigh.y + sign * 0.07, pHigh.z)
+                alignSegment(rail, from: start, to: end)
+                rail.opacity = CGFloat(opacity)
+            } else {
+                barreClampRailNode?.isHidden = true
+                barreClampRailNode?.opacity = 1.0
+            }
+        }
+
+        private func hideBarreClampNodes() {
+            barreClampRailNode?.isHidden = true
+            barreClampRailNode?.opacity = 1.0
+            for string in 1...6 {
+                barreStringClampNodes[string]?.isHidden = true
+                barreStringClampNodes[string]?.opacity = 1.0
             }
         }
 
@@ -2174,15 +2712,19 @@ private struct Hand3DSceneView: UIViewRepresentable {
             )
         }
 
-        private func updateStrings(
-            for pose: Hand3DPose,
-            pressedFingers: Set<Int>,
-            resolved: ResolvedRigBonePose,
-            capoOffsetX: Float = 0
+        private func updateStringsProgressive(
+            u: Float,
+            frame: Hand3DTransitionFrame,
+            anchoredFingers: Set<Int>,
+            fromPose: Hand3DPose,
+            fromResolved: ResolvedRigBonePose,
+            fromCapoOffsetX: Float,
+            toPose: Hand3DPose,
+            toResolved: ResolvedRigBonePose,
+            toCapoOffsetX: Float
         ) {
-            let barreStep = pose.steps.first(where: { $0.isBarre && $0.finger == 1 })
-            let barreRange = barreStep?.barreStringRange
-            let barreActive = barreStep != nil && pressedFingers.contains(1)
+            let fromBarreStep = fromPose.steps.first(where: { $0.isBarre && $0.finger == 1 })
+            let toBarreStep = toPose.steps.first(where: { $0.isBarre && $0.finger == 1 })
 
             for index in 0..<6 {
                 let string = 6 - index
@@ -2190,35 +2732,54 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 let pNut = vec3(rigStr.def.nutPoint)
                 let pBridge = vec3(rigStr.def.bridgePoint)
 
-                if case .fretted(let fret, let finger) = pose.stringStates[index],
-                   pressedFingers.contains(finger),
-                   let target = findStringPressPoint(
-                       string: string,
-                       fret: fret,
-                       finger: finger,
-                       resolved: resolved,
-                       pNut: pNut,
-                       pBridge: pBridge,
-                       capoOffsetX: capoOffsetX
-                   ) {
-                    let depressed = SCNVector3(target.x, target.y, target.z - 0.024)
-                    alignSegment(rigStr.upperSeg, from: pNut, to: depressed)
-                    rigStr.lowerSeg.isHidden = false
-                    alignSegment(rigStr.lowerSeg, from: depressed, to: pBridge)
-                } else if barreActive,
-                          let barreStep,
-                          let barreRange,
-                          barreRange.contains(string),
-                          let target = findStringPressPoint(
-                              string: string,
-                              fret: barreStep.fret,
-                              finger: 1,
-                              resolved: resolved,
-                              pNut: pNut,
-                              pBridge: pBridge,
-                              capoOffsetX: capoOffsetX
-                          ) {
-                    let depressed = SCNVector3(target.x, target.y, target.z - 0.024)
+                let toSpec = resolveStringFretContact(
+                    string: string,
+                    index: index,
+                    pose: toPose,
+                    barreStep: toBarreStep,
+                    resolved: toResolved,
+                    pNut: pNut,
+                    pBridge: pBridge,
+                    capoOffsetX: toCapoOffsetX
+                )
+                let fromSpec = resolveStringFretContact(
+                    string: string,
+                    index: index,
+                    pose: fromPose,
+                    barreStep: fromBarreStep,
+                    resolved: fromResolved,
+                    pNut: pNut,
+                    pBridge: pBridge,
+                    capoOffsetX: fromCapoOffsetX
+                )
+
+                var activeTarget: SCNVector3?
+                var bendWeight: Float = 0.0
+
+                if let toSpec, anchoredFingers.contains(toSpec.finger) {
+                    activeTarget = toSpec.point
+                    bendWeight = 1.0
+                } else if let toSpec, frame.toPressWeight(forFinger: toSpec.finger) > 0.004 {
+                    activeTarget = toSpec.point
+                    bendWeight = frame.toPressWeight(forFinger: toSpec.finger)
+                } else if u < 0.5,
+                          let fromSpec,
+                          !anchoredFingers.contains(fromSpec.finger),
+                          frame.fromReleaseWeight(forFinger: fromSpec.finger) > 0.004 {
+                    activeTarget = fromSpec.point
+                    bendWeight = frame.fromReleaseWeight(forFinger: fromSpec.finger)
+                }
+
+                if let target = activeTarget, bendWeight > 0.004 {
+                    let tLine = max(0, min(1, (target.x - pNut.x) / max(0.001, pBridge.x - pNut.x)))
+                    let straightY = pNut.y + (pBridge.y - pNut.y) * tLine
+                    let straightZ = pNut.z + (pBridge.z - pNut.z) * tLine
+                    let fullDepressedZ = target.z - 0.024
+                    let depressed = SCNVector3(
+                        target.x,
+                        straightY + (target.y - straightY) * bendWeight,
+                        straightZ + (fullDepressedZ - straightZ) * bendWeight
+                    )
                     alignSegment(rigStr.upperSeg, from: pNut, to: depressed)
                     rigStr.lowerSeg.isHidden = false
                     alignSegment(rigStr.lowerSeg, from: depressed, to: pBridge)
@@ -2227,6 +2788,46 @@ private struct Hand3DSceneView: UIViewRepresentable {
                     rigStr.lowerSeg.isHidden = true
                 }
             }
+        }
+
+        private func resolveStringFretContact(
+            string: Int,
+            index: Int,
+            pose: Hand3DPose,
+            barreStep: FingerPlacementStep?,
+            resolved: ResolvedRigBonePose,
+            pNut: SCNVector3,
+            pBridge: SCNVector3,
+            capoOffsetX: Float
+        ) -> (finger: Int, point: SCNVector3)? {
+            guard index < pose.stringStates.count else { return nil }
+            if case .fretted(let fret, let finger) = pose.stringStates[index],
+               let target = findStringPressPoint(
+                   string: string,
+                   fret: fret,
+                   finger: finger,
+                   resolved: resolved,
+                   pNut: pNut,
+                   pBridge: pBridge,
+                   capoOffsetX: capoOffsetX
+               ) {
+                return (finger, target)
+            }
+            if let barreStep,
+               let barreRange = barreStep.barreStringRange,
+               barreRange.contains(string),
+               let target = findStringPressPoint(
+                   string: string,
+                   fret: barreStep.fret,
+                   finger: 1,
+                   resolved: resolved,
+                   pNut: pNut,
+                   pBridge: pBridge,
+                   capoOffsetX: capoOffsetX
+               ) {
+                return (1, target)
+            }
+            return nil
         }
 
         private func findStringPressPoint(
@@ -2351,14 +2952,18 @@ private struct Hand3DSceneView: UIViewRepresentable {
                 guard let rigStr = stringRigs[string],
                       let mat = rigStr.upperSeg.geometry?.firstMaterial else { continue }
                 let delay = Double(step) * 0.045
-                DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
                     SCNTransaction.begin()
                     SCNTransaction.animationDuration = 0.08
                     mat.emission.contents = glowColor
-                    SCNTransaction.completionBlock = {
+                    SCNTransaction.completionBlock = { [weak self] in
                         SCNTransaction.begin()
                         SCNTransaction.animationDuration = 0.45
-                        mat.emission.contents = UIColor.black
+                        if let self, self.lastProblemString == string {
+                            mat.emission.contents = self.coralProblemUIColor.withAlphaComponent(0.78)
+                        } else {
+                            mat.emission.contents = UIColor.black
+                        }
                         SCNTransaction.commit()
                     }
                     SCNTransaction.commit()
@@ -2422,3 +3027,199 @@ private struct Hand3DSceneView: UIViewRepresentable {
         }
     }
 }
+
+#if DEBUG
+enum TutorDiagnosisDebugFactory {
+    static func make(
+        rawKind: String,
+        pose: Hand3DPose?,
+        chordName: String?,
+        pendingNotes: [PlayNote]
+    ) -> TutorDiagnosis {
+        let normalized = rawKind
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "_", with: "")
+            .lowercased()
+
+        // Extract primary fretted target from pose or pendingNotes (defaulting to D2·P1 Finger 1 like C / Am)
+        var targetString = 2
+        var targetFret = 1
+        var targetFinger: Int? = 1
+        var statuses: [Int: Bool] = [5: true, 4: true, 3: true, 2: true, 1: true]
+        var firstSoundingString = 5
+
+        if let pose {
+            var built: [Int: Bool] = [:]
+            var sounding: [Int] = []
+            for idx in 0..<min(6, pose.stringStates.count) {
+                let s = 6 - idx
+                if pose.stringStates[idx] != .muted {
+                    built[s] = true
+                    sounding.append(s)
+                }
+            }
+            if !built.isEmpty { statuses = built }
+            if let highest = sounding.first { firstSoundingString = highest }
+            if let step = pose.steps.first(where: { $0.finger == 1 }) ?? pose.steps.first {
+                targetString = step.string
+                targetFret = step.fret
+                targetFinger = step.finger
+            } else if let firstOpen = sounding.last {
+                targetString = firstOpen
+                targetFret = 0
+                targetFinger = nil
+            }
+        } else if let first = pendingNotes.first {
+            targetString = first.string
+            targetFret = first.fret
+            targetFinger = first.finger
+            if pendingNotes.count > 1 {
+                var built: [Int: Bool] = [:]
+                for n in pendingNotes { built[n.string] = true }
+                statuses = built
+                firstSoundingString = pendingNotes.map(\.string).max() ?? 5
+            }
+        }
+
+        let resolvedChord = (chordName?.isEmpty == false) ? chordName! : "C"
+
+        switch normalized {
+        case "struckmutedbass":
+            var map = statuses
+            map[6] = false
+            return TutorDiagnosis(
+                kind: .struckMutedBass,
+                badgeText: "Phạm D6 (×) · Quạt từ D\(min(5, firstSoundingString))",
+                spokenHint: "Phạm dây sáu, quạt từ dây năm xuống nhé.",
+                problemString: 6,
+                problemFret: 0,
+                targetString: min(5, firstSoundingString),
+                targetFret: 0,
+                problemFinger: nil,
+                stringStatuses: map
+            )
+
+        case "wrongchord":
+            let other = resolvedChord == "Am" ? "C" : "Am"
+            var map = statuses
+            map[targetString] = false
+            return TutorDiagnosis(
+                kind: .wrongChord,
+                badgeText: "Nghe ra \(other) → đổi sang \(resolvedChord)",
+                spokenHint: "Đang nghe ra \(other), đổi sang \(resolvedChord) nhé.",
+                problemString: targetString,
+                problemFret: max(0, targetFret - 1),
+                targetString: targetString,
+                targetFret: targetFret,
+                problemFinger: targetFinger ?? 3,
+                stringStatuses: map
+            )
+
+        case "wrongfret":
+            let fretTarget = max(1, targetFret)
+            return TutorDiagnosis(
+                kind: .wrongFret,
+                badgeText: "D\(targetString) đang buông → bấm P\(fretTarget)",
+                spokenHint: "Dây đang buông, bấm sát thanh phím nhé.",
+                problemString: targetString,
+                problemFret: 0,
+                targetString: targetString,
+                targetFret: fretTarget,
+                problemFinger: targetFinger ?? 1,
+                stringStatuses: [targetString: false]
+            )
+
+        case "wrongstring":
+            let wrongS = targetString < 6 ? targetString + 1 : 5
+            return TutorDiagnosis(
+                kind: .wrongString,
+                badgeText: "Nhầm D\(wrongS) → gảy D\(targetString)",
+                spokenHint: "Gảy nhầm dây, chuyển sang dây đúng nhé.",
+                problemString: wrongS,
+                problemFret: 0,
+                targetString: targetString,
+                targetFret: targetFret,
+                problemFinger: targetFinger,
+                stringStatuses: [wrongS: false, targetString: false]
+            )
+
+        case "outoftune":
+            return TutorDiagnosis(
+                kind: .outOfTune,
+                badgeText: "D\(targetString) hơi thấp (-42c)",
+                spokenHint: "Dây đàn hơi thấp, lên dây chút nhé.",
+                problemString: targetString,
+                problemFret: targetFret,
+                targetString: targetString,
+                targetFret: targetFret,
+                problemFinger: targetFinger,
+                stringStatuses: [targetString: false]
+            )
+
+        case "stringoverlap":
+            return TutorDiagnosis(
+                kind: .stringOverlap,
+                badgeText: "Dính dây bên · Ngắt gọn ngón cũ",
+                spokenHint: "Nhiều dây ngân chồng, ngắt gọn dây cũ nhé.",
+                problemString: targetString,
+                problemFret: targetFret,
+                targetString: targetString,
+                targetFret: targetFret,
+                problemFinger: targetFinger,
+                stringStatuses: [targetString: false]
+            )
+
+        case "wrongstrumstroke":
+            return TutorDiagnosis(
+                kind: .wrongStrumStroke,
+                badgeText: "Ngược chiều · Quạt Xuống ↓",
+                spokenHint: "Hợp âm đúng rồi, quạt xuống ở phách này nhé.",
+                problemString: nil,
+                problemFret: nil,
+                targetString: firstSoundingString,
+                targetFret: nil,
+                problemFinger: nil,
+                stringStatuses: statuses
+            )
+
+        case "timingearly":
+            return TutorDiagnosis(
+                kind: .timingEarly,
+                badgeText: "Hơi sớm (-135ms) · Đợi phách",
+                spokenHint: "Bạn vào hơi sớm, đợi đúng phách gõ nhé.",
+                targetString: targetString,
+                targetFret: targetFret,
+                stringStatuses: statuses
+            )
+
+        case "timinglate":
+            return TutorDiagnosis(
+                kind: .timingLate,
+                badgeText: "Hơi trễ (+145ms) · Bám nhịp",
+                spokenHint: "Hơi trễ nhịp, chuẩn bị ngón sớm hơn nhé.",
+                targetString: targetString,
+                targetFret: targetFret,
+                stringStatuses: statuses
+            )
+
+        default:
+            // Default: mutedChordString (e.g. "mutedChordString")
+            let fretVal = max(1, targetFret)
+            let fingerVal = targetFinger ?? 1
+            var map = statuses
+            map[targetString] = false
+            return TutorDiagnosis(
+                kind: .mutedChordString,
+                badgeText: "Tịt D\(targetString)·P\(fretVal) · Cong Ngón \(LiveTutorEngine.circledFinger(fingerVal))",
+                spokenHint: "Tịt dây \(targetString) phím \(fretVal), dựng cong ngón tay nhé.",
+                problemString: targetString,
+                problemFret: fretVal,
+                targetString: targetString,
+                targetFret: fretVal,
+                problemFinger: fingerVal,
+                stringStatuses: map
+            )
+        }
+    }
+}
+#endif

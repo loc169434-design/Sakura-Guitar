@@ -98,6 +98,23 @@ struct PlayTrack: Equatable {
         self.chords = chords
     }
 
+    var barCount: Int {
+        max(1, Int(ceil((totalBeats - 1e-6) / max(1e-6, beatsPerBar))))
+    }
+
+    func guidedPhraseRanges(barsPerPhrase: Int = 2) -> [ClosedRange<Int>] {
+        let totalBars = barCount
+        let step = max(1, barsPerPhrase)
+        var ranges: [ClosedRange<Int>] = []
+        var start = 0
+        while start < totalBars {
+            let end = min(totalBars - 1, start + step - 1)
+            ranges.append(start...end)
+            start += step
+        }
+        return ranges
+    }
+
     func sliced(bars: ClosedRange<Int>) -> PlayTrack {
         let clampedLower = max(0, bars.lowerBound)
         let clampedUpper = max(clampedLower, bars.upperBound)

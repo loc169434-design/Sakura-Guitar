@@ -25,11 +25,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Headphones
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -45,6 +40,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
@@ -129,16 +126,15 @@ fun ComposerAssetPortrait(
         Box(
             modifier = modifier.background(
                 Brush.linearGradient(
-                    colors = listOf(fallbackTint.copy(alpha = 0.22f), GuitarTheme.raised)
+                    colors = listOf(GuitarTheme.surfaceSubtle, GuitarTheme.surfaceMuted)
                 )
             ),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                imageVector = Icons.Rounded.MusicNote,
-                contentDescription = null,
+            SakuraIcon(
+                name = SakuraIconName.Songs,
                 tint = fallbackTint,
-                modifier = Modifier.size(22.dp)
+                size = 22.dp
             )
         }
     }
@@ -340,7 +336,7 @@ private fun MasterTrioCover(
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFF6E3), Color(0xFFFBE4C0))
+                    colors = listOf(Color(0xFFF8FAFC), Color(0xFFF1F5F9))
                 )
             )
     ) {
@@ -414,7 +410,7 @@ private fun ChordCardsVectorCover(
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFFE9FBF0), Color(0xFFE4F2FE))
+                    colors = listOf(Color(0xFFF8FAFC), Color(0xFFEFF6FF))
                 )
             ),
         contentAlignment = Alignment.Center
@@ -751,7 +747,7 @@ private fun StrumPatternVectorCover(
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFF8EA), Color(0xFFF3E2C3))
+                    colors = listOf(Color(0xFFF8FAFC), Color(0xFFF1F5F9))
                 )
             )
     ) {
@@ -824,24 +820,34 @@ private fun StrumPatternVectorCover(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tokens.forEach { token ->
+                    val isSparkleAccent = token.any { it.code >= 0x1F300 }
+                    val cleanToken = if (isSparkleAccent) "" else token
                     Box(
                         modifier = Modifier
                             .shadow(2.dp, RoundedCornerShape(8.dp))
                             .background(strumArrowColor(token), RoundedCornerShape(8.dp))
-                            .padding(horizontal = if (token.length > 1) 6.dp else 0.dp)
+                            .padding(horizontal = if (cleanToken.length > 1) 6.dp else 0.dp)
                             .size(
-                                width = if (token.length > 1) Dp.Unspecified else if (isCompact) 22.dp else 27.dp,
+                                width = if (cleanToken.length > 1) Dp.Unspecified else if (isCompact) 22.dp else 27.dp,
                                 height = if (isCompact) 24.dp else 30.dp
                             ),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = token,
-                            fontSize = if (isCompact) 11.sp else 13.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = if (token.length > 1) 2.dp else 0.dp)
-                        )
+                        if (isSparkleAccent) {
+                            SakuraIcon(
+                                name = SakuraIconName.Sparkles,
+                                size = if (isCompact) 13.dp else 15.dp,
+                                tint = Color.White
+                            )
+                        } else {
+                            Text(
+                                text = cleanToken,
+                                fontSize = if (isCompact) 11.sp else 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = if (cleanToken.length > 1) 2.dp else 0.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -851,11 +857,11 @@ private fun StrumPatternVectorCover(
 
 private fun strumArrowColor(token: String): Color {
     return when {
-        token.contains("🌸") || token.contains("🎆") || token.contains("✕") || token == "x" -> GuitarTheme.pink
+        token.any { it.code >= 0x1F300 } || token.contains("✕") || token == "x" -> GuitarTheme.pink
         token.contains("⇣") -> GuitarTheme.gold
-        token.contains("↓↑") -> GuitarTheme.lavender
+        token.contains("↓↑") -> GuitarTheme.slateActive
         token.contains("↑") -> GuitarTheme.teal
-        token == "p" || token.contains("Bùm") || token.contains("ima") -> GuitarTheme.tangerine
+        token == "p" || token.contains("Bùm") || token.contains("ima") -> GuitarTheme.amberDeep
         else -> GuitarTheme.primary
     }
 }
@@ -875,7 +881,7 @@ private fun FingerstyleVectorCover(
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFFFFF3F5), Color(0xFFF8EAE4))
+                    colors = listOf(Color(0xFFF8FAFC), Color(0xFFF1F5F9))
                 )
             ),
         contentAlignment = Alignment.Center
@@ -923,6 +929,7 @@ private fun FingerstyleVectorCover(
             Row(horizontalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 6.dp)) {
                 tokens.forEachIndexed { idx, tok ->
                     val circleSize = if (isCompact) 23.dp else 28.dp
+                    val cleanTok = tok.filter { it.code < 0x2600 }.ifEmpty { "${idx + 1}" }
                     Box(
                         modifier = Modifier
                             .size(circleSize)
@@ -932,7 +939,7 @@ private fun FingerstyleVectorCover(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = tok,
+                            text = cleanTok,
                             fontSize = if (isCompact) 10.sp else 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = GuitarTheme.fingerForeground((idx % 4) + 1),
@@ -1069,7 +1076,7 @@ private fun StudioToolVectorCover(
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    colors = listOf(tint.copy(alpha = 0.16f), Color(0xFFFAF7F0))
+                    colors = listOf(GuitarTheme.surfaceSubtle, GuitarTheme.surfaceMuted)
                 )
             ),
         contentAlignment = Alignment.Center
@@ -1083,7 +1090,7 @@ private fun StudioToolVectorCover(
                     Box(
                         modifier = Modifier
                             .size(if (isCompact) 34.dp else 44.dp)
-                            .background(GuitarTheme.teal, RoundedCornerShape(11.dp)),
+                            .background(GuitarTheme.slateActive, RoundedCornerShape(11.dp)),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -1094,11 +1101,10 @@ private fun StudioToolVectorCover(
                         )
                     }
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Icon(
-                            imageVector = Icons.Rounded.SwapHoriz,
-                            contentDescription = null,
+                        SakuraIcon(
+                            name = SakuraIconName.Refresh,
                             tint = GuitarTheme.mint,
-                            modifier = Modifier.size(if (isCompact) 16.dp else 20.dp)
+                            size = if (isCompact) 15.dp else 18.dp
                         )
                         Text(
                             text = "60s",
@@ -1147,7 +1153,7 @@ private fun StudioToolVectorCover(
                     val wx = cx + botW * 0.24f
                     val wy = (botY + topY) * 0.52f
                     drawRoundRect(
-                        color = GuitarTheme.teal,
+                        color = GuitarTheme.primary,
                         topLeft = Offset(wx - 6.dp.toPx(), wy - 4.dp.toPx()),
                         size = Size(12.dp.toPx(), 8.dp.toPx()),
                         cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx())
@@ -1161,26 +1167,24 @@ private fun StudioToolVectorCover(
                         val minDim = min(size.width, size.height)
                         for (ring in 0 until 3) {
                             drawCircle(
-                                color = GuitarTheme.pink.copy(alpha = 0.28f - ring * 0.07f),
+                                color = GuitarTheme.ink.copy(alpha = 0.18f - ring * 0.05f),
                                 radius = minDim * (0.27f + ring * 0.11f),
-                                style = Stroke(width = 2.dp.toPx())
+                                style = Stroke(width = 1.6.dp.toPx())
                             )
                         }
                     }
-                    Icon(
-                        imageVector = Icons.Rounded.Headphones,
-                        contentDescription = null,
-                        tint = GuitarTheme.pink,
-                        modifier = Modifier.size(if (isCompact) 24.dp else 32.dp)
+                    SakuraIcon(
+                        name = SakuraIconName.Ear,
+                        tint = GuitarTheme.ink,
+                        size = if (isCompact) 24.dp else 30.dp
                     )
                 }
             }
             else -> {
-                Icon(
-                    imageVector = Icons.Rounded.MusicNote,
-                    contentDescription = null,
+                SakuraIcon(
+                    name = SakuraIconName.Guitar,
                     tint = tint,
-                    modifier = Modifier.size(28.dp)
+                    size = 26.dp
                 )
             }
         }
@@ -1196,13 +1200,17 @@ fun ChordDiagramComposable(
     chord: ChordShape,
     showFingers: Boolean = true,
     modifier: Modifier = Modifier,
-    size: Dp = 96.dp
+    size: Dp = 96.dp,
+    problemString: Int? = null,
+    verifiedStrings: Map<Int, Boolean> = emptyMap()
 ) {
     ChordDiagramComposable(
         shape = chord,
         modifier = modifier,
         size = size,
-        useFingerColors = showFingers
+        useFingerColors = showFingers,
+        problemString = problemString,
+        verifiedStrings = verifiedStrings
     )
 }
 
@@ -1212,7 +1220,9 @@ fun ChordDiagramComposable(
     modifier: Modifier = Modifier,
     size: Dp = 132.dp,
     accent: Color = GuitarTheme.mint,
-    useFingerColors: Boolean = true
+    useFingerColors: Boolean = true,
+    problemString: Int? = null,
+    verifiedStrings: Map<Int, Boolean> = emptyMap()
 ) {
     val textMeasurer = rememberTextMeasurer()
     val frettedValues = remember(shape) { shape.frets.filterNotNull().filter { it > 0 } }
@@ -1300,15 +1310,41 @@ fun ChordDiagramComposable(
             )
         }
 
-        // 6 vertical strings
+        // 6 vertical strings (with live diagnostic coral/emerald string highlights)
         for (col in 0 until 6) {
+            val stringNum = 6 - col
             val x = leftPad + col * colW
-            val strTint = if (col < 3) GuitarTheme.bronzeString.copy(alpha = 0.88f) else GuitarTheme.silverString.copy(alpha = 0.84f)
+            val isProblemStr = problemString == stringNum || verifiedStrings[stringNum] == false
+            val isVerifiedStr = !isProblemStr && verifiedStrings[stringNum] == true
+            if (isProblemStr) {
+                drawLine(
+                    color = GuitarTheme.pink.copy(alpha = 0.30f),
+                    start = Offset(x, topPad),
+                    end = Offset(x, topPad + gridH),
+                    strokeWidth = max(4.5.dp.toPx(), colW * 0.34f),
+                    cap = StrokeCap.Round
+                )
+            } else if (isVerifiedStr) {
+                drawLine(
+                    color = GuitarTheme.mint.copy(alpha = 0.22f),
+                    start = Offset(x, topPad),
+                    end = Offset(x, topPad + gridH),
+                    strokeWidth = max(3.5.dp.toPx(), colW * 0.24f),
+                    cap = StrokeCap.Round
+                )
+            }
+            val strTint = when {
+                isProblemStr -> GuitarTheme.pink
+                isVerifiedStr -> GuitarTheme.tactileGreen
+                col < 3 -> GuitarTheme.bronzeString.copy(alpha = 0.88f)
+                else -> GuitarTheme.silverString.copy(alpha = 0.84f)
+            }
+            val baseStroke = max(1.dp.toPx(), (2.1f - col * 0.18f).dp.toPx())
             drawLine(
                 color = strTint,
                 start = Offset(x, topPad),
                 end = Offset(x, topPad + gridH),
-                strokeWidth = max(1.dp.toPx(), (2.1f - col * 0.18f).dp.toPx())
+                strokeWidth = if (isProblemStr) max(2.2.dp.toPx(), baseStroke * 1.35f) else baseStroke
             )
         }
 
@@ -1347,38 +1383,126 @@ fun ChordDiagramComposable(
             }
         }
 
-        // Open / muted markers and finger dots
+        // Open / muted markers, verified emerald ticks, and finger dots (+ coral problem halo)
         val dotSize = min(rowH * 0.68f, colW * 0.82f)
+        val headerY = topPad * 0.42f
         for (col in 0 until min(6, shape.frets.size)) {
+            val stringNum = 6 - col
             val x = leftPad + col * colW
             val fret = shape.frets[col]
             val finger = shape.fingers.getOrElse(col) { 0 }
+            val isProblemStr = problemString == stringNum || verifiedStrings[stringNum] == false
+            val isVerifiedStr = !isProblemStr && verifiedStrings[stringNum] == true
 
             if (fret == null) {
+                if (isProblemStr) {
+                    val haloR = max(5.2.dp.toPx(), w * 0.052f)
+                    drawCircle(
+                        color = GuitarTheme.pink.copy(alpha = 0.20f),
+                        radius = haloR * 1.25f,
+                        center = Offset(x, headerY)
+                    )
+                    drawCircle(
+                        color = GuitarTheme.pink,
+                        radius = haloR,
+                        center = Offset(x, headerY),
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
+                }
                 val xLabel = textMeasurer.measure(
                     text = "×",
                     style = TextStyle(
                         fontSize = max(10f, size.value * 0.10f).sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = GuitarTheme.muted
+                        color = if (isProblemStr) GuitarTheme.pink else GuitarTheme.muted
                     )
                 )
                 drawText(
                     textLayoutResult = xLabel,
-                    topLeft = Offset(x - xLabel.size.width * 0.5f, topPad * 0.42f - xLabel.size.height * 0.5f)
+                    topLeft = Offset(x - xLabel.size.width * 0.5f, headerY - xLabel.size.height * 0.5f)
                 )
             } else if (fret == 0) {
                 val r = max(3.2.dp.toPx(), w * 0.034f)
-                drawCircle(
-                    color = GuitarTheme.mint,
-                    radius = r,
-                    center = Offset(x, topPad * 0.42f),
-                    style = Stroke(width = 1.8.dp.toPx())
-                )
+                if (isProblemStr) {
+                    drawCircle(
+                        color = GuitarTheme.pink.copy(alpha = 0.22f),
+                        radius = r * 1.55f,
+                        center = Offset(x, headerY)
+                    )
+                    drawCircle(
+                        color = GuitarTheme.pink,
+                        radius = r,
+                        center = Offset(x, headerY),
+                        style = Stroke(width = 2.0.dp.toPx())
+                    )
+                } else if (isVerifiedStr) {
+                    drawCircle(
+                        color = GuitarTheme.mint.copy(alpha = 0.22f),
+                        radius = r * 1.3f,
+                        center = Offset(x, headerY)
+                    )
+                    drawCircle(
+                        color = GuitarTheme.mint,
+                        radius = r,
+                        center = Offset(x, headerY),
+                        style = Stroke(width = 2.0.dp.toPx())
+                    )
+                } else {
+                    drawCircle(
+                        color = GuitarTheme.mint,
+                        radius = r,
+                        center = Offset(x, headerY),
+                        style = Stroke(width = 1.8.dp.toPx())
+                    )
+                }
             } else {
+                // Subtle top tick / warning dot above nut for verified or muted fretted strings
+                if (isProblemStr) {
+                    val warnR = max(2.8.dp.toPx(), w * 0.028f)
+                    drawCircle(
+                        color = GuitarTheme.pink.copy(alpha = 0.24f),
+                        radius = warnR * 1.5f,
+                        center = Offset(x, headerY)
+                    )
+                    drawCircle(
+                        color = GuitarTheme.pink,
+                        radius = warnR,
+                        center = Offset(x, headerY)
+                    )
+                } else if (isVerifiedStr) {
+                    val tickHalf = max(2.6.dp.toPx(), w * 0.026f)
+                    val tickPath = Path().apply {
+                        moveTo(x - tickHalf, headerY)
+                        lineTo(x - tickHalf * 0.2f, headerY + tickHalf * 0.78f)
+                        lineTo(x + tickHalf * 1.05f, headerY - tickHalf * 0.75f)
+                    }
+                    drawPath(
+                        path = tickPath,
+                        color = GuitarTheme.mint,
+                        style = Stroke(
+                            width = max(1.5.dp.toPx(), w * 0.015f),
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
+                    )
+                }
+
                 val rel = fret - baseFret + 1
                 if (rel in 1..5) {
                     val y = topPad + (rel - 0.5f) * rowH
+                    if (isProblemStr) {
+                        drawCircle(
+                            color = GuitarTheme.pink.copy(alpha = 0.26f),
+                            radius = dotSize * 0.78f,
+                            center = Offset(x, y)
+                        )
+                        drawCircle(
+                            color = GuitarTheme.pink,
+                            radius = dotSize * 0.64f,
+                            center = Offset(x, y),
+                            style = Stroke(width = max(1.8.dp.toPx(), dotSize * 0.12f))
+                        )
+                    }
                     val dotFill = if (useFingerColors) GuitarTheme.fingerColor(finger, accent) else accent
                     val dotFg = if (useFingerColors) GuitarTheme.fingerForeground(finger) else Color.White
                     drawCircle(
@@ -1422,7 +1546,9 @@ data class FretHighlightUi(
 fun FretboardDiagramComposable(
     highlightedNotes: List<Pair<Int, Int>>,
     maxFret: Int = 5,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    problemString: Int? = null,
+    heardWrongNote: Pair<Int, Int>? = null
 ) {
     FretboardDiagramComposable(
         frets = 0..maxFret.coerceAtLeast(3),
@@ -1430,6 +1556,8 @@ fun FretboardDiagramComposable(
             FretHighlightUi(string = s, fret = f, label = "?", color = GuitarTheme.primary)
         },
         rowHeight = 16.dp,
+        problemString = problemString,
+        heardWrongNote = heardWrongNote,
         modifier = modifier
     )
 }
@@ -1441,11 +1569,22 @@ fun FretboardDiagramComposable(
     modifier: Modifier = Modifier,
     tuning: List<Int> = STANDARD_TUNING_MIDI,
     rowHeight: Dp = 36.dp,
+    problemString: Int? = null,
+    heardWrongNote: Pair<Int, Int>? = null,
     onTap: ((string: Int, fret: Int) -> Unit)? = null
 ) {
-    val fretList = remember(frets) { frets.toList() }
+    val effectiveFrets = remember(frets, heardWrongNote) {
+        val wrongFret = heardWrongNote?.second
+        if (wrongFret != null && wrongFret in 0..12) {
+            min(frets.first, wrongFret)..max(frets.last, wrongFret)
+        } else {
+            frets
+        }
+    }
+    val fretList = remember(effectiveFrets) { effectiveFrets.toList() }
     val inlayFrets = remember { setOf(3, 5, 7, 9, 12) }
     val boardHeight = rowHeight * 6
+    val resolvedProblemString = problemString ?: heardWrongNote?.first
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1483,7 +1622,7 @@ fun FretboardDiagramComposable(
                     style = Stroke(width = 1.8.dp.toPx())
                 )
 
-                val showNut = frets.first == 0
+                val showNut = effectiveFrets.first == 0
                 fretList.forEachIndexed { idx, fret ->
                     val x = labelPx + (idx + 1) * cellPx
                     if (fret == 0 && showNut) {
@@ -1528,16 +1667,26 @@ fun FretboardDiagramComposable(
                 val rowPx = boardH / 6f
                 for (string in 1..6) {
                     val y = (string - 0.5f) * rowPx
-                    val strColor = if (string >= 4) {
-                        GuitarTheme.bronzeString.copy(alpha = 0.88f)
-                    } else {
-                        GuitarTheme.silverString.copy(alpha = 0.84f)
+                    val isProblemStr = resolvedProblemString == string
+                    if (isProblemStr) {
+                        drawLine(
+                            color = GuitarTheme.pink.copy(alpha = 0.28f),
+                            start = Offset(labelPx, y),
+                            end = Offset(size.width, y),
+                            strokeWidth = max(6.dp.toPx(), rowPx * 0.42f),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    val strColor = when {
+                        isProblemStr -> GuitarTheme.pink
+                        string >= 4 -> GuitarTheme.bronzeString.copy(alpha = 0.88f)
+                        else -> GuitarTheme.silverString.copy(alpha = 0.84f)
                     }
                     drawLine(
                         color = strColor,
                         start = Offset(labelPx, y),
                         end = Offset(size.width, y),
-                        strokeWidth = widths[string - 1].dp.toPx()
+                        strokeWidth = if (isProblemStr) max(2.4.dp.toPx(), widths[string - 1].dp.toPx() * 1.25f) else widths[string - 1].dp.toPx()
                     )
                 }
             }
@@ -1570,6 +1719,7 @@ fun FretboardDiagramComposable(
 
                         fretList.forEach { fret ->
                             val hit = highlights.firstOrNull { it.string == string && it.fret == fret }
+                            val isWrongCell = heardWrongNote?.first == string && heardWrongNote.second == fret
                             val dotSize = min(rowHeight.value * 0.78f, cellW.value - 4f).coerceIn(14f, 32f).dp
                             Box(
                                 modifier = Modifier
@@ -1584,22 +1734,61 @@ fun FretboardDiagramComposable(
                                     ),
                                 contentAlignment = Alignment.Center
                             ) {
-                                if (hit != null) {
+                                if (isWrongCell && hit == null) {
                                     Box(
                                         modifier = Modifier
-                                            .size(dotSize)
-                                            .shadow(3.dp, CircleShape)
-                                            .background(hit.color, CircleShape),
+                                            .size((dotSize.value * 1.18f).dp)
+                                            .background(GuitarTheme.pink.copy(alpha = 0.24f), CircleShape)
+                                            .border(2.dp, GuitarTheme.pink, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        if (!hit.label.isNullOrEmpty()) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size((dotSize.value * 0.82f).dp)
+                                                .shadow(2.dp, CircleShape)
+                                                .background(GuitarTheme.pink, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
                                             Text(
-                                                text = hit.label,
+                                                text = "×",
                                                 fontSize = max(9f, dotSize.value * 0.44f).sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = hit.textColor,
+                                                fontWeight = FontWeight.ExtraBold,
+                                                color = Color.White,
                                                 maxLines = 1
                                             )
+                                        }
+                                    }
+                                } else if (hit != null) {
+                                    Box(
+                                        modifier = Modifier
+                                            .then(
+                                                if (isWrongCell) {
+                                                    Modifier
+                                                        .size((dotSize.value * 1.22f).dp)
+                                                        .background(GuitarTheme.pink.copy(alpha = 0.24f), CircleShape)
+                                                        .border(2.dp, GuitarTheme.pink, CircleShape)
+                                                } else {
+                                                    Modifier
+                                                }
+                                            ),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(dotSize)
+                                                .shadow(3.dp, CircleShape)
+                                                .background(hit.color, CircleShape),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (!hit.label.isNullOrEmpty()) {
+                                                Text(
+                                                    text = hit.label,
+                                                    fontSize = max(9f, dotSize.value * 0.44f).sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = hit.textColor,
+                                                    maxLines = 1
+                                                )
+                                            }
                                         }
                                     }
                                 }

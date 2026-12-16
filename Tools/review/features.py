@@ -74,12 +74,18 @@ def extract_causal_samples(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
         learner_rts: deque[float] = deque(maxlen=25)
 
         for row in l_rows:
-            skill = str(row.get("skill", ""))
-            item = str(row.get("item", ""))
-            kind = str(row.get("kind", ""))
-            day = int(row.get("day", 0))
+            skill = str(row.get("skill") or "")
+            item = str(row.get("item") or "")
+            kind = str(row.get("kind") or "")
+            raw_day = row.get("day")
+            day = int(raw_day) if isinstance(raw_day, (int, float)) and not isinstance(raw_day, bool) else 0
             correct = bool(row.get("correct", False))
-            rt_ms = float(row.get("responseMs", 2500.0))
+            raw_rt = row.get("responseMs")
+            rt_ms = (
+                float(raw_rt)
+                if isinstance(raw_rt, (int, float)) and not isinstance(raw_rt, bool) and np.isfinite(float(raw_rt))
+                else 2500.0
+            )
             skipped = bool(row.get("skipped", False))
 
             mastery_before = skill_mastery.get(skill, 0.1)

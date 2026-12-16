@@ -3,9 +3,13 @@ package com.locnguyen.sakuraguitar
 import com.locnguyen.sakuraguitar.core.audio.AcousticSampleBank
 import com.locnguyen.sakuraguitar.core.audio.ChordRecognizer
 import com.locnguyen.sakuraguitar.core.audio.GuitarTuning
+import com.locnguyen.sakuraguitar.core.audio.LiveTutorEngine
 import com.locnguyen.sakuraguitar.core.audio.PitchDetector
+import com.locnguyen.sakuraguitar.core.audio.PitchReading
 import com.locnguyen.sakuraguitar.core.audio.PracticeSound
+import com.locnguyen.sakuraguitar.core.audio.TutorMistakeKind
 import com.locnguyen.sakuraguitar.core.model.Curriculum
+import com.locnguyen.sakuraguitar.core.model.DifficultyTier
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
 import com.locnguyen.sakuraguitar.core.model.Pitch
@@ -30,6 +34,9 @@ import com.locnguyen.sakuraguitar.core.progression.SubExercise
 import com.locnguyen.sakuraguitar.core.progression.TabOmrScanner
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.core.progression.WarmupItemStats
+import com.locnguyen.sakuraguitar.gl3d.GuitarHandRigAsset
+import com.locnguyen.sakuraguitar.gl3d.Hand3DBiomechanicalTransition
+import com.locnguyen.sakuraguitar.gl3d.resolveRigBonePose
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -41,14 +48,23 @@ import java.io.File
 import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 class CoreParityTest {
 
     companion object {
+        private const val QUAT_NORM_TOLERANCE = 1e-3f
+        private const val ENDPOINT_ANGLE_TOLERANCE_DEG = 0.05f
+        private const val ENDPOINT_POS_TOLERANCE = 1e-4f
+        private const val MAX_CONSECUTIVE_FRAME_STEP_DEG = 25.0f
+        private const val TRAJECTORY_SAMPLE_INTERVALS = 25
+
         private lateinit var assetsDir: File
         private lateinit var curriculum: Curriculum
         private lateinit var sampleBank: AcousticSampleBank
+        private lateinit var handRig: GuitarHandRigAsset
 
         @JvmStatic
         @BeforeClass
@@ -65,6 +81,9 @@ class CoreParityTest {
             curriculum = Curriculum.loadFromJson(curriculumJson)
             sampleBank = AcousticSampleBank.loadFromFile(File(assetsDir, "acoustic-guitar-bank.bin"))
             AcousticSampleBank.installShared(sampleBank)
+            handRig = File(assetsDir, "guitar-hand-rig.json").inputStream().use { stream ->
+                GuitarHandRigAsset.loadFromStream(stream)
+            }
         }
     }
 
@@ -75,7 +94,7 @@ class CoreParityTest {
         assertEquals(18, curriculum.chords.size)
         assertTrue("Expected >= 62 lessons, got ${curriculum.lessons.size}", curriculum.lessons.size >= 62)
         assertEquals(7, curriculum.units.size)
-        assertEquals(18, curriculum.theory.size)
+        assertEquals(21, curriculum.theory.size)
         assertEquals(15, curriculum.drills.size)
         assertEquals(12, curriculum.stages.size)
 
@@ -555,5 +574,554 @@ class CoreParityTest {
         assertEquals(1, roundTripped!!.checkins.size)
         assertEquals(7, roundTripped.checkins.first().dayIndex)
         assertFalse(roundTripped.isCheckinDue(onDate = LocalDate.parse("2026-01-08")))
+    }
+
+    @Test
+    fun hand3DBiomechanicalTransition_all18x18ChordTransitions_preserveUnitQuaternionsZeroFlipsAndExactConvergence() {
+        assertEquals(1, handRig.schemaVersion)
+        assertEquals(22, handRig.bones.size)
+        assertEquals(18, curriculum.chords.size)
+        assertTrue("Expected >= 7,720 hand vertices, got ${handRig.handMesh.vertexCount}", handRig.handMesh.vertexCount >= 7_720)
+
+        val allPressed = Hand3DBiomechanicalTransition.ALL_FINGERS_PRESSED
+        val poses = curriculum.chords.map { Hand3DPoseEngine.poseForChord(it) }
+        val resolvedPoses = poses.map { pose ->
+            val resolved = pose.resolveRigBonePose(handRig, allPressed)
+            assertEquals("Expected 22 pressedBoneOrientations for ${pose.chordName}", 22, resolved.pressedBoneOrientations.size)
+            assertEquals("Expected 22 hoverBoneOrientations for ${pose.chordName}", 22, resolved.hoverBoneOrientations.size)
+            resolved
+        }
+
+        val transition = Hand3DBiomechanicalTransition(handRig.bones.size)
+        val evalArmPos = FloatArray(3)
+        val evalArmQuat = FloatArray(4)
+        val evalBoneQuats = Array(handRig.bones.size) { FloatArray(4) }
+        val evalContacts = FloatArray(5)
+
+        val prevArmQuat = FloatArray(4)
+        val prevBoneQuats = Array(handRig.bones.size) { FloatArray(4) }
+        val checkpoints = floatArrayOf(0f, 0.2f, 0.5f, 0.8f, 1.0f)
+
+        for (fromIdx in poses.indices) {
+            val fromPose = poses[fromIdx]
+            val fromResolved = resolvedPoses[fromIdx]
+            for (toIdx in poses.indices) {
+                val toPose = poses[toIdx]
+                val toResolved = resolvedPoses[toIdx]
+                val pairLabel = "${fromPose.chordName} -> ${toPose.chordName}"
+
+                transition.configure(
+                    rig = handRig,
+                    fromPose = fromPose,
+                    fromPressedFingers = allPressed,
+                    fromCapoFret = 0,
+                    fromResolved = fromResolved,
+                    toPose = toPose,
+                    toPressedFingers = allPressed,
+                    toCapoFret = 0,
+                    toResolved = toResolved
+                )
+                assertEquals(
+                    Hand3DBiomechanicalTransition.CHORD_TRANSITION_DURATION_SEC,
+                    transition.durationSec,
+                    1e-5f
+                )
+
+                // 1. Verify required checkpoints u = 0f, 0.2f, 0.5f, 0.8f, 1.0f
+                for (u in checkpoints) {
+                    val liftZ = transition.evaluateInPlace(
+                        u = u,
+                        outArmPos = evalArmPos,
+                        outArmQuat = evalArmQuat,
+                        outBoneQuats = evalBoneQuats,
+                        outContactWeights = evalContacts
+                    )
+                    assertTrue("$pairLabel u=$u liftZ must be finite", liftZ.isFinite() && liftZ >= 0f)
+                    for (axis in 0..2) {
+                        assertTrue("$pairLabel u=$u armPos[$axis] must be finite", evalArmPos[axis].isFinite())
+                    }
+                    assertUnitQuat(evalArmQuat, "$pairLabel u=$u armatureOrientation")
+                    for (b in handRig.bones.indices) {
+                        assertUnitQuat(evalBoneQuats[b], "$pairLabel u=$u bone[$b](${handRig.bones[b].name})")
+                    }
+                    for (f in 1..4) {
+                        val w = evalContacts[f]
+                        assertTrue("$pairLabel u=$u finger[$f] contactWeight=$w out of [0,1]", w.isFinite() && w in 0f..1f)
+                    }
+
+                    if (u == 0f) {
+                        for (axis in 0..2) {
+                            assertEquals(
+                                "$pairLabel u=0f armPos[$axis]",
+                                fromResolved.armaturePosition[axis],
+                                evalArmPos[axis],
+                                ENDPOINT_POS_TOLERANCE
+                            )
+                        }
+                        val armErr = Hand3DBiomechanicalTransition.quatAngleDegrees(evalArmQuat, fromResolved.armatureOrientation)
+                        assertTrue("$pairLabel u=0f armQuat err=$armErr°", armErr < ENDPOINT_ANGLE_TOLERANCE_DEG)
+                        for (b in handRig.bones.indices) {
+                            val boneErr = Hand3DBiomechanicalTransition.quatAngleDegrees(
+                                evalBoneQuats[b],
+                                fromResolved.boneOrientations[b]
+                            )
+                            assertTrue("$pairLabel u=0f bone[$b] err=$boneErr°", boneErr < ENDPOINT_ANGLE_TOLERANCE_DEG)
+                        }
+                    } else if (u == 0.5f && fromIdx != toIdx) {
+                        assertTrue("$pairLabel u=0.5f expected positive clearanceLiftZ, got $liftZ", liftZ > 0.005f)
+                    } else if (u == 1.0f) {
+                        for (axis in 0..2) {
+                            assertEquals(
+                                "$pairLabel u=1f armPos[$axis]",
+                                toResolved.armaturePosition[axis],
+                                evalArmPos[axis],
+                                ENDPOINT_POS_TOLERANCE
+                            )
+                        }
+                        val armErr = Hand3DBiomechanicalTransition.quatAngleDegrees(evalArmQuat, toResolved.armatureOrientation)
+                        assertTrue("$pairLabel u=1f armQuat convergence err=$armErr°", armErr < ENDPOINT_ANGLE_TOLERANCE_DEG)
+                        for (b in handRig.bones.indices) {
+                            val boneErr = Hand3DBiomechanicalTransition.quatAngleDegrees(
+                                evalBoneQuats[b],
+                                toResolved.boneOrientations[b]
+                            )
+                            assertTrue("$pairLabel u=1f bone[$b] convergence err=$boneErr°", boneErr < ENDPOINT_ANGLE_TOLERANCE_DEG)
+                        }
+                    }
+                }
+
+                // 2. Verify zero antipodal flips across 60 FPS trajectory steps (consecutive step angle < 25°)
+                for (step in 0..TRAJECTORY_SAMPLE_INTERVALS) {
+                    val u = step.toFloat() / TRAJECTORY_SAMPLE_INTERVALS.toFloat()
+                    transition.evaluateInPlace(
+                        u = u,
+                        outArmPos = evalArmPos,
+                        outArmQuat = evalArmQuat,
+                        outBoneQuats = evalBoneQuats,
+                        outContactWeights = evalContacts
+                    )
+                    if (step > 0) {
+                        val armDeltaDeg = Hand3DBiomechanicalTransition.quatAngleDegrees(prevArmQuat, evalArmQuat)
+                        assertTrue(
+                            "$pairLabel step=$step arm step angle $armDeltaDeg° >= $MAX_CONSECUTIVE_FRAME_STEP_DEG°",
+                            armDeltaDeg < MAX_CONSECUTIVE_FRAME_STEP_DEG
+                        )
+                        for (b in handRig.bones.indices) {
+                            val boneDeltaDeg = Hand3DBiomechanicalTransition.quatAngleDegrees(prevBoneQuats[b], evalBoneQuats[b])
+                            assertTrue(
+                                "$pairLabel step=$step bone[$b](${handRig.bones[b].name}) step angle $boneDeltaDeg° >= $MAX_CONSECUTIVE_FRAME_STEP_DEG°",
+                                boneDeltaDeg < MAX_CONSECUTIVE_FRAME_STEP_DEG
+                            )
+                        }
+                    }
+                    System.arraycopy(evalArmQuat, 0, prevArmQuat, 0, 4)
+                    for (b in handRig.bones.indices) {
+                        System.arraycopy(evalBoneQuats[b], 0, prevBoneQuats[b], 0, 4)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun hand3DBiomechanicalTransition_anchorPinningStaggerAndContactWeights_keepAnchorsPlantedAndLiftMovingFingers() {
+        val poseC = Hand3DPoseEngine.poseForChord(curriculum.chord("C")!!)
+        val poseAm = Hand3DPoseEngine.poseForChord(curriculum.chord("Am")!!)
+        val poseD = Hand3DPoseEngine.poseForChord(curriculum.chord("D")!!)
+        val poseDm = Hand3DPoseEngine.poseForChord(curriculum.chord("Dm")!!)
+        val poseE = Hand3DPoseEngine.poseForChord(curriculum.chord("E")!!)
+        val poseEm = Hand3DPoseEngine.poseForChord(curriculum.chord("Em")!!)
+        val poseG = Hand3DPoseEngine.poseForChord(curriculum.chord("G")!!)
+        val poseFBarre = Hand3DPoseEngine.poseForChord(curriculum.chord("F·chặn")!!)
+
+        val checkpoints = floatArrayOf(0f, 0.2f, 0.5f, 0.8f, 1.0f)
+
+        // 1. C -> Am: Fingers 1 & 2 stay anchored (contactWeight == 1f), moving Finger 3 lifts (0f at u = 0.5f)
+        val cToAm = Hand3DBiomechanicalTransition.create(handRig, fromPose = poseC, toPose = poseAm)
+        assertEquals(setOf(1, 2), cToAm.anchoredFingers())
+        for (u in checkpoints) {
+            val frame = cToAm.evaluate(u)
+            assertEquals("C->Am u=$u anchor finger 1", 1.0f, frame.fingerContactWeights[1], 1e-5f)
+            assertEquals("C->Am u=$u anchor finger 2", 1.0f, frame.fingerContactWeights[2], 1e-5f)
+        }
+        assertEquals(1.0f, cToAm.evaluate(0.0f).fingerContactWeights[3], 1e-5f)
+        assertEquals(0.0f, cToAm.evaluate(0.5f).fingerContactWeights[3], 1e-5f)
+        assertEquals(1.0f, cToAm.evaluate(1.0f).fingerContactWeights[3], 1e-5f)
+
+        // 2. D -> Dm: Finger 3 stays anchored (contactWeight == 1f), moving Fingers 1 & 2 lift (0f at u = 0.5f)
+        val dToDm = Hand3DBiomechanicalTransition.create(handRig, fromPose = poseD, toPose = poseDm)
+        assertEquals(setOf(3), dToDm.anchoredFingers())
+        for (u in checkpoints) {
+            val frame = dToDm.evaluate(u)
+            assertEquals("D->Dm u=$u anchor finger 3", 1.0f, frame.fingerContactWeights[3], 1e-5f)
+        }
+        val dToDmMid = dToDm.evaluate(0.5f)
+        assertEquals(0.0f, dToDmMid.fingerContactWeights[1], 1e-5f)
+        assertEquals(0.0f, dToDmMid.fingerContactWeights[2], 1e-5f)
+        val dToDmEnd = dToDm.evaluate(1.0f)
+        assertEquals(1.0f, dToDmEnd.fingerContactWeights[1], 1e-5f)
+        assertEquals(1.0f, dToDmEnd.fingerContactWeights[2], 1e-5f)
+
+        // 3. E -> Em: Fingers 2 & 3 stay anchored, releasing Finger 1 drops from 1f -> 0f
+        val eToEm = Hand3DBiomechanicalTransition.create(handRig, fromPose = poseE, toPose = poseEm)
+        assertEquals(setOf(2, 3), eToEm.anchoredFingers())
+        assertEquals(1.0f, eToEm.evaluate(0.0f).fingerContactWeights[1], 1e-5f)
+        assertEquals(0.0f, eToEm.evaluate(0.5f).fingerContactWeights[1], 1e-5f)
+        assertEquals(0.0f, eToEm.evaluate(1.0f).fingerContactWeights[1], 1e-5f)
+
+        // 4. Full-hand shifts C -> G and E -> F·chặn: zero anchors, full clearance lift peaking near u = 0.42f
+        val cToG = Hand3DBiomechanicalTransition.create(handRig, fromPose = poseC, toPose = poseG)
+        assertTrue(cToG.anchoredFingers().isEmpty())
+        assertTrue("Expected full clearance peak in 0.11..0.16, got ${cToG.clearanceLiftPeakZ}", cToG.clearanceLiftPeakZ in 0.11f..0.16f)
+        assertTrue("Anchored C->Am root lift must be attenuated vs C->G", cToAm.clearanceLiftPeakZ < cToG.clearanceLiftPeakZ * 0.35f)
+        assertTrue(Hand3DBiomechanicalTransition.clearanceBell(0.42f) > 0.99f)
+
+        val cToGMid = cToG.evaluate(0.5f)
+        for (f in 1..3) {
+            assertEquals("C->G mid-air finger $f must have contactWeight == 0f", 0.0f, cToGMid.fingerContactWeights[f], 1e-5f)
+        }
+        val eToFBarre = Hand3DBiomechanicalTransition.create(handRig, fromPose = poseE, toPose = poseFBarre)
+        assertTrue(eToFBarre.anchoredFingers().isEmpty())
+        val eToFBarreMid = eToFBarre.evaluate(0.5f)
+        for (f in 1..4) {
+            assertEquals("E->F·chặn mid-air finger $f must have contactWeight == 0f", 0.0f, eToFBarreMid.fingerContactWeights[f], 1e-5f)
+        }
+        val eToFBarreEnd = eToFBarre.evaluate(1.0f)
+        for (f in 1..4) {
+            assertEquals("E->F·chặn settled finger $f must have contactWeight == 1f", 1.0f, eToFBarreEnd.fingerContactWeights[f], 1e-5f)
+        }
+
+        // 5. Anatomical finger stagger (1 -> 2 -> 3 -> 4) & 0.26s single-finger step placement
+        val p1 = Hand3DBiomechanicalTransition.staggeredFingerProgress(0.86f, 1)
+        val p2 = Hand3DBiomechanicalTransition.staggeredFingerProgress(0.86f, 2)
+        val p3 = Hand3DBiomechanicalTransition.staggeredFingerProgress(0.86f, 3)
+        val p4 = Hand3DBiomechanicalTransition.staggeredFingerProgress(0.86f, 4)
+        assertTrue("Expected lead finger stagger 1 > 2 > 3 > 4, got $p1, $p2, $p3, $p4", p1 > p2 && p2 > p3 && p3 > p4)
+
+        val singleStep = Hand3DBiomechanicalTransition.create(
+            rig = handRig,
+            fromPose = poseC,
+            toPose = poseC,
+            fromPressedFingers = setOf(1),
+            toPressedFingers = setOf(1, 2)
+        )
+        assertEquals(Hand3DBiomechanicalTransition.STEP_TRANSITION_DURATION_SEC, singleStep.durationSec, 1e-5f)
+        assertEquals(setOf(1), singleStep.anchoredFingers())
+        assertEquals(0.0f, singleStep.clearanceLiftPeakZ, 1e-5f)
+        assertEquals(1.0f, singleStep.evaluate(0.5f).fingerContactWeights[1], 1e-5f)
+        assertEquals(1.0f, singleStep.evaluate(1.0f).fingerContactWeights[2], 1e-5f)
+        assertEquals(0.0f, singleStep.evaluate(1.0f).fingerContactWeights[3], 1e-5f)
+
+        // 6. Direct antipodal hemisphere guard verification (q vs -q must never spin 180°/360°)
+        val qPos = floatArrayOf(0.25f, -0.45f, 0.30f, 0.803119f)
+        val qNeg = floatArrayOf(-qPos[0], -qPos[1], -qPos[2], -qPos[3])
+        val qMid = FloatArray(4)
+        Hand3DBiomechanicalTransition.shortestSlerp(qPos, qNeg, 0.5f, qMid)
+        assertUnitQuat(qMid, "Antipodal shortestSlerp midpoint")
+        assertTrue(
+            "Antipodal q vs -q SLERP must hold stationary rotation (< 0.01°)",
+            Hand3DBiomechanicalTransition.quatAngleDegrees(qPos, qMid) < 0.01f
+        )
+    }
+
+    @Test
+    fun liveTutorEngine_syntheticGuitarWaveformsAndPostureGuides_pinpointsAllMistakesDeterministically() {
+        val sr = PracticeSound.SAMPLE_RATE
+        val cShape = curriculum.chord("C")!!
+        val amShape = curriculum.chord("Am")!!
+        val dShape = curriculum.chord("D")!!
+
+        // 1. All 18 clean curriculum chords pass with zero false-positive fault diagnoses
+        for (shape in curriculum.chords) {
+            val cleanWave = PracticeSound.chord(
+                frets = shape.frets,
+                stroke = "d",
+                length = 0.75,
+                instrument = GuitarInstrument.ACOUSTIC,
+                sampleBank = sampleBank
+            )
+            val outcome = LiveTutorEngine.diagnoseChord(
+                chordName = shape.name,
+                frets = shape.frets,
+                fingers = shape.fingers,
+                samples = cleanWave,
+                sampleRate = sr,
+                allChords = curriculum.chords
+            )
+            assertTrue("Clean chord ${shape.name} must match (score=${outcome.score})", outcome.matched)
+            assertNull(
+                "Clean chord ${shape.name} must have null diagnosis, got ${outcome.diagnosis?.kind} (${outcome.diagnosis?.badgeText})",
+                outcome.diagnosis
+            )
+        }
+
+        val cleanCWave = PracticeSound.chord(
+            frets = cShape.frets,
+            stroke = "d",
+            length = 0.75,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val cleanC = LiveTutorEngine.diagnoseChord(
+            chordName = "C",
+            frets = cShape.frets,
+            fingers = cShape.fingers,
+            samples = cleanCWave,
+            sampleRate = sr,
+            allChords = curriculum.chords
+        )
+        assertTrue(cleanC.matched)
+        for (s in 1..5) {
+            assertEquals("Expected C string D$s ringing clean", true, cleanC.stringStatuses[s])
+        }
+
+        // 2. C chord with muted D2·P1 (finger 1 collapsed / unpressed) at both 44.1 kHz and 14.7 kHz decimated mic rate
+        val mutedCWave = PracticeSound.chord(
+            frets = listOf(null, 3, 2, 0, null, 0),
+            stroke = "d",
+            length = 0.75,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val mutedC44k = LiveTutorEngine.diagnoseChord(
+            chordName = "C",
+            frets = cShape.frets,
+            fingers = cShape.fingers,
+            samples = mutedCWave,
+            sampleRate = sr,
+            allChords = curriculum.chords
+        )
+        assertFalse(mutedC44k.matched)
+        assertNotNull(mutedC44k.diagnosis)
+        assertEquals(TutorMistakeKind.MUTED_CHORD_STRING, mutedC44k.diagnosis!!.kind)
+        assertEquals(2, mutedC44k.diagnosis!!.problemString)
+        assertEquals(1, mutedC44k.diagnosis!!.problemFinger)
+        assertEquals(1, mutedC44k.diagnosis!!.targetFret)
+        assertEquals(false, mutedC44k.stringStatuses[2])
+        assertTrue(mutedC44k.diagnosis!!.badgeText.trim().split(Regex("\\s+")).size <= 6)
+
+        val decimatedMutedC = FloatArray((mutedCWave.size + 2) / 3) { idx -> mutedCWave[idx * 3] }
+        val mutedC14k = LiveTutorEngine.diagnoseChord(
+            chordName = "C",
+            frets = cShape.frets,
+            fingers = cShape.fingers,
+            samples = decimatedMutedC,
+            sampleRate = sr / 3.0,
+            allChords = curriculum.chords
+        )
+        assertEquals(TutorMistakeKind.MUTED_CHORD_STRING, mutedC14k.diagnosis?.kind)
+        assertEquals(2, mutedC14k.diagnosis?.problemString)
+        assertEquals(1, mutedC14k.diagnosis?.problemFinger)
+
+        // 3. Struck muted × bass string (open D6 hit on D major and C major)
+        val dWithOpenD6 = PracticeSound.chord(
+            frets = listOf(0, null, 0, 2, 3, 2),
+            stroke = "d",
+            length = 0.75,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val bassFaultD = LiveTutorEngine.diagnoseChord(
+            chordName = "D",
+            frets = dShape.frets,
+            fingers = dShape.fingers,
+            samples = dWithOpenD6,
+            sampleRate = sr,
+            allChords = curriculum.chords
+        )
+        assertFalse(bassFaultD.matched)
+        assertEquals(TutorMistakeKind.STRUCK_MUTED_BASS, bassFaultD.diagnosis?.kind)
+        assertEquals(6, bassFaultD.diagnosis?.problemString)
+        assertEquals(4, bassFaultD.diagnosis?.targetString)
+        assertTrue(bassFaultD.diagnosis!!.badgeText.trim().split(Regex("\\s+")).size <= 6)
+
+        val cWithOpenD6 = PracticeSound.chord(
+            frets = listOf(0, 3, 2, 0, 1, 0),
+            stroke = "d",
+            length = 0.75,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val bassFaultC = LiveTutorEngine.diagnoseChord(
+            chordName = "C",
+            frets = cShape.frets,
+            fingers = cShape.fingers,
+            samples = cWithOpenD6,
+            sampleRate = sr,
+            allChords = curriculum.chords
+        )
+        assertFalse(bassFaultC.matched)
+        assertEquals(TutorMistakeKind.STRUCK_MUTED_BASS, bassFaultC.diagnosis?.kind)
+        assertEquals(6, bassFaultC.diagnosis?.problemString)
+        assertEquals(5, bassFaultC.diagnosis?.targetString)
+
+        // 4. Confused neighbor chord (playing Am when C is expected)
+        val amWave = PracticeSound.chord(
+            frets = amShape.frets,
+            stroke = "d",
+            length = 0.75,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val wrongChordEval = LiveTutorEngine.diagnoseChord(
+            chordName = "C",
+            frets = cShape.frets,
+            fingers = cShape.fingers,
+            samples = amWave,
+            sampleRate = sr,
+            allChords = curriculum.chords
+        )
+        assertFalse(wrongChordEval.matched)
+        assertEquals(TutorMistakeKind.WRONG_CHORD, wrongChordEval.diagnosis?.kind)
+        assertEquals(3, wrongChordEval.diagnosis?.problemFinger)
+        assertEquals(5, wrongChordEval.diagnosis?.targetString)
+        assertEquals(3, wrongChordEval.diagnosis?.targetFret)
+        assertTrue(wrongChordEval.diagnosis!!.badgeText.contains("Am"))
+
+        // 5. Wrong strum stroke direction (upstroke C when downstroke expected)
+        val upstrokeCWave = PracticeSound.chord(
+            frets = cShape.frets,
+            stroke = "u",
+            length = 0.75,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val wrongStrokeEval = LiveTutorEngine.diagnoseChord(
+            chordName = "C",
+            frets = cShape.frets,
+            fingers = cShape.fingers,
+            samples = upstrokeCWave,
+            sampleRate = sr,
+            allChords = curriculum.chords,
+            expectedStroke = "d",
+            detectedStroke = "u"
+        )
+        assertTrue(wrongStrokeEval.matched)
+        assertEquals(TutorMistakeKind.WRONG_STRUM_STROKE, wrongStrokeEval.diagnosis?.kind)
+        assertTrue(wrongStrokeEval.diagnosis!!.badgeText.trim().split(Regex("\\s+")).size <= 6)
+
+        // 6. Single-note WRONG_FRET (expected D2·P1 = MIDI 60, played open D2·P0 = MIDI 59)
+        val openB3Wave = PracticeSound.guitar(
+            midi = 59,
+            length = 0.65,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val openB3Slice = openB3Wave.copyOfRange(1_200, minOf(openB3Wave.size, 1_200 + 8_192))
+        val readingB3 = PitchDetector.estimate(openB3Slice, sr)
+        assertNotNull(readingB3)
+        val wrongFretDiag = LiveTutorEngine.diagnoseSingleNote(
+            expectedString = 2,
+            expectedFret = 1,
+            expectedFinger = 1,
+            reading = readingB3
+        )
+        assertNotNull(wrongFretDiag)
+        assertEquals(TutorMistakeKind.WRONG_FRET, wrongFretDiag!!.kind)
+        assertEquals(2, wrongFretDiag.problemString)
+        assertEquals(0, wrongFretDiag.problemFret)
+        assertEquals(1, wrongFretDiag.targetFret)
+
+        // 7. Single-note WRONG_STRING (expected D4·P2 = MIDI 52, played open D3·P0 = MIDI 55)
+        val openG3Wave = PracticeSound.guitar(
+            midi = 55,
+            length = 0.65,
+            instrument = GuitarInstrument.ACOUSTIC,
+            sampleBank = sampleBank
+        )
+        val openG3Slice = openG3Wave.copyOfRange(1_200, minOf(openG3Wave.size, 1_200 + 8_192))
+        val readingG3 = PitchDetector.estimate(openG3Slice, sr)
+        assertNotNull(readingG3)
+        val wrongStringDiag = LiveTutorEngine.diagnoseSingleNote(
+            expectedString = 4,
+            expectedFret = 2,
+            expectedFinger = 2,
+            reading = readingG3
+        )
+        assertNotNull(wrongStringDiag)
+        assertEquals(TutorMistakeKind.WRONG_STRING, wrongStringDiag!!.kind)
+        assertEquals(3, wrongStringDiag.problemString)
+        assertEquals(4, wrongStringDiag.targetString)
+
+        // 8. Single-note OUT_OF_TUNE (-42 cents flat on MIDI 60) & STRING_OVERLAP (0.85 probability)
+        val flatC4Hz = Pitch.frequency(60, reference = 440) * 2.0.pow(-42.0 / 1_200.0)
+        val outOfTuneDiag = LiveTutorEngine.diagnoseSingleNote(
+            expectedString = 2,
+            expectedFret = 1,
+            expectedFinger = 1,
+            reading = PitchReading(frequency = flatC4Hz, confidence = 0.95)
+        )
+        assertEquals(TutorMistakeKind.OUT_OF_TUNE, outOfTuneDiag?.kind)
+        assertEquals(2, outOfTuneDiag?.problemString)
+
+        val cleanC4Hz = Pitch.frequency(60, reference = 440)
+        val overlapDiag = LiveTutorEngine.diagnoseSingleNote(
+            expectedString = 2,
+            expectedFret = 1,
+            expectedFinger = 1,
+            reading = PitchReading(frequency = cleanC4Hz, confidence = 0.96),
+            overlapProbability = 0.85f
+        )
+        assertEquals(TutorMistakeKind.STRING_OVERLAP, overlapDiag?.kind)
+
+        // 9. Unified PlayAlong dispatcher timing drift & Guided 2-Bar Phrase slicing
+        val odeLesson = curriculum.lesson("song-ode-to-joy")!!
+        val odeTrack = PlayTrack.fromLesson(odeLesson)
+        val phraseRanges = odeTrack.guidedPhraseRanges(barsPerPhrase = 2)
+        assertEquals(4, phraseRanges.size)
+        assertEquals(0..1, phraseRanges.first())
+        val firstNote = odeTrack.notes.first()
+        val firstNoteHz = Pitch.frequency(firstNote.midi, reference = 440)
+        val earlyDiag = LiveTutorEngine.diagnosePlayAlongAttempt(
+            track = odeTrack,
+            pendingNotes = listOf(firstNote),
+            timingOffsetMs = -140.0,
+            reading = PitchReading(frequency = firstNoteHz, confidence = 0.95),
+            chroma = null
+        )
+        assertEquals(TutorMistakeKind.TIMING_EARLY, earlyDiag?.kind)
+
+        val lateDiag = LiveTutorEngine.diagnosePlayAlongAttempt(
+            track = odeTrack,
+            pendingNotes = listOf(firstNote),
+            timingOffsetMs = 165.0,
+            reading = PitchReading(frequency = firstNoteHz, confidence = 0.95),
+            chroma = null
+        )
+        assertEquals(TutorMistakeKind.TIMING_LATE, lateDiag?.kind)
+
+        // 10. Verify 3 picture-first technique micro-guides exist in curriculum & beginner sub-lessons
+        val expectedGuides = listOf(
+            "th-arch-no-mute" to "fingerArchTunnel",
+            "th-thumb-neck" to "thumbNeckPivot",
+            "th-strum-wrist" to "wristStrumArc"
+        )
+        val beginnerTheoryIds = CourseProgression.allSubLessons(curriculum)
+            .filter { it.tier == DifficultyTier.BEGINNER }
+            .flatMap { it.exercises }
+            .filterIsInstance<SubExercise.Theory>()
+            .map { it.cardID }
+            .toSet()
+
+        for ((cardId, visualKey) in expectedGuides) {
+            val card = curriculum.theoryCard(cardId)
+            assertNotNull("Expected technique guide $cardId in synced curriculum", card)
+            assertEquals(visualKey, card!!.slides.firstOrNull()?.visual)
+            assertTrue(
+                "Expected $cardId in BEGINNER sub-lesson flow, got $beginnerTheoryIds",
+                cardId in beginnerTheoryIds
+            )
+        }
+    }
+
+    private fun assertUnitQuat(q: FloatArray, label: String) {
+        assertEquals("$label size", 4, q.size)
+        var sumSq = 0f
+        for (i in 0..3) {
+            assertTrue("$label[$i] is not finite: ${q[i]}", q[i].isFinite())
+            sumSq += q[i] * q[i]
+        }
+        val norm = sqrt(sumSq)
+        assertEquals("$label unit norm", 1.0f, norm, QUAT_NORM_TOLERANCE)
     }
 }

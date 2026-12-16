@@ -1,4 +1,5 @@
 import Foundation
+import simd
 
 struct Point3D: Equatable, Hashable {
     let x: Double
@@ -57,12 +58,11 @@ struct Hand3DPose: Equatable, Hashable {
         return hoveringJoints[finger]
     }
 
-    func resolvedRigPose(in rig: GuitarHandRigAsset, pressedFingers: Set<Int>) -> ResolvedRigBonePose {
-        let snapshot: RigPoseSnapshot?
+    func resolvedRigSnapshot(in rig: GuitarHandRigAsset) -> RigPoseSnapshot? {
         if let chordName, let exactChord = rig.chordPoses[chordName] {
-            snapshot = exactChord
+            return exactChord
         } else if let key = gripLookupKey, let exactGrip = rig.gripPoses[key] {
-            snapshot = exactGrip
+            return exactGrip
         } else if let primary = steps.first {
             let pFret = min(9, max(1, primary.fret))
             let pFinger = max(1, min(4, primary.finger))
@@ -93,7 +93,7 @@ struct Hand3DPose: Equatable, Hashable {
                     }
                 }
 
-                snapshot = RigPoseSnapshot(
+                return RigPoseSnapshot(
                     armaturePosition: base.armaturePosition,
                     armatureOrientation: base.armatureOrientation,
                     pressedBoneOrientations: pressed,
@@ -101,13 +101,15 @@ struct Hand3DPose: Equatable, Hashable {
                     fingerTargets: targets
                 )
             } else {
-                snapshot = rig.chordPoses["open_idle"]
+                return rig.chordPoses["open_idle"]
             }
         } else {
-            snapshot = rig.chordPoses["open_idle"]
+            return rig.chordPoses["open_idle"]
         }
+    }
 
-        if let snapshot {
+    func resolvedRigPose(in rig: GuitarHandRigAsset, pressedFingers: Set<Int>) -> ResolvedRigBonePose {
+        if let snapshot = resolvedRigSnapshot(in: rig) {
             return snapshot.resolving(with: rig.bones, pressedFingers: pressedFingers)
         }
         return ResolvedRigBonePose(
@@ -627,5 +629,533 @@ enum Hand3DPoseEngine {
         }
 
         return (hovering, pressed)
+    }
+}
+
+// MARK: - Biomechanical 3-Phase Chord Transition Trajectory Evaluator
+
+struct Hand3DTransitionFrame: Equatable {
+    /// World-space armature root position (already includes interpolated Virtual Capo X offset + normal clearance arc).
+    var armaturePosition: SIMD3<Float>
+    /// Unit quaternion for armature root orientation.
+    var armatureOrientation: simd_quatf
+    /// Unit local bone orientations for all rig bones (count == 22).
+    var boneOrientations: [simd_quatf]
+    /// Instantaneous per-finger string contact weights for fingers 1..4 in [x, y, z, w], each in 0...1.
+    var stringContactWeights: SIMD4<Float>
+    /// Source-chord string release weights during Phase 1 for fingers 1..4 in [x, y, z, w], each in 0...1.
+    var fromReleaseWeights: SIMD4<Float>
+    /// Target-chord string press weights during Phase 3 for fingers 1..4 in [x, y, z, w], each in 0...1.
+    var toPressWeights: SIMD4<Float>
+
+    init(boneCount: Int = 22) {
+        self.armaturePosition = .zero
+        self.armatureOrientation = simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+        self.boneOrientations = Array(repeating: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), count: boneCount)
+        self.stringContactWeights = .zero
+        self.fromReleaseWeights = .zero
+        self.toPressWeights = .zero
+    }
+
+    @inline(__always)
+    func contactWeight(forFinger finger: Int) -> Float {
+        switch finger {
+        case 1: return stringContactWeights.x
+        case 2: return stringContactWeights.y
+        case 3: return stringContactWeights.z
+        case 4: return stringContactWeights.w
+        default: return 0
+        }
+    }
+
+    @inline(__always)
+    func fromReleaseWeight(forFinger finger: Int) -> Float {
+        switch finger {
+        case 1: return fromReleaseWeights.x
+        case 2: return fromReleaseWeights.y
+        case 3: return fromReleaseWeights.z
+        case 4: return fromReleaseWeights.w
+        default: return 0
+        }
+    }
+
+    @inline(__always)
+    func toPressWeight(forFinger finger: Int) -> Float {
+        switch finger {
+        case 1: return toPressWeights.x
+        case 2: return toPressWeights.y
+        case 3: return toPressWeights.z
+        case 4: return toPressWeights.w
+        default: return 0
+        }
+    }
+}
+
+struct Hand3DTransitionTrajectory {
+    let anchoredFingers: Set<Int>
+    let recommendedDuration: TimeInterval
+    let normalClearancePeak: Float
+    let isNeckGlide: Bool
+    let boneCount: Int
+
+    private let fromArmPos: SIMD3<Float>
+    private let toArmPos: SIMD3<Float>
+    private let fromArmQuat: simd_quatf
+    private let toArmQuat: simd_quatf
+
+    private let boneFingerGroups: [Int]
+    private let isThumbReleaseBone: [Bool]
+    private let useThreePhase: [Bool]
+    private let restQuats: [simd_quatf]
+    private let q0: [simd_quatf]
+    private let q1: [simd_quatf]
+    private let q2: [simd_quatf]
+    private let q3: [simd_quatf]
+
+    private let fingerStartWindow: SIMD4<Float>
+    private let fingerInvSpan: SIMD4<Float>
+    private let anchoredMask: SIMD4<Int32>
+    private let initialReleaseBase: SIMD4<Float>
+    private let targetPressBase: SIMD4<Float>
+
+    private struct FingerPhysicalFootprint: Equatable {
+        let isBarre: Bool
+        let barreRange: ClosedRange<Int>?
+        let packedNotes: [Int]
+    }
+
+    init(
+        rig: GuitarHandRigAsset,
+        fromPose: Hand3DPose,
+        fromPressed: Set<Int> = [1, 2, 3, 4],
+        fromCapo: Int = 0,
+        toPose: Hand3DPose,
+        toPressed: Set<Int> = [1, 2, 3, 4],
+        toCapo: Int = 0,
+        startFrameOverride: Hand3DTransitionFrame? = nil
+    ) {
+        let clampedFromCapo = max(0, min(7, fromCapo))
+        let clampedToCapo = max(0, min(7, toCapo))
+        let isSamePoseAndCapo = (fromPose == toPose && clampedFromCapo == clampedToCapo)
+
+        self.boneCount = rig.bones.count
+        self.recommendedDuration = isSamePoseAndCapo ? 0.26 : 0.42
+
+        // 1. Anchor-Finger Pinning: pressed in both from and to at exact same physical (string, fret + capo)
+        var fromFootprints: [Int: FingerPhysicalFootprint] = [:]
+        var toFootprints: [Int: FingerPhysicalFootprint] = [:]
+        for finger in 1...4 {
+            if let fp = Self.physicalFootprint(for: finger, pose: fromPose, pressed: fromPressed, capo: clampedFromCapo) {
+                fromFootprints[finger] = fp
+            }
+            if let tp = Self.physicalFootprint(for: finger, pose: toPose, pressed: toPressed, capo: clampedToCapo) {
+                toFootprints[finger] = tp
+            }
+        }
+
+        var anchors: Set<Int> = []
+        for finger in 1...4 {
+            if let fFrom = fromFootprints[finger], let fTo = toFootprints[finger], fFrom == fTo {
+                if let override = startFrameOverride, override.contactWeight(forFinger: finger) < 0.92 {
+                    continue
+                }
+                anchors.insert(finger)
+            }
+        }
+        self.anchoredFingers = anchors
+
+        // 2. Resolve rig snapshots and capo world-X offsets
+        let fromSnap = fromPose.resolvedRigSnapshot(in: rig)
+        let toSnap = toPose.resolvedRigSnapshot(in: rig)
+        let fromOffsetX = Hand3DPoseEngine.worldXOffset(capoFret: clampedFromCapo, rig: rig)
+        let toOffsetX = Hand3DPoseEngine.worldXOffset(capoFret: clampedToCapo, rig: rig)
+
+        let rawFromPos = Self.extractVec3(fromSnap?.armaturePosition, offsetX: fromOffsetX)
+        let rawToPos = Self.extractVec3(toSnap?.armaturePosition, offsetX: toOffsetX)
+        let startPos = startFrameOverride?.armaturePosition ?? rawFromPos
+        self.fromArmPos = startPos
+        self.toArmPos = rawToPos
+
+        let rawFromArmQuat = Self.extractQuat(fromSnap?.armatureOrientation)
+        let startArmQuat = Self.normalizeQuat(startFrameOverride?.armatureOrientation ?? rawFromArmQuat)
+        self.fromArmQuat = startArmQuat
+        self.toArmQuat = Self.alignHemisphere(Self.extractQuat(toSnap?.armatureOrientation), reference: startArmQuat)
+
+        // 3. Normal Clearance Arc (+Z in SceneKit rig space) & >= 2-fret Neck Glide Detection
+        let lateralDist = simd_length(SIMD2<Float>(rawToPos.x - startPos.x, rawToPos.y - startPos.y))
+        var nonAnchorMovingFingers = 0
+        for finger in 1...4 where !anchors.contains(finger) {
+            let fFrom = fromFootprints[finger]
+            let fTo = toFootprints[finger]
+            if fFrom != fTo && (!isSamePoseAndCapo || (fFrom != nil && fTo != nil)) {
+                nonAnchorMovingFingers += 1
+            }
+        }
+
+        let fromMeanFret = Self.meanPhysicalFret(pose: fromPose, capo: clampedFromCapo)
+        let toMeanFret = Self.meanPhysicalFret(pose: toPose, capo: clampedToCapo)
+        let fretDelta: Float
+        if let f0 = fromMeanFret, let f1 = toMeanFret {
+            fretDelta = abs(f1 - f0)
+        } else {
+            fretDelta = 0
+        }
+        self.isNeckGlide = !isSamePoseAndCapo && (fretDelta >= 1.8 || abs(rawToPos.x - startPos.x) >= 1.05)
+
+        if !isSamePoseAndCapo && (nonAnchorMovingFingers > 0 || lateralDist > 0.04) {
+            let basePeak = min(0.16, 0.11 + lateralDist * 0.035)
+            let anchorScale: Float
+            switch anchors.count {
+            case 0: anchorScale = 1.00
+            case 1: anchorScale = 0.28
+            default: anchorScale = 0.12
+            }
+            self.normalClearancePeak = basePeak * anchorScale
+        } else {
+            self.normalClearancePeak = 0.0
+        }
+
+        // 4. Anatomical Finger Landing Stagger (lead/index/bass finger leads ring/pinky by ~0.07 phase)
+        var tStarts = SIMD4<Float>(0, 0, 0, 0)
+        var invSpans = SIMD4<Float>(1, 1, 1, 1)
+        if !isSamePoseAndCapo {
+            let isBarreTo = toPose.steps.contains(where: { $0.isBarre && $0.finger == 1 })
+            for finger in 1...4 {
+                let baseRank = Float(finger - 1) / 3.0 // 0.0 (index) -> 1.0 (pinky)
+                let targetString = toPose.steps.first(where: { $0.finger == finger })?.string ?? (5 - finger)
+                let bassLead: Float = (isBarreTo && finger == 1)
+                    ? 0.12
+                    : (Float(max(0, targetString - 3)) / 3.0) * 0.10
+                let rank = min(1.0, max(0.0, baseRank - bassLead))
+                let t0 = rank * 0.03
+                let t1 = 0.93 + rank * 0.07 // lead finger finishes at ~0.93 (0.07 ahead of pinky at 1.00)
+                let inv = 1.0 / max(0.05, t1 - t0)
+                tStarts[finger - 1] = t0
+                invSpans[finger - 1] = inv
+            }
+        }
+        self.fingerStartWindow = tStarts
+        self.fingerInvSpan = invSpans
+
+        // 5. Contact weight masks & baselines
+        var mask = SIMD4<Int32>(0, 0, 0, 0)
+        var relBase = SIMD4<Float>(0, 0, 0, 0)
+        var prsBase = SIMD4<Float>(0, 0, 0, 0)
+        for finger in 1...4 {
+            let lane = finger - 1
+            if anchors.contains(finger) {
+                mask[lane] = 1
+                relBase[lane] = 1.0
+                prsBase[lane] = 1.0
+            } else {
+                if let override = startFrameOverride {
+                    relBase[lane] = override.contactWeight(forFinger: finger)
+                } else {
+                    relBase[lane] = fromFootprints[finger] != nil ? 1.0 : 0.0
+                }
+                prsBase[lane] = toFootprints[finger] != nil ? 1.0 : 0.0
+            }
+        }
+        self.anchoredMask = mask
+        self.initialReleaseBase = relBase
+        self.targetPressBase = prsBase
+
+        // 6. Pre-align 22 bone quaternion chains with antipodal hemisphere guard
+        var groups: [Int] = []
+        var thumbFlags: [Bool] = []
+        var threePhaseFlags: [Bool] = []
+        var rests: [simd_quatf] = []
+        var arr0: [simd_quatf] = []
+        var arr1: [simd_quatf] = []
+        var arr2: [simd_quatf] = []
+        var arr3: [simd_quatf] = []
+
+        groups.reserveCapacity(rig.bones.count)
+        thumbFlags.reserveCapacity(rig.bones.count)
+        threePhaseFlags.reserveCapacity(rig.bones.count)
+        rests.reserveCapacity(rig.bones.count)
+        arr0.reserveCapacity(rig.bones.count)
+        arr1.reserveCapacity(rig.bones.count)
+        arr2.reserveCapacity(rig.bones.count)
+        arr3.reserveCapacity(rig.bones.count)
+
+        for bone in rig.bones {
+            let idx = bone.index
+            let fg = bone.fingerGroup
+            groups.append(fg)
+            thumbFlags.append(fg == 0 && (bone.name.hasPrefix("thumb_01") || bone.name.hasPrefix("thumb_02")))
+
+            let restQ = Self.extractQuat(bone.restLocalOrientation)
+
+            let fromPressedQ = Self.boneQuat(from: fromSnap?.pressedBoneOrientations, index: idx, fallback: restQ)
+            let fromHoverQ = Self.boneQuat(from: fromSnap?.hoverBoneOrientations, index: idx, fallback: restQ)
+            let toHoverQ = Self.boneQuat(from: toSnap?.hoverBoneOrientations, index: idx, fallback: restQ)
+            let toPressedQ = Self.boneQuat(from: toSnap?.pressedBoneOrientations, index: idx, fallback: restQ)
+
+            let rawStartQ: simd_quatf
+            if let override = startFrameOverride, idx < override.boneOrientations.count {
+                rawStartQ = Self.normalizeQuat(override.boneOrientations[idx])
+            } else if fg == 0 || fromPressed.contains(fg) {
+                rawStartQ = fromPressedQ
+            } else {
+                rawStartQ = fromHoverQ
+            }
+
+            let rawEndQ: simd_quatf = (fg == 0 || toPressed.contains(fg)) ? toPressedQ : toHoverQ
+
+            let isSteadyStepFinger = isSamePoseAndCapo && (fromPressed.contains(fg) == toPressed.contains(fg))
+            let shouldUseThreePhase = (1...4).contains(fg) && !anchors.contains(fg) && !isSteadyStepFinger
+
+            let c0 = Self.normalizeQuat(rawStartQ)
+            let c1 = Self.alignHemisphere(fromHoverQ, reference: c0)
+            let c2 = Self.alignHemisphere(toHoverQ, reference: c1)
+            let c3 = Self.alignHemisphere(rawEndQ, reference: shouldUseThreePhase ? c2 : c0)
+            let alignedRest = Self.alignHemisphere(restQ, reference: c0)
+
+            threePhaseFlags.append(shouldUseThreePhase)
+            rests.append(alignedRest)
+            arr0.append(c0)
+            arr1.append(c1)
+            arr2.append(c2)
+            arr3.append(c3)
+        }
+
+        self.boneFingerGroups = groups
+        self.isThumbReleaseBone = thumbFlags
+        self.useThreePhase = threePhaseFlags
+        self.restQuats = rests
+        self.q0 = arr0
+        self.q1 = arr1
+        self.q2 = arr2
+        self.q3 = arr3
+    }
+
+    // MARK: - Trajectory Math Curves & Hemisphere-Safe SLERP
+
+    /// Fifth-order minimum-jerk polynomial: 10 t^3 - 15 t^4 + 6 t^5.
+    @inline(__always)
+    static func minJerk(_ t: Float) -> Float {
+        let c = min(1.0, max(0.0, t))
+        return c * c * c * (10.0 + c * (-15.0 + 6.0 * c))
+    }
+
+    /// Cubic Hermite smoothstep: 3 t^2 - 2 t^3 (lower peak derivative 1.5 for mid-air pre-shaping).
+    @inline(__always)
+    static func smoothStep(_ t: Float) -> Float {
+        let c = min(1.0, max(0.0, t))
+        return c * c * (3.0 - 2.0 * c)
+    }
+
+    /// Asymmetric clearance bell curve sin(pi * u^0.805)^1.3 peaking smoothly around u ≈ 0.42.
+    @inline(__always)
+    static func clearanceBell(_ u: Float) -> Float {
+        let c = min(1.0, max(0.0, u))
+        if c <= 0.0 || c >= 1.0 { return 0.0 }
+        let warped = powf(c, 0.805)
+        let s = max(0.0, sinf(Float.pi * warped))
+        return powf(s, 1.3)
+    }
+
+    @inline(__always)
+    static func normalizeQuat(_ q: simd_quatf) -> simd_quatf {
+        let v = q.vector
+        let lenSq = simd_length_squared(v)
+        guard lenSq > 1e-12, lenSq.isFinite else {
+            return simd_quatf(ix: 0, iy: 0, iz: 0, r: 1)
+        }
+        return simd_quatf(vector: v * (1.0 / sqrtf(lenSq)))
+    }
+
+    @inline(__always)
+    static func alignHemisphere(_ target: simd_quatf, reference: simd_quatf) -> simd_quatf {
+        let a = normalizeQuat(reference)
+        let b = normalizeQuat(target)
+        return simd_dot(a.vector, b.vector) < 0 ? simd_quatf(vector: -b.vector) : b
+    }
+
+    /// Antipodal hemisphere-safe shortest-arc SLERP (guarantees <= 180° path and unit norm).
+    @inline(__always)
+    static func shortestSlerp(_ qA: simd_quatf, _ qB: simd_quatf, t: Float) -> simd_quatf {
+        let clampedT = min(1.0, max(0.0, t))
+        let a = normalizeQuat(qA)
+        var b = normalizeQuat(qB)
+        var cosHalfTheta = simd_dot(a.vector, b.vector)
+        if cosHalfTheta < 0 {
+            b = simd_quatf(vector: -b.vector)
+            cosHalfTheta = -cosHalfTheta
+        }
+        if clampedT <= 0.0 { return a }
+        if clampedT >= 1.0 { return b }
+
+        if cosHalfTheta > 0.9995 {
+            let blended = a.vector + (b.vector - a.vector) * clampedT
+            return normalizeQuat(simd_quatf(vector: blended))
+        }
+
+        let halfTheta = acosf(min(1.0, cosHalfTheta))
+        let sinHalfTheta = sqrtf(max(1e-12, 1.0 - cosHalfTheta * cosHalfTheta))
+        let ratioA = sinf((1.0 - clampedT) * halfTheta) / sinHalfTheta
+        let ratioB = sinf(clampedT * halfTheta) / sinHalfTheta
+        return normalizeQuat(simd_quatf(vector: a.vector * ratioA + b.vector * ratioB))
+    }
+
+    // MARK: - Allocation-Light Evaluation
+
+    func evaluate(at progress: Float) -> Hand3DTransitionFrame {
+        var frame = Hand3DTransitionFrame(boneCount: boneCount)
+        evaluate(at: progress, into: &frame)
+        return frame
+    }
+
+    func evaluate(at progress: Float, into frame: inout Hand3DTransitionFrame) {
+        let u = min(1.0, max(0.0, progress))
+        let sRoot = Self.minJerk(u)
+        let bell = Self.clearanceBell(u)
+
+        // Armature Root Glide + Fretboard Normal (+Z) Clearance Arc
+        var armPos = fromArmPos + (toArmPos - fromArmPos) * sRoot
+        armPos.z += normalClearancePeak * bell
+        frame.armaturePosition = armPos
+        frame.armatureOrientation = Self.shortestSlerp(fromArmQuat, toArmQuat, t: sRoot)
+
+        // Per-finger staggered progress & instantaneous string contact weights
+        var fingerU = SIMD4<Float>(u, u, u, u)
+        var contactW = SIMD4<Float>(0, 0, 0, 0)
+        var releaseW = SIMD4<Float>(0, 0, 0, 0)
+        var pressW = SIMD4<Float>(0, 0, 0, 0)
+
+        for lane in 0..<4 {
+            let uf = min(1.0, max(0.0, (u - fingerStartWindow[lane]) * fingerInvSpan[lane]))
+            fingerU[lane] = uf
+
+            if anchoredMask[lane] != 0 {
+                contactW[lane] = 1.0
+                releaseW[lane] = 1.0
+                pressW[lane] = 1.0
+            } else {
+                // Phase 1 (0..0.24): release 1 -> 0; Airborne (0.24..0.76): 0; Phase 3 (0.76..1.0): press 0 -> 1
+                let rel: Float
+                if uf <= 0.0 {
+                    rel = initialReleaseBase[lane]
+                } else if uf < 0.24 {
+                    rel = initialReleaseBase[lane] * (1.0 - Self.minJerk(uf / 0.24))
+                } else {
+                    rel = 0.0
+                }
+
+                let prs: Float
+                if uf <= 0.76 {
+                    prs = 0.0
+                } else if uf < 1.0 {
+                    prs = targetPressBase[lane] * Self.minJerk((uf - 0.76) / 0.24)
+                } else {
+                    prs = targetPressBase[lane]
+                }
+
+                releaseW[lane] = rel
+                pressW[lane] = prs
+                contactW[lane] = max(rel, prs)
+            }
+        }
+        frame.stringContactWeights = contactW
+        frame.fromReleaseWeights = releaseW
+        frame.toPressWeights = pressW
+
+        if frame.boneOrientations.count != boneCount {
+            frame.boneOrientations = Array(repeating: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1), count: boneCount)
+        }
+
+        let thumbHoverBlend: Float = isNeckGlide ? (0.04 * bell) : 0.0
+
+        for b in 0..<boneCount {
+            let fg = boneFingerGroups[b]
+            if useThreePhase[b] {
+                let uf = fingerU[fg - 1]
+                let rot: simd_quatf
+                if uf < 0.30 {
+                    // Phase 1 (0.00 -> 0.30): Release & Lift (fromActual -> fromHover)
+                    let t1 = Self.smoothStep(uf / 0.30)
+                    rot = Self.shortestSlerp(q0[b], q1[b], t: t1)
+                } else if uf < 0.72 {
+                    // Phase 2 (0.30 -> 0.72): Mid-Air Pre-Shaping (fromHover -> toHover)
+                    let t2 = Self.smoothStep((uf - 0.30) / 0.42)
+                    rot = Self.shortestSlerp(q1[b], q2[b], t: t2)
+                } else {
+                    // Phase 3 (0.72 -> 1.00): Anatomical Finger Press & Settle (toHover -> toActual)
+                    let t3 = Self.minJerk((uf - 0.72) / 0.28)
+                    rot = Self.shortestSlerp(q2[b], q3[b], t: t3)
+                }
+                frame.boneOrientations[b] = rot
+            } else {
+                // Anchored fingers (liftWeight == 0) & Palm/Wrist/Thumb (fingerGroup == 0)
+                var rot = Self.shortestSlerp(q0[b], q3[b], t: sRoot)
+                if thumbHoverBlend > 0.0001 && isThumbReleaseBone[b] {
+                    rot = Self.shortestSlerp(rot, restQuats[b], t: thumbHoverBlend)
+                }
+                frame.boneOrientations[b] = rot
+            }
+        }
+    }
+
+    // MARK: - Private Helpers
+
+    private static func physicalFootprint(
+        for finger: Int,
+        pose: Hand3DPose,
+        pressed: Set<Int>,
+        capo: Int
+    ) -> FingerPhysicalFootprint? {
+        guard (1...4).contains(finger), pressed.contains(finger) else { return nil }
+        let shift = max(0, min(12, capo))
+
+        if let barreStep = pose.steps.first(where: { $0.finger == finger && $0.isBarre }) {
+            let range = barreStep.barreStringRange ?? (1...6)
+            let physFret = barreStep.fret + shift
+            return FingerPhysicalFootprint(
+                isBarre: true,
+                barreRange: range,
+                packedNotes: [range.lowerBound * 100 + physFret, range.upperBound * 100 + physFret]
+            )
+        }
+
+        var packed: [Int] = []
+        for idx in 0..<min(6, pose.stringStates.count) {
+            if case .fretted(let fret, let fg) = pose.stringStates[idx], fret > 0, fg == finger {
+                let string = 6 - idx
+                packed.append(string * 100 + (fret + shift))
+            }
+        }
+        if packed.isEmpty {
+            for step in pose.steps where step.finger == finger && !step.isBarre && step.fret > 0 {
+                packed.append(step.string * 100 + (step.fret + shift))
+            }
+        }
+        guard !packed.isEmpty else { return nil }
+        return FingerPhysicalFootprint(isBarre: false, barreRange: nil, packedNotes: packed.sorted())
+    }
+
+    private static func meanPhysicalFret(pose: Hand3DPose, capo: Int) -> Float? {
+        guard !pose.steps.isEmpty else { return nil }
+        let shift = max(0, min(12, capo))
+        var sum: Float = 0
+        for step in pose.steps {
+            sum += Float(step.fret + shift)
+        }
+        return sum / Float(pose.steps.count)
+    }
+
+    private static func extractVec3(_ arr: [Float]?, offsetX: Float = 0) -> SIMD3<Float> {
+        guard let arr, arr.count >= 3 else { return SIMD3<Float>(offsetX, 0, 0) }
+        return SIMD3<Float>(arr[0] + offsetX, arr[1], arr[2])
+    }
+
+    private static func extractQuat(_ arr: [Float]?) -> simd_quatf {
+        guard let arr, arr.count >= 4 else { return simd_quatf(ix: 0, iy: 0, iz: 0, r: 1) }
+        return normalizeQuat(simd_quatf(ix: arr[0], iy: arr[1], iz: arr[2], r: arr[3]))
+    }
+
+    private static func boneQuat(from list: [[Float]]?, index: Int, fallback: simd_quatf) -> simd_quatf {
+        guard let list, index >= 0, index < list.count else { return fallback }
+        return extractQuat(list[index])
     }
 }

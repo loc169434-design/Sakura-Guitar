@@ -59,8 +59,9 @@ struct StudioHubView: View {
             toolCard(
                 toolID: "chordTrainer",
                 title: "Đổi hợp âm 60s",
-                subtitle: bestChordCPM > 0 ? "Kỷ lục: \(bestChordCPM) lần/phút" : "Tập chuyển hợp âm nhanh",
-                icon: "arrow.left.arrow.right.circle.fill",
+                subtitle: "60s · Tay 3D",
+                sakuraIcon: .chordGrid,
+                fallbackIcon: "arrow.left.arrow.right.circle.fill",
                 tint: GuitarTheme.primary,
                 badge: bestChordCPM > 0 ? "\(bestChordCPM) CPM" : nil,
                 isCompactHeight: isCompactHeight
@@ -71,8 +72,9 @@ struct StudioHubView: View {
             toolCard(
                 toolID: "metronome",
                 title: "Máy đếm nhịp",
-                subtitle: "40–220 BPM · Tự tăng tốc",
-                icon: "metronome.fill",
+                subtitle: "30–220 BPM",
+                sakuraIcon: .metronome,
+                fallbackIcon: "metronome.fill",
                 tint: GuitarTheme.teal,
                 badge: nil,
                 isCompactHeight: isCompactHeight
@@ -82,9 +84,10 @@ struct StudioHubView: View {
 
             toolCard(
                 toolID: "scaleJam",
-                title: "Cần đàn & Nhạc đệm",
-                subtitle: "6 âm giai · 5 điệu jam",
-                icon: "guitars.fill",
+                title: "Cần đàn & Jam",
+                subtitle: "Ngũ cung · Jam",
+                sakuraIcon: .guitar,
+                fallbackIcon: "guitars.fill",
                 tint: GuitarTheme.tangerine,
                 badge: "12 phím",
                 isCompactHeight: isCompactHeight
@@ -95,8 +98,9 @@ struct StudioHubView: View {
             toolCard(
                 toolID: "earTrainer",
                 title: "Luyện tai nghe",
-                subtitle: bestEarPercent > 0 ? "Kỷ lục: \(bestEarPercent)%" : "Nghe hợp âm & quãng",
-                icon: "ear.fill",
+                subtitle: "Nghe & Đoán",
+                sakuraIcon: .ear,
+                fallbackIcon: "ear.fill",
                 tint: GuitarTheme.pink,
                 badge: bestEarPercent > 0 ? "\(bestEarPercent)%" : nil,
                 isCompactHeight: isCompactHeight
@@ -110,7 +114,8 @@ struct StudioHubView: View {
         toolID: String,
         title: String,
         subtitle: String,
-        icon: String,
+        sakuraIcon: SakuraIconName,
+        fallbackIcon: String,
         tint: Color,
         badge: String?,
         isCompactHeight: Bool,
@@ -118,18 +123,20 @@ struct StudioHubView: View {
     ) -> some View {
         Button(action: action) {
             HStack(spacing: isCompactHeight ? 10 : 16) {
-                VStack(alignment: .leading, spacing: isCompactHeight ? 4 : 8) {
-                    HStack(spacing: 6) {
-                        Image(systemName: icon)
-                            .font(.system(size: isCompactHeight ? 15 : 20, weight: .bold))
-                            .foregroundStyle(.white)
-                            .frame(width: isCompactHeight ? 30 : 40, height: isCompactHeight ? 30 : 40)
-                            .background(tint, in: RoundedRectangle(cornerRadius: isCompactHeight ? 9 : 12, style: .continuous))
+                VStack(alignment: .leading, spacing: isCompactHeight ? 5 : 9) {
+                    HStack(spacing: 8) {
+                        SakuraIcon(sakuraIcon, size: isCompactHeight ? 16 : 20, color: GuitarTheme.ink)
+                            .frame(width: isCompactHeight ? 30 : 38, height: isCompactHeight ? 30 : 38)
+                            .background(GuitarTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: isCompactHeight ? 9 : 11, style: .continuous))
+                            .overlay(
+                                RoundedRectangle(cornerRadius: isCompactHeight ? 9 : 11, style: .continuous)
+                                    .stroke(GuitarTheme.border, lineWidth: 1)
+                            )
 
                         if let badge {
                             Text(badge)
                                 .font(.caption2.weight(.bold).monospacedDigit())
-                                .foregroundStyle(GuitarTheme.mint)
+                                .foregroundStyle(GuitarTheme.primary)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .background(GuitarTheme.mintSoft, in: Capsule())
@@ -143,25 +150,28 @@ struct StudioHubView: View {
                         .lineLimit(1)
 
                     Text(subtitle)
-                        .font(.system(isCompactHeight ? .caption2 : .subheadline, design: .rounded, weight: .semibold))
-                        .foregroundStyle(GuitarTheme.muted)
+                        .font(.system(isCompactHeight ? .caption2 : .caption, design: .rounded, weight: .semibold))
+                        .foregroundStyle(GuitarTheme.chipInactiveText)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3.5)
+                        .background(GuitarTheme.surfaceMuted, in: Capsule())
                         .lineLimit(1)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 LessonArtView(
                     spec: LessonArtwork.coverSpec(forStudioTool: toolID),
-                    height: isCompactHeight ? 58 : 104,
+                    height: isCompactHeight ? 62 : 110,
                     cornerRadius: isCompactHeight ? 12 : 16,
                     tint: tint,
-                    fallbackIcon: icon
+                    fallbackIcon: fallbackIcon
                 )
-                .frame(width: isCompactHeight ? 114 : 168)
+                .frame(width: isCompactHeight ? 120 : 180)
             }
             .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 68 : 136, alignment: .leading)
             .guitarCard(padding: isCompactHeight ? 10 : 18, radius: 22)
         }
-        .buttonStyle(TactileCardButtonStyle(radius: 22, lipDepth: 3.5))
+        .buttonStyle(TactileCardButtonStyle(radius: 22))
     }
 
     private func chordLibraryQuickAccess(isCompactHeight: Bool) -> some View {
@@ -169,48 +179,45 @@ struct StudioHubView: View {
             open(.chordLibrary)
         } label: {
             HStack(spacing: isCompactHeight ? 10 : 14) {
-                Text("🖐")
-                    .font(.system(size: isCompactHeight ? 20 : 26))
-                    .frame(width: isCompactHeight ? 36 : 46, height: isCompactHeight ? 36 : 46)
-                    .background(GuitarTheme.sky.opacity(0.16), in: RoundedRectangle(cornerRadius: isCompactHeight ? 10 : 14, style: .continuous))
+                SakuraIcon(.hand3d, size: isCompactHeight ? 18 : 22, color: GuitarTheme.ink)
+                    .frame(width: isCompactHeight ? 36 : 44, height: isCompactHeight ? 36 : 44)
+                    .background(GuitarTheme.surfaceMuted, in: RoundedRectangle(cornerRadius: isCompactHeight ? 10 : 13, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: isCompactHeight ? 10 : 13, style: .continuous)
+                            .stroke(GuitarTheme.border, lineWidth: 1)
+                    )
 
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: 8) {
-                        Text("Cẩm nang 18 Hợp âm 3D")
-                            .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                            .lineLimit(1)
-
-                        Text("Xoay 360°")
-                            .font(.caption2.weight(.bold))
-                            .foregroundStyle(GuitarTheme.sky)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 2.5)
-                            .background(GuitarTheme.sky.opacity(0.14), in: Capsule())
-                            .fixedSize()
-                    }
-
-                    Text("Xem bàn tay 3D đặt từng ngón & bấm thử mọi hợp âm")
-                        .font(.system(isCompactHeight ? .caption2 : .subheadline, design: .rounded, weight: .semibold))
-                        .foregroundStyle(GuitarTheme.muted)
+                HStack(spacing: 8) {
+                    Text("18 Hợp âm 3D")
+                        .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
                         .lineLimit(1)
+
+                    Text("360°")
+                        .font(.caption2.weight(.bold))
+                        .foregroundStyle(GuitarTheme.chipInactiveText)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(GuitarTheme.surfaceMuted, in: Capsule())
+                        .fixedSize()
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
 
                 HStack(spacing: 5) {
                     Text("Mở 3D")
-                    Image(systemName: "arrow.right")
+                    SakuraIcon(.back, size: 13, color: .white)
+                        .scaleEffect(x: -1, y: 1)
                 }
                 .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
                 .foregroundStyle(.white)
                 .padding(.horizontal, isCompactHeight ? 12 : 16)
                 .padding(.vertical, isCompactHeight ? 7 : 9)
-                .background(GuitarTheme.sky, in: Capsule())
+                .background(GuitarTheme.chipActive, in: Capsule())
                 .fixedSize()
             }
             .guitarCard(padding: isCompactHeight ? 10 : 14, radius: 18)
         }
-        .buttonStyle(TactileCardButtonStyle(radius: 18, lipDepth: 3.0))
+        .buttonStyle(TactileCardButtonStyle(radius: 18))
         .accessibilityLabel("Cẩm nang 18 Hợp âm 3D")
     }
 
@@ -220,13 +227,12 @@ struct StudioHubView: View {
         let activeDaysCount = history.filter(\.active).count
         let maxPts = max(60, history.map(\.points).max() ?? 60)
 
-        return BentoCard("Ôn bài mỗi ngày & Radar Điểm yếu AI", icon: "sparkles", tint: GuitarTheme.teal, padding: isCompactHeight ? 12 : 16) {
+        return BentoCard("7 ngày & Điểm cần ôn", icon: "sparkles", tint: GuitarTheme.teal, padding: isCompactHeight ? 12 : 16) {
             HStack(alignment: .top, spacing: isCompactHeight ? 12 : 18) {
-                // Left: 7-day activity chart & daily review trigger
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
-                        Text("7 ngày gần nhất (\(activeDaysCount)/7 ngày)")
-                            .font(.system(.caption, design: .rounded, weight: .bold))
+                        Text("\(activeDaysCount)/7 ngày")
+                            .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.ink)
                         Spacer()
                         Text("\(warmupSummary.points) đ")
@@ -253,10 +259,12 @@ struct StudioHubView: View {
                     Button {
                         open(.warmup)
                     } label: {
-                        Label(
-                            warmupSummary.passedToday ? "Ôn thêm bài cũ & mới" : "Vào Ôn bài mỗi ngày",
-                            systemImage: "arrow.triangle.2.circlepath.circle.fill"
-                        )
+                        HStack(spacing: 6) {
+                            SakuraIcon(.refresh, size: 14, color: .white)
+                            Text(warmupSummary.passedToday ? "Ôn thêm" : "Ôn hôm nay")
+                            SakuraIcon(.back, size: 12, color: .white)
+                                .scaleEffect(x: -1, y: 1)
+                        }
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
@@ -269,25 +277,16 @@ struct StudioHubView: View {
                 }
                 .frame(maxWidth: .infinity)
 
-                // Right: Top 3 AI-detected weak spots
                 VStack(alignment: .leading, spacing: 7) {
-                    Text("Gợi ý củng cố hôm nay")
-                        .font(.system(.caption, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.muted)
-
                     ForEach(spots) { spot in
                         HStack(spacing: 8) {
-                            VStack(alignment: .leading, spacing: 1) {
-                                Text(spot.title)
-                                    .font(.system(.caption, design: .rounded, weight: .bold))
-                                    .foregroundStyle(GuitarTheme.ink)
-                                    .lineLimit(1)
-                                Text(spot.subtitle)
-                                    .font(.system(size: 10.5, weight: .medium, design: .rounded))
-                                    .foregroundStyle(GuitarTheme.muted)
-                                    .lineLimit(1)
-                            }
+                            Text(spot.title)
+                                .font(.system(.caption, design: .rounded, weight: .semibold))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .lineLimit(1)
+
                             Spacer(minLength: 4)
+
                             Button {
                                 if let itemID = spot.itemID, let item = curriculum?.item(itemID) {
                                     switch item {
@@ -304,20 +303,28 @@ struct StudioHubView: View {
                                     open(.warmup)
                                 }
                             } label: {
-                                Text("Tập ngay")
-                                    .font(.system(size: 11, weight: .bold, design: .rounded))
-                                    .foregroundStyle(GuitarTheme.teal)
-                                    .padding(.horizontal, 10)
-                                    .padding(.vertical, 6)
-                                    .background(GuitarTheme.teal.opacity(0.13), in: Capsule())
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
+                                HStack(spacing: 4) {
+                                    Text("Tập")
+                                    SakuraIcon(.back, size: 11, color: GuitarTheme.ink)
+                                        .scaleEffect(x: -1, y: 1)
+                                }
+                                .font(.system(size: 11, weight: .bold, design: .rounded))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, 5.5)
+                                .guitarHairlinePill()
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }
                         .padding(.horizontal, 10)
-                        .padding(.vertical, 6)
-                        .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .padding(.vertical, 4)
+                        .background(GuitarTheme.subSurface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                                .stroke(GuitarTheme.border, lineWidth: 1)
+                        )
                     }
                 }
                 .frame(maxWidth: .infinity)

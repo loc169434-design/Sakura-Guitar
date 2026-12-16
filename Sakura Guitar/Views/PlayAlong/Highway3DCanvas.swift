@@ -27,6 +27,7 @@ struct Highway3DCanvas: View {
     let nextPendingGroupIndex: Int?
     let laneFlashes: [Int: TimeInterval]
     let stringVibrations: [Int: TimeInterval]
+    let problemStringFlash: (string: Int, expiresAt: TimeInterval)?
     let combo: Int
     let particles: [PlayAlongParticle]
     let judgements: [PlayAlongJudgement]
@@ -49,6 +50,7 @@ struct Highway3DCanvas: View {
         nextPendingGroupIndex: Int?,
         laneFlashes: [Int: TimeInterval],
         stringVibrations: [Int: TimeInterval] = [:],
+        problemStringFlash: (string: Int, expiresAt: TimeInterval)? = nil,
         combo: Int = 0,
         particles: [PlayAlongParticle],
         judgements: [PlayAlongJudgement],
@@ -68,6 +70,7 @@ struct Highway3DCanvas: View {
         self.nextPendingGroupIndex = nextPendingGroupIndex
         self.laneFlashes = laneFlashes
         self.stringVibrations = stringVibrations
+        self.problemStringFlash = problemStringFlash
         self.combo = combo
         self.particles = particles
         self.judgements = judgements
@@ -100,7 +103,7 @@ struct Highway3DCanvas: View {
             let slab = drawFretboardSlab(&context, size: size, proj: proj)
             drawBeatAndBarLines(&context, proj: proj, visibleBeats: visibleBeats, slab: slab, resolved: resolved)
             drawStringsAndFlashes(&context, size: size, proj: proj, slab: slab)
-            drawHitLine(&context, proj: proj, slab: slab)
+            drawHitLine(&context, proj: proj, slab: slab, resolved: resolved)
             drawBlocks(&context, proj: proj, visibleBeats: visibleBeats, resolved: resolved)
             drawFutureArcsAndBall(&context, proj: proj)
             if showMinimap {
@@ -343,7 +346,30 @@ struct Highway3DCanvas: View {
             let leftX = slab.farLeft + (slab.nearLeft - slab.farLeft) * uMid
             let rightX = slab.farRight + (slab.nearRight - slab.farRight) * uMid
 
-            if !reduceMotion, let flashAt = laneFlashes[string], now - flashAt >= 0, now - flashAt < 0.28 {
+            let problemRemaining: Double = if let flash = problemStringFlash, flash.string == string, flash.expiresAt > now {
+                flash.expiresAt - now
+            } else {
+                0
+            }
+            let isProblemString = problemRemaining > 0
+            let problemFade = min(1.0, problemRemaining / 0.35)
+            let problemPulse = reduceMotion ? 0.88 : (0.72 + 0.28 * abs(sin(now * 8.0)))
+
+            if isProblemString {
+                let alpha = 0.32 * problemFade * problemPulse
+                let bandHalfH = 8.5 * s
+                let y0 = max(slab.topY, y - bandHalfH)
+                let y1 = min(slab.bottomY, y + bandHalfH)
+                let u0 = (y0 - slab.topY) / boardSpanY
+                let u1 = (y1 - slab.topY) / boardSpanY
+                var band = Path()
+                band.move(to: CGPoint(x: slab.farLeft + (slab.nearLeft - slab.farLeft) * u0, y: y0))
+                band.addLine(to: CGPoint(x: slab.farRight + (slab.nearRight - slab.farRight) * u0, y: y0))
+                band.addLine(to: CGPoint(x: slab.farRight + (slab.nearRight - slab.farRight) * u1, y: y1))
+                band.addLine(to: CGPoint(x: slab.farLeft + (slab.nearLeft - slab.farLeft) * u1, y: y1))
+                band.closeSubpath()
+                context.fill(band, with: .color(GuitarTheme.pink.opacity(alpha)))
+            } else if !reduceMotion, let flashAt = laneFlashes[string], now - flashAt >= 0, now - flashAt < 0.28 {
                 let alpha = 0.34 * (1 - (now - flashAt) / 0.28)
                 let bandHalfH = 7 * s
                 let y0 = max(slab.topY, y - bandHalfH)
@@ -366,7 +392,13 @@ struct Highway3DCanvas: View {
                 : Color(white: 0.90).opacity(0.84)
             let thickness: CGFloat = 1.1 + CGFloat(string - 1) * 0.42
 
-            if !reduceMotion, let hitAt = stringVibrations[string], now - hitAt >= 0, now - hitAt < 0.32 {
+            if isProblemString {
+                path.move(to: CGPoint(x: leftX, y: y))
+                path.addLine(to: CGPoint(x: rightX, y: y))
+                context.stroke(path, with: .color(GuitarTheme.pink.opacity(0.46 * problemFade * problemPulse)), lineWidth: thickness + 4.2)
+                context.stroke(path, with: .color(GuitarTheme.pink.opacity(0.96 * problemFade)), lineWidth: thickness + 1.4)
+                context.stroke(path, with: .color(Color.white.opacity(0.75 * problemFade * problemPulse)), lineWidth: max(1.0, thickness * 0.55))
+            } else if !reduceMotion, let hitAt = stringVibrations[string], now - hitAt >= 0, now - hitAt < 0.32 {
                 let dt = now - hitAt
                 let progress = dt / 0.32
                 let decay = (1.0 - progress) * (1.0 - progress)
@@ -411,7 +443,12 @@ struct Highway3DCanvas: View {
         )
     }
 
-    private func drawHitLine(_ context: inout GraphicsContext, proj: HighwayProjection, slab: BoardSlab) {
+    private func drawHitLine(
+        _ context: inout GraphicsContext,
+        proj: HighwayProjection,
+        slab: BoardSlab,
+        resolved: (String, Text) -> GraphicsContext.ResolvedText
+    ) {
         let endpoints = hitLineEndpoints(proj: proj, slab: slab)
         let pTop = endpoints.top
         let pBottom = endpoints.bottom
@@ -454,18 +491,51 @@ struct Highway3DCanvas: View {
             let u = (stringY - pTop.y) / spanY
             let stringX = pTop.x + (pBottom.x - pTop.x) * u
             let s = proj.scale(string: string)
+            let isProblem = if let flash = problemStringFlash, flash.string == string, flash.expiresAt > now {
+                true
+            } else {
+                false
+            }
             let isPlucked = !reduceMotion && (stringVibrations[string].map { now - $0 >= 0 && now - $0 < 0.18 } ?? false)
-            let r: CGFloat = (isPlucked ? 4.4 : 3.4) * s
-            context.fill(
-                Path(ellipseIn: CGRect(x: stringX - r, y: stringY - r, width: r * 2, height: r * 2)),
-                with: .color(isPlucked ? .white : GuitarTheme.primary)
-            )
-            if isPlucked {
-                context.stroke(
-                    Path(ellipseIn: CGRect(x: stringX - r, y: stringY - r, width: r * 2, height: r * 2)),
-                    with: .color(GuitarTheme.primary),
-                    lineWidth: 1.5
+            if isProblem {
+                let pulseR = (reduceMotion ? 1.15 : CGFloat(1.08 + 0.22 * abs(sin(now * 8.0)))) * 6.8 * s
+                let haloRect = CGRect(x: stringX - pulseR, y: stringY - pulseR, width: pulseR * 2, height: pulseR * 2)
+                context.fill(Path(ellipseIn: haloRect), with: .color(GuitarTheme.pink.opacity(0.28)))
+                context.stroke(Path(ellipseIn: haloRect), with: .color(GuitarTheme.pink), lineWidth: 1.8)
+                let r: CGFloat = 4.8 * s
+                let coreRect = CGRect(x: stringX - r, y: stringY - r, width: r * 2, height: r * 2)
+                context.fill(Path(ellipseIn: coreRect), with: .color(GuitarTheme.pink))
+                context.stroke(Path(ellipseIn: coreRect), with: .color(.white), lineWidth: 1.4)
+
+                // Crisp D<n> coral marker pill to the left of the hit line
+                let tagW: CGFloat = max(28, 30 * s)
+                let tagH: CGFloat = max(16, 17 * s)
+                let tagCenterX = max(slab.nearLeft + tagW * 0.5 + 8, stringX - tagW * 0.5 - 12 * s)
+                let tagRect = CGRect(x: tagCenterX - tagW * 0.5, y: stringY - tagH * 0.5, width: tagW, height: tagH)
+                let tagPath = Path(roundedRect: tagRect, cornerRadius: tagH * 0.5)
+                context.fill(tagPath, with: .color(GuitarTheme.pink))
+                context.stroke(tagPath, with: .color(Color.white.opacity(0.92)), lineWidth: 1.2)
+                let tagFont = max(9, Int((10.5 * s).rounded()))
+                let tagText = resolved(
+                    "prob_str_\(string)_\(tagFont)",
+                    Text("D\(string)×")
+                        .font(.system(size: CGFloat(tagFont), weight: .heavy, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.white)
                 )
+                context.draw(tagText, at: CGPoint(x: tagCenterX, y: stringY))
+            } else {
+                let r: CGFloat = (isPlucked ? 4.4 : 3.4) * s
+                context.fill(
+                    Path(ellipseIn: CGRect(x: stringX - r, y: stringY - r, width: r * 2, height: r * 2)),
+                    with: .color(isPlucked ? .white : GuitarTheme.primary)
+                )
+                if isPlucked {
+                    context.stroke(
+                        Path(ellipseIn: CGRect(x: stringX - r, y: stringY - r, width: r * 2, height: r * 2)),
+                        with: .color(GuitarTheme.primary),
+                        lineWidth: 1.5
+                    )
+                }
             }
         }
     }

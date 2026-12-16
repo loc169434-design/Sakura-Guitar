@@ -25,6 +25,10 @@ struct ChordDiagramView: View {
     var size: CGFloat = 140
     var accent: Color = GuitarTheme.mint
     var useFingerColors: Bool = true
+    var problemString: Int? = nil
+    var verifiedStrings: [Int: Bool] = [:]
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var frettedValues: [Int] {
         shape.frets.compactMap { $0 }.filter { $0 > 0 }
@@ -37,6 +41,18 @@ struct ChordDiagramView: View {
 
     var body: some View {
         let height = size * 1.15
+        let shouldAnimatePulse = problemString != nil && !reduceMotion
+        TimelineView(.animation(minimumInterval: 1.0 / 24.0, paused: !shouldAnimatePulse)) { timeline in
+            let t = shouldAnimatePulse ? timeline.date.timeIntervalSinceReferenceDate : 0
+            let pulseAmt: CGFloat = shouldAnimatePulse ? CGFloat(0.5 + 0.5 * sin(t * 5.4)) : 0.65
+            drawDiagramCanvas(height: height, pulseAmt: pulseAmt)
+        }
+        .frame(width: size, height: height)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Hợp âm \(shape.name)")
+    }
+
+    private func drawDiagramCanvas(height: CGFloat, pulseAmt: CGFloat) -> some View {
         Canvas { context, canvasSize in
             let w = canvasSize.width
             let h = canvasSize.height
@@ -91,12 +107,34 @@ struct ChordDiagramView: View {
 
             // 6 vertical strings (left 0..2 = bronze bass strings 6..4, right 3..5 = silver treble 3..1)
             for col in 0..<6 {
+                let stringNum = 6 - col
                 let x = leftPad + CGFloat(col) * colW
+                let isProblem = problemString == stringNum || (verifiedStrings[stringNum] == false && shape.frets[col] != nil)
+                let isVerified = !isProblem && verifiedStrings[stringNum] == true && shape.frets[col] != nil
+
+                if isProblem {
+                    var glow = Path()
+                    glow.move(to: CGPoint(x: x, y: topPad))
+                    glow.addLine(to: CGPoint(x: x, y: topPad + gridH))
+                    context.stroke(
+                        glow,
+                        with: .color(GuitarTheme.pink.opacity(0.22 + 0.16 * Double(pulseAmt))),
+                        lineWidth: max(5.0, colW * 0.36)
+                    )
+                }
+
                 var line = Path()
                 line.move(to: CGPoint(x: x, y: topPad))
                 line.addLine(to: CGPoint(x: x, y: topPad + gridH))
-                let stringTint = col < 3 ? GuitarTheme.color(0xD9A55B).opacity(0.86) : Color(white: 0.88).opacity(0.82)
-                context.stroke(line, with: .color(stringTint), lineWidth: max(1, 2.1 - CGFloat(col) * 0.18))
+                let stringTint: Color = if isProblem {
+                    GuitarTheme.pink
+                } else if isVerified {
+                    GuitarTheme.primary.opacity(0.92)
+                } else {
+                    col < 3 ? GuitarTheme.color(0xD9A55B).opacity(0.86) : Color(white: 0.88).opacity(0.82)
+                }
+                let baseW = max(1, 2.1 - CGFloat(col) * 0.18)
+                context.stroke(line, with: .color(stringTint), lineWidth: isProblem ? max(2.0, baseW + 0.6) : baseW)
             }
 
             // 6 horizontal silver fret wires
@@ -126,32 +164,78 @@ struct ChordDiagramView: View {
                 }
             }
 
-            // Open/muted markers and finger dots
+            // Open/muted markers, verified emerald ticks, and finger dots with coral warning halos
             let dotSize = min(rowH * 0.68, colW * 0.82)
+            let headerY = topPad * 0.42
             for col in 0..<6 {
+                let stringNum = 6 - col
                 let x = leftPad + CGFloat(col) * colW
                 let fret = shape.frets[col]
                 let finger = shape.fingers[col]
+                let isProblem = problemString == stringNum || (verifiedStrings[stringNum] == false && fret != nil)
+                let isVerified = !isProblem && verifiedStrings[stringNum] == true && fret != nil
 
                 if fret == nil {
+                    if isProblem {
+                        let haloR = max(5.5, size * 0.058) * (1.0 + 0.16 * pulseAmt)
+                        let haloRect = CGRect(x: x - haloR, y: headerY - haloR, width: haloR * 2, height: haloR * 2)
+                        context.fill(Path(ellipseIn: haloRect), with: .color(GuitarTheme.pink.opacity(0.20)))
+                        context.stroke(Path(ellipseIn: haloRect), with: .color(GuitarTheme.pink), lineWidth: max(1.4, size * 0.013))
+                    }
                     context.draw(
                         Text("×")
                             .font(.system(size: max(10, size * 0.105), weight: .heavy))
-                            .foregroundStyle(GuitarTheme.muted),
-                        at: CGPoint(x: x, y: topPad * 0.42)
+                            .foregroundStyle(isProblem ? GuitarTheme.pink : GuitarTheme.muted),
+                        at: CGPoint(x: x, y: headerY)
                     )
                 } else if fret == 0 {
                     let r = max(3.2, size * 0.034)
-                    let circle = Path(ellipseIn: CGRect(x: x - r, y: topPad * 0.42 - r, width: r * 2, height: r * 2))
-                    context.stroke(circle, with: .color(GuitarTheme.mint), lineWidth: 1.8)
+                    if isProblem {
+                        let haloR = r * (1.55 + 0.25 * pulseAmt)
+                        let haloRect = CGRect(x: x - haloR, y: headerY - haloR, width: haloR * 2, height: haloR * 2)
+                        context.fill(Path(ellipseIn: haloRect), with: .color(GuitarTheme.pink.opacity(0.20)))
+                        context.stroke(Path(ellipseIn: haloRect), with: .color(GuitarTheme.pink.opacity(0.85)), lineWidth: 1.5)
+                    } else if isVerified {
+                        let fillRect = CGRect(x: x - r, y: headerY - r, width: r * 2, height: r * 2)
+                        context.fill(Path(ellipseIn: fillRect), with: .color(GuitarTheme.primary.opacity(0.22)))
+                    }
+                    let circle = Path(ellipseIn: CGRect(x: x - r, y: headerY - r, width: r * 2, height: r * 2))
+                    context.stroke(circle, with: .color(isProblem ? GuitarTheme.pink : GuitarTheme.mint), lineWidth: 1.8)
                 } else if let fret {
+                    // Subtle top tick on verified fretted string or coral top warning dot on muted/dead fretted string
+                    if isVerified {
+                        let tickHalf = max(2.6, size * 0.026)
+                        var tick = Path()
+                        tick.move(to: CGPoint(x: x - tickHalf, y: headerY))
+                        tick.addLine(to: CGPoint(x: x - tickHalf * 0.22, y: headerY + tickHalf * 0.72))
+                        tick.addLine(to: CGPoint(x: x + tickHalf * 1.05, y: headerY - tickHalf * 0.68))
+                        context.stroke(
+                            tick,
+                            with: .color(GuitarTheme.primary),
+                            style: StrokeStyle(lineWidth: max(1.5, size * 0.015), lineCap: .round, lineJoin: .round)
+                        )
+                    } else if isProblem {
+                        let warnR = max(3.0, size * 0.030)
+                        let warnRect = CGRect(x: x - warnR, y: headerY - warnR, width: warnR * 2, height: warnR * 2)
+                        context.fill(Path(ellipseIn: warnRect), with: .color(GuitarTheme.pink))
+                    }
+
                     let rel = fret - baseFret + 1
                     guard (1...5).contains(rel) else { continue }
                     let y = topPad + (CGFloat(rel) - 0.5) * rowH
+                    if isProblem {
+                        let haloSize = dotSize * (1.36 + 0.22 * pulseAmt)
+                        let haloCircle = Path(ellipseIn: CGRect(x: x - haloSize / 2, y: y - haloSize / 2, width: haloSize, height: haloSize))
+                        context.fill(haloCircle, with: .color(GuitarTheme.pink.opacity(0.24)))
+                        context.stroke(haloCircle, with: .color(GuitarTheme.pink), lineWidth: max(1.8, size * 0.016))
+                    }
                     let dotFill = useFingerColors ? FingerColor.fill(for: finger, fallback: accent) : accent
                     let dotForeground = useFingerColors ? FingerColor.foreground(for: finger) : GuitarTheme.onMint
                     let circle = Path(ellipseIn: CGRect(x: x - dotSize / 2, y: y - dotSize / 2, width: dotSize, height: dotSize))
                     context.fill(circle, with: .color(dotFill))
+                    if isProblem {
+                        context.stroke(circle, with: .color(.white), lineWidth: max(1.2, size * 0.011))
+                    }
                     if finger > 0, size >= 90 {
                         context.draw(
                             Text("\(finger)")
@@ -163,9 +247,6 @@ struct ChordDiagramView: View {
                 }
             }
         }
-        .frame(width: size, height: height)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Hợp âm \(shape.name)")
     }
 }
 

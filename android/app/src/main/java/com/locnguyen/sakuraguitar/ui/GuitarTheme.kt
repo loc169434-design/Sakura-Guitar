@@ -36,11 +36,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -59,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -84,52 +82,58 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 object GuitarTheme {
-    // Core Warm Daylight Surfaces
-    val background = Color(0xFFF7F4EC)
+    // Crisp US Daylight Minimalist Surfaces (Apple / Fender Play / Linear / Duolingo Clean)
+    val background = Color(0xFFF6F7F9)
     val surface = Color(0xFFFFFFFF)
-    val raised = Color(0xFFEFECE3)
-    val border = Color(0xFFE3DEC9)
-    val lip = Color(0xFFD5CEB8)
+    val surfaceMuted = Color(0xFFF1F3F6)
+    val surfaceSubtle = Color(0xFFF8FAFC)
+    val raised = Color(0xFFF1F3F6)
+    val border = Color(0xFFE5E7EB)
+    val borderSubtle = Color(0xFFE2E8F0)
+    val lip = Color(0xFFD1D5DB)
 
-    // High-Contrast Ink & Surface Aliases
-    val ink = Color(0xFF18221D)
-    val inkSecondary = Color(0xFF475569)
-    val muted = Color(0xFF667080)
+    // High-Contrast US Charcoal-Slate Ink & Monochrome Filter Tokens
+    val ink = Color(0xFF111827)
+    val inkSecondary = Color(0xFF64748B)
+    val muted = Color(0xFF64748B)
+    val slateActive = Color(0xFF0F172A)
+    val slateInactiveFg = Color(0xFF475569)
     val inkMuted: Color get() = muted
     val surfaceRaised: Color get() = raised
     val borderStrong: Color get() = lip
 
-    // Vibrant Gamified Accents (Light-Safe)
-    val tactileGreen = Color(0xFF58CC02)
-    val primary = Color(0xFF22C55E)
-    val primaryDeep = Color(0xFF169C46)
+    // Disciplined US Functional Accents:
+    // Emerald Green strictly for Primary CTAs & Active Tab/Progress; Amber for Streak/Stars; Rose for Hearts
+    val tactileGreen = Color(0xFF22C55E)
+    val primary = Color(0xFF16A34A)
+    val primaryDeep = Color(0xFF15803D)
     val primaryLip: Color get() = primaryDeep
     val mint = Color(0xFF16A34A)
-    val mintSoft = Color(0xFFDCFCE7)
+    val mintSoft = Color(0xFFECFDF5)
     val onMint = Color.White
     val action = primary
 
-    val sky = Color(0xFF0EA5E9)
+    val sky = Color(0xFF0284C7)
     val skyBright = Color(0xFF38BDF8)
     val teal = Color(0xFF0D9488)
     val oceanBlue = Color(0xFF0284C7)
     val gold = Color(0xFFF59E0B)
     val amberDeep = Color(0xFFB45309)
     val brownAmber = Color(0xFF92400E)
-    val starGold = Color(0xFFFACC15)
-    val tangerine = Color(0xFFF97316)
+    val starGold = Color(0xFFF59E0B)
+    val tangerine = Color(0xFFF59E0B)
     val warning = Color(0xFFEA580C)
-    val pink = Color(0xFFEC4899)
+    val pink = Color(0xFFF43F5E)
     val coralRose = Color(0xFFE11D48)
-    val lavender = Color(0xFF8B5CF6)
+    val lavender = Color(0xFF475569)
 
-    // Handcrafted Guitar Wood & Meadow Stage Tokens
+    // Handcrafted Guitar Wood, Clean Studio Paper & Meadow Stage Tokens
     val rosewood = Color(0xFF3B2418)
     val rosewoodDeep = Color(0xFF241611)
     val mapleEdge = Color(0xFFD8B480)
-    val ivoryPaper = Color(0xFFFCFBF2)
-    val parchmentLight = Color(0xFFFAF6EC)
-    val parchmentDark = Color(0xFFEDE3CE)
+    val ivoryPaper = Color(0xFFFAFAFC)
+    val parchmentLight = Color(0xFFF8FAFC)
+    val parchmentDark = Color(0xFFF1F5F9)
     val bronzeString = Color(0xFFD9A55B)
     val silverString = Color(0xFFE2E8F0)
 
@@ -151,7 +155,7 @@ object GuitarTheme {
     const val COMPACT_LANDSCAPE_HEIGHT_DP = 480
 
     val heroBrush: Brush = Brush.linearGradient(
-        colors = listOf(Color(0xFFEBFBF1), Color(0xFFE8F6FE))
+        colors = listOf(Color(0xFFF0FDF4), Color(0xFFF8FAFC))
     )
 
     val meadowBrush: Brush = Brush.verticalGradient(
@@ -184,12 +188,12 @@ object GuitarTheme {
     fun lipColor(fill: Color): Color {
         return when (fill) {
             primary, mint, tactileGreen -> primaryDeep
+            slateActive, ink -> Color(0xFF020617)
             teal -> Color(0xFF0F766E)
             sky, skyBright, oceanBlue -> Color(0xFF0369A1)
-            gold, tangerine, warning -> Color(0xFFC2410C)
-            starGold -> Color(0xFFCA8A04)
+            gold, starGold, tangerine, warning -> Color(0xFFB45309)
             pink, coralRose -> Color(0xFFBE123C)
-            lavender -> Color(0xFF5B21B6)
+            lavender -> Color(0xFF334155)
             else -> lip
         }
     }
@@ -358,32 +362,22 @@ fun SakuraGuitarTheme(content: @Composable () -> Unit) {
 
 fun Modifier.guitarCard(
     padding: Dp = 14.dp,
-    radius: Dp = 20.dp,
+    radius: Dp = 18.dp,
     fill: Color = GuitarTheme.surface,
     borderColor: Color = GuitarTheme.border,
-    lipColor: Color = GuitarTheme.lip,
-    lipHeight: Dp = 3.5.dp,
-    borderWidth: Dp = 1.5.dp
+    @Suppress("UNUSED_PARAMETER") lipColor: Color = GuitarTheme.lip,
+    @Suppress("UNUSED_PARAMETER") lipHeight: Dp = 0.dp,
+    borderWidth: Dp = 1.dp
 ): Modifier {
     val shape = RoundedCornerShape(radius)
     return this
-        .padding(bottom = lipHeight)
-        .drawBehind {
-            val cr = CornerRadius(radius.toPx(), radius.toPx())
-            val lipPx = lipHeight.toPx()
-            drawRoundRect(
-                color = lipColor,
-                topLeft = Offset(0f, lipPx),
-                size = size,
-                cornerRadius = cr
-            )
-            drawRoundRect(
-                color = fill,
-                topLeft = Offset.Zero,
-                size = size,
-                cornerRadius = cr
-            )
-        }
+        .shadow(
+            elevation = 2.dp,
+            shape = shape,
+            ambientColor = Color(0x140F172A),
+            spotColor = Color(0x1A0F172A)
+        )
+        .background(fill, shape)
         .border(borderWidth, borderColor, shape)
         .clip(shape)
         .padding(padding)
@@ -393,47 +387,34 @@ fun Modifier.guitarCard(
 fun GuitarCard(
     modifier: Modifier = Modifier,
     padding: Dp = 14.dp,
-    radius: Dp = 20.dp,
+    radius: Dp = 18.dp,
     fill: Color = GuitarTheme.surface,
     borderColor: Color = GuitarTheme.border,
-    lipColor: Color = GuitarTheme.lip,
-    lipHeight: Dp = 3.5.dp,
+    @Suppress("UNUSED_PARAMETER") lipColor: Color = GuitarTheme.lip,
+    @Suppress("UNUSED_PARAMETER") lipHeight: Dp = 0.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val reduceMotion = rememberReduceMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val pressOffset by animateDpAsState(
-        targetValue = if (onClick != null && isPressed && !reduceMotion) lipHeight else 0.dp,
-        animationSpec = if (reduceMotion) snap() else spring(stiffness = 700f),
-        label = "cardPressOffset"
-    )
     val shape = RoundedCornerShape(radius)
+    val strokeWidth = if (borderColor != GuitarTheme.border) 1.5.dp else 1.dp
+    val effectiveFill = if (onClick != null && isPressed && fill == GuitarTheme.surface) {
+        GuitarTheme.surfaceSubtle
+    } else {
+        fill
+    }
 
     Column(
         modifier = modifier
-            .offset(y = pressOffset)
-            .padding(bottom = lipHeight)
-            .drawBehind {
-                val cr = CornerRadius(radius.toPx(), radius.toPx())
-                val lipPx = if (onClick != null && isPressed) 0f else lipHeight.toPx()
-                if (lipPx > 0f) {
-                    drawRoundRect(
-                        color = lipColor,
-                        topLeft = Offset(0f, lipPx),
-                        size = size,
-                        cornerRadius = cr
-                    )
-                }
-                drawRoundRect(
-                    color = fill,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = cr
-                )
-            }
-            .border(1.5.dp, borderColor, shape)
+            .shadow(
+                elevation = if (onClick != null && isPressed) 1.dp else 2.dp,
+                shape = shape,
+                ambientColor = Color(0x140F172A),
+                spotColor = Color(0x1A0F172A)
+            )
+            .background(effectiveFill, shape)
+            .border(strokeWidth, borderColor, shape)
             .clip(shape)
             .then(
                 if (onClick != null) {
@@ -456,26 +437,42 @@ fun SectionHeader(
     title: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    tint: Color = GuitarTheme.mint,
+    sakuraIcon: SakuraIconName? = null,
+    tint: Color = GuitarTheme.ink,
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        horizontalArrangement = Arrangement.spacedBy(9.dp)
     ) {
-        if (icon != null) {
+        if (sakuraIcon != null) {
             Box(
                 modifier = Modifier
                     .size(28.dp)
-                    .background(tint, RoundedCornerShape(9.dp)),
+                    .background(GuitarTheme.surfaceMuted, RoundedCornerShape(8.dp))
+                    .border(1.dp, GuitarTheme.border, RoundedCornerShape(8.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                SakuraIcon(
+                    name = sakuraIcon,
+                    size = 15.dp,
+                    tint = GuitarTheme.ink
+                )
+            }
+        } else if (icon != null) {
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .background(GuitarTheme.surfaceMuted, RoundedCornerShape(8.dp))
+                    .border(1.dp, GuitarTheme.border, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = GuitarTheme.contrastForeground(tint),
-                    modifier = Modifier.size(16.dp)
+                    tint = tint,
+                    modifier = Modifier.size(15.dp)
                 )
             }
         }
@@ -557,13 +554,15 @@ fun GuitarTactileButton(
     foreground: Color? = null,
     icon: ImageVector? = null,
     trailingIcon: ImageVector? = null,
-    minHeight: Dp = 50.dp,
-    radius: Dp = 16.dp,
+    sakuraIcon: SakuraIconName? = null,
+    trailingSakuraIcon: SakuraIconName? = null,
+    minHeight: Dp = 48.dp,
+    radius: Dp = 14.dp,
     isEnabled: Boolean = true
 ) {
     val baseFill = fill ?: if (isPrimary) GuitarTheme.primary else GuitarTheme.surface
-    val effectiveFill = if (isEnabled) baseFill else GuitarTheme.raised
-    val baseLip = lip ?: if (isPrimary) GuitarTheme.lipColor(baseFill) else GuitarTheme.lip
+    val effectiveFill = if (isEnabled) baseFill else GuitarTheme.surfaceMuted
+    val baseLip = lip ?: GuitarTheme.lipColor(baseFill)
     val effectiveLip = if (isEnabled) baseLip else GuitarTheme.border
     val labelColor = if (!isEnabled) {
         GuitarTheme.muted
@@ -574,78 +573,150 @@ fun GuitarTactileButton(
     val reduceMotion = rememberReduceMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val lipDepth = 4.dp
-    val pressOffset by animateDpAsState(
-        targetValue = if (isPressed && isEnabled && !reduceMotion) lipDepth else 0.dp,
-        animationSpec = if (reduceMotion) snap() else spring(stiffness = 800f),
-        label = "btnOffset"
-    )
     val shape = RoundedCornerShape(radius)
 
-    Box(
-        modifier = modifier
-            .offset(y = pressOffset)
-            .padding(bottom = lipDepth)
-            .defaultMinSize(minHeight = minHeight)
-            .drawBehind {
-                val cr = CornerRadius(radius.toPx(), radius.toPx())
-                if (!isPressed || !isEnabled) {
+    if (isPrimary) {
+        // Tactile 3D depth reserved EXCLUSIVELY for primary CTA buttons
+        val lipDepth = 3.5.dp
+        val pressOffset by animateDpAsState(
+            targetValue = if (isPressed && isEnabled && !reduceMotion) lipDepth else 0.dp,
+            animationSpec = if (reduceMotion) snap() else spring(stiffness = 800f),
+            label = "btnOffset"
+        )
+
+        Box(
+            modifier = modifier
+                .offset(y = pressOffset)
+                .padding(bottom = lipDepth)
+                .defaultMinSize(minHeight = minHeight)
+                .drawBehind {
+                    val cr = CornerRadius(radius.toPx(), radius.toPx())
+                    if (!isPressed || !isEnabled) {
+                        drawRoundRect(
+                            color = effectiveLip,
+                            topLeft = Offset(0f, lipDepth.toPx()),
+                            size = size,
+                            cornerRadius = cr
+                        )
+                    }
                     drawRoundRect(
-                        color = effectiveLip,
-                        topLeft = Offset(0f, lipDepth.toPx()),
+                        color = effectiveFill,
+                        topLeft = Offset.Zero,
                         size = size,
                         cornerRadius = cr
                     )
                 }
-                drawRoundRect(
-                    color = effectiveFill,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = cr
+                .border(
+                    width = 1.dp,
+                    color = effectiveLip.copy(alpha = 0.45f),
+                    shape = shape
                 )
-            }
-            .border(
-                width = if (!isPrimary && fill == null) 1.5.dp else 1.dp,
-                color = if (!isPrimary && fill == null) GuitarTheme.border else effectiveLip.copy(alpha = 0.4f),
-                shape = shape
-            )
-            .clip(shape)
-            .clickable(
-                enabled = isEnabled,
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            )
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .clip(shape)
+                .clickable(
+                    enabled = isEnabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick
+                )
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
         ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = labelColor,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-            Text(
+            ButtonInnerContent(
                 text = text,
-                style = MaterialTheme.typography.titleSmall,
-                color = labelColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                labelColor = labelColor,
+                icon = icon,
+                trailingIcon = trailingIcon,
+                sakuraIcon = sakuraIcon,
+                trailingSakuraIcon = trailingSakuraIcon
             )
-            if (trailingIcon != null) {
-                Icon(
-                    imageVector = trailingIcon,
-                    contentDescription = null,
-                    tint = labelColor,
-                    modifier = Modifier.size(18.dp)
+        }
+    } else {
+        // Crisp US Hairline Secondary Button (no chunky cartoon bottom lip)
+        val secondaryFill = if (isPressed && isEnabled && fill == null) {
+            GuitarTheme.surfaceMuted
+        } else {
+            effectiveFill
+        }
+        Box(
+            modifier = modifier
+                .defaultMinSize(minHeight = minHeight)
+                .shadow(
+                    elevation = 1.dp,
+                    shape = shape,
+                    ambientColor = Color(0x100F172A),
+                    spotColor = Color(0x160F172A)
                 )
-            }
+                .background(secondaryFill, shape)
+                .border(1.dp, GuitarTheme.border, shape)
+                .clip(shape)
+                .clickable(
+                    enabled = isEnabled,
+                    interactionSource = interactionSource,
+                    indication = null,
+                    onClick = onClick
+                )
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ButtonInnerContent(
+                text = text,
+                labelColor = labelColor,
+                icon = icon,
+                trailingIcon = trailingIcon,
+                sakuraIcon = sakuraIcon,
+                trailingSakuraIcon = trailingSakuraIcon
+            )
+        }
+    }
+}
+
+@Composable
+private fun ButtonInnerContent(
+    text: String,
+    labelColor: Color,
+    icon: ImageVector?,
+    trailingIcon: ImageVector?,
+    sakuraIcon: SakuraIconName?,
+    trailingSakuraIcon: SakuraIconName?
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        if (sakuraIcon != null) {
+            SakuraIcon(
+                name = sakuraIcon,
+                size = 16.dp,
+                tint = labelColor
+            )
+        } else if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = labelColor,
+                modifier = Modifier.size(17.dp)
+            )
+        }
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleSmall,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        if (trailingSakuraIcon != null) {
+            SakuraIcon(
+                name = trailingSakuraIcon,
+                size = 15.dp,
+                tint = labelColor
+            )
+        } else if (trailingIcon != null) {
+            Icon(
+                imageVector = trailingIcon,
+                contentDescription = null,
+                tint = labelColor,
+                modifier = Modifier.size(17.dp)
+            )
         }
     }
 }
@@ -658,6 +729,7 @@ fun GuitarTactileButton(
     modifier: Modifier = Modifier,
     lipColor: Color = GuitarTheme.lipColor(color),
     icon: ImageVector? = null,
+    sakuraIcon: SakuraIconName? = null,
     enabled: Boolean = true,
     minHeight: Dp = 46.dp,
     radius: Dp = 14.dp
@@ -670,6 +742,7 @@ fun GuitarTactileButton(
         fill = color,
         lip = lipColor,
         icon = icon,
+        sakuraIcon = sakuraIcon,
         minHeight = minHeight,
         radius = radius,
         isEnabled = enabled
@@ -682,56 +755,44 @@ fun GuitarPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     isSelected: Boolean = false,
-    activeTint: Color = GuitarTheme.primary,
+    activeTint: Color = GuitarTheme.slateActive,
     leadingText: String? = null,
     icon: ImageVector? = null,
+    sakuraIcon: SakuraIconName? = null,
     badgeText: String? = null,
-    minHeight: Dp = 36.dp,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+    minHeight: Dp = 38.dp,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 13.dp, vertical = 6.dp)
 ) {
-    val fill = if (isSelected) activeTint else GuitarTheme.surface
-    val lip = if (isSelected) GuitarTheme.lipColor(activeTint) else GuitarTheme.lip
-    val fg = if (isSelected) GuitarTheme.contrastForeground(activeTint) else GuitarTheme.ink
-    val reduceMotion = rememberReduceMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
-    val lipDepth = 2.5.dp
-    val pressOffset by animateDpAsState(
-        targetValue = if (isPressed && !reduceMotion) lipDepth else 0.dp,
-        animationSpec = if (reduceMotion) snap() else spring(stiffness = 800f),
-        label = "pillOffset"
-    )
+    val fill = when {
+        isSelected -> activeTint
+        isPressed -> GuitarTheme.surfaceMuted
+        else -> GuitarTheme.surface
+    }
+    val fg = if (isSelected) {
+        GuitarTheme.contrastForeground(activeTint)
+    } else {
+        GuitarTheme.slateInactiveFg
+    }
+    val borderCol = if (isSelected) {
+        activeTint
+    } else {
+        GuitarTheme.border
+    }
     val shape = RoundedCornerShape(50)
 
     Box(
         modifier = modifier
-            .offset(y = pressOffset)
-            .padding(bottom = lipDepth)
             .defaultMinSize(minHeight = minHeight)
-            .drawBehind {
-                val cr = CornerRadius(size.height / 2f, size.height / 2f)
-                if (!isPressed) {
-                    drawRoundRect(
-                        color = lip,
-                        topLeft = Offset(0f, lipDepth.toPx()),
-                        size = size,
-                        cornerRadius = cr
-                    )
-                }
-                drawRoundRect(
-                    color = fill,
-                    topLeft = Offset.Zero,
-                    size = size,
-                    cornerRadius = cr
-                )
-            }
-            .then(
-                if (!isSelected) {
-                    Modifier.border(1.4.dp, GuitarTheme.border, shape)
-                } else {
-                    Modifier
-                }
+            .shadow(
+                elevation = if (isSelected) 1.5.dp else 0.5.dp,
+                shape = shape,
+                ambientColor = Color(0x120F172A),
+                spotColor = Color(0x180F172A)
             )
+            .background(fill, shape)
+            .border(1.dp, borderCol, shape)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -748,12 +809,18 @@ fun GuitarPillButton(
             if (leadingText != null) {
                 Text(
                     text = leadingText,
-                    fontSize = 13.sp,
+                    fontSize = 12.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = fg
                 )
             }
-            if (icon != null) {
+            if (sakuraIcon != null) {
+                SakuraIcon(
+                    name = sakuraIcon,
+                    size = 15.dp,
+                    tint = fg
+                )
+            } else if (icon != null) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
@@ -772,7 +839,7 @@ fun GuitarPillButton(
                 Box(
                     modifier = Modifier
                         .background(
-                            color = if (isSelected) Color.White.copy(alpha = 0.25f) else GuitarTheme.raised,
+                            color = if (isSelected) Color.White.copy(alpha = 0.22f) else GuitarTheme.surfaceMuted,
                             shape = RoundedCornerShape(50)
                         )
                         .padding(horizontal = 6.dp, vertical = 1.5.dp)
@@ -796,6 +863,7 @@ fun GuitarPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
+    sakuraIcon: SakuraIconName? = null,
     minHeight: Dp = 44.dp
 ) {
     GuitarPillButton(
@@ -805,6 +873,7 @@ fun GuitarPillButton(
         isSelected = isSelected,
         activeTint = accent,
         icon = icon,
+        sakuraIcon = sakuraIcon,
         minHeight = minHeight
     )
 }
@@ -817,58 +886,78 @@ fun CircleIconButton(
     modifier: Modifier = Modifier,
     fill: Color = GuitarTheme.surface,
     foreground: Color? = null,
-    size: Dp = 46.dp
+    size: Dp = 44.dp
 ) {
     val fg = foreground ?: GuitarTheme.contrastForeground(fill)
-    val lip = GuitarTheme.lipColor(fill)
-    val reduceMotion = rememberReduceMotionEnabled()
-    val interactionSource = remember { MutableInteractionSource() }
-    val isPressed by interactionSource.collectIsPressedAsState()
-    val lipDepth = 3.dp
-    val pressOffset by animateDpAsState(
-        targetValue = if (isPressed && !reduceMotion) lipDepth else 0.dp,
-        animationSpec = if (reduceMotion) snap() else spring(stiffness = 800f),
-        label = "circlePress"
-    )
-
+    val needsHairline = fill == GuitarTheme.surface || fill == GuitarTheme.raised || fill == GuitarTheme.background
     Box(
         modifier = modifier
-            .offset(y = pressOffset)
-            .padding(bottom = lipDepth)
             .size(size)
-            .drawBehind {
-                if (!isPressed) {
-                    drawCircle(
-                        color = lip,
-                        radius = this.size.minDimension / 2f,
-                        center = Offset(this.size.width / 2f, this.size.height / 2f + lipDepth.toPx())
-                    )
-                }
-                drawCircle(
-                    color = fill,
-                    radius = this.size.minDimension / 2f
-                )
-            }
+            .shadow(
+                elevation = 1.5.dp,
+                shape = CircleShape,
+                ambientColor = Color(0x140F172A),
+                spotColor = Color(0x1A0F172A)
+            )
+            .background(fill, CircleShape)
             .then(
-                if (fill == GuitarTheme.surface || fill == GuitarTheme.raised || fill == GuitarTheme.background) {
-                    Modifier.border(1.5.dp, GuitarTheme.border, CircleShape)
+                if (needsHairline) {
+                    Modifier.border(1.dp, GuitarTheme.border, CircleShape)
                 } else {
                     Modifier
                 }
             )
             .clip(CircleShape)
-            .clickable(
-                interactionSource = interactionSource,
-                indication = null,
-                onClick = onClick
-            ),
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = fg,
-            modifier = Modifier.size(size * 0.46f)
+            modifier = Modifier.size(size * 0.44f)
+        )
+    }
+}
+
+@Composable
+fun CircleIconButton(
+    sakuraIcon: SakuraIconName,
+    contentDescription: String?,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    fill: Color = GuitarTheme.surface,
+    foreground: Color? = null,
+    size: Dp = 44.dp
+) {
+    val fg = foreground ?: GuitarTheme.contrastForeground(fill)
+    val needsHairline = fill == GuitarTheme.surface || fill == GuitarTheme.raised || fill == GuitarTheme.background
+    Box(
+        modifier = modifier
+            .size(size)
+            .shadow(
+                elevation = 1.5.dp,
+                shape = CircleShape,
+                ambientColor = Color(0x140F172A),
+                spotColor = Color(0x1A0F172A)
+            )
+            .background(fill, CircleShape)
+            .then(
+                if (needsHairline) {
+                    Modifier.border(1.dp, GuitarTheme.border, CircleShape)
+                } else {
+                    Modifier
+                }
+            )
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        SakuraIcon(
+            name = sakuraIcon,
+            contentDescription = contentDescription,
+            tint = fg,
+            size = size * 0.42f
         )
     }
 }
@@ -881,11 +970,11 @@ fun GuitarBackButton(
 ) {
     GuitarPillButton(
         text = title,
-        icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+        sakuraIcon = SakuraIconName.Back,
         onClick = onClick,
         modifier = modifier,
         minHeight = 44.dp,
-        contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)
+        contentPadding = PaddingValues(start = 11.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)
     )
 }
 
@@ -958,15 +1047,15 @@ fun StarRow(
         modifier = modifier.semantics {
             contentDescription = "$filled trên $total sao"
         },
-        horizontalArrangement = Arrangement.spacedBy((size.value * 0.16f).coerceAtLeast(2f).dp),
+        horizontalArrangement = Arrangement.spacedBy((size.value * 0.18f).coerceAtLeast(2f).dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (index in 0 until total) {
-            Icon(
-                imageVector = Icons.Rounded.Star,
-                contentDescription = null,
-                tint = if (index < filled) GuitarTheme.starGold else GuitarTheme.lip,
-                modifier = Modifier.size(size)
+            val isEarned = index < filled
+            SakuraIcon(
+                name = if (isEarned) SakuraIconName.StarFilled else SakuraIconName.Star,
+                size = size,
+                tint = if (isEarned) GuitarTheme.gold else Color(0xFFD1D5DB)
             )
         }
     }
@@ -1047,7 +1136,7 @@ fun PulsingPlayButton(
 
 @Composable
 fun TapHint(
-    text: String = "Bấm vào đây",
+    text: String = "Bắt đầu",
     modifier: Modifier = Modifier
 ) {
     val reduceMotion = rememberReduceMotionEnabled()
@@ -1073,17 +1162,16 @@ fun TapHint(
     Row(
         modifier = modifier
             .offset(y = dyAnim.value.dp)
-            .background(GuitarTheme.tangerine, RoundedCornerShape(50))
-            .border(1.dp, GuitarTheme.lipColor(GuitarTheme.tangerine), RoundedCornerShape(50))
+            .shadow(3.dp, RoundedCornerShape(50))
+            .background(GuitarTheme.slateActive, RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Icon(
-            imageVector = Icons.Rounded.TouchApp,
-            contentDescription = null,
-            tint = Color.White,
-            modifier = Modifier.size(13.dp)
+        SakuraIcon(
+            name = SakuraIconName.Play,
+            size = 12.dp,
+            tint = Color.White
         )
         Text(
             text = text,
@@ -1344,35 +1432,65 @@ fun SimpleSegmentedToggle(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
-    activeTint: Color = GuitarTheme.primary
+    icons: List<SakuraIconName?>? = null,
+    @Suppress("UNUSED_PARAMETER") activeTint: Color = GuitarTheme.surface
 ) {
+    val trackShape = RoundedCornerShape(50)
     Row(
         modifier = modifier
-            .background(GuitarTheme.raised, RoundedCornerShape(50))
-            .border(1.2.dp, GuitarTheme.border, RoundedCornerShape(50))
+            .background(GuitarTheme.surfaceMuted, trackShape)
+            .border(1.dp, GuitarTheme.border, trackShape)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         options.forEachIndexed { idx, label ->
             val selected = idx == selectedIndex
+            val thumbShape = RoundedCornerShape(50)
+            val optionIcon = icons?.getOrNull(idx)
+            val fgColor = if (selected) GuitarTheme.ink else GuitarTheme.inkSecondary
             Box(
                 modifier = Modifier
                     .defaultMinSize(minHeight = 38.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(
-                        color = if (selected) activeTint else Color.Transparent,
-                        shape = RoundedCornerShape(50)
+                    .then(
+                        if (selected) {
+                            Modifier
+                                .shadow(
+                                    elevation = 2.dp,
+                                    shape = thumbShape,
+                                    ambientColor = Color(0x160F172A),
+                                    spotColor = Color(0x220F172A)
+                                )
+                                .background(GuitarTheme.surface, thumbShape)
+                                .border(1.dp, GuitarTheme.borderSubtle, thumbShape)
+                        } else {
+                            Modifier
+                        }
                     )
+                    .clip(thumbShape)
                     .clickable { onSelect(idx) }
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (selected) GuitarTheme.contrastForeground(activeTint) else GuitarTheme.ink
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    if (optionIcon != null) {
+                        SakuraIcon(
+                            name = optionIcon,
+                            size = 15.dp,
+                            tint = fgColor
+                        )
+                    }
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+                        color = fgColor,
+                        maxLines = 1
+                    )
+                }
             }
         }
     }
@@ -1385,7 +1503,8 @@ fun <T> SimpleSegmentedToggle(
     labelFor: (T) -> String,
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
-    activeTint: Color = GuitarTheme.primary
+    iconFor: ((T) -> SakuraIconName?)? = null,
+    activeTint: Color = GuitarTheme.surface
 ) {
     val selectedIdx = options.indexOf(selected).coerceAtLeast(0)
     SimpleSegmentedToggle(
@@ -1393,6 +1512,7 @@ fun <T> SimpleSegmentedToggle(
         selectedIndex = selectedIdx,
         onSelect = { idx -> options.getOrNull(idx)?.let(onSelect) },
         modifier = modifier,
+        icons = iconFor?.let { fn -> options.map(fn) },
         activeTint = activeTint
     )
 }

@@ -20,7 +20,7 @@ struct ChordTrainerView: View {
     }
 
     private let presets: [Preset] = [
-        Preset(id: "c-am", title: "C ↔ Am (Ngón trụ)", chords: ["C", "Am"]),
+        Preset(id: "c-am", title: "C ↔ Am", chords: ["C", "Am"]),
         Preset(id: "em-am", title: "Em ↔ Am", chords: ["Em", "Am"]),
         Preset(id: "c-g", title: "C ↔ G", chords: ["C", "G"]),
         Preset(id: "g-cadd9", title: "G ↔ Cadd9", chords: ["G", "Cadd9"]),
@@ -89,9 +89,61 @@ struct ChordTrainerView: View {
         }
     }
 
-    private var anchorCoaching: String? {
-        guard let cur = currentShape, let nxt = nextShape else { return nil }
-        return Hand3DPoseEngine.anchorCoachingText(from: cur, to: nxt)
+    private var anchorTips: [AnchorFingerTip] {
+        guard let cur = currentShape, let nxt = nextShape else { return [] }
+        return Hand3DPoseEngine.anchorFingers(from: cur, to: nxt)
+    }
+
+    private func circledFinger(_ finger: Int) -> String {
+        switch finger {
+        case 1: "①"
+        case 2: "②"
+        case 3: "③"
+        case 4: "④"
+        default: "\(finger)"
+        }
+    }
+
+    @ViewBuilder
+    private var anchorFingerBadge: some View {
+        let fixed = anchorTips.filter { $0.kind == .fixed }
+        if !fixed.isEmpty {
+            HStack(spacing: 5) {
+                SakuraIcon(.anchorPin, size: 14, color: GuitarTheme.ink)
+                Text("Ngón trụ:")
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                ForEach(fixed) { tip in
+                    Text(circledFinger(tip.finger))
+                        .font(.system(.caption, design: .rounded, weight: .heavy))
+                        .foregroundStyle(FingerColor.foreground(for: tip.finger))
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1.5)
+                        .background(FingerColor.fill(for: tip.finger), in: Capsule())
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(GuitarTheme.surfaceMuted, in: Capsule())
+            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+        } else if let guide = anchorTips.first {
+            HStack(spacing: 5) {
+                SakuraIcon(.anchorPin, size: 14, color: GuitarTheme.ink)
+                Text("Trượt:")
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.ink)
+                Text("\(circledFinger(guide.finger)) P\(guide.fromFret)→P\(guide.toFret)")
+                    .font(.system(.caption, design: .rounded, weight: .heavy).monospacedDigit())
+                    .foregroundStyle(FingerColor.foreground(for: guide.finger))
+                    .padding(.horizontal, 7)
+                    .padding(.vertical, 1.5)
+                    .background(FingerColor.fill(for: guide.finger), in: Capsule())
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(GuitarTheme.surfaceMuted, in: Capsule())
+            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+        }
     }
 
     private var liveCPM: Int {
@@ -112,29 +164,19 @@ struct ChordTrainerView: View {
                     customChordBar(chords: chords)
                 }
 
-                if let tip = anchorCoaching, finishedCount == nil {
+                if (!showHand3D || trainerPoses.isEmpty) && !anchorTips.isEmpty && finishedCount == nil {
                     HStack(spacing: 8) {
-                        Image(systemName: "pin.fill")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GuitarTheme.teal)
-                        Text(tip)
-                            .font(.system(.caption, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                            .lineLimit(1)
-                        Spacer(minLength: 4)
+                        anchorFingerBadge
                         if capoFret > 0 {
                             Text("Capo \(capoFret)")
                                 .font(.system(.caption2, design: .rounded, weight: .bold))
                                 .foregroundStyle(GuitarTheme.color(0x92400E))
                                 .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
+                                .padding(.vertical, 4)
                                 .background(GuitarTheme.starGold.opacity(0.35), in: Capsule())
                         }
+                        Spacer(minLength: 0)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(GuitarTheme.teal.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(GuitarTheme.teal.opacity(0.35), lineWidth: 1))
                 }
 
                 if let doneCount = finishedCount {
@@ -178,77 +220,52 @@ struct ChordTrainerView: View {
                 dismiss()
             }
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text("Đổi hợp âm 60s")
-                    .font(.system(isCompactHeight ? .headline : .title2, design: .rounded, weight: .bold))
+                    .font(.system(isCompactHeight ? .headline : .title3, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
                     .lineLimit(1)
                     .accessibilityAddTraits(.isHeader)
-                Text("Kỷ lục: \(records[selectedPresetID] ?? 0) · Tốt nhất: \(overallBestCPM)/phút")
-                    .font(.caption2.weight(.bold).monospacedDigit())
-                    .foregroundStyle(GuitarTheme.mint)
-                    .lineLimit(1)
+                if overallBestCPM > 0 {
+                    HStack(spacing: 4) {
+                        SakuraIcon(.trophy, size: 12, color: GuitarTheme.starGold)
+                        Text("\(overallBestCPM) CPM")
+                            .font(.caption2.weight(.bold).monospacedDigit())
+                            .foregroundStyle(GuitarTheme.inkSecondary)
+                            .lineLimit(1)
+                    }
+                }
             }
             .fixedSize(horizontal: true, vertical: false)
 
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 6) {
                     ForEach(presets) { preset in
-                        let selected = selectedPresetID == preset.id
-                        Button {
+                        SakuraFilterChip(
+                            title: preset.title,
+                            badgeCount: records[preset.id],
+                            isSelected: selectedPresetID == preset.id,
+                            compact: isCompactHeight
+                        ) {
                             guard !isRunning else { return }
                             selectedPresetID = preset.id
                             finishedCount = nil
                             stepIndex = 0
                             switches = 0
-                        } label: {
-                            HStack(spacing: 5) {
-                                Text(preset.title)
-                                    .font(.system(.caption, design: .rounded, weight: .bold))
-                                if let best = records[preset.id], best > 0 {
-                                    Text("\(best)")
-                                        .font(.caption2.weight(.bold).monospacedDigit())
-                                        .foregroundStyle(selected ? GuitarTheme.mint : GuitarTheme.muted)
-                                        .padding(.horizontal, 5)
-                                        .padding(.vertical, 2)
-                                        .background(selected ? .white : GuitarTheme.raised, in: Capsule())
-                                }
-                            }
-                            .foregroundStyle(selected ? .white : GuitarTheme.ink)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
-                            .background(selected ? GuitarTheme.primary : GuitarTheme.surface, in: Capsule())
-                            .overlay(
-                                Capsule()
-                                    .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
-                            )
-                            .frame(minHeight: 44)
-                            .contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
                         .disabled(isRunning)
                     }
                 }
             }
 
-            Button {
-                showHand3D.toggle()
-            } label: {
-                let isPhoto = chordVisualMode == "photo"
-                Label(
-                    showHand3D ? (isPhoto ? "Ảnh thật" : "Tay 3D") : "Sơ đồ",
-                    systemImage: showHand3D ? (isPhoto ? "camera.fill" : "hand.raised.fill") : "square.grid.3x3.fill"
-                )
-                    .font(.system(.caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(showHand3D ? .white : GuitarTheme.ink)
-                    .padding(.horizontal, 11)
-                    .frame(minHeight: 36)
-                    .background(showHand3D ? GuitarTheme.teal : GuitarTheme.surface, in: Capsule())
-                    .overlay(Capsule().stroke(showHand3D ? .clear : GuitarTheme.border, lineWidth: 1.5))
-                    .frame(minHeight: 44)
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
+            SakuraSegmentedControl(
+                selection: $showHand3D,
+                options: [
+                    SakuraSegmentOption(value: true, title: "Tay 3D", icon: .hand3d),
+                    SakuraSegmentOption(value: false, title: "Sơ đồ", icon: .chordGrid)
+                ],
+                compact: true
+            )
             .fixedSize(horizontal: true, vertical: false)
         }
     }
@@ -309,28 +326,31 @@ struct ChordTrainerView: View {
     }
 
     private func threeColumnWorkspace(isCompactHeight: Bool) -> some View {
-        let diagramSize: CGFloat = isCompactHeight ? 124 : 184
+        let diagramSize: CGFloat = isCompactHeight ? 140 : 210
         let spacing: CGFloat = isCompactHeight ? 12 : 18
 
         return HStack(alignment: .center, spacing: spacing) {
             if showHand3D && !trainerPoses.isEmpty {
                 VStack(spacing: isCompactHeight ? 6 : 10) {
-                    HStack {
-                        let visualLabel = (!isRunning && chordVisualMode == "photo") ? "Ảnh tay thật" : "Mô phỏng Tay 3D"
-                        Text("\(visualLabel) · Mục tiêu: \(currentTargetName)")
-                            .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                        Spacer()
-                        HStack(spacing: 5) {
-                            Text("Tiếp:")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(GuitarTheme.muted)
-                            Text(nextTargetName)
-                                .font(.system(.caption, design: .rounded, weight: .heavy))
-                                .foregroundStyle(GuitarTheme.teal)
+                    HStack(spacing: 8) {
+                        Text(currentTargetName)
+                            .font(.system(isCompactHeight ? .title3 : .title2, design: .rounded, weight: .heavy))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 3)
+                            .background(GuitarTheme.primary, in: Capsule())
+
+                        anchorFingerBadge
+
+                        Spacer(minLength: 4)
+
+                        if capoFret > 0 {
+                            Text("Capo \(capoFret)")
+                                .font(.system(.caption2, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.color(0x92400E))
                                 .padding(.horizontal, 8)
-                                .padding(.vertical, 3)
-                                .background(GuitarTheme.teal.opacity(0.14), in: Capsule())
+                                .padding(.vertical, 4)
+                                .background(GuitarTheme.starGold.opacity(0.35), in: Capsule())
                         }
                     }
 
@@ -360,19 +380,18 @@ struct ChordTrainerView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
                 targetCard(
-                    title: "Tiếp theo",
+                    title: "Tiếp",
                     name: nextTargetName,
                     shape: nextShape,
-                    diagramSize: isCompactHeight ? 110 : 156,
+                    diagramSize: isCompactHeight ? 136 : 202,
                     highlight: false,
                     isCompactHeight: isCompactHeight
                 )
-                .frame(width: isCompactHeight ? 168 : 228)
+                .frame(width: isCompactHeight ? 196 : 268)
                 .frame(maxHeight: .infinity)
             } else {
-                // Left: Target wooden ChordDiagramView with green border
                 targetCard(
-                    title: "Mục tiêu",
+                    title: "Đang bấm",
                     name: currentTargetName,
                     shape: currentShape,
                     diagramSize: diagramSize,
@@ -381,9 +400,8 @@ struct ChordTrainerView: View {
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                // Center: Next wooden ChordDiagramView
                 targetCard(
-                    title: "Tiếp theo",
+                    title: "Tiếp",
                     name: nextTargetName,
                     shape: nextShape,
                     diagramSize: diagramSize,
@@ -421,12 +439,17 @@ struct ChordTrainerView: View {
                     Spacer(minLength: 0)
                 }
 
-                Picker("Chế độ", selection: $useMic) {
-                    Text("Micro").tag(true)
-                    Text("Chạm tay").tag(false)
-                }
-                .pickerStyle(.segmented)
+                SakuraSegmentedControl(
+                    selection: $useMic,
+                    options: [
+                        SakuraSegmentOption(value: true, title: "Micro", icon: .mic),
+                        SakuraSegmentOption(value: false, title: "Chạm tay", icon: .hand3d)
+                    ],
+                    compact: isCompactHeight,
+                    expandEqually: true
+                )
                 .disabled(isRunning)
+                .opacity(isRunning ? 0.55 : 1)
 
                 if useMic && audio.permissionDenied {
                     GuitarNotice(message: "Bật micro hoặc chọn Chạm tay.", icon: "mic.slash.fill", tint: GuitarTheme.warning)
@@ -473,7 +496,7 @@ struct ChordTrainerView: View {
 
             if let shape {
                 ChordDiagramView(shape: shape, size: diagramSize)
-                    .opacity(highlight ? 1.0 : 0.72)
+                    .opacity(highlight ? 1.0 : 0.92)
             }
 
             Spacer(minLength: 0)
@@ -496,13 +519,18 @@ struct ChordTrainerView: View {
 
     @ViewBuilder
     private func controlButtons(isCompactHeight: Bool) -> some View {
-        let minH: CGFloat = isCompactHeight ? 50 : 62
+        let minH: CGFloat = isCompactHeight ? 50 : 58
         if isRunning {
             VStack(spacing: 8) {
                 Button {
                     advanceSwitch(playTone: !useMic)
                 } label: {
-                    Label("Đã chuyển (+1)", systemImage: "hand.tap.fill")
+                    HStack(spacing: 7) {
+                        Text("Đổi sang \(nextTargetName)")
+                        SakuraIcon(.back, size: 15, color: .white)
+                            .scaleEffect(x: -1, y: 1)
+                    }
+                    .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
                 }
                 .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
 
@@ -515,7 +543,10 @@ struct ChordTrainerView: View {
             Button {
                 startRound()
             } label: {
-                Label("Bắt đầu 60s", systemImage: "play.fill")
+                HStack(spacing: 8) {
+                    SakuraIcon(.play, size: 15, color: .white)
+                    Text("Bắt đầu 60s")
+                }
             }
             .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
         }

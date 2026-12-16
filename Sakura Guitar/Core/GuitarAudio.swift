@@ -8,15 +8,21 @@ private final class PitchCapture: @unchecked Sendable {
     private let queue = DispatchQueue(label: "com.sakuraguitar.pitch", qos: .userInitiated)
     private let slots = DispatchSemaphore(value: 2)
     private var samples: [Float] = []
+    private var recentBuffer: [Float] = []
     private var previousRms: Float = 0
     private var noiseFloor: Float = 0.005
     private var framesSinceAnalysis = 0
+    private let checkOverlap: Bool
     private let model: CoachAudioModel?
-    private let receive: @Sendable (PitchReading?, ChromaFrame?, Bool, Float, StrumDirection?) -> Void
+    private let receive: @Sendable (PitchReading?, ChromaFrame?, Bool, Float?, Float, StrumDirection?, [Float], Double) -> Void
 
-    init(checkOverlap: Bool, receive: @escaping @Sendable (PitchReading?, ChromaFrame?, Bool, Float, StrumDirection?) -> Void) {
-        model = checkOverlap ? Bundle.main.url(forResource: "coach-model", withExtension: "json")
-            .flatMap(CoachAudioModel.init(url:)) : nil
+    init(
+        checkOverlap: Bool,
+        receive: @escaping @Sendable (PitchReading?, ChromaFrame?, Bool, Float?, Float, StrumDirection?, [Float], Double) -> Void
+    ) {
+        self.checkOverlap = checkOverlap
+        self.model = Bundle.main.url(forResource: "coach-model", withExtension: "json")
+            .flatMap(CoachAudioModel.init(url:))
         self.receive = receive
     }
 
@@ -29,21 +35,27 @@ private final class PitchCapture: @unchecked Sendable {
             let stride = max(1, Int((rate / 12_000).rounded(.down)))
             let effectiveRate = rate / Double(stride)
             let window = Int(effectiveRate * 0.070)
+            let recentWindow = max(window, Int(effectiveRate * 0.28))
             // Use an average across each decimation group to attenuate upper partials.
             for index in Swift.stride(from: 0, to: frames.count - stride + 1, by: stride) {
-                self.samples.append(frames[index..<(index + stride)].reduce(0, +) / Float(stride))
+                let sample = frames[index..<(index + stride)].reduce(0, +) / Float(stride)
+                self.samples.append(sample)
+                self.recentBuffer.append(sample)
                 self.framesSinceAnalysis += 1
             }
             if self.samples.count > window { self.samples.removeFirst(self.samples.count - window) }
+            if self.recentBuffer.count > recentWindow { self.recentBuffer.removeFirst(self.recentBuffer.count - recentWindow) }
             guard self.samples.count == window, self.framesSinceAnalysis >= Int(effectiveRate * 0.045) else { return }
             self.framesSinceAnalysis = 0
             let meanSq = self.samples.reduce(Float(0)) { $0 + $1 * $1 } / Float(self.samples.count)
             let rms = sqrt(meanSq)
-            let overlap = self.model?.hearsOverlap(self.samples) ?? false
+            let overlapProb = self.model?.overlapProbability(self.samples)
+            let overlap = self.checkOverlap ? (self.model?.hearsOverlap(self.samples) ?? false) : false
             let reading = overlap ? nil : PitchDetector.estimate(self.samples, sampleRate: effectiveRate)
-            let chroma = ChordRecognizer.analyze(samples: self.samples, sampleRate: effectiveRate)
+            let chordWindow = self.recentBuffer.count >= 256 ? self.recentBuffer : self.samples
+            let chroma = ChordRecognizer.analyze(samples: chordWindow, sampleRate: effectiveRate)
             let detectedStrum = StrumDirection.fromStroke(chroma?.detectedStroke)
-            self.receive(reading, chroma, overlap, rms, detectedStrum)
+            self.receive(reading, chroma, overlap, overlapProb, rms, detectedStrum, chordWindow, effectiveRate)
         }
     }
 }
@@ -56,6 +68,10 @@ final class GuitarAudio {
     private(set) var reading: PitchReading?
     private(set) var chroma: ChromaFrame?
     private(set) var hearsOverlap = false
+    private(set) var lastOverlapProbability: Float?
+    private(set) var recentSamples: [Float] = []
+    private(set) var recentSampleRate: Double = PracticeSound.rate
+    var sampleRate: Double { recentSampleRate }
     private(set) var level: Float = 0
     private(set) var onsets = 0
     private(set) var lastOnsetTime: TimeInterval?
@@ -105,13 +121,16 @@ final class GuitarAudio {
                 let input = engine.inputNode
                 let format = input.outputFormat(forBus: 0)
                 guard format.sampleRate > 0, format.channelCount > 0 else { throw AudioError.noInput }
-                let capture = PitchCapture(checkOverlap: checkOverlap) { [weak self] result, chroma, overlap, rms, strumDir in
+                let capture = PitchCapture(checkOverlap: checkOverlap) { [weak self] result, chroma, overlap, overlapProb, rms, strumDir, recentBuf, effRate in
                     guard let self else { return }
                     Task { @MainActor in
                         guard self.generation == token else { return }
                         if let strumDir, strumDir != .unknown {
                             self.lastStrumDirection = strumDir
                         }
+                        self.recentSamples = recentBuf
+                        self.recentSampleRate = effRate
+                        self.lastOverlapProbability = overlapProb
                         self.processLevel(rms)
                         self.hearsOverlap = overlap
                         self.chroma = chroma
@@ -315,6 +334,9 @@ final class GuitarAudio {
         reading = nil
         chroma = nil
         hearsOverlap = false
+        lastOverlapProbability = nil
+        recentSamples = []
+        recentSampleRate = PracticeSound.rate
         level = 0
         onsets = 0
         lastOnsetTime = nil

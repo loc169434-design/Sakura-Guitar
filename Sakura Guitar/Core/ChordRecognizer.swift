@@ -26,6 +26,31 @@ enum ChordRecognizer {
     private static let midiHigh = 76
 
     static func analyze(samples: [Float], sampleRate: Double, reference: Int = 440) -> ChromaFrame? {
+        analyzeCore(samples: samples, sampleRate: sampleRate, reference: reference, includeMidiEnergies: false)?.chroma
+    }
+
+    static func analyzeNoteEnergies(
+        samples: [Float],
+        sampleRate: Double,
+        reference: Int = 440
+    ) -> (chroma: ChromaFrame, midiEnergies: [Int: Float])? {
+        guard let result = analyzeCore(
+            samples: samples,
+            sampleRate: sampleRate,
+            reference: reference,
+            includeMidiEnergies: true
+        ) else {
+            return nil
+        }
+        return (result.chroma, result.midiEnergies)
+    }
+
+    private static func analyzeCore(
+        samples: [Float],
+        sampleRate: Double,
+        reference: Int,
+        includeMidiEnergies: Bool
+    ) -> (chroma: ChromaFrame, midiEnergies: [Int: Float])? {
         guard sampleRate.isFinite, sampleRate >= 4_000, samples.count >= 256 else { return nil }
 
         var power: Float = 0
@@ -126,7 +151,121 @@ enum ChordRecognizer {
 
         let stroke = detectStroke(samples: samples, onset: onset, sampleRate: sampleRate)
         let confidence = min(1.0, max(0.0, (top4Energy - 0.50) / 0.45))
-        return ChromaFrame(bins: bins, detectedStroke: stroke, confidence: confidence)
+        let frame = ChromaFrame(bins: bins, detectedStroke: stroke, confidence: confidence)
+
+        guard includeMidiEnergies else {
+            return (frame, [:])
+        }
+
+        let midiEnergies = extractMidiEnergies(mag: mag, hzPerBin: hzPerBin, sampleRate: sampleRate, reference: reference)
+        return (frame, midiEnergies)
+    }
+
+    private static func extractMidiEnergies(
+        mag: [Float],
+        hzPerBin: Double,
+        sampleRate: Double,
+        reference: Int
+    ) -> [Int: Float] {
+        let noteCount = midiHigh - midiLow + 1
+        let nyquistLimit = sampleRate * 0.46
+        let loFactor = pow(2.0, -0.38 / 12.0)
+        let hiFactor = pow(2.0, 0.38 / 12.0)
+
+        func peakAt(_ freq: Double) -> Double {
+            guard freq < nyquistLimit else { return 0 }
+            let lo = max(1, Int(floor(freq * loFactor / hzPerBin)))
+            let hi = min(mag.count - 1, Int(ceil(freq * hiFactor / hzPerBin)))
+            guard lo <= hi else { return 0 }
+            var localMax = 0.0
+            for b in lo...hi {
+                let m = Double(mag[b])
+                if m > localMax { localMax = m }
+            }
+            return localMax
+        }
+
+        var partials = [[Double]](repeating: [Double](repeating: 0, count: 10), count: noteCount)
+        var gatedBase = [Double](repeating: 0, count: noteCount)
+
+        for idx in 0..<noteCount {
+            let f0 = Pitch.frequency(midiLow + idx, reference: reference)
+            for k in 1...9 {
+                partials[idx][k] = peakAt(f0 * Double(k))
+            }
+            let p1 = partials[idx][1]
+            let p2 = partials[idx][2]
+            let p3 = partials[idx][3]
+            gatedBase[idx] = sqrt(p1 * (p1 + 0.55 * p2 + 0.45 * p3))
+        }
+
+        let maxGated = max(1e-6, gatedBase.max() ?? 1.0)
+        var rawEnergies = [Double](repeating: 0, count: noteCount)
+
+        for idx in 0..<noteCount {
+            let midi = midiLow + idx
+            var p1 = partials[idx][1]
+            var p2 = partials[idx][2]
+            let p3 = partials[idx][3]
+            let p4 = partials[idx][4]
+
+            // Cancel 12th overtone (m - 19): its h3->p1, h6->p2
+            if idx >= 19, gatedBase[idx - 19] > 0.12 * maxGated {
+                let sub19 = partials[idx - 19]
+                let estH3 = max(0.72 * sub19[1], 0.52 * (sub19[2] + sub19[4]))
+                let estH6 = 0.52 * (sub19[5] + sub19[7])
+                p1 = max(0, p1 - estH3)
+                p2 = max(0, p2 - estH6)
+            }
+
+            // Cancel double-octave overtone (m - 24): its h4->p1, h8->p2
+            if idx >= 24, gatedBase[idx - 24] > 0.12 * maxGated {
+                let sub24 = partials[idx - 24]
+                let estH4 = 0.52 * (sub24[3] + sub24[5])
+                let estH8 = 0.52 * (sub24[7] + sub24[9])
+                p1 = max(0, p1 - estH4)
+                p2 = max(0, p2 - estH8)
+            }
+
+            // Cancel lower-octave overtone (m - 12) using sub's uncontaminated odd harmonics (1, 3, 5, 7, 9),
+            // clamping sub[5..9] by natural string roll-off so major-10th chord tones (+28st ≈ 5*f_sub) never inflate sub[5]
+            if idx >= 12, gatedBase[idx - 12] > 0.12 * maxGated {
+                let sub = partials[idx - 12]
+                let s1 = sub[1]
+                let s3 = min(sub[3], 1.35 * max(s1, 0.25 * partials[idx - 12][2]))
+                let s5 = min(sub[5], 0.68 * s3)
+                let s7 = min(sub[7], 0.35 * s5)
+                let s9 = min(sub[9], 0.90 * s7)
+
+                let estH2 = 1.04 * s1 + 0.90 * s3
+                let estH4 = 0.60 * s3 + 0.72 * s5
+                let estH6 = 0.68 * s5 + 0.68 * s7
+                let estH8 = 0.52 * s7 + 0.52 * s9
+
+                let c1 = max(0, p1 - estH2)
+                let c2 = max(0, p2 - estH4)
+                let c3 = max(0, p3 - estH6)
+                let c4 = max(0, p4 - estH8)
+                rawEnergies[idx] = 0.55 * c1 + 0.75 * c2 + 0.90 * c3 + 1.10 * c4
+            } else {
+                // Fundamental-gated energy prevents upper-octave notes from leaking downward into silent bass strings
+                let base = sqrt(p1 * (p1 + 0.55 * p2 + 0.45 * p3 + 0.25 * p4))
+                // Compensate acoustic top-plate rolloff below ~105 Hz Helmholtz port (E2..G#2) when p1 is genuinely present
+                rawEnergies[idx] = midi <= 44 ? (base * 2.85) : base
+            }
+        }
+
+        let maxEnergy = rawEnergies.max() ?? 0
+        var out: [Int: Float] = [:]
+        out.reserveCapacity(noteCount)
+        guard maxEnergy > 1e-6 else {
+            for idx in 0..<noteCount { out[midiLow + idx] = 0 }
+            return out
+        }
+        for idx in 0..<noteCount {
+            out[midiLow + idx] = Float(rawEnergies[idx] / maxEnergy)
+        }
+        return out
     }
 
     static func pitchClasses(frets: [Int?], tuning: [Int] = Tuning.standard.pitches) -> Set<Int> {

@@ -66,13 +66,13 @@ private enum GuitarTab: String, CaseIterable {
         }
     }
 
-    var icon: String {
+    var sakuraIcon: SakuraIconName {
         switch self {
-        case .learn: "graduationcap.fill"
-        case .program: "map.fill"
-        case .library: "music.note.list"
-        case .studio: "metronome.fill"
-        case .tune: "tuningfork"
+        case .learn: .learn
+        case .program: .calendarPlan
+        case .library: .songs
+        case .studio: .studio
+        case .tune: .tuner
         }
     }
 }
@@ -737,43 +737,40 @@ struct GuitarRoot: View {
     }
 
     private var topNavigationBar: some View {
-        let barHeight: CGFloat = isCompactLandscape ? 50 : 60
-        let tabFont: Font = isCompactLandscape
-            ? .system(.caption, design: .rounded, weight: .bold)
-            : .system(.subheadline, design: .rounded, weight: .bold)
-
+        let barHeight: CGFloat = isCompactLandscape ? 50 : 58
         let earnedStars = curriculum.map { starStore.totalStars(in: $0).earned } ?? 0
         let currentHearts = heartsState
 
         return HStack(spacing: isCompactLandscape ? 8 : 14) {
-            // Left: Streak + Stars + Hearts capsules
+            // Left: Streak + Stars + Hearts clean hairline capsules
             HStack(spacing: isCompactLandscape ? 6 : 8) {
                 Button(action: openStreakOverlay) {
-                    HStack(spacing: 6) {
-                        StreakFlame(size: isCompactLandscape ? 17 : 20, lit: warmupSummary.activeToday)
-                        Text("\(warmupSummary.streakDays)")
-                            .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.tangerine : GuitarTheme.muted)
-                        Circle()
+                    HStack(spacing: 7) {
+                        HStack(spacing: 4) {
+                            SakuraIcon(
+                                .flame,
+                                size: isCompactLandscape ? 15 : 17,
+                                color: warmupSummary.activeToday ? GuitarTheme.starGold : GuitarTheme.inkSecondary
+                            )
+                            Text("\(warmupSummary.streakDays)")
+                                .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                                .foregroundStyle(warmupSummary.activeToday ? GuitarTheme.ink : GuitarTheme.inkSecondary)
+                        }
+
+                        Rectangle()
                             .fill(GuitarTheme.border)
-                            .frame(width: 4, height: 4)
-                        Image(systemName: "star.fill")
-                            .font(.system(size: isCompactLandscape ? 12 : 13, weight: .bold))
-                            .foregroundStyle(GuitarTheme.starGold)
-                        Text("\(earnedStars)")
-                            .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(GuitarTheme.ink)
-                    }
-                    .padding(.horizontal, isCompactLandscape ? 10 : 12)
-                    .frame(height: isCompactLandscape ? 36 : 42)
-                    .background {
-                        ZStack {
-                            Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
-                            Capsule().fill(GuitarTheme.surface)
-                            Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
+                            .frame(width: 1, height: 14)
+
+                        HStack(spacing: 4) {
+                            SakuraIcon(.starFilled, size: isCompactLandscape ? 13 : 14, color: GuitarTheme.starGold)
+                            Text("\(earnedStars)")
+                                .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.ink)
                         }
                     }
-                    .padding(.bottom, 2.5)
+                    .padding(.horizontal, isCompactLandscape ? 10 : 13)
+                    .frame(height: isCompactLandscape ? 34 : 38)
+                    .guitarHairlinePill()
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Capsule())
                 }
@@ -784,24 +781,28 @@ struct GuitarRoot: View {
                     stopAllAudio()
                     showPaywall = true
                 } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: currentHearts.isSubscriber ? "crown.fill" : (currentHearts.hearts > 0 ? "heart.fill" : "heart.slash.fill"))
-                            .font(.system(size: isCompactLandscape ? 12 : 13, weight: .bold))
-                            .foregroundStyle(currentHearts.isSubscriber ? GuitarTheme.gold : GuitarTheme.pink)
-                        Text(currentHearts.isSubscriber ? "∞" : "\(currentHearts.hearts)/\(HeartsState.maxFreeHearts)")
+                    HStack(spacing: 5) {
+                        SakuraIcon(
+                            currentHearts.isSubscriber ? .crown : (currentHearts.hearts > 0 ? .heartFilled : .heart),
+                            size: isCompactLandscape ? 14 : 15,
+                            color: currentHearts.isSubscriber ? GuitarTheme.starGold : GuitarTheme.pink
+                        )
+                        Text(currentHearts.isSubscriber ? "PRO" : "\(currentHearts.hearts)/\(HeartsState.maxFreeHearts)")
                             .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(currentHearts.isSubscriber ? GuitarTheme.mint : (currentHearts.hearts == 0 ? GuitarTheme.pink : GuitarTheme.ink))
+                            .foregroundStyle(
+                                currentHearts.isSubscriber
+                                    ? GuitarTheme.ink
+                                    : (currentHearts.hearts == 0 ? GuitarTheme.pink : GuitarTheme.ink)
+                            )
                     }
-                    .padding(.horizontal, isCompactLandscape ? 9 : 12)
-                    .frame(height: isCompactLandscape ? 36 : 42)
-                    .background {
-                        ZStack {
-                            Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
-                            Capsule().fill(currentHearts.isSubscriber ? GuitarTheme.mintSoft : GuitarTheme.surface)
-                            Capsule().stroke(currentHearts.hearts == 0 && !currentHearts.isSubscriber ? GuitarTheme.pink : GuitarTheme.border, lineWidth: 1.5)
-                        }
-                    }
-                    .padding(.bottom, 2.5)
+                    .padding(.horizontal, isCompactLandscape ? 10 : 12)
+                    .frame(height: isCompactLandscape ? 34 : 38)
+                    .guitarHairlinePill(
+                        fill: GuitarTheme.surface,
+                        border: currentHearts.hearts == 0 && !currentHearts.isSubscriber
+                            ? GuitarTheme.pink.opacity(0.6)
+                            : GuitarTheme.border
+                    )
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Capsule())
                 }
@@ -811,30 +812,31 @@ struct GuitarRoot: View {
 
             Spacer(minLength: 4)
 
-            // Center: 4-tab pill selector
-            HStack(spacing: isCompactLandscape ? 4 : 6) {
+            // Center: Clean US 4-tab pill selector
+            HStack(spacing: 3) {
                 ForEach(GuitarTab.topNavTabs, id: \.self) { item in
                     let selected = tab == item
                     Button { select(item) } label: {
                         HStack(spacing: 6) {
-                            Image(systemName: item.icon)
-                                .font(.system(size: isCompactLandscape ? 13 : 15, weight: .bold))
+                            SakuraIcon(
+                                item.sakuraIcon,
+                                size: isCompactLandscape ? 15 : 17,
+                                color: selected ? .white : GuitarTheme.chipInactiveText
+                            )
                             Text(item.title)
-                                .font(tabFont)
+                                .font(.system(isCompactLandscape ? .caption : .subheadline, design: .rounded, weight: selected ? .bold : .semibold))
                                 .lineLimit(1)
                         }
                         .padding(.horizontal, isCompactLandscape ? 12 : 16)
-                        .frame(height: isCompactLandscape ? 34 : 40)
-                        .foregroundStyle(selected ? GuitarTheme.onMint : GuitarTheme.ink.opacity(0.78))
+                        .frame(height: isCompactLandscape ? 32 : 36)
+                        .foregroundStyle(selected ? GuitarTheme.onMint : GuitarTheme.chipInactiveText)
                         .background {
                             if selected {
-                                ZStack {
-                                    Capsule().fill(GuitarTheme.primaryDeep).offset(y: 2)
-                                    Capsule().fill(GuitarTheme.primary)
-                                }
+                                Capsule()
+                                    .fill(GuitarTheme.primary)
+                                    .shadow(color: GuitarTheme.primary.opacity(0.22), radius: 5, x: 0, y: 2)
                             }
                         }
-                        .padding(.bottom, selected ? 2 : 0)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Capsule())
                     }
@@ -843,38 +845,29 @@ struct GuitarRoot: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(.horizontal, 4)
-            .padding(.vertical, 2)
-            .background(GuitarTheme.raised, in: Capsule())
-            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
+            .padding(3)
+            .background(GuitarTheme.surfaceMuted, in: Capsule())
+            .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
 
             Spacer(minLength: 4)
 
-            // Right: Settings gear pill
+            // Right: Settings hairline pill
             Button {
                 stopAllAudio()
                 showSettings = true
             } label: {
                 HStack(spacing: 6) {
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: isCompactLandscape ? 14 : 16, weight: .bold))
+                    SakuraIcon(.settings, size: isCompactLandscape ? 15 : 17, color: GuitarTheme.ink)
                     if !isCompactLandscape {
                         Text("Cài đặt")
-                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .font(.system(.subheadline, design: .rounded, weight: .semibold))
                             .lineLimit(1)
                     }
                 }
                 .foregroundStyle(GuitarTheme.ink)
-                .padding(.horizontal, isCompactLandscape ? 11 : 14)
-                .frame(height: isCompactLandscape ? 36 : 42)
-                .background {
-                    ZStack {
-                        Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
-                        Capsule().fill(GuitarTheme.surface)
-                        Capsule().stroke(GuitarTheme.border, lineWidth: 1.5)
-                    }
-                }
-                .padding(.bottom, 2.5)
+                .padding(.horizontal, isCompactLandscape ? 11 : 13)
+                .frame(height: isCompactLandscape ? 34 : 38)
+                .guitarHairlinePill()
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Capsule())
             }
@@ -883,7 +876,7 @@ struct GuitarRoot: View {
         }
         .padding(.horizontal, isCompactLandscape ? 16 : 24)
         .frame(maxWidth: .infinity, minHeight: barHeight, maxHeight: barHeight)
-        .background(GuitarTheme.background)
+        .background(GuitarTheme.surface)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(GuitarTheme.border)

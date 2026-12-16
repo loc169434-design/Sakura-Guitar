@@ -22,18 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.EmojiEvents
-import androidx.compose.material.icons.rounded.Hearing
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PanTool
-import androidx.compose.material.icons.rounded.Speed
-import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -59,10 +46,11 @@ import com.locnguyen.sakuraguitar.core.progression.SkillTracker
 import com.locnguyen.sakuraguitar.core.progression.StreakState
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.core.progression.WarmupItemStats
-import com.locnguyen.sakuraguitar.ui.FingerLegendRow
 import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.LessonArtComposable
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.SectionHeader
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -77,22 +65,22 @@ enum class StudioToolDestination(
     CHORD_TRAINER(
         toolId = "chord-trainer",
         title = "Đổi hợp âm 60s",
-        subtitle = "Thử thách CPM · Ngón trụ & Tay 3D"
+        subtitle = "60s · Tay 3D"
     ),
     METRONOME(
         toolId = "metronome",
         title = "Máy đếm nhịp",
-        subtitle = "40–220 BPM · Quả lắc & Tự tăng tốc"
+        subtitle = "30–220 BPM"
     ),
     SCALE_JAM(
         toolId = "scale-jam",
-        title = "Cần đàn & Nhạc đệm",
-        subtitle = "6 Âm giai · 5 vòng hoà âm Jam"
+        title = "Cần đàn & Jam",
+        subtitle = "Ngũ cung · Jam"
     ),
     EAR_TRAINER(
         toolId = "ear-trainer",
         title = "Luyện tai nghe",
-        subtitle = "Trưởng/Thứ · Hợp âm mở · Quãng âm"
+        subtitle = "Nghe & Đoán"
     )
 }
 
@@ -220,10 +208,7 @@ fun StudioHubScreen(
                     .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                SectionHeader(
-                    title = "Phòng tập & Công cụ",
-                    subtitle = "Luyện kỹ thuật chuyên sâu, cảm âm & nhịp phách"
-                )
+                SectionHeader(title = "Phòng tập")
 
                 val destinations = StudioToolDestination.entries
                 for (rowIndex in 0 until 2) {
@@ -255,10 +240,9 @@ fun StudioHubScreen(
 
                 // 18 Chords 3D Library Banner
                 GuitarCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenChordLibrary3D() },
-                    padding = 12.dp
+                    modifier = Modifier.fillMaxWidth(),
+                    padding = 12.dp,
+                    onClick = onOpenChordLibrary3D
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -267,56 +251,81 @@ fun StudioHubScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(if (isCompactHeight) 44.dp else 52.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(GuitarTheme.lavender.copy(alpha = 0.16f)),
+                                .size(if (isCompactHeight) 44.dp else 50.dp)
+                                .clip(RoundedCornerShape(13.dp))
+                                .background(GuitarTheme.surfaceMuted)
+                                .border(1.dp, GuitarTheme.border, RoundedCornerShape(13.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PanTool,
-                                contentDescription = null,
-                                tint = GuitarTheme.lavender,
-                                modifier = Modifier.size(26.dp)
+                            SakuraIcon(
+                                name = SakuraIconName.Hand3d,
+                                tint = GuitarTheme.ink,
+                                size = 24.dp
                             )
                         }
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
+                            Text(
+                                text = "18 Hợp âm 3D",
+                                color = GuitarTheme.ink,
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    text = "Cẩm nang 18 Hợp âm 3D",
-                                    color = GuitarTheme.ink,
-                                    fontSize = 15.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                                Text(
-                                    text = "Capo 0–7",
-                                    color = GuitarTheme.gold,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                Row(
                                     modifier = Modifier
                                         .clip(CircleShape)
-                                        .background(GuitarTheme.gold.copy(alpha = 0.16f))
-                                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                                )
+                                        .background(GuitarTheme.surfaceMuted)
+                                        .border(1.dp, GuitarTheme.border, CircleShape)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    SakuraIcon(
+                                        name = SakuraIconName.Hand3d,
+                                        size = 11.dp,
+                                        tint = GuitarTheme.slateInactiveFg
+                                    )
+                                    Text(
+                                        text = "3D · Ảnh",
+                                        color = GuitarTheme.slateInactiveFg,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(GuitarTheme.surfaceMuted)
+                                        .border(1.dp, GuitarTheme.border, CircleShape)
+                                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    SakuraIcon(
+                                        name = SakuraIconName.Capo,
+                                        size = 11.dp,
+                                        tint = GuitarTheme.slateInactiveFg
+                                    )
+                                    Text(
+                                        text = "Capo 0–7",
+                                        color = GuitarTheme.slateInactiveFg,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
-                            Text(
-                                text = "Xoay bàn tay 3D 360°, ảnh tay thật, bấm từng ngón 1→4 & kiểm tra Micro",
-                                color = GuitarTheme.inkSecondary,
-                                fontSize = 12.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            FingerLegendRow()
                         }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        SakuraIcon(
+                            name = SakuraIconName.Play,
                             contentDescription = "Mở cẩm nang 3D",
-                            tint = GuitarTheme.lavender
+                            tint = GuitarTheme.inkSecondary,
+                            size = 15.dp
                         )
                     }
                 }
@@ -345,14 +354,13 @@ fun StudioHubScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.AutoAwesome,
-                                    contentDescription = null,
-                                    tint = GuitarTheme.teal,
-                                    modifier = Modifier.size(18.dp)
+                                SakuraIcon(
+                                    name = SakuraIconName.Sparkles,
+                                    tint = GuitarTheme.ink,
+                                    size = 16.dp
                                 )
                                 Text(
-                                    text = "Hoạt động 7 ngày & Radar AI",
+                                    text = "7 ngày",
                                     color = GuitarTheme.ink,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -360,21 +368,21 @@ fun StudioHubScreen(
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 modifier = Modifier
                                     .clip(CircleShape)
-                                    .background(GuitarTheme.tangerine.copy(alpha = 0.14f))
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                                    .background(Color(0xFFFFFBEB))
+                                    .border(1.dp, Color(0xFFFDE68A), CircleShape)
+                                    .padding(horizontal = 9.dp, vertical = 3.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.LocalFireDepartment,
-                                    contentDescription = null,
-                                    tint = GuitarTheme.tangerine,
-                                    modifier = Modifier.size(14.dp)
+                                SakuraIcon(
+                                    name = SakuraIconName.Flame,
+                                    tint = GuitarTheme.gold,
+                                    size = 13.dp
                                 )
                                 Text(
                                     text = "${uiState.streakDays} ngày",
-                                    color = GuitarTheme.tangerine,
+                                    color = GuitarTheme.amberDeep,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -419,14 +427,6 @@ fun StudioHubScreen(
                             }
                         }
 
-                        // AI Weak-Spot Radar items
-                        Text(
-                            text = "Điểm cần củng cố theo AI:",
-                            color = GuitarTheme.inkSecondary,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-
                         uiState.weakSpots.forEach { spot ->
                             WeakSpotRow(
                                 spot = spot,
@@ -459,21 +459,20 @@ fun StudioHubScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.EmojiEvents,
-                                    contentDescription = null,
+                                SakuraIcon(
+                                    name = SakuraIconName.Trophy,
                                     tint = GuitarTheme.gold,
-                                    modifier = Modifier.size(18.dp)
+                                    size = 17.dp
                                 )
                                 Text(
-                                    text = "Huy hiệu Thành tích",
+                                    text = "Huy hiệu",
                                     color = GuitarTheme.ink,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                             }
                             Text(
-                                text = "$unlockedCount/${uiState.achievements.size} đã mở",
+                                text = "$unlockedCount/${uiState.achievements.size}",
                                 color = GuitarTheme.inkMuted,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold
@@ -517,7 +516,7 @@ private fun StudioToolCard(
                     cornerRadius = 12.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(if (compact) 58.dp else 76.dp)
+                        .height(if (compact) 68.dp else 88.dp)
                 )
                 if (recordBadge != null) {
                     Text(
@@ -534,21 +533,33 @@ private fun StudioToolCard(
                     )
                 }
             }
-            Text(
-                text = destination.title,
-                color = GuitarTheme.ink,
-                fontSize = if (compact) 13.sp else 14.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = destination.subtitle,
-                color = GuitarTheme.inkSecondary,
-                fontSize = 11.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = destination.title,
+                    color = GuitarTheme.ink,
+                    fontSize = if (compact) 12.5.sp else 13.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = destination.subtitle,
+                    color = GuitarTheme.inkSecondary,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(GuitarTheme.surfaceRaised)
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
         }
     }
 }
@@ -572,23 +583,29 @@ private fun WeakSpotRow(
     ) {
         Column(
             modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Text(
-                text = spot.title,
-                color = GuitarTheme.ink,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = spot.subtitle,
-                color = GuitarTheme.inkMuted,
-                fontSize = 10.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = spot.title,
+                    color = GuitarTheme.ink,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "${spot.accuracyPercent}%",
+                    color = if (spot.accuracyPercent >= 75) GuitarTheme.mint else GuitarTheme.tangerine,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
             LinearProgressIndicator(
                 progress = { (spot.accuracyPercent / 100f).coerceIn(0.05f, 1f) },
                 color = if (spot.accuracyPercent >= 75) GuitarTheme.mint else GuitarTheme.tangerine,
@@ -601,14 +618,14 @@ private fun WeakSpotRow(
         }
 
         Text(
-            text = "Ôn ngay",
-            color = GuitarTheme.teal,
+            text = "Ôn →",
+            color = Color.White,
             fontSize = 11.sp,
-            fontWeight = FontWeight.ExtraBold,
+            fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .clip(CircleShape)
-                .background(GuitarTheme.teal.copy(alpha = 0.14f))
-                .padding(horizontal = 9.dp, vertical = 4.dp)
+                .background(GuitarTheme.slateActive)
+                .padding(horizontal = 10.dp, vertical = 4.dp)
         )
     }
 }
@@ -618,22 +635,14 @@ fun AchievementBadgeCard(
     badge: AchievementBadge,
     modifier: Modifier = Modifier
 ) {
-    val accent = when (badge.tintName) {
-        "mint" -> GuitarTheme.mint
-        "gold" -> GuitarTheme.gold
-        "teal" -> GuitarTheme.teal
-        "pink" -> GuitarTheme.pink
-        "lavender" -> GuitarTheme.lavender
-        else -> GuitarTheme.sky
-    }
-    val iconVec: ImageVector = when (badge.icon) {
-        "flame" -> Icons.Rounded.LocalFireDepartment
-        "crown" -> Icons.Rounded.WorkspacePremium
-        "bolt" -> Icons.Rounded.Bolt
-        "speed" -> Icons.Rounded.Speed
-        "ear" -> Icons.Rounded.Hearing
-        "music", "guitar" -> Icons.Rounded.MusicNote
-        else -> Icons.Rounded.EmojiEvents
+    val accent = if (badge.unlocked) GuitarTheme.primary else GuitarTheme.slateInactiveFg
+    val sakuraIcon = when (badge.icon) {
+        "flame" -> SakuraIconName.Flame
+        "crown" -> SakuraIconName.Crown
+        "bolt", "speed" -> SakuraIconName.Speed
+        "ear" -> SakuraIconName.Ear
+        "music", "guitar" -> SakuraIconName.Guitar
+        else -> SakuraIconName.Trophy
     }
 
     Column(
@@ -641,11 +650,11 @@ fun AchievementBadgeCard(
             .width(128.dp)
             .clip(RoundedCornerShape(12.dp))
             .background(
-                if (badge.unlocked) accent.copy(alpha = 0.13f) else GuitarTheme.surfaceRaised
+                if (badge.unlocked) GuitarTheme.mintSoft else GuitarTheme.surfaceSubtle
             )
             .border(
                 width = 1.dp,
-                color = if (badge.unlocked) accent.copy(alpha = 0.55f) else GuitarTheme.border,
+                color = if (badge.unlocked) GuitarTheme.primary.copy(alpha = 0.35f) else GuitarTheme.border,
                 shape = RoundedCornerShape(12.dp)
             )
             .padding(9.dp),
@@ -660,19 +669,18 @@ fun AchievementBadgeCard(
                 modifier = Modifier
                     .size(28.dp)
                     .clip(CircleShape)
-                    .background(if (badge.unlocked) accent else GuitarTheme.borderStrong.copy(alpha = 0.4f)),
+                    .background(if (badge.unlocked) GuitarTheme.primary else GuitarTheme.surfaceMuted),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = iconVec,
-                    contentDescription = null,
+                SakuraIcon(
+                    name = sakuraIcon,
                     tint = if (badge.unlocked) Color.White else GuitarTheme.inkMuted,
-                    modifier = Modifier.size(16.dp)
+                    size = 15.dp
                 )
             }
             Text(
                 text = badge.progressText,
-                color = if (badge.unlocked) accent else GuitarTheme.inkMuted,
+                color = if (badge.unlocked) GuitarTheme.primary else GuitarTheme.inkMuted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold
             )
@@ -684,14 +692,6 @@ fun AchievementBadgeCard(
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
-        )
-        Text(
-            text = badge.subtitle,
-            color = GuitarTheme.inkMuted,
-            fontSize = 9.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            lineHeight = 12.sp
         )
         LinearProgressIndicator(
             progress = { badge.progress.toFloat().coerceIn(0f, 1f) },

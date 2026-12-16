@@ -349,7 +349,7 @@ object CourseProgression {
                 handTitle = "Giữ tay trái thả lỏng & đổi dây",
                 chords = emptyList(),
                 handLessonId = "open-strings-02",
-                itemIds = listOf("open-strings-02"),
+                itemIds = listOf("th-thumb-neck", "open-strings-02"),
                 reviewIds = listOf("open-strings-01", "q-string-names")
             ),
             Blueprint(
@@ -359,7 +359,7 @@ object CourseProgression {
                 handTitle = "Mô phỏng 4 ngón phím 1–2–3–4",
                 chords = emptyList(),
                 handLessonId = "fret-1234",
-                itemIds = listOf("th-frets", "fret-1234"),
+                itemIds = listOf("th-arch-no-mute", "th-frets", "fret-1234"),
                 reviewIds = listOf("open-strings-01", "open-strings-02")
             ),
             Blueprint(
@@ -401,7 +401,7 @@ object CourseProgression {
                 handTitle = "Chuyển nhanh Em ↔ Am",
                 chords = listOf("Em", "Am"),
                 handLessonId = "strum-em-am-quarters",
-                itemIds = listOf("strum-em-am-quarters"),
+                itemIds = listOf("th-strum-wrist", "strum-em-am-quarters"),
                 reviewIds = listOf("chords-em-am", "q-chords-1")
             ),
             Blueprint(

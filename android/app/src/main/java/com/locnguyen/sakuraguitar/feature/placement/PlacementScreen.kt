@@ -725,7 +725,7 @@ fun PlacementScreen(
                             )
                             Text(
                                 text = if (isListening) {
-                                    "🎤 Micro đang lắng nghe tiếng đàn của bạn..."
+                                    "Micro đang lắng nghe tiếng đàn của bạn..."
                                 } else {
                                     "Chạm 'Bật Micro thử đàn' nếu bạn đang cầm sẵn Guitar, hoặc bấm 'Bỏ qua' để nhận kết quả ngay."
                                 },

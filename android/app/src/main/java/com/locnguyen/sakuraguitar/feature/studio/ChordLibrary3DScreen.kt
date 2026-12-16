@@ -5,7 +5,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,8 +21,6 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -43,21 +40,19 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.locnguyen.sakuraguitar.core.audio.GuitarAudioEngine
-import com.locnguyen.sakuraguitar.core.audio.GuitarTuning
 import com.locnguyen.sakuraguitar.core.audio.PracticeSoundEngine
 import com.locnguyen.sakuraguitar.core.model.ChordShape
 import com.locnguyen.sakuraguitar.core.model.Curriculum
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
-import com.locnguyen.sakuraguitar.core.model.Pitch
 import com.locnguyen.sakuraguitar.gl3d.Hand3DCoachComposable
 import com.locnguyen.sakuraguitar.ui.ChordDiagramComposable
-import com.locnguyen.sakuraguitar.ui.FingerLegendRow
 import com.locnguyen.sakuraguitar.ui.GuitarBackButton
 import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -141,14 +136,6 @@ fun ChordLibrary3DScreen(
         Hand3DPoseEngine.poseForChord(selectedChord)
     }
 
-    val soundingNotesText = remember(selectedChord, uiState.capoFret) {
-        val tuning = GuitarTuning.STANDARD.pitches
-        val letters = selectedChord.frets.mapIndexedNotNull { idx, fret ->
-            if (fret == null) null else Pitch.letter(tuning[idx] + fret + uiState.capoFret)
-        }.distinct()
-        letters.joinToString(" · ")
-    }
-
     DisposableEffect(Unit) {
         onDispose {
             soundEngine.stop()
@@ -178,7 +165,7 @@ fun ChordLibrary3DScreen(
                 GuitarBackButton(onClick = onBack)
 
                 Text(
-                    text = "Cẩm nang ${curriculum.chords.size} Hợp âm 3D & Ảnh thật",
+                    text = "Hợp âm",
                     color = GuitarTheme.ink,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -188,7 +175,8 @@ fun ChordLibrary3DScreen(
                     GuitarPillButton(
                         text = filter.label,
                         isSelected = uiState.selectedFilter == filter,
-                        accent = GuitarTheme.lavender,
+                        activeTint = GuitarTheme.slateActive,
+                        minHeight = 44.dp,
                         onClick = { viewModel.handleIntent(ChordLibrary3DIntent.SelectFilter(filter)) }
                     )
                 }
@@ -196,8 +184,10 @@ fun ChordLibrary3DScreen(
                 for (capo in 0..5) {
                     GuitarPillButton(
                         text = if (capo == 0) "Không Capo" else "Capo $capo",
+                        sakuraIcon = if (capo > 0) SakuraIconName.Capo else null,
                         isSelected = uiState.capoFret == capo,
-                        accent = GuitarTheme.gold,
+                        activeTint = GuitarTheme.slateActive,
+                        minHeight = 44.dp,
                         onClick = { viewModel.handleIntent(ChordLibrary3DIntent.SetCapoFret(capo)) }
                     )
                 }
@@ -231,14 +221,14 @@ fun ChordLibrary3DScreen(
                                     .clip(RoundedCornerShape(12.dp))
                                     .background(
                                         if (isSelected) {
-                                            GuitarTheme.lavender.copy(alpha = 0.16f)
+                                            GuitarTheme.mintSoft
                                         } else {
-                                            GuitarTheme.surfaceRaised
+                                            GuitarTheme.surfaceSubtle
                                         }
                                     )
                                     .border(
-                                        width = if (isSelected) 2.dp else 1.dp,
-                                        color = if (isSelected) GuitarTheme.lavender else GuitarTheme.border,
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) GuitarTheme.primary else GuitarTheme.border,
                                         shape = RoundedCornerShape(12.dp)
                                     )
                                     .clickable {
@@ -258,7 +248,7 @@ fun ChordLibrary3DScreen(
                             ) {
                                 Text(
                                     text = chord.name,
-                                    color = if (isSelected) GuitarTheme.lavender else GuitarTheme.ink,
+                                    color = if (isSelected) GuitarTheme.primary else GuitarTheme.ink,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
@@ -272,7 +262,7 @@ fun ChordLibrary3DScreen(
                     }
                 }
 
-                // Right 62%: Interactive 3D Hand Coach + Notes + Finger Legend + Play Chord CTA
+                // Right 62%: Interactive 3D Hand / Real Photo Stage + Play Chord CTA
                 GuitarCard(
                     modifier = Modifier
                         .weight(0.62f)
@@ -288,42 +278,36 @@ fun ChordLibrary3DScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Text(
-                                        text = Hand3DPoseEngine.chordDisplayName(selectedChord.name),
-                                        color = GuitarTheme.ink,
-                                        fontSize = if (isCompactHeight) 15.sp else 17.sp,
-                                        fontWeight = FontWeight.Black,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    if (uiState.capoFret > 0) {
-                                        Text(
-                                            text = "→ ${Hand3DPoseEngine.transposedChordName(selectedChord.name, uiState.capoFret)}",
-                                            color = Color(0xFF92400E),
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier
-                                                .clip(CircleShape)
-                                                .background(GuitarTheme.gold.copy(alpha = 0.22f))
-                                                .padding(horizontal = 8.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
+                            Row(
+                                modifier = Modifier.weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
                                 Text(
-                                    text = "Nốt cấu thành: $soundingNotesText",
-                                    color = GuitarTheme.inkSecondary,
-                                    fontSize = 11.sp
+                                    text = Hand3DPoseEngine.chordDisplayName(selectedChord.name),
+                                    color = GuitarTheme.ink,
+                                    fontSize = if (isCompactHeight) 15.sp else 17.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                                if (uiState.capoFret > 0) {
+                                    Text(
+                                        text = "→ ${Hand3DPoseEngine.transposedChordName(selectedChord.name, uiState.capoFret)}",
+                                        color = Color(0xFF92400E),
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .background(GuitarTheme.gold.copy(alpha = 0.22f))
+                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
 
                             GuitarTactileButton(
-                                text = "Nghe hợp âm",
-                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                text = "Nghe",
+                                sakuraIcon = SakuraIconName.Speaker,
                                 color = GuitarTheme.primary,
                                 lipColor = GuitarTheme.primaryLip,
                                 onClick = {
@@ -351,19 +335,6 @@ fun ChordLibrary3DScreen(
                                 .fillMaxWidth()
                                 .weight(1f)
                         )
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            FingerLegendRow()
-                            Text(
-                                text = "${chordPose.steps.size} ngón bấm · Vuốt để xoay 360°",
-                                color = GuitarTheme.inkMuted,
-                                fontSize = 10.sp
-                            )
-                        }
                     }
                 }
             }

@@ -181,6 +181,62 @@ enum TutorScript {
         ], seed: seed)
     }
 
+    static func diagnosisLine(_ diagnosis: TutorDiagnosis, seed: Int = 0) -> String {
+        let hint = diagnosis.spokenHint.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !hint.isEmpty else { return wrong(hint: diagnosis.badgeText, seed: seed) }
+        return pick([
+            hint,
+            "Nghe kỹ nhé: \(hint)",
+            "Sửa nhẹ chỗ này: \(hint)",
+        ], seed: seed)
+    }
+
+    static func guidedPhraseIntro(
+        phraseIndex: Int,
+        totalPhrases: Int,
+        barRange: ClosedRange<Int>,
+        seed: Int = 0
+    ) -> String {
+        let startBar = barRange.lowerBound + 1
+        let endBar = barRange.upperBound + 1
+        let barLabel = startBar == endBar ? "ô \(startBar)" : "ô \(startBar) đến \(endBar)"
+        return pick([
+            "Câu \(phraseIndex + 1) trên \(totalPhrases): tập chậm \(barLabel).",
+            "Bắt đầu câu \(phraseIndex + 1), giữ đều tay ở \(barLabel).",
+            "Cùng tập câu \(phraseIndex + 1) trên \(totalPhrases) tại \(barLabel).",
+        ], seed: seed)
+    }
+
+    static func guidedPhrasePassed(
+        phraseIndex: Int,
+        totalPhrases: Int,
+        seed: Int = 0
+    ) -> String {
+        if phraseIndex + 1 >= totalPhrases {
+            return pick([
+                "Trọn vẹn tất cả các câu! Giờ ghép cả bài nhé.",
+                "Tuyệt vời, hoàn thành câu cuối rồi!",
+                "Chuẩn hết các câu, sẵn sàng chơi trọn bài!",
+            ], seed: seed)
+        }
+        let nextNum = phraseIndex + 2
+        return pick([
+            "Chuẩn câu này rồi! Chuyển sang câu \(nextNum) nhé.",
+            "Rất gọn tiếng! Tiếp tục câu \(nextNum) nào.",
+            "Đạt câu \(phraseIndex + 1), sang câu \(nextNum) nhé.",
+        ], seed: seed)
+    }
+
+    static func mistakeDrillIntro(barRange: ClosedRange<Int>, diagnosis: TutorDiagnosis, seed: Int = 0) -> String {
+        let startBar = barRange.lowerBound + 1
+        let endBar = barRange.upperBound + 1
+        let barLabel = startBar == endBar ? "ô nhịp \(startBar)" : "ô nhịp \(startBar)–\(endBar)"
+        return pick([
+            "Tập chậm lại \(barLabel). \(diagnosis.spokenHint)",
+            "Cùng sửa \(barLabel) ở tốc độ chậm. \(diagnosis.spokenHint)",
+        ], seed: seed)
+    }
+
     private static func pick(_ options: [String], seed: Int) -> String {
         guard !options.isEmpty else { return "" }
         let count = options.count

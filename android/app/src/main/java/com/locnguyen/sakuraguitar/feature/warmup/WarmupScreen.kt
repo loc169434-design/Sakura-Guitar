@@ -77,6 +77,8 @@ import com.locnguyen.sakuraguitar.ui.GuitarBackButton
 import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.RhythmValuesRowComposable
 import com.locnguyen.sakuraguitar.ui.SingleStaffNoteComposable
 import com.locnguyen.sakuraguitar.ui.SingleTabSnippetComposable
@@ -557,16 +559,27 @@ fun WarmupScreen(
                         }
                     }
 
-                    Text(
-                        text = "✅ ${uiState.correctCount}/${uiState.requiredCorrect} · +${uiState.pointsEarned} đ",
-                        color = GuitarTheme.mint,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                    Row(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(GuitarTheme.mint.copy(alpha = 0.14f))
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
-                    )
+                            .background(GuitarTheme.mintSoft)
+                            .border(1.dp, GuitarTheme.mint.copy(alpha = 0.25f), CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        SakuraIcon(
+                            name = SakuraIconName.Check,
+                            size = 13.dp,
+                            tint = GuitarTheme.mint
+                        )
+                        Text(
+                            text = "${uiState.correctCount}/${uiState.requiredCorrect} · +${uiState.pointsEarned} đ",
+                            color = GuitarTheme.mint,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
 
                     // Countdown Ring Badge
                     Box(

@@ -1,6 +1,7 @@
 package com.locnguyen.sakuraguitar.feature.learn
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -25,23 +26,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowForward
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Autorenew
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.GridView
-import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.automirrored.rounded.MenuBook
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.TrackChanges
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -53,7 +39,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -74,8 +59,9 @@ import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.LessonArtComposable
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.StarRow
-import com.locnguyen.sakuraguitar.ui.StreakFlameComposable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -140,6 +126,15 @@ fun tierBadgeTint(tier: DifficultyTier): Color {
     }
 }
 
+fun tierShortDisplayName(tier: DifficultyTier): String {
+    return when (tier) {
+        DifficultyTier.BEGINNER -> "Nhập môn"
+        DifficultyTier.ELEMENTARY -> "Cơ bản"
+        DifficultyTier.INTERMEDIATE -> "Trung cấp"
+        DifficultyTier.ADVANCED -> "Nâng cao"
+    }
+}
+
 fun unitTierForId(unitId: String): DifficultyTier {
     return when (unitId) {
         "notes" -> DifficultyTier.BEGINNER
@@ -150,13 +145,21 @@ fun unitTierForId(unitId: String): DifficultyTier {
     }
 }
 
-fun unitVectorIcon(iconName: String): ImageVector {
-    return when {
-        iconName.contains("book") || iconName.contains("doc") -> Icons.AutoMirrored.Rounded.MenuBook
-        iconName.contains("tune") || iconName.contains("slider") -> Icons.Rounded.Tune
-        iconName.contains("grid") -> Icons.Rounded.GridView
-        iconName.contains("flame") -> Icons.Rounded.LocalFireDepartment
-        else -> Icons.Rounded.MusicNote
+fun unitSakuraIcon(unitId: String, iconName: String = ""): SakuraIconName {
+    return when (unitId) {
+        "notes" -> SakuraIconName.TabStaff
+        "chords" -> SakuraIconName.ChordGrid
+        "songs" -> SakuraIconName.Songs
+        "strum-styles" -> SakuraIconName.Guitar
+        "fingerstyle" -> SakuraIconName.Hand3d
+        "reading" -> SakuraIconName.Theory
+        "lead-barre" -> SakuraIconName.Sparkles
+        else -> when {
+            iconName.contains("book") || iconName.contains("doc") -> SakuraIconName.Theory
+            iconName.contains("grid") -> SakuraIconName.ChordGrid
+            iconName.contains("flame") -> SakuraIconName.Flame
+            else -> SakuraIconName.Guitar
+        }
     }
 }
 
@@ -269,11 +272,7 @@ private fun LeftFocalColumn(
     onNavigate: (SakuraRoute) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val reviewLabel = when {
-        hasPassedWarmupToday -> "Ôn thêm"
-        isCompactHeight -> "Ôn ($dueCount)"
-        else -> "Ôn mỗi ngày ($dueCount)"
-    }
+    val reviewLabel = if (hasPassedWarmupToday) "Ôn thêm" else "Ôn ($dueCount)"
 
     Column(
         modifier = modifier
@@ -285,46 +284,45 @@ private fun LeftFocalColumn(
         GuitarCard(
             modifier = Modifier.fillMaxWidth(),
             padding = if (isCompactHeight) 10.dp else 14.dp,
-            radius = 22.dp
+            radius = 20.dp
         ) {
             if (nextTarget != null) {
                 val sub = nextTarget.subLesson
                 val stars = starStore.stars(sub.id)
-                val tierColor = tierBadgeTint(sub.tier)
-                val stepsPreview = sub.exercises.take(3).joinToString(" · ") { it.shortLabel }
 
                 Box(modifier = Modifier.fillMaxWidth()) {
                     LessonArtComposable(
                         spec = sub.coverSpec,
-                        height = if (isCompactHeight) 72.dp else 128.dp,
-                        cornerRadius = 15.dp,
-                        tint = tierColor
+                        height = if (isCompactHeight) 88.dp else 156.dp,
+                        cornerRadius = 14.dp,
+                        tint = GuitarTheme.primary
                     )
 
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(7.dp),
+                            .padding(8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "BÀI HỌC TIẾP THEO",
+                            text = "BÀI TIẾP THEO",
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
-                            color = GuitarTheme.mint,
+                            color = GuitarTheme.primary,
                             modifier = Modifier
-                                .background(GuitarTheme.surface.copy(alpha = 0.94f), RoundedCornerShape(50))
+                                .background(GuitarTheme.surface.copy(alpha = 0.96f), RoundedCornerShape(50))
+                                .border(1.dp, GuitarTheme.border, RoundedCornerShape(50))
                                 .padding(horizontal = 9.dp, vertical = 3.5.dp)
                         )
                         Text(
-                            text = sub.tier.title,
+                            text = tierShortDisplayName(sub.tier),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White,
                             modifier = Modifier
-                                .background(tierColor.copy(alpha = 0.92f), RoundedCornerShape(50))
-                                .padding(horizontal = 8.dp, vertical = 3.5.dp)
+                                .background(GuitarTheme.slateActive.copy(alpha = 0.88f), RoundedCornerShape(50))
+                                .padding(horizontal = 9.dp, vertical = 3.5.dp)
                         )
                     }
                 }
@@ -337,24 +335,13 @@ private fun LeftFocalColumn(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = nextTarget.unitTitle,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = tierColor,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "· $stepsPreview",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = GuitarTheme.muted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                        Text(
+                            text = nextTarget.unitTitle,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = GuitarTheme.inkSecondary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text(
                             text = sub.title,
                             style = if (isCompactHeight) {
@@ -374,8 +361,8 @@ private fun LeftFocalColumn(
                 Spacer(modifier = Modifier.height(if (isCompactHeight) 6.dp else 10.dp))
 
                 GuitarTactileButton(
-                    text = "BẮT ĐẦU HỌC",
-                    trailingIcon = Icons.Rounded.PlayArrow,
+                    text = "HỌC NGAY",
+                    trailingSakuraIcon = SakuraIconName.Play,
                     onClick = { onNavigate(SakuraRoute.SubLessonRunner(sub.id)) },
                     modifier = Modifier.fillMaxWidth(),
                     minHeight = if (isCompactHeight) 44.dp else 50.dp,
@@ -390,129 +377,115 @@ private fun LeftFocalColumn(
             }
         }
 
-        // 3 Quick Shortcut Pills (Ôn mỗi ngày, Lộ trình, Kiểm tra)
+        // 3 Quick US Hairline Shortcut Pills (Ôn, Lộ trình, Kiểm tra)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             QuickShortcutPill(
                 title = reviewLabel,
-                icon = Icons.Rounded.Autorenew,
-                tint = GuitarTheme.tangerine,
+                sakuraIcon = SakuraIconName.Refresh,
                 isCompactHeight = isCompactHeight,
                 onClick = { onNavigate(SakuraRoute.Warmup) },
                 modifier = Modifier.weight(1f)
             )
             QuickShortcutPill(
                 title = "Lộ trình",
-                icon = Icons.Rounded.CalendarMonth,
-                tint = GuitarTheme.teal,
+                sakuraIcon = SakuraIconName.CalendarPlan,
                 isCompactHeight = isCompactHeight,
                 onClick = { onNavigate(SakuraRoute.Program) },
                 modifier = Modifier.weight(1f)
             )
             QuickShortcutPill(
                 title = if (isCompactHeight) "Trình độ" else "Kiểm tra",
-                icon = Icons.Rounded.TrackChanges,
-                tint = GuitarTheme.lavender,
+                sakuraIcon = SakuraIconName.TargetFront,
                 isCompactHeight = isCompactHeight,
                 onClick = { onNavigate(SakuraRoute.Placement) },
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // Today Summary & Streak Card (visible on both tablet and scrollable compact phone landscape)
+        // Clean 1-Row Visual Streak & Focus Hairline Card
         GuitarCard(
             modifier = Modifier.fillMaxWidth(),
-            padding = if (isCompactHeight) 10.dp else 12.dp,
-            radius = 18.dp
+            padding = if (isCompactHeight) 8.dp else 10.dp,
+            radius = 16.dp
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = 44.dp)
-                    .clickable(onClick = onOpenStreak),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                StreakFlameComposable(size = if (isCompactHeight) 24.dp else 28.dp, isLit = isActiveToday)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = if (hasPassedWarmupToday) {
-                            "Đã ôn bài hôm nay ✓"
-                        } else {
-                            "Ôn bài mỗi ngày · Chuỗi $streakDays ngày"
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = GuitarTheme.ink,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = if (hasPassedWarmupToday) {
-                            "Tiếp tục bài mới hoặc lấy 3★ bài cũ"
-                        } else {
-                            "Ôn nhanh $dueCount câu để giữ trí nhớ dài hạn"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = GuitarTheme.muted,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(if (isCompactHeight) 7.dp else 9.dp))
-
+            val isFlameLit = isActiveToday || streakDays > 0
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .background(GuitarTheme.teal.copy(alpha = 0.12f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = GuitarTheme.teal,
-                        modifier = Modifier.size(13.dp)
-                    )
-                    Text(
-                        text = "Trọng tâm: Hợp âm & Nhịp",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = GuitarTheme.teal
-                    )
-                }
-
                 Row(
                     modifier = Modifier
                         .defaultMinSize(minHeight = 44.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(
-                            if (hasPassedWarmupToday) GuitarTheme.teal else GuitarTheme.tangerine,
-                            RoundedCornerShape(50)
+                        .clickable(onClick = onOpenStreak)
+                        .padding(horizontal = 6.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    SakuraIcon(
+                        name = SakuraIconName.Flame,
+                        size = if (isCompactHeight) 17.dp else 19.dp,
+                        tint = if (isFlameLit) GuitarTheme.gold else GuitarTheme.inkSecondary
+                    )
+                    Text(
+                        text = "$streakDays ngày",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = GuitarTheme.ink,
+                        maxLines = 1
+                    )
+                    if (hasPassedWarmupToday) {
+                        SakuraIcon(
+                            name = SakuraIconName.Check,
+                            size = 13.dp,
+                            tint = GuitarTheme.mint
                         )
-                        .clickable { onNavigate(SakuraRoute.Warmup) }
-                        .padding(horizontal = 13.dp, vertical = 6.dp),
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .background(GuitarTheme.surfaceMuted, RoundedCornerShape(50))
+                        .border(1.dp, GuitarTheme.border, RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 5.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Text(
-                        text = if (hasPassedWarmupToday) "Ôn thêm" else "Ôn ngay",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color.White
+                    SakuraIcon(
+                        name = SakuraIconName.Sparkles,
+                        size = 12.dp,
+                        tint = GuitarTheme.slateInactiveFg
                     )
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                        contentDescription = null,
-                        tint = Color.White,
-                        modifier = Modifier.size(13.dp)
+                    Text(
+                        text = "Hợp âm & Nhịp",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = GuitarTheme.slateInactiveFg,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(GuitarTheme.slateActive, RoundedCornerShape(50))
+                        .clickable { onNavigate(SakuraRoute.Warmup) }
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Ôn →",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White,
+                        maxLines = 1
                     )
                 }
             }
@@ -523,8 +496,7 @@ private fun LeftFocalColumn(
 @Composable
 private fun QuickShortcutPill(
     title: String,
-    icon: ImageVector,
-    tint: Color,
+    sakuraIcon: SakuraIconName,
     isCompactHeight: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
@@ -533,24 +505,23 @@ private fun QuickShortcutPill(
         modifier = modifier.defaultMinSize(minHeight = 44.dp),
         padding = if (isCompactHeight) 6.dp else 8.dp,
         radius = 14.dp,
-        lipHeight = 2.8.dp,
         onClick = onClick
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(if (isCompactHeight) 22.dp else 26.dp)
-                    .background(tint, RoundedCornerShape(7.dp)),
+                    .size(if (isCompactHeight) 24.dp else 28.dp)
+                    .background(GuitarTheme.surfaceMuted, RoundedCornerShape(8.dp))
+                    .border(1.dp, GuitarTheme.border, RoundedCornerShape(8.dp)),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(if (isCompactHeight) 13.dp else 15.dp)
+                SakuraIcon(
+                    name = sakuraIcon,
+                    size = if (isCompactHeight) 13.dp else 15.dp,
+                    tint = GuitarTheme.ink
                 )
             }
             Text(
@@ -601,19 +572,19 @@ private fun RightChaptersColumn(
 
             Row(
                 modifier = Modifier
-                    .background(GuitarTheme.starGold.copy(alpha = 0.25f), RoundedCornerShape(50))
-                    .padding(horizontal = 9.dp, vertical = 3.5.dp),
+                    .background(Color(0xFFFFFBEB), RoundedCornerShape(50))
+                    .border(1.dp, Color(0xFFFDE68A), RoundedCornerShape(50))
+                    .padding(horizontal = 9.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.Star,
-                    contentDescription = null,
-                    tint = GuitarTheme.starGold,
-                    modifier = Modifier.size(14.dp)
+                SakuraIcon(
+                    name = SakuraIconName.StarFilled,
+                    size = 13.dp,
+                    tint = GuitarTheme.gold
                 )
                 Text(
-                    text = "${totalStars.earned}/${totalStars.max.coerceAtLeast(1)}★",
+                    text = "${totalStars.earned}/${totalStars.max.coerceAtLeast(1)}",
                     style = MaterialTheme.typography.labelMedium,
                     color = GuitarTheme.brownAmber
                 )
@@ -625,11 +596,11 @@ private fun RightChaptersColumn(
                 text = if (uiMode == GuitarUIMode.EASY) "Chế độ: Dễ" else "Chuyên nghiệp",
                 onClick = onToggleUiMode,
                 minHeight = 44.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp)
             )
         }
 
-        // 4 Difficulty Tier Chips
+        // 5 Monochrome US Slate Difficulty Filter Chips (Zero Rainbow Pill Soup)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -640,18 +611,18 @@ private fun RightChaptersColumn(
             GuitarPillButton(
                 text = "Tất cả",
                 isSelected = selectedTier == null,
-                activeTint = GuitarTheme.ink,
+                activeTint = GuitarTheme.slateActive,
                 minHeight = 44.dp,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
                 onClick = { onSelectTier(null) }
             )
             DifficultyTier.entries.forEach { tier ->
                 GuitarPillButton(
-                    text = tier.title,
+                    text = tierShortDisplayName(tier),
                     isSelected = selectedTier == tier,
-                    activeTint = tierBadgeTint(tier),
+                    activeTint = GuitarTheme.slateActive,
                     minHeight = 44.dp,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 6.dp),
                     onClick = { onSelectTier(tier) }
                 )
             }
@@ -723,19 +694,13 @@ private fun RightChaptersColumn(
 @Composable
 private fun ChapterStoryCard(
     unit: CourseUnit,
-    chapterIndex: Int,
+    @Suppress("UNUSED_PARAMETER") chapterIndex: Int,
     curriculum: Curriculum,
     starStore: StarProgressStore,
     isCompact: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val color = GuitarTheme.unitColor(unit.color, chapterIndex)
-    val tier = unitTierForId(unit.id)
-    val tierColor = tierBadgeTint(tier)
-    val subs = remember(unit.id, curriculum) {
-        CourseProgression.subLessons(unit, curriculum)
-    }
     val unitStars = remember(unit.id, curriculum, starStore) {
         starStore.unitStars(unit, curriculum)
     }
@@ -744,15 +709,15 @@ private fun ChapterStoryCard(
     GuitarCard(
         modifier = modifier.fillMaxWidth(),
         padding = if (isCompact) 9.dp else 10.dp,
-        radius = 20.dp,
+        radius = 18.dp,
         onClick = onClick
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             LessonArtComposable(
                 spec = LessonArtwork.coverSpecForUnit(unit.id),
-                height = if (isCompact) 82.dp else 102.dp,
-                cornerRadius = 14.dp,
-                tint = color
+                height = if (isCompact) 104.dp else 136.dp,
+                cornerRadius = 13.dp,
+                tint = GuitarTheme.primary
             )
 
             Row(
@@ -765,30 +730,29 @@ private fun ChapterStoryCard(
                 Box(
                     modifier = Modifier
                         .size(26.dp)
-                        .shadow(2.dp, RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(8.dp)),
+                        .shadow(1.5.dp, RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.96f), RoundedCornerShape(8.dp))
+                        .border(1.dp, GuitarTheme.border, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = unitVectorIcon(unit.icon),
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(15.dp)
+                    SakuraIcon(
+                        name = unitSakuraIcon(unit.id, unit.icon),
+                        size = 14.dp,
+                        tint = GuitarTheme.ink
                     )
                 }
 
                 Row(
                     modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(50))
+                        .background(Color(0xBD0F172A), RoundedCornerShape(50))
                         .padding(horizontal = 8.dp, vertical = 3.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Star,
-                        contentDescription = null,
-                        tint = GuitarTheme.starGold,
-                        modifier = Modifier.size(11.dp)
+                    SakuraIcon(
+                        name = SakuraIconName.StarFilled,
+                        size = 11.dp,
+                        tint = GuitarTheme.gold
                     )
                     Text(
                         text = "${unitStars.earned}/${unitStars.max}",
@@ -800,30 +764,7 @@ private fun ChapterStoryCard(
             }
         }
 
-        Spacer(modifier = Modifier.height(if (isCompact) 5.dp else 8.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(
-                text = "CHƯƠNG ${chapterIndex + 1}",
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = color,
-                modifier = Modifier
-                    .background(color.copy(alpha = 0.13f), RoundedCornerShape(50))
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
-            )
-            Text(
-                text = tier.shortTitle,
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = tierColor,
-                modifier = Modifier
-                    .background(tierColor.copy(alpha = 0.14f), RoundedCornerShape(50))
-                    .padding(horizontal = 7.dp, vertical = 2.dp)
-            )
-        }
-
-        Spacer(modifier = Modifier.height(3.dp))
+        Spacer(modifier = Modifier.height(if (isCompact) 7.dp else 9.dp))
 
         Text(
             text = unit.title,
@@ -837,48 +778,21 @@ private fun ChapterStoryCard(
             overflow = TextOverflow.Ellipsis
         )
 
-        Spacer(modifier = Modifier.height(if (isCompact) 5.dp else 7.dp))
+        Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 8.dp))
 
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(6.dp)
+                .height(5.dp)
                 .clip(RoundedCornerShape(50))
-                .background(GuitarTheme.raised)
+                .background(GuitarTheme.surfaceMuted)
         ) {
             if (ratio > 0f) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(ratio.coerceAtLeast(0.08f))
                         .fillMaxHeight()
-                        .background(color, RoundedCornerShape(50))
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(4.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "${subs.size} bài · ${unit.items.size} phần",
-                style = MaterialTheme.typography.labelSmall,
-                color = GuitarTheme.muted
-            )
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .background(color, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(12.dp)
+                        .background(GuitarTheme.primary, RoundedCornerShape(50))
                 )
             }
         }
@@ -892,20 +806,18 @@ private fun ChordLibraryChapterCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val color = GuitarTheme.lavender
-
     GuitarCard(
         modifier = modifier.fillMaxWidth(),
         padding = if (isCompact) 9.dp else 10.dp,
-        radius = 20.dp,
+        radius = 18.dp,
         onClick = onClick
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             LessonArtComposable(
                 spec = LessonArtwork.coverSpecForUnit("chord-library"),
-                height = if (isCompact) 82.dp else 102.dp,
-                cornerRadius = 14.dp,
-                tint = color
+                height = if (isCompact) 104.dp else 136.dp,
+                cornerRadius = 13.dp,
+                tint = GuitarTheme.ink
             )
             Row(
                 modifier = Modifier
@@ -917,45 +829,43 @@ private fun ChordLibraryChapterCard(
                 Box(
                     modifier = Modifier
                         .size(26.dp)
-                        .shadow(2.dp, RoundedCornerShape(8.dp))
-                        .background(Color.White.copy(alpha = 0.95f), RoundedCornerShape(8.dp)),
+                        .shadow(1.5.dp, RoundedCornerShape(8.dp))
+                        .background(Color.White.copy(alpha = 0.96f), RoundedCornerShape(8.dp))
+                        .border(1.dp, GuitarTheme.border, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.GridView,
-                        contentDescription = null,
-                        tint = color,
-                        modifier = Modifier.size(15.dp)
+                    SakuraIcon(
+                        name = SakuraIconName.ChordGrid,
+                        size = 14.dp,
+                        tint = GuitarTheme.ink
                     )
                 }
-                Text(
-                    text = "3D",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
+                Row(
                     modifier = Modifier
-                        .background(Color.Black.copy(alpha = 0.62f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
+                        .background(Color(0xBD0F172A), RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SakuraIcon(
+                        name = SakuraIconName.Hand3d,
+                        size = 11.dp,
+                        tint = Color.White
+                    )
+                    Text(
+                        text = "3D · Ảnh",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White
+                    )
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(if (isCompact) 5.dp else 8.dp))
+        Spacer(modifier = Modifier.height(if (isCompact) 7.dp else 9.dp))
 
         Text(
-            text = "TRA CỨU 3D",
-            fontSize = 9.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = color,
-            modifier = Modifier
-                .background(color.copy(alpha = 0.13f), RoundedCornerShape(50))
-                .padding(horizontal = 7.dp, vertical = 2.dp)
-        )
-
-        Spacer(modifier = Modifier.height(3.dp))
-
-        Text(
-            text = "$chordsCount Hợp âm 3D",
+            text = "$chordsCount Hợp âm",
             style = if (isCompact) {
                 MaterialTheme.typography.titleSmall
             } else {
@@ -965,31 +875,14 @@ private fun ChordLibraryChapterCard(
             maxLines = 1
         )
 
-        Spacer(modifier = Modifier.height(if (isCompact) 11.dp else 17.dp))
+        Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 8.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "Tay 3D, ảnh thật & nghe thử",
-                style = MaterialTheme.typography.labelSmall,
-                color = GuitarTheme.muted
-            )
-            Box(
-                modifier = Modifier
-                    .size(20.dp)
-                    .background(color, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(12.dp)
-                )
-            }
-        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(5.dp)
+                .clip(RoundedCornerShape(50))
+                .background(GuitarTheme.surfaceMuted)
+        )
     }
 }

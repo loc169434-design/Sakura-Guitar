@@ -48849,6 +48849,39 @@
           "caption": "Đặt Capo ngay sát phía sau thanh phím kim loại để cả 6 dây vang trong, không bị rè hay tăng phô."
         }
       ]
+    },
+    {
+      "id": "th-arch-no-mute",
+      "unit": "notes",
+      "title": "Vòm ngón chữ C — Không tịt dây",
+      "slides": [
+        {
+          "visual": "fingerArchTunnel",
+          "caption": "Dựng cong đốt cuối thành chữ C để dây bên dưới ngân thoáng, không bị bụng ngón đè tịt."
+        }
+      ]
+    },
+    {
+      "id": "th-thumb-neck",
+      "unit": "notes",
+      "title": "Điểm tựa Ngón cái sau cần đàn",
+      "slides": [
+        {
+          "visual": "thumbNeckPivot",
+          "caption": "Đặt phần thịt ngón cái tựa thẳng giữa lưng cần đàn làm điểm tựa nhẹ nhàng cho 4 ngón bấm."
+        }
+      ]
+    },
+    {
+      "id": "th-strum-wrist",
+      "unit": "chords",
+      "title": "Thả lỏng cổ tay khi quạt ↓ ↑",
+      "slides": [
+        {
+          "visual": "wristStrumArc",
+          "caption": "Lắc cổ tay mềm như con lắc đồng hồ và bắt đầu quạt từ đúng dây gốc để né dây ×."
+        }
+      ]
     }
   ],
   "drills": [
@@ -49072,6 +49105,7 @@
         "th-chord-diagram",
         "q-chords-1",
         "chords-em-am",
+        "th-strum-wrist",
         "strum-em-am-quarters",
         "q-chords-2",
         "strum-c-g",
@@ -49096,8 +49130,10 @@
         "q-string-names",
         "open-strings-01",
         "open-strings-02",
+        "th-thumb-neck",
         "th-frets",
         "fret-1234",
+        "th-arch-no-mute",
         "q-notes-s12",
         "notes-s1",
         "notes-s2",
@@ -49238,6 +49274,7 @@
         "th-strings",
         "q-string-names",
         "open-strings-01",
+        "th-thumb-neck",
         "open-strings-02"
       ]
     },
@@ -49250,6 +49287,7 @@
       ],
       "items": [
         "th-frets",
+        "th-arch-no-mute",
         "fret-1234",
         "q-notes-s12",
         "notes-s1",
@@ -49267,6 +49305,7 @@
         "th-chord-diagram",
         "q-chords-1",
         "chords-em-am",
+        "th-strum-wrist",
         "strum-em-am-quarters"
       ]
     },

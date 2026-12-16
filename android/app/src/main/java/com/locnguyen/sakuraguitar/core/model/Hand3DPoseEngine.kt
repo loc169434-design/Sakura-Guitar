@@ -4,10 +4,10 @@ enum class Hand3DCameraPreset(
     val label: String,
     val shortLabel: String
 ) {
-    PLAYER_POV("👁 Góc nhìn của bạn", "👁 Góc nhìn"),
-    SIDE_3D("📐 Nghiêng 3D", "📐 Nghiêng"),
-    TUNNEL_ARCH("🔍 Soi vòm ngón", "🔍 Vòm"),
-    FRONT("🎯 Chính diện", "🎯 Thẳng")
+    PLAYER_POV("Góc nhìn của bạn", "Góc nhìn"),
+    SIDE_3D("Nghiêng 3D", "Nghiêng"),
+    TUNNEL_ARCH("Soi vòm ngón", "Vòm"),
+    FRONT("Chính diện", "Thẳng")
 }
 
 sealed interface StringPluckState {

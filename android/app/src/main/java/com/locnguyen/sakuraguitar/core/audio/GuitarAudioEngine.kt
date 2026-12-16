@@ -57,6 +57,15 @@ class GuitarAudioEngine(private val context: Context) {
     private val _hearsOverlap = MutableStateFlow(false)
     val hearsOverlap: StateFlow<Boolean> = _hearsOverlap.asStateFlow()
 
+    private val _lastOverlapProbability = MutableStateFlow<Float?>(null)
+    val lastOverlapProbability: StateFlow<Float?> = _lastOverlapProbability.asStateFlow()
+
+    private val _recentSamples = MutableStateFlow(FloatArray(0))
+    val recentSamples: StateFlow<FloatArray> = _recentSamples.asStateFlow()
+
+    private val _recentSampleRate = MutableStateFlow(CAPTURE_SAMPLE_RATE.toDouble())
+    val recentSampleRate: StateFlow<Double> = _recentSampleRate.asStateFlow()
+
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
@@ -130,7 +139,7 @@ class GuitarAudioEngine(private val context: Context) {
         }
 
         _isListening.value = true
-        val model = if (checkOverlap) coachModel else null
+        val activeCoachModel = coachModel
 
         captureJob = scope.launch {
             val shortChunk = ShortArray(2048)
@@ -175,7 +184,12 @@ class GuitarAudioEngine(private val context: Context) {
                     for (s in pitchSlice) meanSq += s * s
                     val rms = sqrt(meanSq / pitchSlice.size.toFloat())
 
-                    val overlap = model?.hearsOverlap(pitchSlice) ?: false
+                    val overlapProb = activeCoachModel?.overlapProbability(pitchSlice)
+                    val overlap = if (checkOverlap) {
+                        activeCoachModel?.hearsOverlap(pitchSlice) ?: false
+                    } else {
+                        false
+                    }
                     val rawPitch = if (overlap) null else PitchDetector.estimate(pitchSlice, effectiveRate)
                     val chromaSlice = decimatedRing.copyOfRange(0, ringCount)
                     val safeReference = referenceA4.coerceIn(435, 445)
@@ -188,6 +202,9 @@ class GuitarAudioEngine(private val context: Context) {
 
                     processLevel(rms)
                     _hearsOverlap.value = overlap
+                    _lastOverlapProbability.value = overlapProb
+                    _recentSamples.value = chromaSlice
+                    _recentSampleRate.value = effectiveRate
                     _chroma.value = chromaResult
                     if (detectedStrum != null && detectedStrum != StrumDirection.UNKNOWN) {
                         _lastStrumDirection.value = detectedStrum
@@ -219,6 +236,8 @@ class GuitarAudioEngine(private val context: Context) {
         _reading.value = null
         _chroma.value = null
         _hearsOverlap.value = false
+        _lastOverlapProbability.value = null
+        _recentSamples.value = FloatArray(0)
         _level.value = 0.0f
         _lastStrumDirection.value = null
         noiseFloor = 0.005f

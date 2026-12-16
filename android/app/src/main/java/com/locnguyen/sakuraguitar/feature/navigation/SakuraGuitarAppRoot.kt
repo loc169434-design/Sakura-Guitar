@@ -27,18 +27,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.HeartBroken
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.School
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.WorkspacePremium
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,9 +38,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -103,6 +91,8 @@ import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.StreakFlameComposable
 import java.time.LocalDate
 import java.util.Calendar
@@ -144,12 +134,12 @@ private const val MAX_CAPO_FRET = 7
 enum class SakuraTopTab(
     val key: String,
     val title: String,
-    val icon: ImageVector
+    val sakuraIcon: SakuraIconName
 ) {
-    LEARN("learn", "Học", Icons.Rounded.School),
-    LIBRARY("library", "Bài hát", Icons.Rounded.LibraryMusic),
-    TUNER("tune", "Lên dây", Icons.Rounded.GraphicEq),
-    STUDIO("studio", "Công cụ", Icons.Rounded.Build)
+    LEARN("learn", "Học", SakuraIconName.Learn),
+    LIBRARY("library", "Bài hát", SakuraIconName.Songs),
+    TUNER("tune", "Lên dây", SakuraIconName.Tuner),
+    STUDIO("studio", "Công cụ", SakuraIconName.Studio)
 }
 
 sealed interface SakuraRoute {
@@ -1278,6 +1268,8 @@ private fun SakuraTopNavigationBar(
     val pillHeight = 44.dp
     val hearts = uiState.heartsState
 
+    val pillShape = RoundedCornerShape(50)
+
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -1288,128 +1280,148 @@ private fun SakuraTopNavigationBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        // Left: Streak + Total Stars capsule, and Hearts / Pro capsule
+        // Left: Clean US Hairline Streak + Stars capsule, and Hearts / Pro capsule
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 8.dp)
         ) {
-            GuitarCard(
-                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
-                padding = PaddingValuesSymmetric(
-                    horizontal = if (isCompactHeight) 10.dp else 12.dp,
-                    vertical = if (isCompactHeight) 8.dp else 9.dp
-                ),
-                radius = 50.dp,
-                lipHeight = 2.5.dp,
-                onClick = { onIntent(AppRootIntent.SetShowStreakOverlay(true)) }
+            val isFlameLit = uiState.isActiveToday || uiState.streakDays > 0
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = pillHeight)
+                    .shadow(
+                        elevation = 1.dp,
+                        shape = pillShape,
+                        ambientColor = Color(0x100F172A),
+                        spotColor = Color(0x160F172A)
+                    )
+                    .background(GuitarTheme.surface, pillShape)
+                    .border(1.dp, GuitarTheme.border, pillShape)
+                    .clip(pillShape)
+                    .clickable { onIntent(AppRootIntent.SetShowStreakOverlay(true)) }
+                    .padding(horizontal = if (isCompactHeight) 10.dp else 13.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    StreakFlameComposable(
-                        size = if (isCompactHeight) 16.dp else 20.dp,
-                        isLit = uiState.isActiveToday
-                    )
-                    Text(
-                        text = "${uiState.streakDays}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (uiState.isActiveToday) GuitarTheme.tangerine else GuitarTheme.muted
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(4.dp)
-                            .background(GuitarTheme.border, CircleShape)
-                    )
-                    Icon(
-                        imageVector = Icons.Rounded.Star,
-                        contentDescription = null,
-                        tint = GuitarTheme.starGold,
-                        modifier = Modifier.size(if (isCompactHeight) 14.dp else 16.dp)
-                    )
-                    Text(
-                        text = "${totalStars.earned}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = GuitarTheme.ink
-                    )
-                }
+                SakuraIcon(
+                    name = SakuraIconName.Flame,
+                    size = if (isCompactHeight) 15.dp else 17.dp,
+                    tint = if (isFlameLit) GuitarTheme.gold else GuitarTheme.inkSecondary
+                )
+                Text(
+                    text = "${uiState.streakDays}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (isFlameLit) GuitarTheme.amberDeep else GuitarTheme.inkSecondary
+                )
+                Box(
+                    modifier = Modifier
+                        .width(1.dp)
+                        .height(13.dp)
+                        .background(GuitarTheme.border)
+                )
+                SakuraIcon(
+                    name = SakuraIconName.StarFilled,
+                    size = if (isCompactHeight) 13.dp else 15.dp,
+                    tint = GuitarTheme.gold
+                )
+                Text(
+                    text = "${totalStars.earned}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = GuitarTheme.ink
+                )
             }
 
-            GuitarCard(
-                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
-                padding = PaddingValuesSymmetric(
-                    horizontal = if (isCompactHeight) 10.dp else 12.dp,
-                    vertical = if (isCompactHeight) 8.dp else 9.dp
-                ),
-                radius = 50.dp,
-                fill = if (hearts.isSubscriber) GuitarTheme.mintSoft else GuitarTheme.surface,
-                borderColor = if (!hearts.isSubscriber && hearts.hearts == 0) GuitarTheme.pink else GuitarTheme.border,
-                lipHeight = 2.5.dp,
-                onClick = {
-                    container.audioEngine.stop()
-                    onIntent(AppRootIntent.SetShowPaywall(true))
-                }
+            Row(
+                modifier = Modifier
+                    .defaultMinSize(minHeight = pillHeight)
+                    .shadow(
+                        elevation = 1.dp,
+                        shape = pillShape,
+                        ambientColor = Color(0x100F172A),
+                        spotColor = Color(0x160F172A)
+                    )
+                    .background(
+                        color = if (hearts.isSubscriber) GuitarTheme.mintSoft else GuitarTheme.surface,
+                        shape = pillShape
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (!hearts.isSubscriber && hearts.hearts == 0) GuitarTheme.pink else GuitarTheme.border,
+                        shape = pillShape
+                    )
+                    .clip(pillShape)
+                    .clickable {
+                        container.audioEngine.stop()
+                        onIntent(AppRootIntent.SetShowPaywall(true))
+                    }
+                    .padding(horizontal = if (isCompactHeight) 10.dp else 13.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Icon(
-                        imageVector = when {
-                            hearts.isSubscriber -> Icons.Rounded.WorkspacePremium
-                            hearts.hearts > 0 -> Icons.Rounded.Favorite
-                            else -> Icons.Rounded.HeartBroken
-                        },
-                        contentDescription = null,
-                        tint = if (hearts.isSubscriber) GuitarTheme.gold else GuitarTheme.pink,
-                        modifier = Modifier.size(if (isCompactHeight) 14.dp else 16.dp)
-                    )
-                    Text(
-                        text = if (hearts.isSubscriber) "∞" else "${hearts.hearts}/${HeartsState.MAX_FREE_HEARTS}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = when {
-                            hearts.isSubscriber -> GuitarTheme.mint
-                            hearts.hearts == 0 -> GuitarTheme.pink
-                            else -> GuitarTheme.ink
-                        }
-                    )
-                }
+                SakuraIcon(
+                    name = when {
+                        hearts.isSubscriber -> SakuraIconName.Crown
+                        hearts.hearts > 0 -> SakuraIconName.HeartFilled
+                        else -> SakuraIconName.Heart
+                    },
+                    size = if (isCompactHeight) 14.dp else 16.dp,
+                    tint = if (hearts.isSubscriber) GuitarTheme.gold else GuitarTheme.pink
+                )
+                Text(
+                    text = if (hearts.isSubscriber) "∞" else "${hearts.hearts}/${HeartsState.MAX_FREE_HEARTS}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = when {
+                        hearts.isSubscriber -> GuitarTheme.mint
+                        hearts.hearts == 0 -> GuitarTheme.pink
+                        else -> GuitarTheme.ink
+                    }
+                )
             }
         }
 
-        // Center: 4-tab Warm Daylight pill selector (Học, Bài hát, Lên dây, Công cụ)
+        // Center: Clean US 4-tab capsule selector (Học, Bài hát, Lên dây, Công cụ)
         Row(
             modifier = Modifier
-                .background(GuitarTheme.raised, RoundedCornerShape(50))
-                .border(1.5.dp, GuitarTheme.border, RoundedCornerShape(50))
+                .background(GuitarTheme.surfaceMuted, pillShape)
+                .border(1.dp, GuitarTheme.border, pillShape)
                 .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 3.dp else 5.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 3.dp else 4.dp)
         ) {
             SakuraTopTab.entries.forEach { tab ->
                 val isSelected = uiState.selectedTab == tab
+                val tabFg = if (isSelected) Color.White else GuitarTheme.slateInactiveFg
                 Box(
                     modifier = Modifier
-                        .defaultMinSize(minHeight = 40.dp)
-                        .height(if (isCompactHeight) 40.dp else 42.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(
-                            color = if (isSelected) GuitarTheme.primary else Color.Transparent,
-                            shape = RoundedCornerShape(50)
+                        .defaultMinSize(minHeight = 38.dp)
+                        .height(if (isCompactHeight) 38.dp else 40.dp)
+                        .then(
+                            if (isSelected) {
+                                Modifier
+                                    .shadow(
+                                        elevation = 1.5.dp,
+                                        shape = pillShape,
+                                        ambientColor = Color(0x180F172A),
+                                        spotColor = Color(0x220F172A)
+                                    )
+                                    .background(GuitarTheme.primary, pillShape)
+                            } else {
+                                Modifier
+                            }
                         )
+                        .clip(pillShape)
                         .clickable { onIntent(AppRootIntent.SelectTab(tab)) }
                         .padding(horizontal = if (isCompactHeight) 12.dp else 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(
-                            imageVector = tab.icon,
-                            contentDescription = null,
-                            tint = if (isSelected) Color.White else GuitarTheme.ink.copy(alpha = 0.80f),
-                            modifier = Modifier.size(if (isCompactHeight) 15.dp else 17.dp)
+                        SakuraIcon(
+                            name = tab.sakuraIcon,
+                            size = if (isCompactHeight) 15.dp else 17.dp,
+                            tint = tabFg
                         )
                         Text(
                             text = tab.title,
@@ -1418,7 +1430,7 @@ private fun SakuraTopNavigationBar(
                             } else {
                                 MaterialTheme.typography.labelLarge
                             },
-                            color = if (isSelected) Color.White else GuitarTheme.ink.copy(alpha = 0.80f),
+                            color = tabFg,
                             maxLines = 1
                         )
                     }
@@ -1426,14 +1438,14 @@ private fun SakuraTopNavigationBar(
             }
         }
 
-        // Right: ⚙️ Cài đặt pill
+        // Right: Settings hairline pill
         GuitarPillButton(
-            text = if (isCompactHeight) "Cài đặt" else "Cài đặt",
-            icon = Icons.Rounded.Settings,
+            text = "Cài đặt",
+            sakuraIcon = SakuraIconName.Settings,
             minHeight = pillHeight,
             contentPadding = PaddingValues(
-                horizontal = if (isCompactHeight) 10.dp else 14.dp,
-                vertical = 4.dp
+                horizontal = if (isCompactHeight) 11.dp else 14.dp,
+                vertical = 6.dp
             ),
             onClick = {
                 container.audioEngine.stop()
@@ -1441,11 +1453,6 @@ private fun SakuraTopNavigationBar(
             }
         )
     }
-}
-
-@Composable
-private fun PaddingValuesSymmetric(horizontal: androidx.compose.ui.unit.Dp, vertical: androidx.compose.ui.unit.Dp): androidx.compose.ui.unit.Dp {
-    return minOf(horizontal, vertical)
 }
 
 @Composable
@@ -1754,11 +1761,10 @@ private fun DailyStreakOverlayComposable(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
+                            SakuraIcon(
+                                name = SakuraIconName.Sparkles,
                                 tint = Color.White,
-                                modifier = Modifier.size(14.dp)
+                                size = 14.dp
                             )
                             Text(
                                 text = "Cột mốc $streakDays ngày",
