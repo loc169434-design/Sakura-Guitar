@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.HeartBroken
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PanTool
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -91,6 +93,7 @@ import com.locnguyen.sakuraguitar.core.progression.QuizQuestion
 import com.locnguyen.sakuraguitar.core.progression.StarProgressStore
 import com.locnguyen.sakuraguitar.core.progression.SubExercise
 import com.locnguyen.sakuraguitar.core.progression.SubLesson
+import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.feature.navigation.VietnameseVoiceTutor
 import com.locnguyen.sakuraguitar.feature.playalong.PlayAlongScreen
 import com.locnguyen.sakuraguitar.gl3d.Hand3DCoachComposable
@@ -109,6 +112,7 @@ import com.locnguyen.sakuraguitar.ui.SingleStaffNoteComposable
 import com.locnguyen.sakuraguitar.ui.SingleTabSnippetComposable
 import com.locnguyen.sakuraguitar.ui.TabAndStaffPreviewComposable
 import com.locnguyen.sakuraguitar.ui.midiNoteLetter
+import com.locnguyen.sakuraguitar.ui.rememberReduceMotionEnabled
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -139,17 +143,37 @@ data class SubLessonUiState(
     val isHand3DCompleted: Boolean = false,
     val isHand3DMicVerified: Boolean = false,
     val isTheoryCompleted: Boolean = false,
-    val drillAccuracy: Double? = null,
-    val practiceAccuracy: Double? = null,
-    val reviewAccuracy: Double? = null,
+    val stepAccuracies: Map<Int, Double> = emptyMap(),
     val practiceVisualTab: Int = 0,
     val isPreviewPlaying: Boolean = false,
     val activePlayAlongLesson: GuitarLesson? = null,
     val shouldShakeHeart: Boolean = false,
     val isFinished: Boolean = false,
     val earnedStars: Int = 0,
-    val finalPercent: Int = 0
-)
+    val finalPercent: Int = 0,
+    val replayGeneration: Int = 0
+) {
+    fun drillAccuracy(exercises: List<SubExercise>): Double? {
+        val values = exercises.indices
+            .filter { exercises[it] is SubExercise.Drill }
+            .mapNotNull { stepAccuracies[it] }
+        return if (values.isEmpty()) null else values.average()
+    }
+
+    fun practiceAccuracy(exercises: List<SubExercise>): Double? {
+        val values = exercises.indices
+            .filter { exercises[it] is SubExercise.Practice }
+            .mapNotNull { stepAccuracies[it] }
+        return if (values.isEmpty()) null else values.average()
+    }
+
+    fun reviewAccuracy(exercises: List<SubExercise>): Double? {
+        val values = exercises.indices
+            .filter { exercises[it] is SubExercise.SpacedReview }
+            .mapNotNull { stepAccuracies[it] }
+        return if (values.isEmpty()) null else values.average()
+    }
+}
 
 class SubLessonViewModel(
     private val subLesson: SubLesson
@@ -167,15 +191,30 @@ class SubLessonViewModel(
                 _uiState.update { it.copy(isHand3DMicVerified = true) }
             }
             SubLessonIntent.CompleteHand3DStep -> {
-                _uiState.update { it.copy(isHand3DCompleted = true) }
+                _uiState.update { state ->
+                    val score = if (state.isHand3DMicVerified) 1.0 else 0.92
+                    state.copy(
+                        isHand3DCompleted = true,
+                        stepAccuracies = state.stepAccuracies + (state.stepIndex to score)
+                    )
+                }
                 advanceOrFinish(onFinishedCallback)
             }
             SubLessonIntent.CompleteTheoryStep -> {
-                _uiState.update { it.copy(isTheoryCompleted = true) }
+                _uiState.update { state ->
+                    state.copy(
+                        isTheoryCompleted = true,
+                        stepAccuracies = state.stepAccuracies + (state.stepIndex to 0.95)
+                    )
+                }
                 advanceOrFinish(onFinishedCallback)
             }
             is SubLessonIntent.CompleteDrillStep -> {
-                _uiState.update { it.copy(drillAccuracy = intent.accuracy) }
+                _uiState.update { state ->
+                    state.copy(
+                        stepAccuracies = state.stepAccuracies + (state.stepIndex to intent.accuracy.coerceIn(0.0, 1.0))
+                    )
+                }
                 advanceOrFinish(onFinishedCallback)
             }
             is SubLessonIntent.OpenEmbeddedPlayAlong -> {
@@ -190,17 +229,21 @@ class SubLessonViewModel(
                 _uiState.update { it.copy(activePlayAlongLesson = null) }
             }
             is SubLessonIntent.CompletePracticeStep -> {
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         isPreviewPlaying = false,
                         activePlayAlongLesson = null,
-                        practiceAccuracy = intent.accuracy
+                        stepAccuracies = state.stepAccuracies + (state.stepIndex to intent.accuracy.coerceIn(0.0, 1.0))
                     )
                 }
                 advanceOrFinish(onFinishedCallback)
             }
             is SubLessonIntent.CompleteReviewStep -> {
-                _uiState.update { it.copy(reviewAccuracy = intent.accuracy) }
+                _uiState.update { state ->
+                    state.copy(
+                        stepAccuracies = state.stepAccuracies + (state.stepIndex to intent.accuracy.coerceIn(0.0, 1.0))
+                    )
+                }
                 advanceOrFinish(onFinishedCallback)
             }
             is SubLessonIntent.SelectPracticeVisualTab -> {
@@ -216,7 +259,9 @@ class SubLessonViewModel(
                 _uiState.update { it.copy(shouldShakeHeart = false) }
             }
             SubLessonIntent.ReplaySubLesson -> {
-                _uiState.value = SubLessonUiState()
+                _uiState.update { prev ->
+                    SubLessonUiState(replayGeneration = prev.replayGeneration + 1)
+                }
             }
         }
     }
@@ -230,18 +275,16 @@ class SubLessonViewModel(
             _uiState.update {
                 it.copy(
                     stepIndex = nextIndex,
+                    isHand3DMicVerified = false,
                     isPreviewPlaying = false,
                     practiceVisualTab = 0
                 )
             }
         } else {
-            val scores = mutableListOf<Double>()
-            if (current.isHand3DCompleted) scores.add(if (current.isHand3DMicVerified) 1.0 else 0.92)
-            if (current.isTheoryCompleted) scores.add(0.95)
-            current.drillAccuracy?.let { scores.add(it) }
-            current.practiceAccuracy?.let { scores.add(it) }
-            current.reviewAccuracy?.let { scores.add(it) }
-            val avg = if (scores.isEmpty()) 0.85 else scores.average().coerceIn(0.0, 1.0)
+            val scores = current.stepAccuracies.entries
+                .sortedBy { it.key }
+                .map { it.value }
+            val avg = if (scores.isEmpty()) DEFAULT_FALLBACK_ACCURACY else scores.average().coerceIn(0.0, 1.0)
             val stars = StarProgressStore.starsForAccuracy(avg)
             val pct = (avg * 100.0).toInt().coerceIn(0, 100)
             _uiState.update {
@@ -253,7 +296,8 @@ class SubLessonViewModel(
                     activePlayAlongLesson = null
                 )
             }
-            onFinishedCallback?.invoke(avg, subLesson.primaryItemIDs)
+            val completedItems = if (stars >= 1) subLesson.primaryItemIDs else emptyList()
+            onFinishedCallback?.invoke(avg, completedItems)
         }
     }
 }
@@ -277,11 +321,14 @@ fun SubLessonRunnerScreen(
     onRecordCompletion: (accuracy: Double, completedItemIds: List<String>) -> Unit,
     onOpenNextSubLesson: () -> Unit,
     onClose: () -> Unit,
+    referenceA4Hz: Int = 440,
+    onObserveSkills: (skills: List<String>, correct: Int, total: Int, guess: Double) -> Unit = { _, _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val viewModel = remember(subLesson.id) { SubLessonViewModel(subLesson) }
     val uiState by viewModel.uiState.collectAsState()
+    val isReduceMotionEnabled = rememberReduceMotionEnabled()
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -298,11 +345,15 @@ fun SubLessonRunnerScreen(
     }
 
     var heartOffsetDp by remember { mutableStateOf(0.dp) }
-    LaunchedEffect(uiState.shouldShakeHeart) {
+    LaunchedEffect(uiState.shouldShakeHeart, isReduceMotionEnabled) {
         if (uiState.shouldShakeHeart) {
-            for (dx in listOf(-7, 7, -4, 4, 0)) {
-                heartOffsetDp = dx.dp
-                delay(55)
+            if (!isReduceMotionEnabled) {
+                for (dx in listOf(-7, 7, -4, 4, 0)) {
+                    heartOffsetDp = dx.dp
+                    delay(55)
+                }
+            } else {
+                heartOffsetDp = 0.dp
             }
             viewModel.handleIntent(SubLessonIntent.ClearHeartShake)
         }
@@ -328,6 +379,7 @@ fun SubLessonRunnerScreen(
             instrument = instrument,
             uiMode = uiMode,
             capoFret = capoFret,
+            referenceA4Hz = referenceA4Hz,
             onCapoChange = onCapoChange,
             onToggleUiMode = onToggleUiMode,
             voiceTutor = voiceTutor,
@@ -337,6 +389,9 @@ fun SubLessonRunnerScreen(
             onClose = {
                 val acc = latestPlayAlongAcc
                 if (acc != null) {
+                    val practiceSkills = WarmupEngine.skillsForCurriculumItem(playAlongLesson.id, curriculum)
+                    val scaledCorrect = (acc * 10.0).toInt().coerceIn(0, 10)
+                    onObserveSkills(practiceSkills, scaledCorrect, 10, 0.15)
                     viewModel.handleIntent(
                         SubLessonIntent.CompletePracticeStep(acc),
                         onRecordCompletion
@@ -391,8 +446,20 @@ fun SubLessonRunnerScreen(
                         starStore = starStore,
                         uiState = uiState,
                         isCompact = isCompact,
-                        onNextSubLesson = onOpenNextSubLesson,
-                        onReplay = { viewModel.handleIntent(SubLessonIntent.ReplaySubLesson) }
+                        onNextSubLesson = {
+                            if (heartsState.canStartLesson()) {
+                                onOpenNextSubLesson()
+                            } else {
+                                onOpenPaywall()
+                            }
+                        },
+                        onReplay = {
+                            if (heartsState.canStartLesson()) {
+                                viewModel.handleIntent(SubLessonIntent.ReplaySubLesson)
+                            } else {
+                                onOpenPaywall()
+                            }
+                        }
                     )
                 } else {
                     val currentExercise = subLesson.exercises.getOrNull(uiState.stepIndex)
@@ -458,12 +525,14 @@ fun SubLessonRunnerScreen(
                             is SubExercise.Drill -> {
                                 val drill = curriculum.drill(currentExercise.drillID)
                                 if (drill != null) {
-                                    val questions = remember(drill.id, uiState.stepIndex) {
+                                    val questions = remember(drill.id, uiState.stepIndex, uiState.replayGeneration) {
                                         QuizEngine.make(
                                             drill = drill,
                                             chords = curriculum.chords,
                                             count = 6,
-                                            seed = (subLesson.id.hashCode().toLong() and 0xFFFFFFFFL) + uiState.stepIndex
+                                            seed = (subLesson.id.hashCode().toLong() and 0xFFFFFFFFL) +
+                                                uiState.stepIndex +
+                                                uiState.replayGeneration * 97L
                                         )
                                     }
                                     EmbeddedQuizStageComposable(
@@ -472,12 +541,17 @@ fun SubLessonRunnerScreen(
                                         maxFret = drill.params.maxFret ?: 4,
                                         isCompact = isCompact,
                                         voiceTutor = voiceTutor,
+                                        canInteract = heartsState.isSubscriber || heartsState.hearts > 0,
+                                        onOpenPaywall = onOpenPaywall,
                                         onMistake = {
                                             onConsumeHeart()
                                             viewModel.handleIntent(SubLessonIntent.TriggerHeartShake)
                                             heartsState.isSubscriber || heartsState.hearts > 1
                                         },
                                         onFinishWithAccuracy = { acc ->
+                                            val totalQ = questions.size.coerceAtLeast(1)
+                                            val correctQ = (acc * totalQ.toDouble()).toInt().coerceIn(0, totalQ)
+                                            onObserveSkills(listOf(drill.skill), correctQ, totalQ, 0.25)
                                             viewModel.handleIntent(
                                                 SubLessonIntent.CompleteDrillStep(acc),
                                                 onRecordCompletion
@@ -534,6 +608,9 @@ fun SubLessonRunnerScreen(
                                         onSelfComplete = {
                                             soundEngine.stop()
                                             audioEngine.stop()
+                                            val practiceSkills = WarmupEngine.skillsForCurriculumItem(lesson.id, curriculum)
+                                            val scaledCorrect = (SELF_CHECK_PRACTICE_ACCURACY * 10.0).toInt().coerceIn(0, 10)
+                                            onObserveSkills(practiceSkills, scaledCorrect, 10, 0.15)
                                             viewModel.handleIntent(
                                                 SubLessonIntent.CompletePracticeStep(SELF_CHECK_PRACTICE_ACCURACY),
                                                 onRecordCompletion
@@ -554,12 +631,13 @@ fun SubLessonRunnerScreen(
                                 }
                             }
                             is SubExercise.SpacedReview -> {
-                                val reviewQuestions = remember(subLesson.id, uiState.stepIndex) {
+                                val reviewQuestions = remember(subLesson.id, uiState.stepIndex, uiState.replayGeneration) {
                                     buildSpacedReviewQuestions(
                                         subLesson = subLesson,
                                         reviewIds = currentExercise.reviewItemIDs,
                                         currentIds = currentExercise.currentItemIDs,
-                                        curriculum = curriculum
+                                        curriculum = curriculum,
+                                        seedSalt = uiState.replayGeneration * 131L
                                     )
                                 }
                                 EmbeddedQuizStageComposable(
@@ -568,12 +646,21 @@ fun SubLessonRunnerScreen(
                                     maxFret = 5,
                                     isCompact = isCompact,
                                     voiceTutor = voiceTutor,
+                                    canInteract = heartsState.isSubscriber || heartsState.hearts > 0,
+                                    onOpenPaywall = onOpenPaywall,
                                     onMistake = {
                                         onConsumeHeart()
                                         viewModel.handleIntent(SubLessonIntent.TriggerHeartShake)
                                         heartsState.isSubscriber || heartsState.hearts > 1
                                     },
                                     onFinishWithAccuracy = { acc ->
+                                        val reviewSkills = (currentExercise.reviewItemIDs + currentExercise.currentItemIDs)
+                                            .flatMap { WarmupEngine.skillsForCurriculumItem(it, curriculum) }
+                                            .distinct()
+                                            .ifEmpty { listOf("fretNotes") }
+                                        val totalQ = reviewQuestions.size.coerceAtLeast(1)
+                                        val correctQ = (acc * totalQ.toDouble()).toInt().coerceIn(0, totalQ)
+                                        onObserveSkills(reviewSkills, correctQ, totalQ, 0.25)
                                         viewModel.handleIntent(
                                             SubLessonIntent.CompleteReviewStep(acc),
                                             onRecordCompletion
@@ -690,10 +777,11 @@ private fun SubLessonTopBar(
             }
         }
 
-        // Hearts Pill
+        // Hearts Pill (>= 44dp touch target)
         Row(
             modifier = Modifier
                 .offset(x = heartShakeOffset)
+                .defaultMinSize(minHeight = 44.dp)
                 .clip(RoundedCornerShape(50))
                 .background(GuitarTheme.surface, RoundedCornerShape(50))
                 .border(
@@ -706,7 +794,7 @@ private fun SubLessonTopBar(
                     shape = RoundedCornerShape(50)
                 )
                 .clickable(onClick = onOpenPaywall)
-                .padding(horizontal = if (isCompact) 9.dp else 12.dp, vertical = 6.dp),
+                .padding(horizontal = if (isCompact) 10.dp else 13.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
@@ -750,6 +838,10 @@ private fun Hand3DStepStage(
     val resolvedPoses = remember(chordNames, lessonId, title, curriculum) {
         resolveHand3DPoses(chordNames, lessonId, title, curriculum)
     }
+    var selectedPoseIndex by remember(resolvedPoses) { mutableIntStateOf(0) }
+    val activePose = resolvedPoses.getOrNull(
+        selectedPoseIndex.coerceIn(0, (resolvedPoses.size - 1).coerceAtLeast(0))
+    ) ?: resolvedPoses.firstOrNull()
     val gap = if (isCompact) 12.dp else 18.dp
 
     Row(
@@ -774,6 +866,7 @@ private fun Hand3DStepStage(
                 minimalOverlay = false,
                 externalPoseIndex = null,
                 onMicVerified = onMicVerified,
+                onPoseIndexChanged = { idx -> selectedPoseIndex = idx },
                 modifier = Modifier.fillMaxSize()
             )
         }
@@ -808,7 +901,11 @@ private fun Hand3DStepStage(
             Spacer(modifier = Modifier.height(if (isCompact) 6.dp else 10.dp))
 
             Text(
-                text = title,
+                text = if (resolvedPoses.size > 1 && activePose != null) {
+                    activePose.title
+                } else {
+                    title
+                },
                 style = if (isCompact) {
                     MaterialTheme.typography.titleSmall
                 } else {
@@ -818,11 +915,10 @@ private fun Hand3DStepStage(
                 maxLines = 2
             )
 
-            val firstPose = resolvedPoses.firstOrNull()
-            if (firstPose != null) {
+            if (activePose != null) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = firstPose.subtitle,
+                    text = activePose.subtitle,
                     style = MaterialTheme.typography.bodySmall,
                     color = GuitarTheme.muted,
                     maxLines = if (isCompact) 2 else 3
@@ -836,7 +932,7 @@ private fun Hand3DStepStage(
                         .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(if (isCompact) 4.dp else 6.dp)
                 ) {
-                    firstPose.steps.forEach { step ->
+                    activePose.steps.forEach { step ->
                         val fgFill = GuitarTheme.fingerColor(step.finger)
                         Row(
                             modifier = Modifier
@@ -1012,13 +1108,13 @@ private fun TheoryStepStage(
                         GuitarPillButton(
                             text = "🖐 Tay 3D",
                             isSelected = showHand3D,
-                            minHeight = 30.dp,
+                            minHeight = 44.dp,
                             onClick = { showHand3D = true }
                         )
                         GuitarPillButton(
                             text = "📘 Sơ đồ",
                             isSelected = !showHand3D,
-                            minHeight = 30.dp,
+                            minHeight = 44.dp,
                             onClick = { showHand3D = false }
                         )
                     }
@@ -1095,19 +1191,34 @@ private fun TheoryStepStage(
                 Spacer(modifier = Modifier.weight(1f))
 
                 val isLast = page + 1 >= card.slides.size
-                GuitarTactileButton(
-                    text = if (isLast) "Hiểu rồi! ✓" else "Tiếp theo →",
-                    onClick = {
-                        if (!isLast) {
-                            page += 1
-                        } else {
-                            onComplete()
-                        }
-                    },
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = if (isCompact) 44.dp else 54.dp,
-                    radius = 16.dp
-                )
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (page > 0) {
+                        GuitarTactileButton(
+                            text = "← Slide trước",
+                            isPrimary = false,
+                            onClick = { page -= 1 },
+                            modifier = Modifier.weight(0.42f),
+                            minHeight = if (isCompact) 44.dp else 54.dp,
+                            radius = 16.dp
+                        )
+                    }
+                    GuitarTactileButton(
+                        text = if (isLast) "Hiểu rồi! ✓" else "Tiếp theo →",
+                        onClick = {
+                            if (!isLast) {
+                                page += 1
+                            } else {
+                                onComplete()
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        minHeight = if (isCompact) 44.dp else 54.dp,
+                        radius = 16.dp
+                    )
+                }
             }
         }
     }
@@ -1141,7 +1252,7 @@ private fun TheoryDiagramVisual(
             )
         )
         "chordDiagramAnatomy", "barre" -> {
-            val targetName = if (visualKey == "barre") "F·chặn" else "Em"
+            val targetName = if (visualKey == "barre") "F·chặn" else "Am"
             val shape = chords.firstOrNull { it.name == targetName } ?: chords.firstOrNull()
             if (shape != null) {
                 ChordDiagramComposable(shape = shape, size = if (isCompact) 118.dp else 168.dp)
@@ -1210,7 +1321,7 @@ private fun TheoryDiagramVisual(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                for (s in 1..6) {
+                for (s in 6 downTo 1) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -1291,13 +1402,13 @@ private fun PracticeStepStage(
                 GuitarPillButton(
                     text = "🖐 Tay 3D",
                     isSelected = visualTab == 0,
-                    minHeight = 30.dp,
+                    minHeight = 44.dp,
                     onClick = { onSelectVisualTab(0) }
                 )
                 GuitarPillButton(
                     text = if (chords.isEmpty()) "🎸 Bản Tab" else "🎸 Hợp âm gỗ",
                     isSelected = visualTab == 1,
-                    minHeight = 30.dp,
+                    minHeight = 44.dp,
                     onClick = { onSelectVisualTab(1) }
                 )
                 Spacer(modifier = Modifier.weight(1f))
@@ -1436,7 +1547,7 @@ private fun PracticeStepStage(
                     isPrimary = false,
                     onClick = onTogglePreview,
                     modifier = Modifier.weight(1f),
-                    minHeight = if (isCompact) 38.dp else 44.dp,
+                    minHeight = 44.dp,
                     radius = 14.dp
                 )
                 GuitarTactileButton(
@@ -1444,7 +1555,7 @@ private fun PracticeStepStage(
                     isPrimary = false,
                     onClick = onSelfComplete,
                     modifier = Modifier.weight(1f),
-                    minHeight = if (isCompact) 38.dp else 44.dp,
+                    minHeight = 44.dp,
                     radius = 14.dp
                 )
             }
@@ -1459,6 +1570,8 @@ fun EmbeddedQuizStageComposable(
     maxFret: Int,
     isCompact: Boolean,
     voiceTutor: VietnameseVoiceTutor? = null,
+    canInteract: Boolean = true,
+    onOpenPaywall: () -> Unit = {},
     onMistake: () -> Boolean,
     onFinishWithAccuracy: (Double) -> Unit
 ) {
@@ -1467,6 +1580,18 @@ fun EmbeddedQuizStageComposable(
     var selectedOption by remember(questions) { mutableStateOf<Int?>(null) }
     var tappedFretPos by remember(questions) { mutableStateOf<Pair<Int, Int>?>(null) }
     var pendingOutcome by remember(questions) { mutableStateOf<Pair<Boolean, Boolean>?>(null) }
+    var blockedByHearts by remember(questions) { mutableStateOf(!canInteract) }
+    var lostLastHeartOnCurrentAttempt by remember(questions) { mutableStateOf(false) }
+    var penalizedQuestionIndices by remember(questions) { mutableStateOf(emptySet<Int>()) }
+
+    LaunchedEffect(canInteract) {
+        if (canInteract) {
+            blockedByHearts = false
+            lostLastHeartOnCurrentAttempt = false
+        } else if (pendingOutcome == null) {
+            blockedByHearts = true
+        }
+    }
 
     val question = questions.getOrNull(index)
     if (question == null) {
@@ -1484,11 +1609,13 @@ fun EmbeddedQuizStageComposable(
         if (!canAdvance) {
             selectedOption = null
             tappedFretPos = null
+            blockedByHearts = true
             return@LaunchedEffect
         }
         if (index + 1 < questions.size) {
             selectedOption = null
             tappedFretPos = null
+            lostLastHeartOnCurrentAttempt = false
             index += 1
         } else {
             val ratio = correctCount.toDouble() / questions.size.coerceAtLeast(1).toDouble()
@@ -1498,13 +1625,27 @@ fun EmbeddedQuizStageComposable(
 
     fun submitOutcome(isCorrect: Boolean) {
         if (pendingOutcome != null) return
+        if (blockedByHearts || !canInteract) {
+            blockedByHearts = true
+            onOpenPaywall()
+            return
+        }
         val canAdvance = if (isCorrect) {
-            correctCount += 1
+            if (index !in penalizedQuestionIndices) {
+                correctCount += 1
+            }
+            lostLastHeartOnCurrentAttempt = false
             voiceTutor?.say("Chính xác!", interrupt = true)
             true
         } else {
+            penalizedQuestionIndices = penalizedQuestionIndices + index
             voiceTutor?.say("Chưa đúng, thử nhìn kỹ lại nhé!", interrupt = true)
-            onMistake()
+            val stillHasHearts = onMistake()
+            lostLastHeartOnCurrentAttempt = !stillHasHearts
+            if (!stillHasHearts) {
+                blockedByHearts = true
+            }
+            stillHasHearts
         }
         pendingOutcome = isCorrect to canAdvance
     }
@@ -1594,20 +1735,63 @@ fun EmbeddedQuizStageComposable(
             }
 
             // Right Answer Area (~54%)
-            Box(
+            Column(
                 modifier = Modifier
                     .weight(0.54f)
                     .fillMaxHeight(),
-                contentAlignment = Alignment.Center
+                verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp, Alignment.CenterVertically)
             ) {
+                if (blockedByHearts && pendingOutcome == null) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(GuitarTheme.pink.copy(alpha = 0.12f))
+                            .border(1.5.dp, GuitarTheme.pink, RoundedCornerShape(16.dp))
+                            .clickable(onClick = onOpenPaywall)
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.HeartBroken,
+                            contentDescription = null,
+                            tint = GuitarTheme.pink,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Đã hết tim (0/${HeartsState.MAX_FREE_HEARTS} ❤️)",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = GuitarTheme.pink,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                text = "Mở Sakura Pro hoặc nạp tim để trả lời tiếp",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = GuitarTheme.inkSecondary
+                            )
+                        }
+                        GuitarPillButton(
+                            text = "Nạp tim / Pro",
+                            isSelected = true,
+                            activeTint = GuitarTheme.pink,
+                            minHeight = 44.dp,
+                            onClick = onOpenPaywall
+                        )
+                    }
+                }
+
                 if (question.kind == QuizKind.NOTE_TO_FRET) {
-                    val highlights = remember(tappedFretPos, question) {
+                    val highlights = remember(tappedFretPos, question, lostLastHeartOnCurrentAttempt) {
                         val tapped = tappedFretPos
                         val ans = question.answerPosition
                         if (tapped == null || ans == null) {
                             emptyList()
                         } else if (tapped.first == ans.string && tapped.second == ans.fret) {
                             listOf(FretHighlightUi(tapped.first, tapped.second, "✓", GuitarTheme.primary))
+                        } else if (lostLastHeartOnCurrentAttempt) {
+                            listOf(FretHighlightUi(tapped.first, tapped.second, "×", GuitarTheme.pink))
                         } else {
                             listOf(
                                 FretHighlightUi(tapped.first, tapped.second, "×", GuitarTheme.pink),
@@ -1616,7 +1800,9 @@ fun EmbeddedQuizStageComposable(
                         }
                     }
                     GuitarCard(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
                         padding = if (isCompact) 10.dp else 16.dp,
                         radius = 22.dp
                     ) {
@@ -1631,7 +1817,10 @@ fun EmbeddedQuizStageComposable(
                             highlights = highlights,
                             rowHeight = if (isCompact) 24.dp else 36.dp,
                             onTap = { s, f ->
-                                if (tappedFretPos == null) {
+                                if (blockedByHearts || !canInteract) {
+                                    blockedByHearts = true
+                                    onOpenPaywall()
+                                } else if (tappedFretPos == null) {
                                     tappedFretPos = s to f
                                     val ans = question.answerPosition
                                     submitOutcome(ans != null && ans.string == s && ans.fret == f)
@@ -1642,6 +1831,7 @@ fun EmbeddedQuizStageComposable(
                     }
                 } else {
                     val locked = selectedOption != null
+                    val shouldRevealRightAnswer = locked && !lostLastHeartOnCurrentAttempt
                     val rows = question.options.chunked(2)
                     Column(
                         modifier = Modifier.fillMaxWidth(),
@@ -1657,25 +1847,32 @@ fun EmbeddedQuizStageComposable(
                                     val isRight = optIdx == question.answerIndex
                                     val isChosen = optIdx == selectedOption
                                     val btnFill = when {
-                                        !locked -> GuitarTheme.surface
-                                        isRight -> GuitarTheme.primary
-                                        isChosen -> GuitarTheme.pink
+                                        !locked -> if (blockedByHearts) GuitarTheme.raised else GuitarTheme.surface
+                                        isChosen && !isRight -> GuitarTheme.pink
+                                        shouldRevealRightAnswer && isRight -> GuitarTheme.primary
                                         else -> GuitarTheme.raised
                                     }
                                     val btnFg = when {
-                                        !locked -> GuitarTheme.ink
-                                        isRight || isChosen -> Color.White
+                                        !locked -> if (blockedByHearts) GuitarTheme.muted else GuitarTheme.ink
+                                        (isChosen && !isRight) || (shouldRevealRightAnswer && isRight) -> Color.White
                                         else -> GuitarTheme.muted
                                     }
                                     GuitarTactileButton(
                                         text = optText,
-                                        isPrimary = locked && (isRight || isChosen),
+                                        isPrimary = locked && ((isChosen && !isRight) || (shouldRevealRightAnswer && isRight)),
                                         fill = btnFill,
                                         foreground = btnFg,
-                                        minHeight = if (isCompact) 76.dp else 112.dp,
+                                        minHeight = if (isCompact) {
+                                            if (blockedByHearts) 62.dp else 76.dp
+                                        } else {
+                                            if (blockedByHearts) 94.dp else 112.dp
+                                        },
                                         radius = 20.dp,
                                         onClick = {
-                                            if (!locked) {
+                                            if (blockedByHearts || !canInteract) {
+                                                blockedByHearts = true
+                                                onOpenPaywall()
+                                            } else if (!locked) {
                                                 selectedOption = optIdx
                                                 submitOutcome(isRight)
                                             }
@@ -1736,7 +1933,7 @@ fun QuizPromptVisualComposable(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(if (isCompact) 5.dp else 8.dp)
         ) {
-            for (s in 1..6) {
+            for (s in 6 downTo 1) {
                 val isTarget = s == prompt.string
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -1802,12 +1999,17 @@ private fun SubLessonVictoryCard(
         else -> "Cố thêm chút nữa để lấy 1★!"
     }
 
-    var revealedStars by remember { mutableIntStateOf(0) }
-    LaunchedEffect(uiState.earnedStars) {
-        revealedStars = 0
-        for (s in 1..uiState.earnedStars) {
-            delay(180)
-            revealedStars = s
+    val isReduceMotionEnabled = rememberReduceMotionEnabled()
+    var revealedStars by remember { mutableIntStateOf(if (isReduceMotionEnabled) uiState.earnedStars else 0) }
+    LaunchedEffect(uiState.earnedStars, isReduceMotionEnabled) {
+        if (isReduceMotionEnabled) {
+            revealedStars = uiState.earnedStars
+        } else {
+            revealedStars = 0
+            for (s in 1..uiState.earnedStars) {
+                delay(180)
+                revealedStars = s
+            }
         }
     }
 
@@ -1833,8 +2035,9 @@ private fun SubLessonVictoryCard(
                 ) {
                     for (star in 1..3) {
                         val lit = star <= revealedStars
+                        val targetScale = if (lit) (if (star == 2) 1.15f else 1.0f) else 0.88f
                         val scale by animateFloatAsState(
-                            targetValue = if (lit) (if (star == 2) 1.15f else 1.0f) else 0.88f,
+                            targetValue = if (isReduceMotionEnabled) 1.0f else targetScale,
                             animationSpec = spring(dampingRatio = 0.55f),
                             label = "victoryStar$star"
                         )
@@ -1912,53 +2115,102 @@ private fun SubLessonVictoryCard(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            VictorySummaryRow(
-                icon = Icons.Rounded.PanTool,
-                title = "Mô phỏng Tay 3D",
-                status = if (uiState.isHand3DCompleted) "✓" else "—",
-                tint = GuitarTheme.sky
-            )
-            uiState.practiceAccuracy?.let { acc ->
-                Spacer(modifier = Modifier.height(6.dp))
-                VictorySummaryRow(
-                    icon = Icons.Rounded.MusicNote,
-                    title = "Thực hành đàn",
-                    status = "${(acc * 100.0).toInt()}%",
-                    tint = GuitarTheme.primary
-                )
-            }
-            val quizAcc = uiState.reviewAccuracy ?: uiState.drillAccuracy
-            if (quizAcc != null) {
-                Spacer(modifier = Modifier.height(6.dp))
-                VictorySummaryRow(
-                    icon = Icons.Rounded.Autorenew,
-                    title = if (uiState.reviewAccuracy != null) "Ôn bài cũ & mới" else "Kiểm tra nhanh",
-                    status = "${(quizAcc * 100.0).toInt()}%",
-                    tint = GuitarTheme.tangerine
-                )
-            }
+            val hasHand3DStep = subLesson.exercises.any { it is SubExercise.Hand3D }
+            val drillAcc = uiState.drillAccuracy(subLesson.exercises)
+            val practiceAcc = uiState.practiceAccuracy(subLesson.exercises)
+            val reviewAcc = uiState.reviewAccuracy(subLesson.exercises)
 
-            Spacer(modifier = Modifier.weight(1f))
-
-            GuitarTactileButton(
-                text = "Bài tiếp theo ▶",
-                onClick = onNextSubLesson,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = if (isCompact) 44.dp else 52.dp,
-                radius = 16.dp
-            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                if (hasHand3DStep) {
+                    VictorySummaryRow(
+                        icon = Icons.Rounded.PanTool,
+                        title = "Mô phỏng Tay 3D",
+                        status = if (uiState.isHand3DCompleted) "✓" else "—",
+                        tint = GuitarTheme.sky
+                    )
+                }
+                if (drillAcc != null) {
+                    VictorySummaryRow(
+                        icon = Icons.Rounded.CheckCircle,
+                        title = "Kiểm tra nhanh",
+                        status = "${(drillAcc * 100.0).toInt()}%",
+                        tint = GuitarTheme.lavender
+                    )
+                }
+                if (practiceAcc != null) {
+                    VictorySummaryRow(
+                        icon = Icons.Rounded.MusicNote,
+                        title = "Thực hành đàn",
+                        status = "${(practiceAcc * 100.0).toInt()}%",
+                        tint = GuitarTheme.primary
+                    )
+                }
+                if (reviewAcc != null) {
+                    VictorySummaryRow(
+                        icon = Icons.Rounded.Autorenew,
+                        title = "Ôn bài cũ & mới",
+                        status = "${(reviewAcc * 100.0).toInt()}%",
+                        tint = GuitarTheme.tangerine
+                    )
+                }
+                if (uiState.earnedStars == 0) {
+                    Text(
+                        text = "Cần đạt từ 60% trở lên để mở 1★ và hoàn thành bài học.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GuitarTheme.pink
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            GuitarTactileButton(
-                text = "🔄 Chơi lại lấy 3★",
-                icon = Icons.Rounded.Refresh,
-                isPrimary = false,
-                onClick = onReplay,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = if (isCompact) 40.dp else 46.dp,
-                radius = 16.dp
-            )
+            if (uiState.earnedStars == 0) {
+                GuitarTactileButton(
+                    text = "🔄 Chơi lại lấy 3★",
+                    icon = Icons.Rounded.Refresh,
+                    isPrimary = true,
+                    onClick = onReplay,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = if (isCompact) 44.dp else 52.dp,
+                    radius = 16.dp
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GuitarTactileButton(
+                    text = "Bài tiếp theo ▶",
+                    isPrimary = false,
+                    onClick = onNextSubLesson,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = if (isCompact) 44.dp else 46.dp,
+                    radius = 16.dp
+                )
+            } else {
+                GuitarTactileButton(
+                    text = "Bài tiếp theo ▶",
+                    onClick = onNextSubLesson,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = if (isCompact) 44.dp else 52.dp,
+                    radius = 16.dp
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                GuitarTactileButton(
+                    text = "🔄 Chơi lại lấy 3★",
+                    icon = Icons.Rounded.Refresh,
+                    isPrimary = false,
+                    onClick = onReplay,
+                    modifier = Modifier.fillMaxWidth(),
+                    minHeight = if (isCompact) 44.dp else 46.dp,
+                    radius = 16.dp
+                )
+            }
         }
     }
 }
@@ -2074,9 +2326,10 @@ private fun buildSpacedReviewQuestions(
     subLesson: SubLesson,
     reviewIds: List<String>,
     currentIds: List<String>,
-    curriculum: Curriculum
+    curriculum: Curriculum,
+    seedSalt: Long = 0L
 ): List<QuizQuestion> {
-    var seed = (subLesson.id.hashCode().toLong() and 0xFFFFFFFFL) xor 0xA5A55A5AL
+    var seed = ((subLesson.id.hashCode().toLong() and 0xFFFFFFFFL) xor 0xA5A55A5AL) + seedSalt
 
     fun collectFrom(ids: List<String>, limit: Int): List<QuizQuestion> {
         val out = mutableListOf<QuizQuestion>()

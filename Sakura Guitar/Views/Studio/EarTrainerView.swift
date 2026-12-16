@@ -167,6 +167,8 @@ struct EarTrainerView: View {
                                 Capsule()
                                     .stroke(selected ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1)
                             )
+                            .frame(minHeight: 44)
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -369,7 +371,8 @@ struct EarTrainerView: View {
             mode: mode,
             chords: curriculum?.chords ?? [],
             count: 8,
-            seed: seed
+            seed: seed,
+            allowQualityRepeats: true
         )
         questionIndex = 0
         selectedOption = nil
@@ -379,9 +382,11 @@ struct EarTrainerView: View {
         isNewRecord = false
 
         if playImmediately, let first = questions.first {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
+            let work = DispatchWorkItem {
                 playAudio(for: first)
             }
+            advanceWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
         }
     }
 

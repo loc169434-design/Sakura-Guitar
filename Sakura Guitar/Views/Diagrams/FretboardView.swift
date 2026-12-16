@@ -87,7 +87,9 @@ struct FretboardView: View {
                                 : Color(white: 0.88).opacity(0.82)
                             context.stroke(line, with: .color(stringColor), lineWidth: widths[string - 1])
 
-                            let noteLabel = string == 1 ? "e" : Pitch.letter(tuning[6 - string])
+                            let idx = 6 - string
+                            let midi = tuning.indices.contains(idx) ? tuning[idx] : Tuning.standard.pitches[idx]
+                            let noteLabel = string == 1 ? Pitch.letter(midi).lowercased() : Pitch.letter(midi)
                             context.draw(
                                 Text(noteLabel)
                                     .font(.caption.weight(.bold).monospaced())

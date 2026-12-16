@@ -203,7 +203,8 @@ struct ProgramPlan: Codable, Equatable {
     func checkinDue(on date: Date = .now, calendar: Calendar = .current) -> Bool {
         guard let dayIdx = dayIndex(on: date, calendar: calendar) else { return false }
         let week = dayIdx / 7
-        guard week > checkins.count else { return false }
+        guard week >= 1 else { return false }
+        guard !checkins.contains(where: { $0.dayIndex / 7 == week }) else { return false }
         let weekRange = ((week - 1) * 7)..<(week * 7)
         return completedDays.contains { weekRange.contains($0) }
     }

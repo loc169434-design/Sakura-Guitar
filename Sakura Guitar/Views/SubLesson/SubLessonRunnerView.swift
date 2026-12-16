@@ -11,15 +11,19 @@ struct SubLessonRunnerView: View {
     var onOpenNextSubLesson: (() -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
+    @AppStorage("guitar.skills.v1") private var storedSkills = Data()
 
     @State private var stepIndex = 0
+    @State private var hand3DSelectedPoseIndex = 0
     @State private var hand3DCompleted = false
     @State private var hand3DMicVerified = false
     @State private var theoryCompleted = false
-    @State private var drillAccuracy: Double?
-    @State private var practiceAccuracy: Double?
-    @State private var reviewAccuracy: Double?
+    @State private var drillScoresByStep: [Int: Double] = [:]
+    @State private var practiceScoresByStep: [Int: Double] = [:]
+    @State private var reviewScoresByStep: [Int: Double] = [:]
+    @State private var replayCount = 0
 
     @State private var practiceVisualTab = 0 // 0 = 3D Hand, 1 = Score/Diagram
     @State private var activePlayAlongLesson: GuitarLesson?
@@ -85,13 +89,15 @@ struct SubLessonRunnerView: View {
                 audio: audio,
                 chords: curriculum.chords,
                 onFinish: { result in
+                    let hits = result.perfect + result.good
+                    recordSkillObservation(skills: lesson.skills ?? [], correct: hits, total: result.total, guess: 0.15)
                     pendingPlayAlongAccuracy = result.accuracy
                 },
                 onClose: {
                     activePlayAlongLesson = nil
                     if let acc = pendingPlayAlongAccuracy {
                         pendingPlayAlongAccuracy = nil
-                        practiceAccuracy = acc
+                        practiceScoresByStep[stepIndex] = acc
                         advanceStep()
                     }
                 }
@@ -224,10 +230,10 @@ struct SubLessonRunnerView: View {
                         theoryCompleted = true
                         advanceStep()
                     },
-                    onClose: {
-                        dismiss()
-                    }
+                    onClose: nil,
+                    embedded: true
                 )
+                .id("theory-\(stepIndex)-\(card.id)")
             } else {
                 fallbackStepCard(title: "Kiến thức nền", subtitle: subLesson.subtitle) {
                     theoryCompleted = true
@@ -237,23 +243,33 @@ struct SubLessonRunnerView: View {
 
         case .drill(let drillID):
             if let drill = curriculum.drills.first(where: { $0.id == drillID }) {
+                let currentStep = stepIndex
                 QuizView(
                     drill: drill,
                     chords: curriculum.chords,
-                    onDone: { _, _ in },
+                    onDone: { correct, total in
+                        recordSkillObservation(skills: [drill.skill], correct: correct, total: total, guess: 0.25)
+                    },
                     onClose: { dismiss() },
                     badgeTitle: "Bước \(stepIndex + 1)/\(exercises.count) · Kiểm tra nhanh",
                     embedded: true,
                     onMistake: handleQuizMistake,
+                    canInteract: {
+                        heartsState.canStartLesson(now: Date.now.timeIntervalSince1970)
+                    },
+                    onBlockedInteraction: {
+                        triggerHeartShake()
+                        onOpenPaywall()
+                    },
                     onFinishWithAccuracy: { acc in
-                        drillAccuracy = acc
+                        drillScoresByStep[currentStep] = acc
                         advanceStep()
                     }
                 )
-                .id("drill-\(stepIndex)-\(drillID)")
+                .id("drill-\(replayCount)-\(stepIndex)-\(drillID)")
             } else {
                 fallbackStepCard(title: "Kiểm tra nhanh", subtitle: subLesson.subtitle) {
-                    drillAccuracy = 0.85
+                    drillScoresByStep[stepIndex] = 0.85
                     advanceStep()
                 }
             }
@@ -263,12 +279,13 @@ struct SubLessonRunnerView: View {
                 practiceStage(lesson: lesson, resolvedWidth: resolvedWidth, compact: compact)
             } else {
                 fallbackStepCard(title: "Thực hành đàn", subtitle: subLesson.subtitle) {
-                    practiceAccuracy = 0.85
+                    practiceScoresByStep[stepIndex] = 0.85
                     advanceStep()
                 }
             }
 
         case .spacedReview(let reviewIDs, let currentIDs):
+            let currentStep = stepIndex
             let questions = reviewQuestionsCache[stepIndex] ?? buildReviewQuestions(reviewItemIDs: reviewIDs, currentItemIDs: currentIDs)
             QuizView(
                 title: "Ôn bài cũ & Bài mới",
@@ -276,13 +293,28 @@ struct SubLessonRunnerView: View {
                 chords: curriculum.chords,
                 badgeTitle: "🔄 Bước \(stepIndex + 1)/\(exercises.count) · Ôn bài cũ & Củng cố",
                 embedded: true,
+                onDone: { correct, total in
+                    recordSkillObservation(
+                        skills: skillsForItems(reviewIDs + currentIDs),
+                        correct: correct,
+                        total: total,
+                        guess: 0.25
+                    )
+                },
                 onMistake: handleQuizMistake,
+                canInteract: {
+                    heartsState.canStartLesson(now: Date.now.timeIntervalSince1970)
+                },
+                onBlockedInteraction: {
+                    triggerHeartShake()
+                    onOpenPaywall()
+                },
                 onFinishWithAccuracy: { acc in
-                    reviewAccuracy = acc
+                    reviewScoresByStep[currentStep] = acc
                     advanceStep()
                 }
             )
-            .id("review-\(stepIndex)")
+            .id("review-\(replayCount)-\(stepIndex)")
         }
     }
 
@@ -298,16 +330,22 @@ struct SubLessonRunnerView: View {
         let gap: CGFloat = compact ? 12 : 20
         let rightW = min(compact ? 280 : 395, max(230, (resolvedWidth - gap) * 0.37))
         let resolvedPoses = resolvePoses(chordNames: chordNames, lessonID: lessonID, title: title)
+        let clampedPoseIdx = min(max(0, hand3DSelectedPoseIndex), max(0, resolvedPoses.count - 1))
+        let activePose = resolvedPoses.indices.contains(clampedPoseIdx) ? resolvedPoses[clampedPoseIdx] : resolvedPoses.first
 
         return HStack(alignment: .center, spacing: gap) {
             Hand3DCoachView(
                 poses: resolvedPoses,
                 audio: audio,
                 compact: compact,
+                onPoseIndexChanged: { idx in
+                    hand3DSelectedPoseIndex = idx
+                },
                 onMicVerified: {
                     hand3DMicVerified = true
                 }
             )
+            .id("hand3d-\(replayCount)-\(stepIndex)")
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .guitarCard(padding: compact ? 6 : 12, radius: 22)
 
@@ -325,13 +363,13 @@ struct SubLessonRunnerView: View {
                         .foregroundStyle(GuitarTheme.mint)
                 }
 
-                Text(title)
+                Text(activePose?.chordName.map { "\(title) · \($0)" } ?? title)
                     .font(.system(compact ? .headline : .title3, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
                     .lineLimit(2)
 
-                if let firstPose = resolvedPoses.first {
-                    Text(firstPose.subtitle)
+                if let activePose {
+                    Text(activePose.subtitle)
                         .font(compact ? .caption : .subheadline)
                         .foregroundStyle(GuitarTheme.muted)
                         .lineLimit(compact ? 2 : 3)
@@ -339,26 +377,42 @@ struct SubLessonRunnerView: View {
 
                     ScrollView(.vertical, showsIndicators: false) {
                         VStack(alignment: .leading, spacing: compact ? 4 : 6) {
-                            ForEach(firstPose.steps) { step in
+                            if activePose.steps.isEmpty {
                                 HStack(alignment: .center, spacing: 8) {
-                                    Text("\(step.finger)")
-                                        .font(.system(.caption2, design: .rounded, weight: .bold))
-                                        .foregroundStyle(GuitarTheme.contrastForeground(for: FingerColor.fill(for: step.finger)))
-                                        .frame(width: compact ? 20 : 22, height: compact ? 20 : 22)
-                                        .background(FingerColor.fill(for: step.finger), in: Circle())
-                                    let compactText = step.isBarre
-                                        ? "\(step.fingerName) chặn phím \(step.fret)"
-                                        : "\(step.fingerName) · Dây \(step.string) · Phím \(step.fret)"
-                                    Text(compact ? compactText : step.instruction)
+                                    Image(systemName: "hand.wave.fill")
+                                        .font(.caption.weight(.bold))
+                                        .foregroundStyle(GuitarTheme.mint)
+                                    Text("Thả lỏng tay trái — gảy đều 6 dây buông E · A · D · G · B · e")
                                         .font(compact ? .caption2.weight(.semibold) : .caption)
                                         .foregroundStyle(GuitarTheme.ink)
-                                        .lineLimit(compact ? 1 : 2)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, compact ? 4 : 6)
+                                .padding(.horizontal, 10)
+                                .padding(.vertical, compact ? 6 : 8)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(GuitarTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            } else {
+                                ForEach(activePose.steps) { step in
+                                    HStack(alignment: .center, spacing: 8) {
+                                        Text("\(step.finger)")
+                                            .font(.system(.caption2, design: .rounded, weight: .bold))
+                                            .foregroundStyle(GuitarTheme.contrastForeground(for: FingerColor.fill(for: step.finger)))
+                                            .frame(width: compact ? 20 : 22, height: compact ? 20 : 22)
+                                            .background(FingerColor.fill(for: step.finger), in: Circle())
+                                        let compactText = step.isBarre
+                                            ? "\(step.fingerName) chặn phím \(step.fret)"
+                                            : "\(step.fingerName) · Dây \(step.string) · Phím \(step.fret)"
+                                        Text(compact ? compactText : step.instruction)
+                                            .font(compact ? .caption2.weight(.semibold) : .caption)
+                                            .foregroundStyle(GuitarTheme.ink)
+                                            .lineLimit(compact ? 1 : 2)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                    }
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, compact ? 4 : 6)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(GuitarTheme.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                                }
                             }
                         }
                     }
@@ -499,17 +553,18 @@ struct SubLessonRunnerView: View {
                             Label(audio.mode == .playing ? "Dừng" : "Nghe mẫu", systemImage: audio.mode == .playing ? "stop.fill" : "headphones")
                                 .font(.caption.weight(.bold))
                         }
-                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compact ? 38 : 44, radius: 14))
+                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 44, radius: 14))
 
                         Button {
                             audio.stop()
-                            practiceAccuracy = 0.80
+                            recordSkillObservation(skills: lesson.skills ?? [], correct: 4, total: 5, guess: 0.25)
+                            practiceScoresByStep[stepIndex] = 0.80
                             advanceStep()
                         } label: {
                             Text("Tự đánh dấu ✓")
                                 .font(.caption.weight(.bold))
                         }
-                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compact ? 38 : 44, radius: 14))
+                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 44, radius: 14))
                     }
                 }
             }
@@ -527,6 +582,8 @@ struct SubLessonRunnerView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 6)
                 .background(active ? GuitarTheme.primary : GuitarTheme.raised, in: Capsule())
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -555,7 +612,7 @@ struct SubLessonRunnerView: View {
                             .foregroundStyle(lit ? GuitarTheme.starGold : GuitarTheme.border)
                             .scaleEffect(lit ? (star == 2 ? 1.15 : 1.0) : 0.9)
                             .shadow(color: lit ? GuitarTheme.gold.opacity(0.35) : .clear, radius: 8, y: 3)
-                            .animation(.spring(response: 0.4, dampingFraction: 0.55), value: visibleStars)
+                            .animation(reduceMotion ? nil : .spring(response: 0.4, dampingFraction: 0.55), value: visibleStars)
                     }
                 }
 
@@ -598,41 +655,58 @@ struct SubLessonRunnerView: View {
 
                 VStack(spacing: compact ? 6 : 8) {
                     summaryRow(icon: "hand.raised.fill", title: "Mô phỏng Tay 3D", status: hand3DCompleted ? "✓" : "—", tint: GuitarTheme.sky)
-                    if let practiceAccuracy {
-                        summaryRow(icon: "guitars.fill", title: "Thực hành đàn", status: "\(Int((practiceAccuracy * 100).rounded()))%", tint: GuitarTheme.primary)
+                    if let avgDrill = averageScore(drillScoresByStep) {
+                        summaryRow(icon: "checkmark.seal.fill", title: "Kiểm tra nhanh", status: "\(Int((avgDrill * 100).rounded()))%", tint: GuitarTheme.mint)
                     }
-                    if let reviewAccuracy {
-                        summaryRow(icon: "arrow.triangle.2.circlepath", title: "Ôn bài cũ & mới", status: "\(Int((reviewAccuracy * 100).rounded()))%", tint: GuitarTheme.tangerine)
-                    } else if let drillAccuracy {
-                        summaryRow(icon: "checkmark.seal.fill", title: "Kiểm tra nhanh", status: "\(Int((drillAccuracy * 100).rounded()))%", tint: GuitarTheme.mint)
+                    if let avgPractice = averageScore(practiceScoresByStep) {
+                        summaryRow(icon: "guitars.fill", title: "Thực hành đàn", status: "\(Int((avgPractice * 100).rounded()))%", tint: GuitarTheme.primary)
+                    }
+                    if let avgReview = averageScore(reviewScoresByStep) {
+                        summaryRow(icon: "arrow.triangle.2.circlepath", title: "Ôn bài cũ & mới", status: "\(Int((avgReview * 100).rounded()))%", tint: GuitarTheme.tangerine)
                     }
                 }
 
                 Spacer(minLength: 0)
 
                 VStack(spacing: compact ? 8 : 10) {
-                    if let onOpenNextSubLesson {
+                    if earnedStars >= 1 {
+                        if let onOpenNextSubLesson {
+                            Button {
+                                onOpenNextSubLesson()
+                            } label: {
+                                Label("Bài tiếp theo ▶", systemImage: "arrow.right")
+                            }
+                            .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 46 : 56, radius: 18))
+                        } else {
+                            Button {
+                                dismiss()
+                            } label: {
+                                Text("Xong")
+                            }
+                            .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 46 : 56, radius: 18))
+                        }
+
                         Button {
-                            onOpenNextSubLesson()
+                            replaySubLesson()
                         } label: {
-                            Label("Bài tiếp theo ▶", systemImage: "arrow.right")
+                            Label("🔄 Chơi lại lấy 3★", systemImage: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compact ? 44 : 48, radius: 18))
+                    } else {
+                        Button {
+                            replaySubLesson()
+                        } label: {
+                            Label("🔄 Chơi lại lấy 3★", systemImage: "arrow.counterclockwise")
                         }
                         .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 46 : 56, radius: 18))
-                    } else {
+
                         Button {
                             dismiss()
                         } label: {
-                            Text("Xong")
+                            Text("Để sau")
                         }
-                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 46 : 56, radius: 18))
+                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compact ? 44 : 48, radius: 18))
                     }
-
-                    Button {
-                        replaySubLesson()
-                    } label: {
-                        Label("🔄 Chơi lại lấy 3★", systemImage: "arrow.counterclockwise")
-                    }
-                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compact ? 42 : 48, radius: 18))
                 }
             }
             .frame(width: min(compact ? 310 : 410, resolvedWidth * 0.44))
@@ -718,6 +792,7 @@ struct SubLessonRunnerView: View {
     }
 
     private func triggerHeartShake() {
+        guard !reduceMotion else { return }
         Task {
             for offset in [-7.0, 7.0, -4.0, 4.0, 0.0] {
                 withAnimation(.easeInOut(duration: 0.06)) {
@@ -726,6 +801,33 @@ struct SubLessonRunnerView: View {
                 try? await Task.sleep(for: .milliseconds(60))
             }
         }
+    }
+
+    private func averageScore(_ map: [Int: Double]) -> Double? {
+        guard !map.isEmpty else { return nil }
+        return map.values.reduce(0, +) / Double(map.count)
+    }
+
+    private func skillsForItems(_ ids: [String]) -> [String] {
+        var result: [String] = []
+        for id in ids {
+            if let drill = curriculum.drill(id) {
+                result.append(drill.skill)
+            } else if let lesson = curriculum.lesson(id) {
+                result.append(contentsOf: lesson.skills ?? [])
+            }
+        }
+        return result
+    }
+
+    private func recordSkillObservation(skills: [String], correct: Int, total: Int, guess: Double) {
+        let valid = Array(Set(skills.filter { !$0.isEmpty && $0 != "mixed" }))
+        guard !valid.isEmpty, total > 0 else { return }
+        var nextTracker = SkillStore.load(from: storedSkills)
+        for skill in valid {
+            nextTracker.observe(skill: skill, correct: correct, total: total, guess: guess)
+        }
+        storedSkills = SkillStore.save(nextTracker)
     }
 
     private func preloadReviewQuestionsIfNeeded() {
@@ -740,7 +842,8 @@ struct SubLessonRunnerView: View {
     }
 
     private func buildReviewQuestions(reviewItemIDs: [String], currentItemIDs: [String]) -> [QuizQuestion] {
-        var rng = SplitMix64(seed: UInt64(abs(subLesson.id.hashValue)) ^ 0xA5A5_5A5A)
+        let baseSeed = UInt64(abs(subLesson.id.hashValue)) ^ (0xA5A5_5A5A &+ UInt64(replayCount) &* 0x9E37_79B9)
+        var rng = SplitMix64(seed: max(1, baseSeed))
 
         func makeQuestions(from ids: [String], limit: Int) -> [QuizQuestion] {
             var collected: [QuizQuestion] = []
@@ -798,8 +901,9 @@ struct SubLessonRunnerView: View {
 
     private func advanceStep() {
         audio.stop()
+        hand3DSelectedPoseIndex = 0
         if stepIndex + 1 < exercises.count {
-            withAnimation(.easeInOut(duration: 0.2)) {
+            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) {
                 stepIndex += 1
             }
         } else {
@@ -809,10 +913,14 @@ struct SubLessonRunnerView: View {
 
     private func finishSubLesson() {
         var scores: [Double] = []
-        if let drillAccuracy { scores.append(drillAccuracy) }
-        if let practiceAccuracy { scores.append(practiceAccuracy) }
-        if let reviewAccuracy { scores.append(reviewAccuracy) }
-        if scores.isEmpty && hand3DCompleted { scores.append(0.95) }
+        for idx in exercises.indices {
+            if let s = drillScoresByStep[idx] { scores.append(s) }
+            if let s = practiceScoresByStep[idx] { scores.append(s) }
+            if let s = reviewScoresByStep[idx] { scores.append(s) }
+        }
+        if scores.isEmpty && (hand3DCompleted || theoryCompleted) {
+            scores.append(0.95)
+        }
 
         let avg = scores.isEmpty ? 0.85 : scores.reduce(0, +) / Double(scores.count)
         let stars = StarProgressStore.stars(forAccuracy: avg)
@@ -820,33 +928,54 @@ struct SubLessonRunnerView: View {
         finalPercent = Int((avg * 100).rounded())
 
         starStore.recordResult(subLessonID: subLesson.id, accuracy: avg)
-        onMarkItemsCompleted(subLesson.primaryItemIDs)
+        if stars >= 1 {
+            onMarkItemsCompleted(subLesson.primaryItemIDs)
+        }
 
-        withAnimation(.easeInOut(duration: 0.25)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
             finished = true
-            visibleStars = 0
+            visibleStars = reduceMotion ? stars : 0
         }
 
         if stars > 0 {
             UINotificationFeedbackGenerator().notificationOccurred(.success)
-            Task {
-                for count in 1...stars {
-                    try? await Task.sleep(for: .milliseconds(170))
-                    visibleStars = count
+            if !reduceMotion {
+                Task {
+                    for count in 1...stars {
+                        try? await Task.sleep(for: .milliseconds(170))
+                        visibleStars = count
+                    }
                 }
             }
         }
     }
 
     private func replaySubLesson() {
+        let now = Date.now.timeIntervalSince1970
+        heartsState.refreshRegeneration(now: now)
+        guard heartsState.canStartLesson(now: now) else {
+            triggerHeartShake()
+            onOpenPaywall()
+            return
+        }
+        audio.stop()
+        VoiceTutor.shared.stop()
+        replayCount += 1
         stepIndex = 0
+        hand3DSelectedPoseIndex = 0
         hand3DCompleted = false
+        hand3DMicVerified = false
         theoryCompleted = false
-        drillAccuracy = nil
-        practiceAccuracy = nil
-        reviewAccuracy = nil
+        drillScoresByStep = [:]
+        practiceScoresByStep = [:]
+        reviewScoresByStep = [:]
+        practiceVisualTab = 0
+        pendingPlayAlongAccuracy = nil
         finished = false
+        earnedStars = 0
+        finalPercent = 0
         visibleStars = 0
+        reviewQuestionsCache = [:]
         preloadReviewQuestionsIfNeeded()
     }
 }

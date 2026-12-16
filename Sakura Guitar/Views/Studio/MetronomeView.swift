@@ -7,18 +7,37 @@ struct MetronomeView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
-    @State private var tempo: Int = 92
-    @State private var meter: MeterOption = .fourFour
-    @State private var subdivision: SubdivisionOption = .quarter
-    @State private var accentFirst: Bool = true
-    @State private var speedStep: SpeedStepOption = .off
+    @AppStorage("studio.metronome.tempo.v1") private var tempo: Int = 92
+    @AppStorage("studio.metronome.meter.v1") private var meterRaw: String = MeterOption.fourFour.rawValue
+    @AppStorage("studio.metronome.subdivision.v1") private var subdivisionRaw: Int = SubdivisionOption.quarter.rawValue
+    @AppStorage("studio.metronome.accentFirst.v1") private var accentFirst: Bool = true
+    @AppStorage("studio.metronome.speedStep.v1") private var speedStepRaw: Int = SpeedStepOption.off.rawValue
 
     @State private var isRunning: Bool = false
+    @State private var isReloadingAudio: Bool = false
+    @State private var sliderDraftTempo: Double?
+    @State private var isDraggingSlider: Bool = false
     @State private var playbackStartDate: Date?
     @State private var lastProcessedStepBar: Int = 0
     @State private var tapTimestamps: [TimeInterval] = []
     @State private var speedBumpNotice: String?
+
+    private var meter: MeterOption {
+        get { MeterOption(rawValue: meterRaw) ?? .fourFour }
+        nonmutating set { meterRaw = newValue.rawValue }
+    }
+
+    private var subdivision: SubdivisionOption {
+        get { SubdivisionOption(rawValue: subdivisionRaw) ?? .quarter }
+        nonmutating set { subdivisionRaw = newValue.rawValue }
+    }
+
+    private var speedStep: SpeedStepOption {
+        get { SpeedStepOption(rawValue: speedStepRaw) ?? .off }
+        nonmutating set { speedStepRaw = newValue.rawValue }
+    }
 
     init(audio: GuitarAudio) {
         self.audio = audio
@@ -89,12 +108,20 @@ struct MetronomeView: View {
         GuitarTheme.isWide(horizontalSizeClass)
     }
 
+    private var displayedTempo: Int {
+        sliderDraftTempo.map { min(220, max(40, Int($0.rounded()))) } ?? tempo
+    }
+
+    private var pulseDuration: TimeInterval {
+        (meter == .sixEight ? 30.0 : 60.0) / Double(max(40, tempo))
+    }
+
     private var barDuration: TimeInterval {
-        Double(meter.beatsPerBar) * 60.0 / Double(max(40, tempo))
+        Double(meter.beatsPerBar) * pulseDuration
     }
 
     private var tempoMarking: String {
-        switch tempo {
+        switch displayedTempo {
         case ..<60: "Largo"
         case 60..<80: "Andante"
         case 80..<112: "Moderato"
@@ -105,11 +132,14 @@ struct MetronomeView: View {
 
     private var sliderTempo: Binding<Double> {
         Binding(
-            get: { Double(tempo) },
+            get: { sliderDraftTempo ?? Double(tempo) },
             set: { newValue in
-                let clamped = min(220, max(40, Int(newValue.rounded())))
-                if clamped != tempo {
-                    tempo = clamped
+                let clamped = min(220.0, max(40.0, newValue.rounded()))
+                if isDraggingSlider {
+                    sliderDraftTempo = clamped
+                } else {
+                    sliderDraftTempo = nil
+                    updateTempo(Int(clamped))
                 }
             }
         )
@@ -145,6 +175,16 @@ struct MetronomeView: View {
             if isRunning, mode == .playing, playbackStartDate == nil {
                 playbackStartDate = .now
                 lastProcessedStepBar = 0
+            } else if isRunning, !isReloadingAudio, mode == .idle {
+                isRunning = false
+                playbackStartDate = nil
+                lastProcessedStepBar = 0
+                speedBumpNotice = nil
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background && isRunning {
+                stopMetronome()
             }
         }
         .onDisappear {
@@ -190,7 +230,7 @@ struct MetronomeView: View {
 
                 HStack(spacing: 16) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(tempo)")
+                        Text("\(displayedTempo)")
                             .font(.system(size: isCompactHeight ? 46 : 72, weight: .bold, design: .rounded).monospacedDigit())
                             .foregroundStyle(GuitarTheme.ink)
                             .contentTransition(.numericText())
@@ -243,8 +283,11 @@ struct MetronomeView: View {
         HStack(spacing: meter.beatsPerBar > 4 ? 8 : 12) {
             ForEach(0..<meter.beatsPerBar, id: \.self) { idx in
                 let lit = isPlayingActive && activeBeat == idx
-                let accent = idx == 0 && accentFirst
-                let fillColor: Color = lit ? (accent ? GuitarTheme.tangerine : GuitarTheme.primary) : GuitarTheme.raised
+                let primaryAccent = idx == 0 && accentFirst
+                let secondaryAccent = meter == .sixEight && idx == 3
+                let fillColor: Color = lit
+                    ? (primaryAccent ? GuitarTheme.tangerine : (secondaryAccent ? GuitarTheme.teal : GuitarTheme.primary))
+                    : GuitarTheme.raised
                 let size: CGFloat = isCompactHeight ? (meter.beatsPerBar > 4 ? 30 : 36) : (meter.beatsPerBar > 4 ? 38 : 46)
 
                 ZStack {
@@ -258,13 +301,18 @@ struct MetronomeView: View {
                         .frame(width: size, height: size)
                         .overlay(
                             Circle()
-                                .stroke(accent ? GuitarTheme.tangerine.opacity(0.65) : GuitarTheme.border, lineWidth: 1.5)
+                                .stroke(
+                                    primaryAccent
+                                        ? GuitarTheme.tangerine.opacity(0.65)
+                                        : (secondaryAccent ? GuitarTheme.teal.opacity(0.55) : GuitarTheme.border),
+                                    lineWidth: 1.5
+                                )
                         )
                     Text("\(idx + 1)")
                         .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
                         .foregroundStyle(lit ? .white : GuitarTheme.ink)
                 }
-                .animation(.easeOut(duration: 0.12), value: lit)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: lit)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -358,8 +406,14 @@ struct MetronomeView: View {
             // Slider + Tap Tempo
             HStack(spacing: 10) {
                 Slider(value: sliderTempo, in: 40...220, step: 1) { editing in
+                    isDraggingSlider = editing
                     if !editing {
-                        refreshAudioIfRunning()
+                        if let draft = sliderDraftTempo {
+                            sliderDraftTempo = nil
+                            updateTempo(Int(draft.rounded()))
+                        } else {
+                            refreshAudioIfRunning()
+                        }
                     }
                 }
                 .tint(GuitarTheme.primary)
@@ -377,7 +431,7 @@ struct MetronomeView: View {
                     .foregroundStyle(GuitarTheme.ink)
                     .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 12)
-                    .frame(minHeight: isCompactHeight ? 34 : 42)
+                    .frame(minHeight: 44)
                     .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -399,7 +453,7 @@ struct MetronomeView: View {
                         Text(option.rawValue)
                             .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
                             .foregroundStyle(selected ? .white : GuitarTheme.ink)
-                            .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 34 : 42)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .background(selected ? GuitarTheme.primary : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                             .overlay(
                                 RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -424,7 +478,7 @@ struct MetronomeView: View {
                     .foregroundStyle(accentFirst ? .white : GuitarTheme.ink)
                     .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 10)
-                    .frame(minHeight: isCompactHeight ? 34 : 42)
+                    .frame(minHeight: 44)
                     .background(accentFirst ? GuitarTheme.tangerine : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .overlay(
                         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -451,7 +505,7 @@ struct MetronomeView: View {
                                 .lineLimit(1)
                         }
                         .foregroundStyle(selected ? .white : GuitarTheme.ink)
-                        .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 36 : 44)
+                        .frame(maxWidth: .infinity, minHeight: 44)
                         .background(selected ? GuitarTheme.teal : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .overlay(
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -484,7 +538,7 @@ struct MetronomeView: View {
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
                                 .foregroundStyle(selected ? .white : GuitarTheme.ink)
-                                .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 34 : 42)
+                                .frame(maxWidth: .infinity, minHeight: 44)
                                 .padding(.horizontal, 6)
                                 .background(selected ? GuitarTheme.tangerine : GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(
@@ -507,12 +561,13 @@ struct MetronomeView: View {
     private func tempoStepButton(delta: Int, label: String, isCompactHeight: Bool) -> some View {
         Button {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            sliderDraftTempo = nil
             updateTempo(tempo + delta)
         } label: {
             Text(label)
                 .font(.system(.subheadline, design: .rounded, weight: .bold).monospacedDigit())
                 .foregroundStyle(GuitarTheme.ink)
-                .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 36 : 44)
+                .frame(maxWidth: .infinity, minHeight: 44)
                 .background(GuitarTheme.raised, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -529,16 +584,17 @@ struct MetronomeView: View {
             return (0, 0, 0)
         }
         let elapsed = max(0, date.timeIntervalSince(start))
-        let beatSeconds = 60.0 / Double(max(40, tempo))
+        let beatSeconds = pulseDuration
         let totalBeats = elapsed / beatSeconds
         let activeBeat = Int(floor(totalBeats)) % max(1, meter.beatsPerBar)
-        let swingAngle = 34.0 * cos(.pi * totalBeats)
+        let swingBeats = meter == .sixEight ? (totalBeats / 3.0) : totalBeats
+        let swingAngle = 34.0 * cos(.pi * swingBeats)
         let completedBars = Int(floor(elapsed / max(0.25, barDuration)))
         return (activeBeat, swingAngle, completedBars)
     }
 
     private func handleCompletedBars(_ bars: Int) {
-        guard isRunning, speedStep != .off, bars >= 4, bars / 4 > lastProcessedStepBar else { return }
+        guard isRunning, !isDraggingSlider, speedStep != .off, bars >= 4, bars / 4 > lastProcessedStepBar else { return }
         lastProcessedStepBar = bars / 4
         guard tempo < 220 else { return }
         let nextTempo = min(220, tempo + speedStep.rawValue)
@@ -583,30 +639,87 @@ struct MetronomeView: View {
         updateTempo(bpm)
     }
 
+    private func makeMetronomeSamples() -> [Float] {
+        guard meter == .sixEight else {
+            return PracticeSound.metronomeLoop(
+                tempo: tempo,
+                beatsPerBar: meter.beatsPerBar,
+                subdivision: subdivision.rawValue,
+                accentFirst: accentFirst
+            )
+        }
+        let safeTempo = max(40, min(220, tempo))
+        let safeBeats = 6
+        let safeSub = max(1, min(6, subdivision.rawValue))
+        let rate = PracticeSound.rate
+        let barSeconds = Double(safeBeats) * 30.0 / Double(safeTempo)
+        let totalFrames = max(1, Int((barSeconds * rate).rounded()))
+        var buffer = [Float](repeating: 0, count: totalFrames)
+
+        func woodblockClick(freq: Double, amp: Float) -> [Float] {
+            let clickFrames = Int((0.036 * rate).rounded())
+            return (0..<clickFrames).map { i -> Float in
+                let t = Double(i) / rate
+                let env = exp(-125.0 * t) * min(1.0, Double(i + 1) / 16.0)
+                let tone = 0.75 * sin(2.0 * .pi * freq * t) + 0.25 * sin(2.0 * .pi * (freq * 1.52) * t)
+                return Float(tone * env) * amp
+            }
+        }
+
+        let primaryAccentClick = woodblockClick(freq: 1_560.0, amp: 0.85)
+        let secondaryAccentClick = woodblockClick(freq: 1_280.0, amp: 0.74)
+        let beatClick = woodblockClick(freq: 1_040.0, amp: 0.56)
+        let subClick = woodblockClick(freq: 780.0, amp: 0.32)
+
+        let totalTicks = safeBeats * safeSub
+        let framesPerTick = Double(totalFrames) / Double(totalTicks)
+        for tick in 0..<totalTicks {
+            let start = Int((Double(tick) * framesPerTick).rounded())
+            let isBeat = tick % safeSub == 0
+            let pulseIdx = tick / safeSub
+            let click: [Float]
+            if tick == 0 && accentFirst {
+                click = primaryAccentClick
+            } else if isBeat && pulseIdx == 3 {
+                click = secondaryAccentClick
+            } else if isBeat {
+                click = beatClick
+            } else {
+                click = subClick
+            }
+            let count = min(click.count, totalFrames - start)
+            for i in 0..<count {
+                buffer[start + i] += click[i]
+            }
+        }
+
+        var peak: Float = 0
+        for s in buffer where abs(s) > peak { peak = abs(s) }
+        if peak > 0.90 {
+            let scale = 0.90 / peak
+            for i in buffer.indices { buffer[i] *= scale }
+        }
+        return buffer
+    }
+
     private func startMetronome() {
+        isReloadingAudio = true
         isRunning = true
         lastProcessedStepBar = 0
         playbackStartDate = nil
-        let samples = PracticeSound.metronomeLoop(
-            tempo: tempo,
-            beatsPerBar: meter.beatsPerBar,
-            subdivision: subdivision.rawValue,
-            accentFirst: accentFirst
-        )
+        let samples = makeMetronomeSamples()
         audio.playSamples(samples, loop: true)
+        isReloadingAudio = false
     }
 
     private func refreshAudioIfRunning() {
         guard isRunning else { return }
+        isReloadingAudio = true
         playbackStartDate = nil
         lastProcessedStepBar = 0
-        let samples = PracticeSound.metronomeLoop(
-            tempo: tempo,
-            beatsPerBar: meter.beatsPerBar,
-            subdivision: subdivision.rawValue,
-            accentFirst: accentFirst
-        )
+        let samples = makeMetronomeSamples()
         audio.playSamples(samples, loop: true)
+        isReloadingAudio = false
     }
 
     private func stopMetronome() {

@@ -11,7 +11,6 @@ struct LearnGuitarView: View {
     let open: (GuitarRoute) -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
-    @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
     @State private var selectedTier: DifficultyTier? = nil
 
     static func continueTarget(in curriculum: Curriculum?, completed: Set<String>) -> (item: CurriculumItem, unitTitle: String)? {
@@ -89,7 +88,7 @@ struct LearnGuitarView: View {
                 leftFocalColumn(isCompactHeight: isCompactHeight)
                     .frame(width: leftWidth)
 
-                rightChaptersColumn(isCompactHeight: isCompactHeight)
+                rightChaptersColumn(isCompactHeight: isCompactHeight, contentWidth: contentWidth)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             }
             .frame(maxWidth: GuitarTheme.canvasMaxWidth, maxHeight: .infinity, alignment: .topLeading)
@@ -115,41 +114,42 @@ struct LearnGuitarView: View {
             "Ôn mỗi ngày"
         }
 
-        return VStack(alignment: .leading, spacing: isCompactHeight ? 7 : 12) {
-            focalSubLessonCard(isCompactHeight: isCompactHeight)
+        return ScrollView(.vertical, showsIndicators: false) {
+            VStack(alignment: .leading, spacing: isCompactHeight ? 7 : 12) {
+                focalSubLessonCard(isCompactHeight: isCompactHeight)
 
-            HStack(spacing: 8) {
-                quickShortcutPill(
-                    title: reviewTitle,
-                    icon: "arrow.triangle.2.circlepath.circle.fill",
-                    tint: GuitarTheme.tangerine,
-                    isCompactHeight: isCompactHeight
-                ) {
-                    open(.warmup)
+                HStack(spacing: 8) {
+                    quickShortcutPill(
+                        title: reviewTitle,
+                        icon: "arrow.triangle.2.circlepath.circle.fill",
+                        tint: GuitarTheme.tangerine,
+                        isCompactHeight: isCompactHeight
+                    ) {
+                        open(.warmup)
+                    }
+
+                    quickShortcutPill(
+                        title: "Lộ trình",
+                        icon: "calendar",
+                        tint: GuitarTheme.teal,
+                        isCompactHeight: isCompactHeight
+                    ) {
+                        open(.program)
+                    }
+
+                    quickShortcutPill(
+                        title: isCompactHeight ? "Trình độ" : "Kiểm tra",
+                        icon: "target",
+                        tint: GuitarTheme.lavender,
+                        isCompactHeight: isCompactHeight
+                    ) {
+                        open(.placement)
+                    }
                 }
 
-                quickShortcutPill(
-                    title: "Lộ trình",
-                    icon: "calendar",
-                    tint: GuitarTheme.teal,
-                    isCompactHeight: isCompactHeight
-                ) {
-                    open(.program)
-                }
-
-                quickShortcutPill(
-                    title: isCompactHeight ? "Trình độ" : "Kiểm tra",
-                    icon: "target",
-                    tint: GuitarTheme.lavender,
-                    isCompactHeight: isCompactHeight
-                ) {
-                    open(.placement)
-                }
+                todaySummaryCard(overview: overview, summary: summary, isCompactHeight: isCompactHeight)
             }
-
-            if !isCompactHeight {
-                todaySummaryCard(overview: overview, summary: summary)
-            }
+            .padding(.bottom, isCompactHeight ? 6 : 2)
         }
     }
 
@@ -227,7 +227,7 @@ struct LearnGuitarView: View {
                             .font(.system(isCompactHeight ? .caption : .subheadline, weight: .bold))
                     }
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 42 : 52, radius: 14))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 44 : 52, radius: 14))
             } else {
                 Text("Sẵn sàng chơi đàn")
                     .font(.system(.title3, design: .rounded, weight: .bold))
@@ -237,7 +237,7 @@ struct LearnGuitarView: View {
         .guitarCard(padding: isCompactHeight ? 10 : 14, radius: 22)
     }
 
-    private func todaySummaryCard(overview: WarmupEngine.DailyReviewOverview?, summary: WarmupSummary) -> some View {
+    private func todaySummaryCard(overview: WarmupEngine.DailyReviewOverview?, summary: WarmupSummary, isCompactHeight: Bool = false) -> some View {
         let dueLine: String = if let titles = overview?.dueTitles, !titles.isEmpty {
             "Hôm nay ôn: " + titles.prefix(2).joined(separator: " · ")
         } else if summary.passedToday {
@@ -246,18 +246,18 @@ struct LearnGuitarView: View {
             "Ôn nhanh \(summary.requiredToday) câu để giữ trí nhớ dài hạn"
         }
 
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 10) {
             Button(action: onOpenStreak) {
-                HStack(spacing: 10) {
-                    StreakFlame(size: 28, lit: summary.activeToday)
+                HStack(spacing: isCompactHeight ? 8 : 10) {
+                    StreakFlame(size: isCompactHeight ? 24 : 28, lit: summary.activeToday)
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(summary.passedToday ? "Đã ôn bài hôm nay ✓" : "Ôn bài mỗi ngày · Chuỗi \(summary.streakDays) ngày")
-                            .font(.system(.subheadline, design: .rounded, weight: .bold))
+                            .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.ink)
                             .lineLimit(1)
                         Text(dueLine)
-                            .font(.caption.weight(.medium))
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(GuitarTheme.muted)
                             .lineLimit(1)
                     }
@@ -268,6 +268,8 @@ struct LearnGuitarView: View {
                         .font(.subheadline.weight(.bold))
                         .foregroundStyle(summary.activeToday ? GuitarTheme.tangerine : GuitarTheme.muted)
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -293,14 +295,16 @@ struct LearnGuitarView: View {
                     }
                     .font(.system(.caption, design: .rounded, weight: .bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 11)
-                    .padding(.vertical, 5.5)
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
                     .background(summary.passedToday ? GuitarTheme.teal : GuitarTheme.tangerine, in: Capsule())
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
         }
-        .guitarCard(padding: 13, radius: 18)
+        .guitarCard(padding: isCompactHeight ? 10 : 13, radius: 18)
     }
 
     private func quickShortcutPill(
@@ -324,7 +328,7 @@ struct LearnGuitarView: View {
                     .minimumScaleFactor(0.8)
             }
             .padding(.horizontal, isCompactHeight ? 7 : 9)
-            .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 40 : 48)
+            .frame(maxWidth: .infinity, minHeight: isCompactHeight ? 44 : 48)
             .background {
                 let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
                 ZStack {
@@ -340,7 +344,7 @@ struct LearnGuitarView: View {
 
     // MARK: - Right Zone: 4 Difficulty Tiers + Tactile Illustrated Story Chapters
 
-    private func rightChaptersColumn(isCompactHeight: Bool) -> some View {
+    private func rightChaptersColumn(isCompactHeight: Bool, contentWidth: CGFloat) -> some View {
         let units = filteredUnits
         let totalStars = curriculum.map { starStore.totalStars(in: $0) } ?? (earned: 0, max: 0)
 
@@ -363,8 +367,6 @@ struct LearnGuitarView: View {
                 .background(GuitarTheme.starGold.opacity(0.24), in: Capsule())
 
                 Spacer()
-
-                EasyModeToggleButton()
             }
 
             difficultyTierBar(isCompactHeight: isCompactHeight)
@@ -372,7 +374,7 @@ struct LearnGuitarView: View {
             if isCompactHeight {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(alignment: .top, spacing: 12) {
-                        ForEach(Array(units.enumerated()), id: \.element.id) { index, unit in
+                        ForEach(Array(units.enumerated()), id: \.element.id) { _, unit in
                             chapterCard(unit: unit, index: unitIndex(unit), compact: true)
                                 .frame(width: 226)
                         }
@@ -386,7 +388,7 @@ struct LearnGuitarView: View {
                 }
             } else {
                 ScrollView(showsIndicators: false) {
-                    LazyVGrid(columns: chapterGridColumns, spacing: 14) {
+                    LazyVGrid(columns: chapterGridColumns(contentWidth: contentWidth), spacing: 14) {
                         ForEach(Array(units.enumerated()), id: \.element.id) { _, unit in
                             chapterCard(unit: unit, index: unitIndex(unit), compact: false)
                         }
@@ -443,7 +445,7 @@ struct LearnGuitarView: View {
                 .font(.system(compact ? .caption2 : .caption, design: .rounded, weight: .bold))
                 .foregroundStyle(selected ? .white : GuitarTheme.ink)
                 .padding(.horizontal, compact ? 10 : 12)
-                .frame(height: compact ? 30 : 34)
+                .frame(height: compact ? 34 : 38)
                 .background {
                     let shape = Capsule()
                     ZStack {
@@ -458,6 +460,8 @@ struct LearnGuitarView: View {
                     }
                 }
                 .padding(.bottom, 2)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -477,8 +481,9 @@ struct LearnGuitarView: View {
         curriculum?.units.firstIndex(where: { $0.id == unit.id }) ?? 0
     }
 
-    private var chapterGridColumns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: 3)
+    private func chapterGridColumns(contentWidth: CGFloat) -> [GridItem] {
+        let cols = contentWidth < 900 ? 2 : 3
+        return Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: cols)
     }
 
     private func chapterCard(unit: CourseUnit, index: Int, compact: Bool) -> some View {
@@ -566,6 +571,7 @@ struct LearnGuitarView: View {
                         Text("\(subs.count) bài · \(unit.items.count) phần")
                             .font(.system(.caption2, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.muted)
+                            .lineLimit(1)
                         Spacer()
                         Image(systemName: "arrow.right.circle.fill")
                             .font(.subheadline.weight(.bold))
@@ -623,7 +629,7 @@ struct LearnGuitarView: View {
                         .padding(.vertical, 2)
                         .background(color.opacity(0.13), in: Capsule())
 
-                    Text("18 Hợp âm")
+                    Text("\(chordsCount) Hợp âm")
                         .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
                         .lineLimit(1)
@@ -635,6 +641,7 @@ struct LearnGuitarView: View {
                     Text("Bàn tay 3D & nghe thử")
                         .font(.system(.caption2, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.muted)
+                        .lineLimit(1)
                     Spacer()
                     Image(systemName: "arrow.right.circle.fill")
                         .font(.subheadline.weight(.bold))

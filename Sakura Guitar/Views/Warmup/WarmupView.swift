@@ -451,8 +451,8 @@ struct WarmupView: View {
                         Label("Nghe", systemImage: audio.mode == .playing ? "stop.fill" : "speaker.wave.2.fill")
                             .font(.system(.caption, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.onMint)
-                            .padding(.horizontal, 12)
-                            .frame(minHeight: 36)
+                            .padding(.horizontal, 14)
+                            .frame(minHeight: 44)
                             .background(GuitarTheme.mint, in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -466,7 +466,7 @@ struct WarmupView: View {
     private func answerArea(_ prompt: WarmupPrompt, compactHeight: Bool = false) -> some View {
         switch prompt.content {
         case .tabToFret(_, _, let maxFret):
-            FretboardView(frets: 0...maxFret, highlights: tabFretHighlights(prompt), rowHeight: compactHeight ? 21 : 44) { s, f in
+            FretboardView(frets: 0...maxFret, highlights: tabFretHighlights(prompt), rowHeight: compactHeight ? 28 : 44) { s, f in
                 guard feedback == .none, tappedFret == nil else { return }
                 handleFretTap(string: s, fret: f, prompt: prompt)
             }
@@ -540,59 +540,61 @@ struct WarmupView: View {
     // MARK: - Result Layout
 
     private func resultBody(passed: Bool, summary: WarmupSummary) -> some View {
-        VStack(spacing: 0) {
-            HStack {
-                closeButton
-                Spacer()
-            }
-            .padding(.horizontal, isRegularWidth ? 24 : 18)
-            .padding(.top, 8)
+        GeometryReader { proxy in
+            let compactHeight = proxy.size.height < 500
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: compactHeight ? 8 : 16) {
+                    HStack {
+                        closeButton
+                        Spacer()
+                    }
+                    .padding(.horizontal, isRegularWidth ? 24 : 18)
+                    .padding(.top, compactHeight ? 6 : 10)
 
-            Spacer(minLength: 12)
-
-            Group {
-                HStack(alignment: .center, spacing: 24) {
-                    resultHeroCard(passed: passed)
-                    resultDetailsCard(passed: passed, summary: summary)
+                    HStack(alignment: .center, spacing: compactHeight ? 14 : 24) {
+                        resultHeroCard(passed: passed, compactHeight: compactHeight)
+                        resultDetailsCard(passed: passed, summary: summary, compactHeight: compactHeight)
+                    }
+                    .frame(maxWidth: 980)
+                    .padding(.horizontal, compactHeight ? 16 : 24)
+                    .padding(.bottom, compactHeight ? 10 : 16)
                 }
-                .frame(maxWidth: 980)
-                .padding(.horizontal, 24)
+                .frame(minHeight: proxy.size.height)
+                .frame(maxWidth: .infinity)
             }
-
-            Spacer(minLength: 12)
         }
     }
 
-    private func resultHeroCard(passed: Bool) -> some View {
-        VStack(spacing: 14) {
+    private func resultHeroCard(passed: Bool, compactHeight: Bool = false) -> some View {
+        VStack(spacing: compactHeight ? 8 : 14) {
             ZStack {
                 Circle()
                     .fill((passed ? GuitarTheme.mint : GuitarTheme.gold).opacity(0.18))
-                    .frame(width: 112, height: 112)
+                    .frame(width: compactHeight ? 82 : 112, height: compactHeight ? 82 : 112)
                 if passed {
-                    StreakFlame(size: 74, lit: true)
+                    StreakFlame(size: compactHeight ? 54 : 74, lit: true)
                 } else {
                     Image(systemName: "clock.badge.exclamationmark")
-                        .font(.system(size: 48, weight: .bold))
+                        .font(.system(size: compactHeight ? 36 : 48, weight: .bold))
                         .foregroundStyle(GuitarTheme.gold)
                 }
             }
 
             Text(passed ? "Mở khoá bài mới!" : "Chưa đạt chỉ tiêu")
-                .font(.system(.title, design: .rounded, weight: .bold))
+                .font(.system(compactHeight ? .title3 : .title, design: .rounded, weight: .bold))
                 .multilineTextAlignment(.center)
 
             Text("\(correctCount)/\(requiredCorrect) đúng · \(accuracyPercent)%")
-                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                .font(.system(compactHeight ? .subheadline : .headline, design: .rounded, weight: .bold).monospacedDigit())
                 .foregroundStyle(passed ? GuitarTheme.mint : GuitarTheme.muted)
         }
         .frame(maxWidth: .infinity)
-        .guitarCard()
+        .guitarCard(padding: compactHeight ? 12 : 18)
     }
 
-    private func resultDetailsCard(passed: Bool, summary: WarmupSummary) -> some View {
-        VStack(spacing: 16) {
-            VStack(spacing: 10) {
+    private func resultDetailsCard(passed: Bool, summary: WarmupSummary, compactHeight: Bool = false) -> some View {
+        VStack(spacing: compactHeight ? 8 : 16) {
+            VStack(spacing: compactHeight ? 6 : 10) {
                 statRow(
                     label: "Mục tiêu",
                     value: "\(requiredCorrect) đúng · ≥70%",
@@ -614,27 +616,29 @@ struct WarmupView: View {
                     color: GuitarTheme.mint
                 )
             }
-            .guitarCard()
+            .guitarCard(padding: compactHeight ? 10 : 18)
 
             if passed {
                 Button("Tiếp tục") {
                     stopEverything()
                     onAllowContinue()
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 44 : 52))
             } else {
-                Button("Thử lại") {
-                    startRound(speakIntro: true)
-                }
-                .buttonStyle(GuitarButtonStyle(primary: true))
-
-                if allowSkip {
-                    Button("Bỏ qua") {
-                        WarmupStore.recordSkip()
-                        stopEverything()
-                        onAllowContinue()
+                HStack(spacing: 10) {
+                    Button("Thử lại") {
+                        startRound(speakIntro: true)
                     }
-                    .buttonStyle(GuitarButtonStyle(primary: false))
+                    .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 44 : 52))
+
+                    if allowSkip {
+                        Button("Bỏ qua") {
+                            WarmupStore.recordSkip()
+                            stopEverything()
+                            onAllowContinue()
+                        }
+                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compactHeight ? 44 : 52))
+                    }
                 }
             }
         }
@@ -674,7 +678,7 @@ struct WarmupView: View {
         phase = .active
 
         let today = WarmupEngine.dayNumber(for: .now)
-        candidates = WarmupEngine.rankedCandidates(
+        candidates = WarmupEngine.rankedCandidatesWithStarterFallback(
             completedIDs: completed,
             tracker: tracker,
             statsByItem: storeData.itemStats,
@@ -785,7 +789,7 @@ struct WarmupView: View {
         let storeData = WarmupStore.loadData()
         let today = WarmupEngine.dayNumber(for: .now)
 
-        candidates = WarmupEngine.rankedCandidates(
+        candidates = WarmupEngine.rankedCandidatesWithStarterFallback(
             completedIDs: completed,
             tracker: tracker,
             statsByItem: storeData.itemStats,

@@ -17,7 +17,10 @@ final class StoreKitManager {
     private(set) var isPurchasing = false
     private(set) var isRestoring = false
     private(set) var statusMessage: String?
+    private(set) var isStatusError = false
+    private(set) var entitlementRevision = 0
 
+    @ObservationIgnored var onEntitlementChange: ((String?) -> Void)?
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
 
     private init() {
@@ -26,6 +29,17 @@ final class StoreKitManager {
                 guard let self else { return }
                 if case .verified(let tx) = verification {
                     await tx.finish()
+                    if Self.allProductIDs.contains(tx.productID) {
+                        let isValid = tx.revocationDate == nil && (tx.expirationDate.map { $0 > .now } ?? true)
+                        let activePlan: String?
+                        if isValid {
+                            activePlan = (await self.currentActivePlanKey()) ?? Self.planKey(forProductID: tx.productID)
+                        } else {
+                            activePlan = await self.currentActivePlanKey()
+                        }
+                        self.entitlementRevision &+= 1
+                        self.onEntitlementChange?(activePlan)
+                    }
                 }
             }
         }
@@ -69,7 +83,8 @@ final class StoreKitManager {
         for await result in Transaction.currentEntitlements {
             if case .verified(let tx) = result,
                Self.allProductIDs.contains(tx.productID),
-               tx.revocationDate == nil {
+               tx.revocationDate == nil,
+               (tx.expirationDate.map { $0 > .now } ?? true) {
                 return Self.planKey(forProductID: tx.productID)
             }
         }
@@ -85,13 +100,20 @@ final class StoreKitManager {
 
     func purchase(planKey: String) async -> PurchaseOutcome {
         statusMessage = nil
+        isStatusError = false
         let pid = Self.productID(forPlanKey: planKey)
         if productsByID.isEmpty {
             await loadProducts()
         }
         guard let product = productsByID[pid] else {
-            // Offline / sideloaded unsigned build without StoreKit daemon product catalog
+            #if DEBUG
+            // Offline / sideloaded unsigned debug build without StoreKit daemon product catalog
             return .fallbackLocal(planKey: planKey)
+            #else
+            isStatusError = true
+            statusMessage = "Không thể kết nối App Store. Vui lòng kiểm tra mạng và thử lại."
+            return .cancelled
+            #endif
         }
 
         isPurchasing = true
@@ -103,19 +125,24 @@ final class StoreKitManager {
             case .success(let verification):
                 if case .verified(let tx) = verification {
                     await tx.finish()
+                    entitlementRevision &+= 1
+                    onEntitlementChange?(planKey)
                     return .purchased(planKey: planKey)
                 }
+                isStatusError = true
                 statusMessage = "Không xác minh được giao dịch StoreKit."
                 return .cancelled
             case .userCancelled:
                 return .cancelled
             case .pending:
+                isStatusError = false
                 statusMessage = "Giao dịch đang chờ phê duyệt."
                 return .pending
             @unknown default:
                 return .cancelled
             }
         } catch {
+            isStatusError = true
             statusMessage = "Không thể kết nối App Store. Vui lòng thử lại."
             return .cancelled
         }
@@ -124,6 +151,7 @@ final class StoreKitManager {
     func restorePurchases() async -> String? {
         isRestoring = true
         statusMessage = nil
+        isStatusError = false
         defer { isRestoring = false }
 
         do {
@@ -133,9 +161,13 @@ final class StoreKitManager {
         }
 
         if let plan = await currentActivePlanKey() {
+            isStatusError = false
             statusMessage = "Đã khôi phục gói Sakura Guitar Pro thành công!"
+            entitlementRevision &+= 1
+            onEntitlementChange?(plan)
             return plan
         }
+        isStatusError = true
         statusMessage = "Chưa tìm thấy giao dịch Sakura Pro nào trên tài khoản này."
         return nil
     }

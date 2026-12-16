@@ -38,19 +38,22 @@ struct SubscriptionPaywallSheet: View {
             let countdown = refreshed.nextHeartCountdownText(now: now)
             let outOfHearts = !refreshed.isSubscriber && refreshed.hearts <= 0
 
-            VStack(spacing: compact ? 10 : 16) {
-                headerRow(refreshed: refreshed, outOfHearts: outOfHearts, countdown: countdown, compact: compact)
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(spacing: compact ? 10 : 16) {
+                    headerRow(refreshed: refreshed, outOfHearts: outOfHearts, countdown: countdown, compact: compact)
 
-                HStack(alignment: .top, spacing: compact ? 14 : 20) {
-                    benefitsColumn(compact: compact)
-                        .frame(maxWidth: .infinity)
+                    HStack(alignment: .top, spacing: compact ? 14 : 20) {
+                        benefitsColumn(compact: compact)
+                            .frame(maxWidth: .infinity)
 
-                    plansColumn(refreshed: refreshed, compact: compact)
-                        .frame(maxWidth: .infinity)
+                        plansColumn(refreshed: refreshed, compact: compact)
+                            .frame(maxWidth: .infinity)
+                    }
                 }
+                .padding(compact ? 14 : 24)
+                .frame(maxWidth: 1020, alignment: .top)
+                .frame(maxWidth: .infinity)
             }
-            .padding(compact ? 14 : 24)
-            .frame(maxWidth: 1020, maxHeight: .infinity, alignment: .top)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(GuitarTheme.background.ignoresSafeArea())
             .foregroundStyle(GuitarTheme.ink)
@@ -134,7 +137,7 @@ struct SubscriptionPaywallSheet: View {
                 Image(systemName: "xmark")
                     .font(.system(.subheadline, design: .rounded, weight: .bold))
             }
-            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 42))
+            .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 44))
             .accessibilityLabel("Đóng")
         }
     }
@@ -311,12 +314,22 @@ struct SubscriptionPaywallSheet: View {
                     Task {
                         let outcome = await storeKit.purchase(planKey: selectedPlan)
                         switch outcome {
-                        case .purchased(let planKey), .fallbackLocal(let planKey):
+                        case .purchased(let planKey):
                             UINotificationFeedbackGenerator().notificationOccurred(.success)
                             onActivatePro(planKey)
                             unlockedBanner = true
                             try? await Task.sleep(for: .milliseconds(450))
                             dismiss()
+                        case .fallbackLocal(let planKey):
+                            #if DEBUG
+                            UINotificationFeedbackGenerator().notificationOccurred(.success)
+                            onActivatePro(planKey)
+                            unlockedBanner = true
+                            try? await Task.sleep(for: .milliseconds(450))
+                            dismiss()
+                            #else
+                            break
+                            #endif
                         case .cancelled, .pending:
                             break
                         }
@@ -339,7 +352,8 @@ struct SubscriptionPaywallSheet: View {
             if let msg = storeKit.statusMessage {
                 Text(msg)
                     .font(.system(.caption2, design: .rounded, weight: .semibold))
-                    .foregroundStyle(GuitarTheme.teal)
+                    .foregroundStyle(storeKit.isStatusError ? GuitarTheme.warning : GuitarTheme.teal)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
 
@@ -362,19 +376,25 @@ struct SubscriptionPaywallSheet: View {
                     }
                     .font(.system(.caption, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.teal)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 4)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
                 }
                 .disabled(storeKit.isPurchasing || storeKit.isRestoring)
 
                 Text("·")
                     .foregroundStyle(GuitarTheme.muted)
 
-                Button("Để sau") {
+                Button {
                     dismiss()
+                } label: {
+                    Text("Để sau")
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.muted)
+                        .padding(.horizontal, 6)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.system(.caption, design: .rounded, weight: .bold))
-                .foregroundStyle(GuitarTheme.muted)
-                .padding(.vertical, 4)
                 Spacer()
             }
         }

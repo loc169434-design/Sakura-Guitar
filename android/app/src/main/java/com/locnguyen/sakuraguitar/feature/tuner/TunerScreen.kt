@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,7 +39,9 @@ import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -71,7 +74,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.locnguyen.sakuraguitar.core.audio.GuitarAudioEngine
 import com.locnguyen.sakuraguitar.core.audio.GuitarTuning
@@ -95,6 +101,7 @@ import kotlin.math.hypot
 import kotlin.math.sin
 
 private const val MAX_METER_CENTS = 50.0
+private const val MAX_TRACKED_DEVIATION_CENTS = 600.0
 private const val IN_TUNE_THRESHOLD_CENTS = 5.0
 private const val IN_TUNE_LOCK_FRAMES = 5
 private const val MAX_TRACE_SAMPLES = 72
@@ -136,6 +143,7 @@ data class TunerUiState(
     val activeString: Int = 6,
     val currentFrequencyHz: Double = 0.0,
     val smoothedCents: Double = 0.0,
+    val rawDeviationCents: Double = 0.0,
     val isSignalPresent: Boolean = false,
     val isInTune: Boolean = false,
     val inTuneHoldFrames: Int = 0,
@@ -233,16 +241,17 @@ class TunerViewModel : ViewModel() {
 
             val targetMidi = state.selectedTuning.midiForString(detectedStr)
             val targetFreq = Pitch.frequency(targetMidi, reference = state.referenceA4Hz)
-            val rawCents = Pitch.cents(reading.frequency, from = targetFreq)
-                .coerceIn(-MAX_METER_CENTS, MAX_METER_CENTS)
+            val unclampedCents = Pitch.cents(reading.frequency, from = targetFreq)
+                .coerceIn(-MAX_TRACKED_DEVIATION_CENTS, MAX_TRACKED_DEVIATION_CENTS)
 
-            val prevCents = if (state.isSignalPresent && state.activeString == detectedStr) {
-                state.smoothedCents
+            val prevRawCents = if (state.isSignalPresent && state.activeString == detectedStr) {
+                state.rawDeviationCents
             } else {
-                rawCents
+                unclampedCents
             }
-            val smoothed = prevCents + SMOOTHING_ALPHA * (rawCents - prevCents)
-            val withinSweetSpot = abs(smoothed) <= IN_TUNE_THRESHOLD_CENTS
+            val smoothedRaw = prevRawCents + SMOOTHING_ALPHA * (unclampedCents - prevRawCents)
+            val smoothed = smoothedRaw.coerceIn(-MAX_METER_CENTS, MAX_METER_CENTS)
+            val withinSweetSpot = abs(smoothedRaw) <= IN_TUNE_THRESHOLD_CENTS
             val nextHold = if (withinSweetSpot) state.inTuneHoldFrames + 1 else 0
             val nextTuned = if (nextHold >= IN_TUNE_LOCK_FRAMES) {
                 state.tunedStrings + detectedStr
@@ -256,6 +265,7 @@ class TunerViewModel : ViewModel() {
                 selectedString = if (state.isAutoDetect) detectedStr else state.selectedString,
                 currentFrequencyHz = reading.frequency,
                 smoothedCents = smoothed,
+                rawDeviationCents = smoothedRaw,
                 isSignalPresent = true,
                 isInTune = withinSweetSpot,
                 inTuneHoldFrames = nextHold,
@@ -273,16 +283,21 @@ fun TunerScreen(
     onInstrumentChange: (GuitarInstrument) -> Unit,
     soundEngine: PracticeSoundEngine,
     audioEngine: GuitarAudioEngine,
+    isModalOpen: Boolean = false,
+    onOpenSettings: () -> Unit = {},
     modifier: Modifier = Modifier,
     viewModel: TunerViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by viewModel.uiState.collectAsState()
     val isListening by audioEngine.isListening.collectAsState()
     val liveReading by audioEngine.reading.collectAsState()
     val micLevel by audioEngine.level.collectAsState()
 
     var didStartListeningHere by remember { mutableStateOf(false) }
+    var isManuallyPaused by remember { mutableStateOf(false) }
+    var resumeTrigger by remember { mutableStateOf(0) }
 
     LaunchedEffect(instrument, referenceA4Hz) {
         viewModel.handleIntent(
@@ -296,6 +311,8 @@ fun TunerScreen(
     LaunchedEffect(liveReading, isListening) {
         if (isListening) {
             viewModel.handleIntent(TunerIntent.OnPitchReading(liveReading))
+        } else {
+            viewModel.handleIntent(TunerIntent.OnPitchReading(null))
         }
     }
 
@@ -313,6 +330,7 @@ fun TunerScreen(
     ) { isGranted ->
         audioEngine.onPermissionResult(isGranted)
         if (isGranted) {
+            isManuallyPaused = false
             didStartListeningHere = true
             audioEngine.startListening()
         } else {
@@ -322,10 +340,13 @@ fun TunerScreen(
 
     fun requestOrToggleMicrophone(forceStart: Boolean = false) {
         if (isListening && !forceStart) {
+            isManuallyPaused = true
             audioEngine.stop()
             didStartListeningHere = false
+            viewModel.handleIntent(TunerIntent.OnPitchReading(null))
             return
         }
+        isManuallyPaused = false
         val hasPermission = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO
@@ -348,7 +369,10 @@ fun TunerScreen(
         }
     }
 
-    LaunchedEffect(Unit) {
+    // Auto-start and auto-resume microphone after modals, instrument switches, or foreground resume
+    // whenever the user has not explicitly paused listening.
+    LaunchedEffect(isModalOpen, isManuallyPaused, isListening, instrument, referenceA4Hz, resumeTrigger) {
+        if (isModalOpen || isManuallyPaused || isListening) return@LaunchedEffect
         val hasPermission = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.RECORD_AUDIO
@@ -359,8 +383,15 @@ fun TunerScreen(
         }
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                resumeTrigger += 1
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
             if (didStartListeningHere) {
                 audioEngine.stop()
             }
@@ -543,19 +574,32 @@ fun TunerScreen(
                             }
 
                             if (uiState.tunedStrings.isNotEmpty()) {
-                                Text(
-                                    text = "Đã chuẩn ${uiState.tunedStrings.size}/6",
-                                    color = GuitarTheme.mint,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                Row(
                                     modifier = Modifier
+                                        .defaultMinSize(minHeight = 44.dp)
                                         .clip(CircleShape)
                                         .background(GuitarTheme.mint.copy(alpha = 0.14f))
+                                        .border(1.dp, GuitarTheme.mint.copy(alpha = 0.45f), CircleShape)
                                         .clickable {
                                             viewModel.handleIntent(TunerIntent.ResetTunedMarks)
                                         }
-                                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = "Đặt lại dây đã chuẩn",
+                                        tint = GuitarTheme.mint,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = "Đã chuẩn ${uiState.tunedStrings.size}/6 · Đặt lại",
+                                        color = GuitarTheme.mint,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
                         }
 
@@ -565,7 +609,7 @@ fun TunerScreen(
                             activeString = uiState.activeString,
                             tunedStrings = uiState.tunedStrings,
                             isSignalPresent = uiState.isSignalPresent,
-                            smoothedCents = uiState.smoothedCents,
+                            smoothedCents = uiState.rawDeviationCents,
                             onSelectPeg = { stringNum ->
                                 pluckReferenceString(stringNum, switchToManual = false)
                             },
@@ -598,14 +642,16 @@ fun TunerScreen(
                                 Column(
                                     modifier = Modifier
                                         .weight(1f)
+                                        .defaultMinSize(minHeight = 44.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(pillBg)
                                         .border(1.5.dp, borderCol, RoundedCornerShape(10.dp))
                                         .clickable {
                                             pluckReferenceString(stringNum, switchToManual = true)
                                         }
-                                        .padding(vertical = if (isCompactHeight) 4.dp else 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally
+                                        .padding(vertical = if (isCompactHeight) 5.dp else 6.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
                                     Text(
                                         text = "Dây $stringNum",
@@ -679,20 +725,40 @@ fun TunerScreen(
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                 }
-                                Text(
-                                    text = String.format("Chuẩn %.1f Hz (A4=%d Hz)", targetHz, uiState.referenceA4Hz),
-                                    color = GuitarTheme.inkMuted,
-                                    fontSize = 12.sp
-                                )
+                                Row(
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 44.dp)
+                                        .clip(CircleShape)
+                                        .background(GuitarTheme.surfaceRaised)
+                                        .border(1.dp, GuitarTheme.border, CircleShape)
+                                        .clickable(onClick = onOpenSettings)
+                                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Tune,
+                                        contentDescription = "Chỉnh A4 chuẩn",
+                                        tint = GuitarTheme.inkMuted,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = String.format("Chuẩn %.1f Hz (A4=%d Hz)", targetHz, uiState.referenceA4Hz),
+                                        color = GuitarTheme.inkMuted,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
                             }
 
                             Row(
                                 modifier = Modifier
+                                    .defaultMinSize(minHeight = 44.dp)
                                     .clip(CircleShape)
                                     .background(GuitarTheme.sky.copy(alpha = 0.14f))
                                     .border(1.dp, GuitarTheme.sky.copy(alpha = 0.45f), CircleShape)
                                     .clickable { pluckReferenceString(uiState.activeString) }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp),
+                                    .padding(horizontal = 12.dp, vertical = 5.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -716,8 +782,10 @@ fun TunerScreen(
                             noteLabel = targetNoteLabel,
                             currentHz = uiState.currentFrequencyHz,
                             smoothedCents = uiState.smoothedCents,
-                            isSignalPresent = uiState.isSignalPresent,
+                            displayCents = uiState.rawDeviationCents,
+                            isSignalPresent = uiState.isSignalPresent && isListening,
                             isInTune = uiState.isInTune,
+                            isListening = isListening,
                             micLevel = micLevel,
                             compact = isCompactHeight,
                             modifier = Modifier
@@ -725,17 +793,17 @@ fun TunerScreen(
                                 .height(if (isCompactHeight) 118.dp else 156.dp)
                         )
 
-                        // Peg-turn coaching banner
+                        // Peg-turn coaching banner (accurate direction & cents even beyond ±160 cents)
                         val (coachingText, coachingTint) = when {
                             !isListening -> "Micro đang tắt · Chạm 'Bật Micro' hoặc chạm khóa đàn nghe mẫu" to GuitarTheme.inkMuted
                             !uiState.isSignalPresent -> "Gảy rõ Dây ${uiState.activeString} ($targetNoteLabel) gần Micro để đo cao độ..." to GuitarTheme.inkSecondary
                             uiState.isInTune -> "Chuẩn rồi! ✓ Giữ nguyên khóa Dây ${uiState.activeString}" to GuitarTheme.mint
-                            uiState.smoothedCents < -IN_TUNE_THRESHOLD_CENTS -> {
-                                val centsInt = abs(uiState.smoothedCents).toInt()
+                            uiState.rawDeviationCents < -IN_TUNE_THRESHOLD_CENTS -> {
+                                val centsInt = abs(uiState.rawDeviationCents).toInt()
                                 "Dây đang chùng (-$centsInt cent) · Vặn căng thêm ↑" to GuitarTheme.gold
                             }
                             else -> {
-                                val centsInt = abs(uiState.smoothedCents).toInt()
+                                val centsInt = abs(uiState.rawDeviationCents).toInt()
                                 "Dây đang căng (+$centsInt cent) · Nới lỏng xuống ↓" to GuitarTheme.coralRose
                             }
                         }
@@ -1020,8 +1088,10 @@ private fun CentMeterGaugeComposable(
     noteLabel: String,
     currentHz: Double,
     smoothedCents: Double,
+    displayCents: Double,
     isSignalPresent: Boolean,
     isInTune: Boolean,
+    isListening: Boolean,
     micLevel: Float,
     compact: Boolean,
     modifier: Modifier = Modifier
@@ -1096,7 +1166,7 @@ private fun CentMeterGaugeComposable(
             val needleColor = when {
                 !isSignalPresent -> GuitarTheme.inkMuted.copy(alpha = 0.55f)
                 isInTune -> GuitarTheme.mint
-                abs(smoothedCents) <= 18.0 -> GuitarTheme.gold
+                abs(displayCents) <= 18.0 -> GuitarTheme.gold
                 else -> GuitarTheme.coralRose
             }
             val needleRad = (270f + animatedNeedleDeg) * (PI / 180.0)
@@ -1126,12 +1196,16 @@ private fun CentMeterGaugeComposable(
                 fontWeight = FontWeight.Black
             )
             Text(
-                text = if (isSignalPresent) {
-                    val sign = if (smoothedCents >= 0) "+" else ""
-                    String.format("%.1f Hz (%s%.0f cent)", currentHz, sign, smoothedCents)
-                } else {
-                    val vuPct = (micLevel * 100f).toInt().coerceIn(0, 100)
-                    " Tín hiệu Micro: $vuPct%"
+                text = when {
+                    !isListening -> "Micro đang tạm dừng"
+                    isSignalPresent -> {
+                        val sign = if (displayCents >= 0) "+" else ""
+                        String.format("%.1f Hz (%s%.0f cent)", currentHz, sign, displayCents)
+                    }
+                    else -> {
+                        val vuPct = (micLevel * 100f).toInt().coerceIn(0, 100)
+                        "Đang nghe Micro: $vuPct%"
+                    }
                 },
                 color = GuitarTheme.inkSecondary,
                 fontSize = 11.sp,

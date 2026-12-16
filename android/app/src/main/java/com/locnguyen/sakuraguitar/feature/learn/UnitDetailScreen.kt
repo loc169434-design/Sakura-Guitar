@@ -3,6 +3,7 @@ package com.locnguyen.sakuraguitar.feature.learn
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.HorizontalDivider
@@ -58,6 +61,7 @@ import com.locnguyen.sakuraguitar.core.model.CourseUnit
 import com.locnguyen.sakuraguitar.core.model.Curriculum
 import com.locnguyen.sakuraguitar.core.model.GuitarUIMode
 import com.locnguyen.sakuraguitar.core.progression.CourseProgression
+import com.locnguyen.sakuraguitar.core.progression.HeartsState
 import com.locnguyen.sakuraguitar.core.progression.StarProgressStore
 import com.locnguyen.sakuraguitar.core.progression.SubLesson
 import com.locnguyen.sakuraguitar.ui.GuitarBackButton
@@ -111,6 +115,8 @@ fun UnitDetailScreen(
     onToggleUiMode: () -> Unit,
     onOpenSubLesson: (String) -> Unit,
     onBack: () -> Unit,
+    heartsState: HeartsState = HeartsState(),
+    onOpenPaywall: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val viewModel = remember(unit.id) { UnitDetailViewModel() }
@@ -222,10 +228,47 @@ fun UnitDetailScreen(
                     }
                 }
 
+                // Hearts status pill (>= 44dp touch target)
+                Row(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(GuitarTheme.surface, RoundedCornerShape(50))
+                        .border(
+                            width = 1.5.dp,
+                            color = when {
+                                heartsState.isSubscriber -> GuitarTheme.gold
+                                heartsState.hearts <= 1 -> GuitarTheme.pink
+                                else -> GuitarTheme.border
+                            },
+                            shape = RoundedCornerShape(50)
+                        )
+                        .clickable(onClick = onOpenPaywall)
+                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Favorite,
+                        contentDescription = null,
+                        tint = if (heartsState.isSubscriber) GuitarTheme.gold else GuitarTheme.pink,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = if (heartsState.isSubscriber) "∞ PRO" else "${heartsState.hearts}/${HeartsState.MAX_FREE_HEARTS}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = when {
+                            heartsState.isSubscriber -> GuitarTheme.gold
+                            heartsState.hearts <= 1 -> GuitarTheme.pink
+                            else -> GuitarTheme.ink
+                        }
+                    )
+                }
+
                 GuitarPillButton(
                     text = if (uiMode == GuitarUIMode.EASY) "Chế độ: Dễ" else "Chuyên nghiệp",
                     onClick = onToggleUiMode,
-                    minHeight = if (isCompactHeight) 32.dp else 36.dp
+                    minHeight = 44.dp
                 )
 
                 if (nextSub != null) {
@@ -234,7 +277,7 @@ fun UnitDetailScreen(
                         icon = Icons.Rounded.PlayArrow,
                         isSelected = true,
                         activeTint = GuitarTheme.primary,
-                        minHeight = if (isCompactHeight) 34.dp else 38.dp,
+                        minHeight = 44.dp,
                         onClick = { onOpenSubLesson(nextSub.id) }
                     )
                 }

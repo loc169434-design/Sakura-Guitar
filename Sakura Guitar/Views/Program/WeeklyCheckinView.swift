@@ -9,6 +9,8 @@ struct WeeklyCheckinView: View {
     let onComplete: (_ newLevel: Int, _ accuracy: Double, _ updatedTracker: SkillTracker, _ jumpStage: Int?) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("guitar.referenceA4") private var referenceA4 = 440
+    @AppStorage("guitar.placement.v1") private var storedPlacement = Data()
     @State private var questions: [QuizQuestion] = []
     @State private var qIndex = 0
     @State private var correctCount = 0
@@ -19,25 +21,34 @@ struct WeeklyCheckinView: View {
     @State private var micIdx = 0
     @State private var streak = 0
     @State private var micTaken = false
+    @State private var micTargetStart = Date.now
+    @State private var micTimerProgress: Double = 0
+    @State private var micTaskToken = UUID()
     @State private var newLevel = 0
     @State private var updatedTracker = SkillTracker()
+    @State private var computedSnapshot: PlacementSnapshot?
     @State private var offerStageJump: Int?
 
     private let model = PlacementModel.bundled()
 
+    private var safeReferenceA4: Int {
+        (435...445).contains(referenceA4) ? referenceA4 : 440
+    }
+
     var body: some View {
         NavigationStack {
-            VStack(spacing: 18) {
-                if step == 0 {
-                    quizStep
-                } else if step == 1 {
-                    micStep
-                } else {
-                    summaryStep
+            ScrollView(showsIndicators: false) {
+                VStack(spacing: 18) {
+                    if step == 0 {
+                        quizStep
+                    } else if step == 1 {
+                        micStep
+                    } else {
+                        summaryStep
+                    }
                 }
-                Spacer()
+                .guitarPage()
             }
-            .guitarPage()
             .foregroundStyle(GuitarTheme.ink)
             .background(GuitarTheme.background.ignoresSafeArea())
             .navigationTitle("Kiểm tra tuần")
@@ -46,6 +57,7 @@ struct WeeklyCheckinView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Đóng") {
+                        micTaskToken = UUID()
                         audio.stop()
                         dismiss()
                     }
@@ -54,7 +66,10 @@ struct WeeklyCheckinView: View {
             }
         }
         .onAppear { buildQuestions() }
-        .onDisappear { audio.stop() }
+        .onDisappear {
+            micTaskToken = UUID()
+            audio.stop()
+        }
         .onChange(of: audio.reading) { _, reading in
             handleMicReading(reading)
         }
@@ -82,10 +97,7 @@ struct WeeklyCheckinView: View {
                             if qIndex + 1 < questions.count {
                                 qIndex += 1
                             } else {
-                                step = 1
-                                micIdx = 0
-                                streak = 0
-                                audio.listen()
+                                startMicCheckinStep()
                             }
                         } label: {
                             Text(title)
@@ -104,26 +116,44 @@ struct WeeklyCheckinView: View {
 
     private var micStep: some View {
         let targets = curriculum.placement.micTasks.fretted.targets
-        let target = targets[min(micIdx, targets.count - 1)]
+        let target = targets[min(micIdx, max(0, targets.count - 1))]
 
-        return VStack(spacing: 16) {
-            Text("Gảy nốt kiểm tra")
-                .font(.system(.title3, design: .rounded, weight: .bold))
-            Text("\(Pitch.letter(target.midi)) · Dây \(target.string), phím \(target.fret)")
-                .font(.system(.title, design: .rounded, weight: .bold))
-                .foregroundStyle(GuitarTheme.mint)
+        return VStack(spacing: 14) {
+            HStack {
+                Text("Gảy nốt kiểm tra")
+                    .font(.system(.title3, design: .rounded, weight: .bold))
+                Spacer()
+                Text("\(min(micIdx + 1, max(1, targets.count)))/\(max(1, targets.count))")
+                    .font(.caption.weight(.bold).monospacedDigit())
+                    .foregroundStyle(GuitarTheme.muted)
+            }
+
+            HStack(spacing: 12) {
+                Text("\(Pitch.letter(target.midi)) · Dây \(target.string), phím \(target.fret)")
+                    .font(.system(.title2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.mint)
+                Spacer()
+                ProgressView(value: max(0, 1.0 - micTimerProgress))
+                    .tint(GuitarTheme.mint)
+                    .frame(width: 80)
+            }
 
             FretboardView(
                 frets: 0...4,
                 highlights: [FretHighlight(string: target.string, fret: target.fret, label: "\(target.fret)")],
-                rowHeight: 32
+                rowHeight: 28
             )
             .guitarCard()
 
+            if let error = audio.error {
+                GuitarNotice(message: error, icon: "exclamationmark.circle", tint: GuitarTheme.warning)
+            }
+
             Button("Bỏ qua") {
+                micTaken = false
                 computeOutcome()
             }
-            .buttonStyle(GuitarButtonStyle(primary: false))
+            .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
         }
     }
 
@@ -150,6 +180,7 @@ struct WeeklyCheckinView: View {
 
             if let jump = offerStageJump {
                 Button("Lên trình → chặng \(jump)") {
+                    persistCheckinSnapshotIfAvailable()
                     onComplete(newLevel, accuracy, updatedTracker, jump)
                     dismiss()
                 }
@@ -157,6 +188,7 @@ struct WeeklyCheckinView: View {
             }
 
             Button("Xong") {
+                persistCheckinSnapshotIfAvailable()
                 onComplete(newLevel, accuracy, updatedTracker, nil)
                 dismiss()
             }
@@ -182,22 +214,65 @@ struct WeeklyCheckinView: View {
         questions = Array(picked.prefix(6))
     }
 
+    private func startMicCheckinStep() {
+        step = 1
+        micIdx = 0
+        micHits = 0
+        streak = 0
+        micTaken = false
+        micTimerProgress = 0
+        micTargetStart = .now
+        audio.listen()
+
+        let token = UUID()
+        micTaskToken = token
+        let targetCount = curriculum.placement.micTasks.fretted.targets.count
+        Task {
+            while micTaskToken == token && step == 1 {
+                let elapsed = Date.now.timeIntervalSince(micTargetStart)
+                micTimerProgress = min(1.0, elapsed / 8.0)
+                if elapsed >= 8.0 {
+                    if micIdx + 1 < targetCount {
+                        micIdx += 1
+                        streak = 0
+                        micTimerProgress = 0
+                        micTargetStart = .now
+                    } else {
+                        computeOutcome()
+                        return
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(60))
+            }
+        }
+    }
+
+    private func persistCheckinSnapshotIfAvailable() {
+        guard let snapshot = computedSnapshot else { return }
+        storedPlacement = PlacementHistoryStore.saveLatest(snapshot)
+        PlacementHistoryStore.append(features: snapshot.features, level: snapshot.level)
+    }
+
     private func handleMicReading(_ reading: PitchReading?) {
         guard step == 1, let reading else {
             streak = 0
             return
         }
-        micTaken = true
         let targets = curriculum.placement.micTasks.fretted.targets
         guard targets.indices.contains(micIdx) else { return }
         let targetMidi = targets[micIdx].midi
-        if Pitch.midi(reading.frequency) == targetMidi && abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi))) <= 50 {
+        let ref = safeReferenceA4
+        if Pitch.midi(reading.frequency, reference: ref) == targetMidi &&
+            abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi, reference: ref))) <= 50 {
             streak += 1
             if streak >= 3 {
+                micTaken = true
                 micHits += 1
                 streak = 0
                 if micIdx + 1 < targets.count {
                     micIdx += 1
+                    micTimerProgress = 0
+                    micTargetStart = .now
                 } else {
                     computeOutcome()
                 }
@@ -208,6 +283,7 @@ struct WeeklyCheckinView: View {
     }
 
     private func computeOutcome() {
+        micTaskToken = UUID()
         audio.stop()
         let prev = lastSnapshot?.features
         var nextTracker = tracker
@@ -243,9 +319,11 @@ struct WeeklyCheckinView: View {
             micTaken: (micTaken || (prev?.micTaken ?? 0) > 0.5) ? 1.0 : 0.0
         )
 
+        let probs = model?.predict(features) ?? [1, 0, 0, 0]
         let lvl = model?.level(for: features) ?? plan.level
         newLevel = lvl
         updatedTracker = nextTracker
+        computedSnapshot = PlacementSnapshot(features: features, level: lvl, probabilities: probs, date: .now)
         let targetStage = ProgramPlan.startStage(for: lvl)
         if lvl > plan.level && targetStage > plan.currentStageIndex(curriculum: curriculum) {
             offerStageJump = targetStage

@@ -14,8 +14,8 @@ struct TheoryVisual: View {
         switch name {
         case "stringNames":
             VStack(spacing: 10) {
-                ForEach(1...6, id: \.self) { string in
-                    let letter = Pitch.letter(Tuning.standard.midi(for: string))
+                ForEach(Array((1...6).reversed()), id: \.self) { string in
+                    let letter = string == 1 ? "e" : Pitch.letter(Tuning.standard.midi(for: string))
                     HStack(spacing: 12) {
                         Text("\(string)")
                             .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
@@ -56,13 +56,15 @@ struct TheoryVisual: View {
             )
 
         case "chordDiagramAnatomy":
-            if let em = chords.first(where: { $0.name == "Em" }) ?? chords.first {
+            if let anatomyShape = chords.first(where: { $0.name == "Am" })
+                ?? chords.first(where: { $0.name == "C" })
+                ?? chords.first {
                 VStack(spacing: 12) {
-                    ChordDiagramView(shape: em, size: isWide ? 205 : 165)
+                    ChordDiagramView(shape: anatomyShape, size: isWide ? 205 : 165)
                     HStack(spacing: 10) {
                         badge("○ Buông", color: GuitarTheme.mint)
                         badge("× Tắt", color: GuitarTheme.muted)
-                        badge("2 · 3 Ngón", color: GuitarTheme.lavender)
+                        badge("1 · 2 · 3 Ngón", color: GuitarTheme.lavender)
                     }
                 }
             }

@@ -107,6 +107,8 @@ struct UnitView: View {
 
             Spacer(minLength: 8)
 
+            unitHeartsPill(isCompactHeight: isCompactHeight)
+
             EasyModeToggleButton()
 
             if let nextSub {
@@ -121,7 +123,7 @@ struct UnitView: View {
                     }
                     .foregroundStyle(GuitarTheme.onMint)
                     .padding(.horizontal, 14)
-                    .frame(minHeight: 38)
+                    .frame(minHeight: 44)
                     .background {
                         ZStack {
                             Capsule().fill(GuitarTheme.primaryDeep).offset(y: 2.5)
@@ -139,6 +141,34 @@ struct UnitView: View {
         .overlay(alignment: .bottom) {
             Rectangle().fill(GuitarTheme.border).frame(height: 1)
         }
+    }
+
+    private func unitHeartsPill(isCompactHeight: Bool) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "heart.fill")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(heartsState.isSubscriber ? GuitarTheme.gold : GuitarTheme.pink)
+            if heartsState.isSubscriber {
+                Text("∞ PRO")
+                    .font(.system(.caption, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.gold)
+            } else {
+                Text("\(heartsState.hearts)/\(HeartsState.maxFreeHearts)")
+                    .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(heartsState.hearts <= 1 ? GuitarTheme.pink : GuitarTheme.ink)
+            }
+        }
+        .padding(.horizontal, isCompactHeight ? 10 : 12)
+        .frame(minHeight: 44)
+        .background(GuitarTheme.surface, in: Capsule())
+        .overlay(
+            Capsule().stroke(
+                heartsState.isSubscriber ? GuitarTheme.gold : (heartsState.hearts <= 1 ? GuitarTheme.pink : GuitarTheme.border),
+                lineWidth: 1.5
+            )
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(heartsState.isSubscriber ? "Sakura Pro không giới hạn mạng" : "Còn \(heartsState.hearts) mạng")
     }
 
     // MARK: - Easy Mode: Angry Birds Horizontal Level Map

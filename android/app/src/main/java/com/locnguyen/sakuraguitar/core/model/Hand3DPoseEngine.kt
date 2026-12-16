@@ -158,14 +158,59 @@ object Hand3DPoseEngine {
         "Bm" to "Si thứ chặn (Bm)",
         "Cadd9" to "Đô mở rộng (Cadd9)",
         "B7" to "Si bảy (B7)",
-        "F#m" to "Pha thăng thứ (F#m)"
+        "F#m" to "Pha thăng thứ (F#m)",
+        "Am7" to "La thứ bảy (Am7)"
     )
+
+    private val CHORD_PHOTO_SLUGS = mapOf(
+        "Em" to "em",
+        "E" to "e",
+        "Am" to "am",
+        "A" to "a",
+        "C" to "c",
+        "G" to "g",
+        "D" to "d",
+        "Dm" to "dm",
+        "E7" to "e7",
+        "A7" to "a7",
+        "D7" to "d7",
+        "G7" to "g7",
+        "F" to "f",
+        "F·chặn" to "f_barre",
+        "Bm" to "bm",
+        "Cadd9" to "cadd9",
+        "B7" to "b7",
+        "F#m" to "fsharp_m",
+        "Am7" to "am7"
+    )
+
+    private val CHORD_PHOTO_SLUGS_NORMALIZED: Map<String, String> = buildMap {
+        for ((name, slug) in CHORD_PHOTO_SLUGS) {
+            put(name.lowercase(), slug)
+            put(slug, slug)
+        }
+        put("f chặn", "f_barre")
+        put("f-chặn", "f_barre")
+        put("f (chặn)", "f_barre")
+        put("f♯m", "fsharp_m")
+    }
 
     fun fingerName(finger: Int): String = FINGER_NAMES[finger] ?: "Ngón $finger"
 
     fun shortFingerName(finger: Int): String = SHORT_FINGER_NAMES[finger] ?: "N$finger"
 
     fun chordDisplayName(name: String): String = VIETNAMESE_CHORD_NAMES[name] ?: name
+
+    fun chordPhotoSlug(chordName: String?): String? {
+        val trimmed = chordName?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        return CHORD_PHOTO_SLUGS[trimmed] ?: CHORD_PHOTO_SLUGS_NORMALIZED[trimmed.lowercase()]
+    }
+
+    fun chordPhotoAssetPath(chordName: String?): String? {
+        val slug = chordPhotoSlug(chordName) ?: return null
+        return "chord_photos/$slug.jpg"
+    }
 
     fun fretsForPose(pose: Hand3DPose): List<Int?> {
         return pose.stringStates.map { state ->

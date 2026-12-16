@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -374,6 +375,7 @@ fun ProgramScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .defaultMinSize(minHeight = 44.dp)
                                             .clip(RoundedCornerShape(10.dp))
                                             .background(GuitarTheme.surfaceRaised)
                                             .border(1.dp, GuitarTheme.border, RoundedCornerShape(10.dp))

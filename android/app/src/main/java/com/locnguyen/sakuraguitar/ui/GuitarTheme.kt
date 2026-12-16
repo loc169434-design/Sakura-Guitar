@@ -1,13 +1,13 @@
 package com.locnguyen.sakuraguitar.ui
 
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.repeatable
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -50,10 +50,12 @@ import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
@@ -327,6 +329,21 @@ private val SakuraShapes = Shapes(
 )
 
 @Composable
+fun rememberReduceMotionEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        val scale = runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1.0f
+            )
+        }.getOrDefault(1.0f)
+        scale <= 0.01f
+    }
+}
+
+@Composable
 fun SakuraGuitarTheme(content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = SakuraLightColorScheme,
@@ -384,11 +401,12 @@ fun GuitarCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val reduceMotion = rememberReduceMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val pressOffset by animateDpAsState(
-        targetValue = if (onClick != null && isPressed) lipHeight else 0.dp,
-        animationSpec = spring(stiffness = 700f),
+        targetValue = if (onClick != null && isPressed && !reduceMotion) lipHeight else 0.dp,
+        animationSpec = if (reduceMotion) snap() else spring(stiffness = 700f),
         label = "cardPressOffset"
     )
     val shape = RoundedCornerShape(radius)
@@ -553,12 +571,13 @@ fun GuitarTactileButton(
         foreground ?: if (isPrimary) GuitarTheme.contrastForeground(baseFill) else GuitarTheme.ink
     }
 
+    val reduceMotion = rememberReduceMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val lipDepth = 4.dp
     val pressOffset by animateDpAsState(
-        targetValue = if (isPressed && isEnabled) lipDepth else 0.dp,
-        animationSpec = spring(stiffness = 800f),
+        targetValue = if (isPressed && isEnabled && !reduceMotion) lipDepth else 0.dp,
+        animationSpec = if (reduceMotion) snap() else spring(stiffness = 800f),
         label = "btnOffset"
     )
     val shape = RoundedCornerShape(radius)
@@ -673,12 +692,13 @@ fun GuitarPillButton(
     val fill = if (isSelected) activeTint else GuitarTheme.surface
     val lip = if (isSelected) GuitarTheme.lipColor(activeTint) else GuitarTheme.lip
     val fg = if (isSelected) GuitarTheme.contrastForeground(activeTint) else GuitarTheme.ink
+    val reduceMotion = rememberReduceMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val lipDepth = 2.5.dp
     val pressOffset by animateDpAsState(
-        targetValue = if (isPressed) lipDepth else 0.dp,
-        animationSpec = spring(stiffness = 800f),
+        targetValue = if (isPressed && !reduceMotion) lipDepth else 0.dp,
+        animationSpec = if (reduceMotion) snap() else spring(stiffness = 800f),
         label = "pillOffset"
     )
     val shape = RoundedCornerShape(50)
@@ -776,7 +796,7 @@ fun GuitarPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
-    minHeight: Dp = 34.dp
+    minHeight: Dp = 44.dp
 ) {
     GuitarPillButton(
         text = text,
@@ -801,12 +821,13 @@ fun CircleIconButton(
 ) {
     val fg = foreground ?: GuitarTheme.contrastForeground(fill)
     val lip = GuitarTheme.lipColor(fill)
+    val reduceMotion = rememberReduceMotionEnabled()
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     val lipDepth = 3.dp
     val pressOffset by animateDpAsState(
-        targetValue = if (isPressed) lipDepth else 0.dp,
-        animationSpec = spring(stiffness = 800f),
+        targetValue = if (isPressed && !reduceMotion) lipDepth else 0.dp,
+        animationSpec = if (reduceMotion) snap() else spring(stiffness = 800f),
         label = "circlePress"
     )
 
@@ -863,7 +884,7 @@ fun GuitarBackButton(
         icon = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
         onClick = onClick,
         modifier = modifier,
-        minHeight = 38.dp,
+        minHeight = 44.dp,
         contentPadding = PaddingValues(start = 10.dp, end = 14.dp, top = 4.dp, bottom = 4.dp)
     )
 }
@@ -960,36 +981,42 @@ fun PulsingPlayButton(
     tint: Color = GuitarTheme.primary,
     contentDescriptionText: String = "Chơi"
 ) {
-    val infinite = rememberInfiniteTransition(label = "pulsePlay")
-    val pulseScale by infinite.animateFloat(
-        initialValue = 1.0f,
-        targetValue = 1.34f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulseScale"
-    )
-    val pulseAlpha by infinite.animateFloat(
-        initialValue = 0.42f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1500, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "pulseAlpha"
-    )
+    val reduceMotion = rememberReduceMotionEnabled()
+    val pulseProgress = remember { Animatable(0f) }
+
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            pulseProgress.snapTo(0f)
+        } else {
+            pulseProgress.snapTo(0f)
+            pulseProgress.animateTo(
+                targetValue = 1f,
+                animationSpec = repeatable(
+                    iterations = 4,
+                    animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Restart
+                )
+            )
+            pulseProgress.snapTo(0f)
+        }
+    }
+
+    val p = pulseProgress.value
+    val pulseScale = 1.0f + 0.34f * p
+    val pulseAlpha = if (p <= 0.001f) 0f else 0.42f * (1f - p)
 
     Box(
         modifier = modifier.size(size * 1.28f),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .scale(pulseScale)
-                .border(3.dp, tint.copy(alpha = pulseAlpha), CircleShape)
-        )
+        if (pulseAlpha > 0.001f) {
+            Box(
+                modifier = Modifier
+                    .size(size)
+                    .scale(pulseScale)
+                    .border(3.dp, tint.copy(alpha = pulseAlpha), CircleShape)
+            )
+        }
         CircleIconButton(
             icon = icon,
             contentDescription = contentDescriptionText,
@@ -1023,20 +1050,29 @@ fun TapHint(
     text: String = "Bấm vào đây",
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "tapHint")
-    val dy by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = -4f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 750, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "tapBounce"
-    )
+    val reduceMotion = rememberReduceMotionEnabled()
+    val dyAnim = remember { Animatable(0f) }
+
+    LaunchedEffect(reduceMotion) {
+        if (reduceMotion) {
+            dyAnim.snapTo(0f)
+        } else {
+            dyAnim.snapTo(0f)
+            dyAnim.animateTo(
+                targetValue = -4f,
+                animationSpec = repeatable(
+                    iterations = 4,
+                    animation = tween(durationMillis = 750, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
+                )
+            )
+            dyAnim.snapTo(0f)
+        }
+    }
 
     Row(
         modifier = modifier
-            .offset(y = dy.dp)
+            .offset(y = dyAnim.value.dp)
             .background(GuitarTheme.tangerine, RoundedCornerShape(50))
             .border(1.dp, GuitarTheme.lipColor(GuitarTheme.tangerine), RoundedCornerShape(50))
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -1099,16 +1135,22 @@ fun StreakFlameComposable(
     isLit: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val infinite = rememberInfiniteTransition(label = "flame")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1800, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "flamePhase"
-    )
+    val reduceMotion = rememberReduceMotionEnabled()
+    val phaseAnim = remember { Animatable(0f) }
+
+    // Settle continuous 60fps flame sway after a 1.8s ignition window (0 GPU churn when unlit or settled)
+    LaunchedEffect(isLit, reduceMotion) {
+        phaseAnim.snapTo(0f)
+        if (isLit && !reduceMotion) {
+            phaseAnim.animateTo(
+                targetValue = (2.0 * PI).toFloat(),
+                animationSpec = tween(durationMillis = 1800, easing = LinearEasing)
+            )
+            phaseAnim.snapTo(0f)
+        }
+    }
+
+    val phase = if (isLit) phaseAnim.value else 0f
 
     Canvas(
         modifier = modifier
@@ -1316,6 +1358,7 @@ fun SimpleSegmentedToggle(
             val selected = idx == selectedIndex
             Box(
                 modifier = Modifier
+                    .defaultMinSize(minHeight = 38.dp)
                     .clip(RoundedCornerShape(50))
                     .background(
                         color = if (selected) activeTint else Color.Transparent,

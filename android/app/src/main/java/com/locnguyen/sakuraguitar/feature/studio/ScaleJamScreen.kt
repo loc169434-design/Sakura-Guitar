@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -93,6 +94,7 @@ sealed interface ScaleJamIntent {
     data object SnapScaleToProgression : ScaleJamIntent
     data class SetJamTempo(val bpm: Int) : ScaleJamIntent
     data object ToggleJamPlayback : ScaleJamIntent
+    data object StopJamPlayback : ScaleJamIntent
     data object AdvanceJamChordBar : ScaleJamIntent
     data class HighlightTappedNote(val noteId: String?) : ScaleJamIntent
 }
@@ -162,6 +164,12 @@ class ScaleJamViewModel : ViewModel() {
                 }
             }
 
+            ScaleJamIntent.StopJamPlayback -> {
+                _uiState.update {
+                    if (!it.isJamPlaying) it else it.copy(isJamPlaying = false, activeChordBarIndex = 0)
+                }
+            }
+
             ScaleJamIntent.AdvanceJamChordBar -> {
                 _uiState.update { state ->
                     if (!state.isJamPlaying) return@update state
@@ -187,6 +195,8 @@ fun ScaleJamScreen(
     viewModel: ScaleJamViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isEnginePlaying by soundEngine.isPlaying.collectAsState()
+    var didStartBackingLoop by remember { mutableStateOf(false) }
 
     val scalePositions = remember(uiState.rootPitchClass, uiState.scaleKind, uiState.fretBox) {
         MusicTheoryEngine.positions(
@@ -214,8 +224,17 @@ fun ScaleJamScreen(
                 tempo = uiState.jamTempoBpm,
                 instrument = instrument
             )
+            didStartBackingLoop = true
         } else {
+            didStartBackingLoop = false
             soundEngine.stop()
+        }
+    }
+
+    LaunchedEffect(isEnginePlaying) {
+        if (uiState.isJamPlaying && didStartBackingLoop && !isEnginePlaying) {
+            didStartBackingLoop = false
+            viewModel.handleIntent(ScaleJamIntent.StopJamPlayback)
         }
     }
 
@@ -327,11 +346,19 @@ fun ScaleJamScreen(
                         highlightedNoteId = uiState.lastTappedNoteId,
                         onPluckNote = { pos ->
                             viewModel.handleIntent(ScaleJamIntent.HighlightTappedNote(pos.id))
-                            soundEngine.playNote(
-                                string = pos.string,
-                                fret = pos.fret,
-                                instrument = instrument
-                            )
+                            if (uiState.isJamPlaying) {
+                                soundEngine.playOverlayNote(
+                                    string = pos.string,
+                                    fret = pos.fret,
+                                    instrument = instrument
+                                )
+                            } else {
+                                soundEngine.playNote(
+                                    string = pos.string,
+                                    fret = pos.fret,
+                                    instrument = instrument
+                                )
+                            }
                         },
                         modifier = Modifier
                             .fillMaxWidth()
@@ -389,6 +416,7 @@ fun ScaleJamScreen(
                                 val isActiveBar = uiState.isJamPlaying && uiState.activeChordBarIndex == idx
                                 Box(
                                     modifier = Modifier
+                                        .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(
                                             if (isActiveBar) {
@@ -404,13 +432,21 @@ fun ScaleJamScreen(
                                         )
                                         .clickable {
                                             curriculum.chord(chordName)?.let { shape ->
-                                                soundEngine.playChord(
-                                                    chord = shape,
-                                                    instrument = instrument
-                                                )
+                                                if (uiState.isJamPlaying) {
+                                                    soundEngine.playOverlayChord(
+                                                        chord = shape,
+                                                        instrument = instrument
+                                                    )
+                                                } else {
+                                                    soundEngine.playChord(
+                                                        chord = shape,
+                                                        instrument = instrument
+                                                    )
+                                                }
                                             }
                                         }
-                                        .padding(horizontal = 11.dp, vertical = 5.dp)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = chordName,

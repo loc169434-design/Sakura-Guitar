@@ -32,8 +32,14 @@ struct TapHint: View {
         .offset(y: reduceMotion ? 0 : (bouncing ? -4 : 0))
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 0.75).repeatForever(autoreverses: true)) {
+            withAnimation(.easeInOut(duration: 0.65).repeatCount(4, autoreverses: true)) {
                 bouncing = true
+            }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(2600))
+                withAnimation(.easeOut(duration: 0.25)) {
+                    bouncing = false
+                }
             }
         }
         .accessibilityHidden(true)
@@ -107,10 +113,10 @@ struct PulsingPlayButton: View {
         .accessibilityLabel(accessibilityLabel)
         .onAppear {
             guard !reduceMotion else { return }
-            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false)) {
+            withAnimation(.easeOut(duration: 1.5).repeatCount(4, autoreverses: false)) {
                 pulseOuter = true
             }
-            withAnimation(.easeOut(duration: 1.6).repeatForever(autoreverses: false).delay(0.8)) {
+            withAnimation(.easeOut(duration: 1.5).repeatCount(4, autoreverses: false).delay(0.75)) {
                 pulseInner = true
             }
         }
@@ -165,7 +171,7 @@ struct EasyModeToggleButton: View {
                     .lineLimit(1)
             }
             .padding(.horizontal, 12)
-            .frame(minHeight: 38)
+            .frame(minHeight: 44)
             .background {
                 ZStack {
                     Capsule().fill(GuitarTheme.lip).offset(y: 2.5)

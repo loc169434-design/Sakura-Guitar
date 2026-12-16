@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.PanTool
@@ -88,6 +89,7 @@ private const val TWO_STAR_CPM = 15
 private const val ONE_STAR_CPM = 8
 private const val MIC_MATCH_THRESHOLD = 0.48f
 private const val MIC_DEBOUNCE_MS = 380L
+private val DISTINCT_CHORD_FALLBACKS = listOf("C", "G", "Am", "D", "Em", "A")
 
 data class ChordDrillPreset(
     val id: String,
@@ -159,13 +161,19 @@ class ChordTrainerViewModel : ViewModel() {
         when (intent) {
             is ChordTrainerIntent.SelectPreset -> {
                 _uiState.update { state ->
+                    val safeB = if (state.customChordA == state.customChordB) {
+                        DISTINCT_CHORD_FALLBACKS.first { it != state.customChordA }
+                    } else {
+                        state.customChordB
+                    }
                     val names = if (intent.preset.isCustom) {
-                        listOf(state.customChordA, state.customChordB)
+                        listOf(state.customChordA, safeB)
                     } else {
                         intent.preset.chordNames
                     }
                     state.copy(
                         selectedPreset = intent.preset,
+                        customChordB = safeB,
                         activeChordNames = names,
                         currentStepIndex = 0,
                         isRunning = false,
@@ -178,9 +186,19 @@ class ChordTrainerViewModel : ViewModel() {
 
             is ChordTrainerIntent.SetCustomChordA -> {
                 _uiState.update { state ->
-                    val names = listOf(intent.chordName, state.customChordB)
+                    val resolvedB = if (intent.chordName == state.customChordB) {
+                        if (state.customChordA != intent.chordName) {
+                            state.customChordA
+                        } else {
+                            DISTINCT_CHORD_FALLBACKS.first { it != intent.chordName }
+                        }
+                    } else {
+                        state.customChordB
+                    }
+                    val names = listOf(intent.chordName, resolvedB)
                     state.copy(
                         customChordA = intent.chordName,
+                        customChordB = resolvedB,
                         activeChordNames = if (state.selectedPreset.isCustom) names else state.activeChordNames,
                         currentStepIndex = 0
                     )
@@ -189,8 +207,18 @@ class ChordTrainerViewModel : ViewModel() {
 
             is ChordTrainerIntent.SetCustomChordB -> {
                 _uiState.update { state ->
-                    val names = listOf(state.customChordA, intent.chordName)
+                    val resolvedA = if (intent.chordName == state.customChordA) {
+                        if (state.customChordB != intent.chordName) {
+                            state.customChordB
+                        } else {
+                            DISTINCT_CHORD_FALLBACKS.first { it != intent.chordName }
+                        }
+                    } else {
+                        state.customChordA
+                    }
+                    val names = listOf(resolvedA, intent.chordName)
                     state.copy(
+                        customChordA = resolvedA,
                         customChordB = intent.chordName,
                         activeChordNames = if (state.selectedPreset.isCustom) names else state.activeChordNames,
                         currentStepIndex = 0
@@ -578,7 +606,7 @@ fun ChordTrainerScreen(
                                     viewModel.handleIntent(ChordTrainerIntent.SetCapoFret(it))
                                 },
                                 compact = true,
-                                minimalOverlay = true,
+                                minimalOverlay = false,
                                 externalPoseIndex = safeStepIdx,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -617,9 +645,11 @@ fun ChordTrainerScreen(
                     if (uiState.isFinished) {
                         // 3-Star Result Celebration
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceEvenly
+                            verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = "HOÀN THÀNH 60 GIÂY!",
@@ -653,7 +683,9 @@ fun ChordTrainerScreen(
                         }
                     } else {
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {

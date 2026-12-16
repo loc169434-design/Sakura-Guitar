@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -304,7 +305,7 @@ fun StudioHubScreen(
                                 )
                             }
                             Text(
-                                text = "Xoay bàn tay 3D 360°, bấm từng ngón 1→4 & kiểm tra bằng Micro thật",
+                                text = "Xoay bàn tay 3D 360°, ảnh tay thật, bấm từng ngón 1→4 & kiểm tra Micro",
                                 color = GuitarTheme.inkSecondary,
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -430,9 +431,9 @@ fun StudioHubScreen(
                             WeakSpotRow(
                                 spot = spot,
                                 onPracticeClick = {
-                                    val lessonId = spot.itemId
-                                    if (lessonId != null && curriculum.lesson(lessonId) != null) {
-                                        onOpenWeakSpotLesson(lessonId)
+                                    val itemId = spot.itemId
+                                    if (itemId != null && curriculum.item(itemId) != null) {
+                                        onOpenWeakSpotLesson(itemId)
                                     } else {
                                         onOpenWarmup()
                                     }
@@ -560,6 +561,7 @@ private fun WeakSpotRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .defaultMinSize(minHeight = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(GuitarTheme.surfaceRaised)
             .border(1.dp, GuitarTheme.border, RoundedCornerShape(10.dp))

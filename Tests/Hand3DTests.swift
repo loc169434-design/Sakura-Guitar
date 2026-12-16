@@ -312,6 +312,38 @@ enum Hand3DTests {
             let bytes = (attrs?[.size] as? NSNumber)?.intValue ?? 0
             precondition(bytes > 5_000_000 && bytes < 22_000_000, "Expected quantized 8-bit CoreML model < 22 MB for \(modelFile), got \(bytes)")
         }
+
+        // Phase 21: Wikimedia Commons CC BY-SA 3.0 Real Chord Photographs (18 curriculum chords + Am7)
+        precondition(Hand3DPoseEngine.chordPhotoSlug(for: "") == nil, "Empty chordName must return nil slug")
+        precondition(Hand3DPoseEngine.chordPhotoSlug(for: "D1 · P5") == nil, "Single-note title must return nil slug")
+
+        var verifiedPhotoSlugs: Set<String> = []
+        let allExpectedChordNames = curriculum.chords.map(\.name) + ["Am7"]
+        for chordName in allExpectedChordNames {
+            guard let iosAssetName = Hand3DPoseEngine.chordPhotoSlug(for: chordName),
+                  let rawSlug = Hand3DPoseEngine.chordPhotoRawSlug(for: chordName) else {
+                preconditionFailure("Missing chordPhotoSlug mapping for \(chordName)")
+            }
+            precondition(iosAssetName == "chord_photo_\(rawSlug)", "Unexpected iOS asset name \(iosAssetName)")
+            verifiedPhotoSlugs.insert(rawSlug)
+
+            let imagesetDir = "Sakura Guitar/Assets.xcassets/ChordPhotos/\(iosAssetName).imageset"
+            let contentsPath = "\(imagesetDir)/Contents.json"
+            let jpgPath = "\(imagesetDir)/\(iosAssetName).jpg"
+            precondition(fm.fileExists(atPath: contentsPath), "Missing Contents.json for \(chordName) at \(contentsPath)")
+            precondition(fm.fileExists(atPath: jpgPath), "Missing chord photo JPEG for \(chordName) at \(jpgPath)")
+
+            if let data = try? Data(contentsOf: URL(fileURLWithPath: jpgPath)) {
+                precondition(data.count > 20_000 && data.count < 200_000, "Unexpected chord photo size \(data.count) for \(jpgPath)")
+                precondition(data[0] == 0xFF && data[1] == 0xD8, "Invalid JPEG magic header for \(jpgPath)")
+            } else {
+                preconditionFailure("Unable to read chord photo data at \(jpgPath)")
+            }
+
+            let androidJpgPath = "android/app/src/main/assets/chord_photos/\(rawSlug).jpg"
+            precondition(fm.fileExists(atPath: androidJpgPath), "Missing synced Android chord photo at \(androidJpgPath)")
+        }
+        precondition(verifiedPhotoSlugs.count == 19, "Expected 19 distinct chord photo slugs, got \(verifiedPhotoSlugs.count)")
     }
 
     private static func computeBoneWorldMatrices(

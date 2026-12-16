@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 
 struct TunerView: View {
@@ -19,7 +20,17 @@ struct TunerView: View {
     @State private var showSettings = false
     @State private var containerWidth: CGFloat = 0
     @State private var suppressTuningReset = false
+    @State private var isVisible = false
     let audio: GuitarAudio
+    var isModalPresented: Bool = false
+
+    private var isListening: Bool {
+        audio.mode == .listening || audio.mode == .requesting
+    }
+
+    private var canAutoListen: Bool {
+        isVisible && !micPaused && !showSettings && !isModalPresented && scenePhase == .active && audio.error == nil
+    }
 
     private var isWide: Bool {
         GuitarTheme.isWide(horizontalSizeClass)
@@ -58,10 +69,17 @@ struct TunerView: View {
         return nil
     }
 
+    private var resolvedTargetMIDI: Int? {
+        pegCoachEnabled ? tuning.midi(for: activeCoachString) : targetMIDI
+    }
+
     private var offset: Double? {
-        guard let reading = audio.reading, let targetMIDI else { return nil }
-        let value = Pitch.cents(reading.frequency, from: Pitch.frequency(targetMIDI, reference: reference))
-        return abs(value) <= 160 ? value : nil
+        guard let reading = audio.reading, let midi = resolvedTargetMIDI else { return nil }
+        let value = Pitch.cents(reading.frequency, from: Pitch.frequency(midi, reference: reference))
+        if autoMode && !pegCoachEnabled {
+            return abs(value) <= 160 ? value : nil
+        }
+        return value
     }
 
     private var status: (text: String, icon: String, color: Color) {
@@ -89,10 +107,15 @@ struct TunerView: View {
 
                     landscapeStudioGrid(isCompactHeight: isCompactHeight)
 
-                    if !isCompactHeight {
-                        HStack(alignment: .top, spacing: 16) {
-                            pitchTraceCard
+                    if isSideBySide {
+                        HStack(alignment: .top, spacing: isCompactHeight ? 12 : 16) {
+                            pitchTraceCard(isCompactHeight: isCompactHeight)
                             stringStatusCard
+                        }
+                    } else {
+                        VStack(spacing: 10) {
+                            stringStatusCard
+                            pitchTraceCard(isCompactHeight: isCompactHeight)
                         }
                     }
 
@@ -104,7 +127,7 @@ struct TunerView: View {
                                 Button("Mở Cài đặt") {
                                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                                 }
-                                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 40))
+                                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 44))
                             }
                         }
                         .guitarCard(padding: 12)
@@ -121,26 +144,58 @@ struct TunerView: View {
         .background(GuitarTheme.background.ignoresSafeArea())
         .sheet(isPresented: $showSettings) { SettingsSheet() }
         .onAppear {
-            if !isWide && !instrument.tunings.contains(tuning) { tuning = .standard }
-            if !micPaused && audio.mode == .idle { audio.listen() }
+            isVisible = true
+            if !instrument.tunings.contains(tuning) { tuning = .standard }
+            if canAutoListen && audio.mode == .idle { audio.listen() }
         }
-        .onDisappear { audio.stop() }
+        .onDisappear {
+            isVisible = false
+            audio.stop()
+        }
         .onChange(of: scenePhase) { _, value in
-            if value == .active && !micPaused && audio.mode == .idle && audio.error == nil {
+            if value == .active && canAutoListen && audio.mode == .idle {
+                audio.listen()
+            }
+        }
+        .onChange(of: isModalPresented) { _, presented in
+            if !presented && canAutoListen && audio.mode == .idle {
+                audio.listen()
+            }
+        }
+        .onChange(of: showSettings) { _, presented in
+            if presented {
+                audio.stop()
+            } else if canAutoListen && audio.mode == .idle {
+                audio.listen()
+            }
+        }
+        .onChange(of: audio.mode) { oldMode, newMode in
+            if (oldMode == .playing || oldMode == .preparing) && newMode == .idle && canAutoListen {
+                audio.listen()
+            }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
+            let typeValue = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+            if typeValue == AVAudioSession.InterruptionType.ended.rawValue,
+               canAutoListen,
+               audio.mode == .idle {
                 audio.listen()
             }
         }
         .onChange(of: instrument) { _, newValue in
             if suppressTuningReset {
                 suppressTuningReset = false
-            } else if !isWide && !newValue.tunings.contains(tuning) {
+            } else if !newValue.tunings.contains(tuning) {
                 tuning = .standard
             }
             tunedStrings.removeAll()
             inTuneStartTime = nil
             inTuneTargetString = nil
             pitchTrace.removeAll()
-            if audio.mode == .playing || audio.mode == .preparing { audio.stop() }
+            if audio.mode == .playing || audio.mode == .preparing {
+                audio.stop()
+                if canAutoListen { audio.listen() }
+            }
         }
         .onChange(of: tuning) { _, _ in
             tunedStrings.removeAll()
@@ -180,6 +235,8 @@ struct TunerView: View {
                     Capsule()
                         .stroke(pegCoachEnabled ? GuitarTheme.primaryDeep : GuitarTheme.border, lineWidth: 1.5)
                 )
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
 
@@ -197,6 +254,23 @@ struct TunerView: View {
             }
 
             Spacer(minLength: 4)
+
+            if !tunedStrings.isEmpty {
+                Button {
+                    tunedStrings.removeAll()
+                } label: {
+                    Text("Đặt lại")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.teal)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(GuitarTheme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
 
             Text("\(tunedStrings.count)/6 dây chuẩn")
                 .font(.caption.weight(.bold).monospacedDigit())
@@ -248,9 +322,22 @@ struct TunerView: View {
                     Text(tuning.rawValue)
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
-                    Text("· A4 \(reference) Hz")
-                        .font(.caption.weight(.semibold).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.muted)
+                    Button {
+                        audio.stop()
+                        showSettings = true
+                    } label: {
+                        HStack(spacing: 4) {
+                            Text("· A4 \(reference) Hz")
+                                .font(.caption.weight(.semibold).monospacedDigit())
+                            Image(systemName: "slider.horizontal.3")
+                                .font(.system(size: 10, weight: .bold))
+                        }
+                        .foregroundStyle(GuitarTheme.teal)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Chuẩn A4 \(reference) Hz, chạm để chỉnh")
                     Spacer(minLength: 4)
                     HStack(spacing: 6) {
                         Text("Tự động")
@@ -293,6 +380,8 @@ struct TunerView: View {
                                         selected ? GuitarTheme.primary : GuitarTheme.raised,
                                         in: Capsule()
                                     )
+                                    .frame(minHeight: 44)
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -306,7 +395,7 @@ struct TunerView: View {
 
     private func guitarPluckStrip(isCompactHeight: Bool) -> some View {
         let s = activeCoachString
-        let stringH: CGFloat = isCompactHeight ? 13 : 16
+        let stringH: CGFloat = isCompactHeight ? 18 : 20
 
         return VStack(alignment: .leading, spacing: 5) {
             HStack(spacing: 6) {
@@ -325,7 +414,7 @@ struct TunerView: View {
                 }
             }
 
-            VStack(spacing: 2) {
+            VStack(spacing: 0) {
                 ForEach((1...6).reversed(), id: \.self) { string in
                     let isActive = s == string
                     let isTuned = tunedStrings.contains(string)
@@ -375,6 +464,8 @@ struct TunerView: View {
                                 .foregroundStyle(isActive ? GuitarTheme.primaryDeep : GuitarTheme.muted)
                                 .frame(width: 18)
                         }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
@@ -395,18 +486,19 @@ struct TunerView: View {
         let loosenArrow = ccwLoosen ? "↺" : "↻"
         let loosenWords = ccwLoosen ? "ngược chiều kim đồng hồ" : "xuôi chiều kim đồng hồ"
 
+        let nextUntuned = nextUntunedString(after: s)
         let turnLine: (text: String, tint: Color, fill: Color) = switch activeTurnDirection {
         case .tighten:
             ("\(tightenArrow) Vặn \(tightenWords) để CĂNG dây lên", GuitarTheme.color(0xB45309), GuitarTheme.gold.opacity(0.14))
         case .loosen:
             ("\(loosenArrow) Vặn \(loosenWords) để NỚI LỎNG dây", GuitarTheme.pink, GuitarTheme.pink.opacity(0.12))
         case .tuned:
-            ("✓ Đã chuẩn — Chuyển sang dây tiếp theo →", GuitarTheme.primaryDeep, GuitarTheme.mintSoft)
+            (nextUntuned == nil ? "✓ Cả 6 dây đã chuẩn! Sẵn sàng chơi đàn 🎉" : "✓ Đã chuẩn — Chuyển sang dây tiếp theo →", GuitarTheme.primaryDeep, GuitarTheme.mintSoft)
         case nil:
             ("Âm trầm → vặn \(tightenArrow) căng lên · Âm cao → vặn \(loosenArrow) nới xuống", GuitarTheme.teal, GuitarTheme.raised)
         }
 
-        let listening = !micPaused
+        let listening = isListening
 
         return VStack(alignment: .leading, spacing: isCompactHeight ? 6 : 8) {
             VStack(alignment: .leading, spacing: 4) {
@@ -459,12 +551,14 @@ struct TunerView: View {
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
-                        .frame(minHeight: isCompactHeight ? 34 : 38)
+                        .frame(minHeight: isCompactHeight ? 36 : 38)
                         .background(GuitarTheme.primary, in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
 
-                if let next = nextUntunedString(after: s) {
+                if let next = nextUntuned {
                     Button {
                         selectString(next)
                     } label: {
@@ -472,9 +566,11 @@ struct TunerView: View {
                             .font(.system(.caption, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.ink)
                             .padding(.horizontal, 10)
-                            .frame(minHeight: isCompactHeight ? 34 : 38)
+                            .frame(minHeight: isCompactHeight ? 36 : 38)
                             .background(GuitarTheme.raised, in: Capsule())
                             .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+                            .frame(minHeight: 44)
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -482,19 +578,14 @@ struct TunerView: View {
                 Spacer(minLength: 4)
 
                 Button {
-                    micPaused.toggle()
-                    if micPaused {
-                        audio.stop()
-                    } else {
-                        audio.listen()
-                    }
+                    toggleMicrophone()
                 } label: {
                     Image(systemName: listening ? "mic.fill" : "mic.slash.fill")
                 }
                 .buttonStyle(CircleIconButtonStyle(
                     fill: listening ? GuitarTheme.primary : GuitarTheme.surface,
                     foreground: listening ? .white : GuitarTheme.ink,
-                    size: isCompactHeight ? 36 : 42
+                    size: 44
                 ))
                 .accessibilityLabel(listening ? "Tắt micro" : "Bật micro")
             }
@@ -527,16 +618,16 @@ struct TunerView: View {
         let order = [6, 5, 4, 3, 2, 1]
         if let idx = order.firstIndex(of: current) {
             let rotated = Array(order[(idx + 1)...]) + Array(order[..<idx])
-            return rotated.first(where: { !tunedStrings.contains($0) }) ?? rotated.first
+            return rotated.first(where: { !tunedStrings.contains($0) })
         }
         return order.first(where: { !tunedStrings.contains($0) })
     }
 
-    private var pitchTraceCard: some View {
+    private func pitchTraceCard(isCompactHeight: Bool) -> some View {
         BentoCard("Cao độ 6 giây", icon: "waveform.path.ecg", tint: GuitarTheme.mint) {
             ZStack {
                 PitchTraceView(samples: pitchTrace)
-                    .frame(height: 112)
+                    .frame(height: isCompactHeight ? 88 : 112)
 
                 if pitchTrace.isEmpty {
                     Text(audio.error == nil ? "Gảy dây để xem biểu đồ cao độ" : "Chưa có micro")
@@ -564,7 +655,7 @@ struct TunerView: View {
                 ForEach((1...6).reversed(), id: \.self) { string in
                     let midi = tuning.midi(for: string)
                     let isTuned = tunedStrings.contains(string)
-                    let isSelected = targetString == string
+                    let isSelected = (pegCoachEnabled ? activeCoachString : targetString) == string
 
                     HStack(spacing: 6) {
                         Text("\(string)")
@@ -601,11 +692,17 @@ struct TunerView: View {
             }
         } trailing: {
             if !tunedStrings.isEmpty {
-                Button("Đặt lại") {
+                Button {
                     tunedStrings.removeAll()
+                } label: {
+                    Text("Đặt lại")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.teal)
+                        .padding(.horizontal, 6)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .font(.caption.weight(.bold))
-                .foregroundStyle(GuitarTheme.teal)
+                .buttonStyle(.plain)
             } else {
                 Text("\(tunedStrings.count)/6")
                     .font(.caption.weight(.bold).monospacedDigit())
@@ -627,6 +724,8 @@ struct TunerView: View {
                         .background {
                             if selected { Capsule().fill(GuitarTheme.primary) }
                         }
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(selected ? .isSelected : [])
@@ -650,15 +749,10 @@ struct TunerView: View {
     }
 
     private var bottomControls: some View {
-        let listening = !micPaused
+        let listening = isListening
         return HStack(spacing: 16) {
             Button {
-                micPaused.toggle()
-                if micPaused {
-                    audio.stop()
-                } else {
-                    audio.listen()
-                }
+                toggleMicrophone()
             } label: {
                 Image(systemName: listening ? "mic.fill" : "mic.slash.fill")
             }
@@ -682,6 +776,16 @@ struct TunerView: View {
             }
             .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 46))
             .accessibilityLabel("Nghe âm mẫu")
+        }
+    }
+
+    private func toggleMicrophone() {
+        if isListening {
+            micPaused = true
+            audio.stop()
+        } else {
+            micPaused = false
+            audio.listen()
         }
     }
 
@@ -714,13 +818,14 @@ struct TunerView: View {
             pitchTrace.append(PitchTraceSample(time: now, cents: min(50, max(-50, offset))))
         }
 
-        if let targetString, let offset, abs(offset) <= 5 {
-            if inTuneTargetString == targetString {
+        let currentString = pegCoachEnabled ? activeCoachString : targetString
+        if let currentString, let offset, abs(offset) <= 5 {
+            if inTuneTargetString == currentString {
                 if let start = inTuneStartTime, now.timeIntervalSince(start) >= 1.0 {
-                    tunedStrings.insert(targetString)
+                    tunedStrings.insert(currentString)
                 }
             } else {
-                inTuneTargetString = targetString
+                inTuneTargetString = currentString
                 inTuneStartTime = now
             }
         } else {

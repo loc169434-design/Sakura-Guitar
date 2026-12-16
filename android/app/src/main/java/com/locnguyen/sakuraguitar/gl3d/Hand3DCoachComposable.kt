@@ -3,8 +3,10 @@ package com.locnguyen.sakuraguitar.gl3d
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,8 +56,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -75,15 +84,20 @@ import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
 import com.locnguyen.sakuraguitar.core.model.Pitch
 import com.locnguyen.sakuraguitar.core.model.StringPluckState
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 private const val PREFS_NAME = "sakura_guitar_prefs"
 private const val KEY_SHOW_COLOR_BANDS = "guitar.hand3d.colorBands"
+private const val KEY_CHORD_VISUAL_MODE = "guitar.chordVisualMode"
+private const val KEY_REFERENCE_A4_HZ = "guitar.referenceA4"
+private const val CHORD_VISUAL_MODE_3D = "3d"
+private const val CHORD_VISUAL_MODE_PHOTO = "photo"
 private const val MIC_POLL_INTERVAL_MS = 85L
 private const val STEP_PREP_DELAY_MS = 280L
 private const val STEP_ADVANCE_DELAY_MS = 820L
@@ -93,9 +107,12 @@ private const val MIC_CHORD_MATCH_THRESHOLD = 0.48f
 private const val MIC_NOTE_TOLERANCE_CENTS = 38.0
 private const val MIN_CAPO_FRET = 0
 private const val MAX_CAPO_FRET = 7
+private const val MIN_REFERENCE_A4_HZ = 435
+private const val MAX_REFERENCE_A4_HZ = 445
 private const val STANDARD_REFERENCE_A4_HZ = 440
 
 private val STAGE_CREAM_BG = Color(0xFFF1ECE1)
+private val PHOTO_STAGE_DARK_BG = Color(0xFF1F1915)
 private val HUMAN_SKIN_DOT_COLOR = Color(0xFFDC9C77)
 private val CAPO_TEXT_AMBER = Color(0xFF78350F)
 private val CAPO_PIP_TEXT_AMBER = Color(0xFF92400E)
@@ -107,6 +124,25 @@ private val FINGER_LEGEND_ITEMS: List<Pair<Int, String>> = listOf(
     3 to "3 Áp",
     4 to "4 Út"
 )
+
+private object ChordPhotoBitmapCache {
+    private val cache = ConcurrentHashMap<String, ImageBitmap>()
+
+    fun load(context: Context, slug: String?): ImageBitmap? {
+        val normalized = slug?.trim().orEmpty()
+        if (normalized.isEmpty()) return null
+        cache[normalized]?.let { return it }
+        return try {
+            context.assets.open("chord_photos/$normalized.jpg").use { stream ->
+                BitmapFactory.decodeStream(stream)?.asImageBitmap()?.also { bitmap ->
+                    cache[normalized] = bitmap
+                }
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+}
 
 @Composable
 fun Hand3DCoachComposable(
@@ -120,6 +156,7 @@ fun Hand3DCoachComposable(
     minimalOverlay: Boolean = false,
     externalPoseIndex: Int? = null,
     onMicVerified: (() -> Unit)? = null,
+    onPoseIndexChanged: ((Int) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -140,6 +177,11 @@ fun Hand3DCoachComposable(
     var cameraResetToken by remember { mutableIntStateOf(0) }
     var shouldShowColorBands by remember {
         mutableStateOf(prefs.getBoolean(KEY_SHOW_COLOR_BANDS, true))
+    }
+    var chordVisualMode by remember {
+        mutableStateOf(
+            prefs.getString(KEY_CHORD_VISUAL_MODE, CHORD_VISUAL_MODE_3D) ?: CHORD_VISUAL_MODE_3D
+        )
     }
 
     var pressedFingers by remember { mutableStateOf(ALL_PRESSED_FINGERS) }
@@ -166,9 +208,24 @@ fun Hand3DCoachComposable(
         .coerceIn(0, safePoses.lastIndex)
     val currentPose = safePoses[resolvedPoseIndex]
 
+    val activeChordPhotoSlug = remember(currentPose.chordName) {
+        Hand3DPoseEngine.chordPhotoSlug(currentPose.chordName)
+    }
+    val activeChordPhotoBitmap = remember(context, activeChordPhotoSlug) {
+        ChordPhotoBitmapCache.load(context, activeChordPhotoSlug)
+    }
+    val hasChordPhotoOption = !minimalOverlay && activeChordPhotoSlug != null && activeChordPhotoBitmap != null
+    val isShowingRealPhoto = hasChordPhotoOption && chordVisualMode == CHORD_VISUAL_MODE_PHOTO
+
     val latestCurrentPose by rememberUpdatedState(currentPose)
     val latestCapo by rememberUpdatedState(clampedCapo)
     val latestOnMicVerified by rememberUpdatedState(onMicVerified)
+    val latestOnPoseIndexChanged by rememberUpdatedState(onPoseIndexChanged)
+
+    fun currentReferenceA4Hz(): Int {
+        return prefs.getInt(KEY_REFERENCE_A4_HZ, STANDARD_REFERENCE_A4_HZ)
+            .coerceIn(MIN_REFERENCE_A4_HZ, MAX_REFERENCE_A4_HZ)
+    }
 
     fun resetPoseState() {
         pressedFingers = ALL_PRESSED_FINGERS
@@ -179,12 +236,15 @@ fun Hand3DCoachComposable(
     }
 
     fun stopMicCheck(shouldStopEngine: Boolean) {
+        val wasChecking = isMicChecking
         isMicChecking = false
         micPollJob?.cancel()
         micPollJob = null
-        if (shouldStopEngine && didStartAudioFromCoach) {
-            audioEngine?.stopListening()
-            didStartAudioFromCoach = false
+        if (shouldStopEngine && (didStartAudioFromCoach || wasChecking)) {
+            if (didStartAudioFromCoach) {
+                audioEngine?.stopListening()
+                didStartAudioFromCoach = false
+            }
         }
     }
 
@@ -194,7 +254,7 @@ fun Hand3DCoachComposable(
         micMatchScore = 1.0
         micVerifiedGlowToken += 1
         stepBannerText = "Micro xác nhận: bạn đã bấm đúng thế tay trên đàn thật!"
-        stopMicCheck(shouldStopEngine = false)
+        stopMicCheck(shouldStopEngine = true)
         latestOnMicVerified?.invoke()
     }
 
@@ -229,7 +289,7 @@ fun Hand3DCoachComposable(
             val (firstString, firstFret) = activeFrets.first()
             val tuningPitches = GuitarTuning.STANDARD.pitches
             val targetMidi = tuningPitches[(6 - firstString).coerceIn(0, 5)] + firstFret
-            val targetHz = Pitch.frequency(targetMidi, reference = STANDARD_REFERENCE_A4_HZ)
+            val targetHz = Pitch.frequency(targetMidi, reference = currentReferenceA4Hz())
             val centsOff = abs(Pitch.cents(currentReading.frequency, from = targetHz))
             micMatchScore = (1.0 - centsOff / 100.0).coerceAtLeast(0.0)
             if (centsOff <= MIC_NOTE_TOLERANCE_CENTS) {
@@ -294,6 +354,18 @@ fun Hand3DCoachComposable(
         }
     }
 
+    fun updateVisualMode(newMode: String) {
+        if (chordVisualMode == newMode) return
+        if (newMode == CHORD_VISUAL_MODE_PHOTO && isPlayingSequence) {
+            sequenceJob?.cancel()
+            sequenceJob = null
+            isPlayingSequence = false
+            resetPoseState()
+        }
+        chordVisualMode = newMode
+        prefs.edit().putString(KEY_CHORD_VISUAL_MODE, newMode).apply()
+    }
+
     fun playSingleStepNote(step: FingerPlacementStep) {
         val tuningPitches = GuitarTuning.STANDARD.pitches
         val idx = 6 - step.string
@@ -317,7 +389,7 @@ fun Hand3DCoachComposable(
         } else {
             soundEngine.playNote(
                 midi = midi,
-                reference = STANDARD_REFERENCE_A4_HZ,
+                reference = currentReferenceA4Hz(),
                 length = 1.0,
                 instrument = instrument
             )
@@ -326,7 +398,7 @@ fun Hand3DCoachComposable(
     }
 
     fun playFullPoseSound() {
-        stopMicCheck(shouldStopEngine = false)
+        stopMicCheck(shouldStopEngine = true)
         strumGlowToken += 1
         val shifted = Hand3DPoseEngine.transposedFrets(
             Hand3DPoseEngine.fretsForPose(currentPose),
@@ -344,12 +416,14 @@ fun Hand3DCoachComposable(
         sequenceJob?.cancel()
         sequenceJob = null
         isPlayingSequence = false
+        stopMicCheck(shouldStopEngine = true)
         val oldFrets = Hand3DPoseEngine.transposedFrets(
             Hand3DPoseEngine.fretsForPose(currentPose),
             clampedCapo
         )
         val clampedIdx = index.coerceIn(0, safePoses.lastIndex)
         selectedPoseIndex = clampedIdx
+        latestOnPoseIndexChanged?.invoke(clampedIdx)
         isMicVerified = false
         micMatchScore = 0.0
         resetPoseState()
@@ -444,13 +518,16 @@ fun Hand3DCoachComposable(
     }
 
     LaunchedEffect(poses) {
+        stopMicCheck(shouldStopEngine = true)
         selectedPoseIndex = 0
+        latestOnPoseIndexChanged?.invoke(0)
         isMicVerified = false
         micMatchScore = 0.0
         resetPoseState()
     }
 
     LaunchedEffect(externalPoseIndex) {
+        stopMicCheck(shouldStopEngine = true)
         isMicVerified = false
         micMatchScore = 0.0
         resetPoseState()
@@ -471,6 +548,7 @@ fun Hand3DCoachComposable(
             sequenceJob = null
             stopMicCheck(shouldStopEngine = true)
             glSurfaceViewRef?.onPause()
+            glSurfaceViewRef = null
         }
     }
 
@@ -484,7 +562,8 @@ fun Hand3DCoachComposable(
         cameraPreset = cameraPreset,
         cameraResetToken = cameraResetToken,
         strumGlowToken = strumGlowToken,
-        micVerifiedGlowToken = micVerifiedGlowToken
+        micVerifiedGlowToken = micVerifiedGlowToken,
+        isFretboardOnlyFraming = minimalOverlay
     )
 
     BoxWithConstraints(modifier = modifier) {
@@ -497,32 +576,104 @@ fun Hand3DCoachComposable(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(if (isTight) 6.dp else 8.dp)
         ) {
+            // Persisted 44dp "🖐 Tay 3D | 📷 Ảnh thật" switcher bar (+ chord pills) outside PlayAlong
+            if (hasChordPhotoOption) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ChordVisualModeSwitcher(
+                        visualMode = chordVisualMode,
+                        onSelectMode = ::updateVisualMode
+                    )
+
+                    if (safePoses.size > 1 && externalPoseIndex == null) {
+                        Spacer(modifier = Modifier.weight(1f, fill = false))
+                        ChordSwitcherRow(
+                            poses = safePoses,
+                            selectedIndex = resolvedPoseIndex,
+                            isTight = isTight,
+                            onSelect = ::selectPoseAtIndex,
+                            modifier = Modifier.horizontalScroll(rememberScrollState())
+                        )
+                    }
+                }
+            }
+
             val stageShape = RoundedCornerShape(16.dp)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(stageShape)
-                    .background(STAGE_CREAM_BG)
+                    .background(if (isShowingRealPhoto) PHOTO_STAGE_DARK_BG else STAGE_CREAM_BG)
                     .border(
                         width = if (isMicVerified) 2.2.dp else 1.5.dp,
                         color = if (isMicVerified) GuitarTheme.mint else GuitarTheme.border,
                         shape = stageShape
                     )
             ) {
-                AndroidView(
-                    factory = { ctx ->
-                        Hand3DGlSurfaceView(ctx).also { view ->
+                if (isShowingRealPhoto && activeChordPhotoBitmap != null) {
+                    Image(
+                        bitmap = activeChordPhotoBitmap,
+                        contentDescription = "${currentPose.title} · Ảnh tay thật",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+
+                    // Subtle top & bottom contrast scrims so badges & live mic/strum buttons stay legible
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .align(Alignment.TopCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Black.copy(alpha = 0.42f),
+                                        Color.Transparent
+                                    )
+                                )
+                            )
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(62.dp)
+                            .align(Alignment.BottomCenter)
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.48f)
+                                    )
+                                )
+                            )
+                    )
+                } else {
+                    AndroidView(
+                        factory = { ctx ->
+                            Hand3DGlSurfaceView(ctx).also { view ->
+                                glSurfaceViewRef = view
+                                view.isTouchOrbitEnabled = !minimalOverlay
+                                view.sceneRenderer.submitSnapshot(renderSnapshot)
+                            }
+                        },
+                        update = { view ->
                             glSurfaceViewRef = view
+                            view.isTouchOrbitEnabled = !minimalOverlay
                             view.sceneRenderer.submitSnapshot(renderSnapshot)
-                        }
-                    },
-                    update = { view ->
-                        glSurfaceViewRef = view
-                        view.sceneRenderer.submitSnapshot(renderSnapshot)
-                    },
-                    modifier = Modifier.fillMaxSize()
-                )
+                        },
+                        onRelease = { view ->
+                            view.onPause()
+                            if (glSurfaceViewRef === view) {
+                                glSurfaceViewRef = null
+                            }
+                        },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
 
                 if (minimalOverlay) {
                     MinimalPipOverlayBadge(
@@ -532,6 +683,92 @@ fun Hand3DCoachComposable(
                             .align(Alignment.TopStart)
                             .padding(8.dp)
                     )
+                } else if (isShowingRealPhoto) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(if (isTight) 8.dp else 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        // Photo Mode Top Overlay: "C · Ảnh tay thật" badge + Capo Dropdown
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            RealPhotoChordBadge(
+                                currentPose = currentPose,
+                                capoFret = clampedCapo
+                            )
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            CapoDropdownPill(
+                                currentPose = currentPose,
+                                capoFret = clampedCapo,
+                                isCompactLabels = isTight || isNarrowControls,
+                                isExpanded = isCapoMenuExpanded,
+                                onExpandedChange = { isCapoMenuExpanded = it },
+                                onCapoSelect = { newFret ->
+                                    isCapoMenuExpanded = false
+                                    onCapoChange(newFret.coerceIn(MIN_CAPO_FRET, MAX_CAPO_FRET))
+                                }
+                            )
+                        }
+
+                        if (isMicChecking || isMicVerified) {
+                            MicStatusBanner(
+                                currentPose = currentPose,
+                                capoFret = clampedCapo,
+                                isMicVerified = isMicVerified,
+                                micMatchScore = micMatchScore,
+                                isTight = isTight
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.weight(1f))
+
+                        // Photo Mode Bottom Overlay: Live Mic Verification + Strum Preview
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (!isNarrowControls && !isMicChecking) {
+                                val creditShape = RoundedCornerShape(50)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(creditShape)
+                                        .background(GuitarTheme.surface.copy(alpha = 0.88f))
+                                        .border(0.8.dp, GuitarTheme.border, creditShape)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text(
+                                        text = "Ảnh tay thật · CC BY-SA 3.0",
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = GuitarTheme.muted,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.weight(1f))
+
+                            LiveMicVerifyActionPill(
+                                isMicVerified = isMicVerified,
+                                isMicChecking = isMicChecking,
+                                isNarrowControls = isNarrowControls,
+                                isTight = isTight,
+                                onClick = ::toggleMicCheck
+                            )
+
+                            StrumPreviewActionPill(
+                                isTight = isTight,
+                                onClick = ::playFullPoseSound
+                            )
+                        }
+                    }
                 } else {
                     Column(
                         modifier = Modifier
@@ -539,7 +776,7 @@ fun Hand3DCoachComposable(
                             .padding(if (isTight) 8.dp else 10.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
-                        // Top Overlay: 4 Camera Presets + Capo 0..7 + Color-Band Toggle + Chord Switcher
+                        // 3D Mode Top Overlay: 4 Camera Presets + Capo 0..7 + Color-Band Toggle (+ Chord Switcher if no photo bar)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -577,7 +814,8 @@ fun Hand3DCoachComposable(
                                             .padding(
                                                 horizontal = if (isNarrowControls) 6.5.dp else if (isTight) 8.dp else 9.dp,
                                                 vertical = 5.dp
-                                            )
+                                            ),
+                                        contentAlignment = Alignment.Center
                                     ) {
                                         Text(
                                             text = if (shouldUseShortCameraLabels) preset.shortLabel else preset.label,
@@ -612,7 +850,7 @@ fun Hand3DCoachComposable(
                                 }
                             )
 
-                            if (!shouldStackChordPills && safePoses.size > 1 && externalPoseIndex == null) {
+                            if (!hasChordPhotoOption && !shouldStackChordPills && safePoses.size > 1 && externalPoseIndex == null) {
                                 ChordSwitcherRow(
                                     poses = safePoses,
                                     selectedIndex = resolvedPoseIndex,
@@ -622,7 +860,7 @@ fun Hand3DCoachComposable(
                             }
                         }
 
-                        if (shouldStackChordPills && externalPoseIndex == null) {
+                        if (!hasChordPhotoOption && shouldStackChordPills && externalPoseIndex == null) {
                             ChordSwitcherRow(
                                 poses = safePoses,
                                 selectedIndex = resolvedPoseIndex,
@@ -671,57 +909,13 @@ fun Hand3DCoachComposable(
 
                             Spacer(modifier = Modifier.weight(1f))
 
-                            // 🎙 Bấm thử đàn thật
-                            val micShape = RoundedCornerShape(50)
-                            val micBg = when {
-                                isMicVerified -> GuitarTheme.mint
-                                isMicChecking -> GuitarTheme.oceanBlue
-                                else -> GuitarTheme.surface.copy(alpha = 0.95f)
-                            }
-                            val micFg = if (isMicChecking || isMicVerified) Color.White else GuitarTheme.ink
-                            val micLabel = when {
-                                isMicVerified -> "Đã chuẩn ✓"
-                                isMicChecking -> "Đang nghe..."
-                                isNarrowControls -> "🎙 Bấm thử"
-                                else -> "🎙 Bấm thử đàn thật"
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .clip(micShape)
-                                    .background(micBg)
-                                    .then(
-                                        if (!isMicChecking && !isMicVerified) {
-                                            Modifier.border(1.2.dp, GuitarTheme.border, micShape)
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                    .clickable { toggleMicCheck() }
-                                    .padding(
-                                        horizontal = if (isTight) 9.dp else 11.dp,
-                                        vertical = if (isTight) 6.dp else 7.dp
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = when {
-                                        isMicVerified -> Icons.Rounded.CheckCircle
-                                        isMicChecking -> Icons.Rounded.GraphicEq
-                                        else -> Icons.Rounded.Mic
-                                    },
-                                    contentDescription = null,
-                                    tint = micFg,
-                                    modifier = Modifier.size(if (isTight) 13.dp else 15.dp)
-                                )
-                                Text(
-                                    text = micLabel,
-                                    fontSize = if (isTight) 11.sp else 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = micFg,
-                                    maxLines = 1
-                                )
-                            }
+                            LiveMicVerifyActionPill(
+                                isMicVerified = isMicVerified,
+                                isMicChecking = isMicChecking,
+                                isNarrowControls = isNarrowControls,
+                                isTight = isTight,
+                                onClick = ::toggleMicCheck
+                            )
 
                             // ▶ Xem đặt từng ngón
                             val seqShape = RoundedCornerShape(50)
@@ -759,35 +953,10 @@ fun Hand3DCoachComposable(
                                 )
                             }
 
-                            // 🔊 Gảy thử
-                            val strumShape = RoundedCornerShape(50)
-                            Row(
-                                modifier = Modifier
-                                    .clip(strumShape)
-                                    .background(GuitarTheme.surface.copy(alpha = 0.95f))
-                                    .border(1.2.dp, GuitarTheme.border, strumShape)
-                                    .clickable { playFullPoseSound() }
-                                    .padding(
-                                        horizontal = 10.dp,
-                                        vertical = if (isTight) 6.dp else 7.dp
-                                    ),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                    contentDescription = null,
-                                    tint = GuitarTheme.ink,
-                                    modifier = Modifier.size(if (isTight) 14.dp else 16.dp)
-                                )
-                                Text(
-                                    text = "Gảy thử",
-                                    fontSize = if (isTight) 11.sp else 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = GuitarTheme.ink,
-                                    maxLines = 1
-                                )
-                            }
+                            StrumPreviewActionPill(
+                                isTight = isTight,
+                                onClick = ::playFullPoseSound
+                            )
                         }
                     }
                 }
@@ -801,13 +970,215 @@ fun Hand3DCoachComposable(
                     activeStepIndex = activeStepIndex,
                     pressedFingers = pressedFingers,
                     isPlayingSequence = isPlayingSequence,
-                    shouldShowColorBands = shouldShowColorBands,
+                    shouldShowColorBands = shouldShowColorBands || isShowingRealPhoto,
                     isTight = isTight,
                     onResetPose = ::resetPoseState,
                     onFocusStep = ::focusStepAtIndex
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ChordVisualModeSwitcher(
+    visualMode: String,
+    onSelectMode: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val containerShape = RoundedCornerShape(50)
+    val isPhotoSelected = visualMode == CHORD_VISUAL_MODE_PHOTO
+
+    Row(
+        modifier = modifier
+            .clip(containerShape)
+            .background(GuitarTheme.raised)
+            .border(1.2.dp, GuitarTheme.border, containerShape)
+            .padding(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        VisualModePillOption(
+            label = "🖐 Tay 3D",
+            isSelected = !isPhotoSelected,
+            onClick = { onSelectMode(CHORD_VISUAL_MODE_3D) }
+        )
+        VisualModePillOption(
+            label = "📷 Ảnh thật",
+            isSelected = isPhotoSelected,
+            onClick = { onSelectMode(CHORD_VISUAL_MODE_PHOTO) }
+        )
+    }
+}
+
+@Composable
+private fun VisualModePillOption(
+    label: String,
+    isSelected: Boolean,
+    onClick: () -> Unit
+) {
+    val pillShape = RoundedCornerShape(50)
+    Box(
+        modifier = Modifier
+            .defaultMinSize(minWidth = 94.dp, minHeight = 44.dp)
+            .clip(pillShape)
+            .background(if (isSelected) GuitarTheme.primary else Color.Transparent)
+            .then(
+                if (isSelected) {
+                    Modifier.border(1.dp, GuitarTheme.primaryDeep, pillShape)
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (isSelected) Color.White else GuitarTheme.ink,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun RealPhotoChordBadge(
+    currentPose: Hand3DPose,
+    capoFret: Int,
+    modifier: Modifier = Modifier
+) {
+    val chordName = currentPose.chordName ?: currentPose.title
+    val sounding = if (currentPose.chordName != null) {
+        Hand3DPoseEngine.transposedChordName(chordName, capoFret)
+    } else {
+        chordName
+    }
+    val prefix = if (capoFret > 0 && sounding != chordName) {
+        "$chordName → $sounding"
+    } else {
+        chordName
+    }
+    val pillShape = RoundedCornerShape(50)
+    Row(
+        modifier = modifier
+            .clip(pillShape)
+            .background(GuitarTheme.surface.copy(alpha = 0.94f))
+            .border(1.2.dp, GuitarTheme.border, pillShape)
+            .padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(7.dp)
+                .background(GuitarTheme.primary, CircleShape)
+        )
+        Text(
+            text = "$prefix · Ảnh tay thật",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = GuitarTheme.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun LiveMicVerifyActionPill(
+    isMicVerified: Boolean,
+    isMicChecking: Boolean,
+    isNarrowControls: Boolean,
+    isTight: Boolean,
+    onClick: () -> Unit
+) {
+    val micShape = RoundedCornerShape(50)
+    val micBg = when {
+        isMicVerified -> GuitarTheme.mint
+        isMicChecking -> GuitarTheme.oceanBlue
+        else -> GuitarTheme.surface.copy(alpha = 0.95f)
+    }
+    val micFg = if (isMicChecking || isMicVerified) Color.White else GuitarTheme.ink
+    val micLabel = when {
+        isMicVerified -> "Đã chuẩn ✓"
+        isMicChecking -> "Đang nghe..."
+        isNarrowControls -> "🎙 Bấm thử"
+        else -> "🎙 Bấm thử đàn thật"
+    }
+    Row(
+        modifier = Modifier
+            .clip(micShape)
+            .background(micBg)
+            .then(
+                if (!isMicChecking && !isMicVerified) {
+                    Modifier.border(1.2.dp, GuitarTheme.border, micShape)
+                } else {
+                    Modifier
+                }
+            )
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = if (isTight) 9.dp else 11.dp,
+                vertical = if (isTight) 6.dp else 7.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = when {
+                isMicVerified -> Icons.Rounded.CheckCircle
+                isMicChecking -> Icons.Rounded.GraphicEq
+                else -> Icons.Rounded.Mic
+            },
+            contentDescription = null,
+            tint = micFg,
+            modifier = Modifier.size(if (isTight) 13.dp else 15.dp)
+        )
+        Text(
+            text = micLabel,
+            fontSize = if (isTight) 11.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = micFg,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun StrumPreviewActionPill(
+    isTight: Boolean,
+    onClick: () -> Unit
+) {
+    val strumShape = RoundedCornerShape(50)
+    Row(
+        modifier = Modifier
+            .clip(strumShape)
+            .background(GuitarTheme.surface.copy(alpha = 0.95f))
+            .border(1.2.dp, GuitarTheme.border, strumShape)
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = 10.dp,
+                vertical = if (isTight) 6.dp else 7.dp
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
+            contentDescription = null,
+            tint = GuitarTheme.ink,
+            modifier = Modifier.size(if (isTight) 14.dp else 16.dp)
+        )
+        Text(
+            text = "Gảy thử",
+            fontSize = if (isTight) 11.sp else 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = GuitarTheme.ink,
+            maxLines = 1
+        )
     }
 }
 
@@ -1060,6 +1431,7 @@ private fun ChordSwitcherRow(
             val pillShape = RoundedCornerShape(50)
             Box(
                 modifier = Modifier
+                    .defaultMinSize(minWidth = 40.dp, minHeight = if (isTight) 34.dp else 40.dp)
                     .clip(pillShape)
                     .background(
                         if (isActive) {
@@ -1074,7 +1446,8 @@ private fun ChordSwitcherRow(
                         shape = pillShape
                     )
                     .clickable { onSelect(idx) }
-                    .padding(horizontal = if (isTight) 8.dp else 9.dp, vertical = 4.dp)
+                    .padding(horizontal = if (isTight) 8.dp else 10.dp, vertical = 4.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = item.chordName ?: "${idx + 1}",

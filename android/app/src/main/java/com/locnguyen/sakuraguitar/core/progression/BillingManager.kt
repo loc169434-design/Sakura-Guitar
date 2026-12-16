@@ -16,6 +16,7 @@ import com.android.billingclient.api.QueryPurchasesParams
 import com.android.billingclient.api.acknowledgePurchase
 import com.android.billingclient.api.queryProductDetails
 import com.android.billingclient.api.queryPurchasesAsync
+import com.locnguyen.sakuraguitar.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -32,6 +33,7 @@ sealed interface PurchaseOutcome {
     data object Cancelled : PurchaseOutcome
     data object Pending : PurchaseOutcome
     data class FallbackLocal(val planKey: String) : PurchaseOutcome
+    data class Failed(val message: String) : PurchaseOutcome
 }
 
 class BillingManager(context: Context) : PurchasesUpdatedListener {
@@ -64,6 +66,7 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
     val activePlanKey: StateFlow<String?> = _activePlanKey.asStateFlow()
 
     var onEntitlementActivated: ((String) -> Unit)? = null
+    var onEntitlementRevoked: (() -> Unit)? = null
 
     fun startConnection() {
         scope.launch {
@@ -129,10 +132,15 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
         }
         val details = productsById[pid]
         if (activity == null || details == null || !billingClient.isReady) {
-            // Offline / emulator without Google Play Store catalog -> graceful local activation fallback
-            _activePlanKey.value = planKey
-            onEntitlementActivated?.invoke(planKey)
-            return PurchaseOutcome.FallbackLocal(planKey)
+            return if (BuildConfig.DEBUG) {
+                _activePlanKey.value = planKey
+                onEntitlementActivated?.invoke(planKey)
+                PurchaseOutcome.FallbackLocal(planKey)
+            } else {
+                val msg = "Không thể kết nối Google Play. Vui lòng kiểm tra mạng và thử lại."
+                _statusMessage.value = msg
+                PurchaseOutcome.Failed(msg)
+            }
         }
 
         val productParamsBuilder = BillingFlowParams.ProductDetailsParams.newBuilder()
@@ -158,9 +166,15 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 val launchResult = billingClient.launchBillingFlow(activity, flowParams)
                 if (launchResult.responseCode != BillingClient.BillingResponseCode.OK) {
                     pendingPurchaseContinuation = null
-                    _activePlanKey.value = planKey
-                    onEntitlementActivated?.invoke(planKey)
-                    if (cont.isActive) cont.resume(PurchaseOutcome.FallbackLocal(planKey))
+                    if (BuildConfig.DEBUG) {
+                        _activePlanKey.value = planKey
+                        onEntitlementActivated?.invoke(planKey)
+                        if (cont.isActive) cont.resume(PurchaseOutcome.FallbackLocal(planKey))
+                    } else {
+                        val msg = "Không thể mở thanh toán Google Play (${launchResult.debugMessage.ifBlank { "Lỗi kết nối" }})."
+                        _statusMessage.value = msg
+                        if (cont.isActive) cont.resume(PurchaseOutcome.Failed(msg))
+                    }
                 }
             }
         } finally {
@@ -208,9 +222,15 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
                 if (matchedProduct != null) {
                     val key = planKeyForProductId(matchedProduct)
                     _activePlanKey.value = key
+                    onEntitlementActivated?.invoke(key)
                     return key
                 }
             }
+        }
+        if (!BuildConfig.DEBUG) {
+            _activePlanKey.value = null
+            onEntitlementRevoked?.invoke()
+            return null
         }
         return _activePlanKey.value
     }
@@ -241,10 +261,16 @@ class BillingManager(context: Context) : PurchasesUpdatedListener {
             }
 
             else -> {
-                _statusMessage.value = "Không thể kết nối Google Play. Đã kích hoạt chế độ thử nghiệm cục bộ."
-                _activePlanKey.value = pendingPlanKey
-                onEntitlementActivated?.invoke(pendingPlanKey)
-                callback?.invoke(PurchaseOutcome.FallbackLocal(pendingPlanKey))
+                if (BuildConfig.DEBUG) {
+                    _statusMessage.value = "Không thể kết nối Google Play. Đã kích hoạt chế độ thử nghiệm cục bộ (Debug)."
+                    _activePlanKey.value = pendingPlanKey
+                    onEntitlementActivated?.invoke(pendingPlanKey)
+                    callback?.invoke(PurchaseOutcome.FallbackLocal(pendingPlanKey))
+                } else {
+                    val msg = "Giao dịch chưa hoàn tất. Vui lòng kiểm tra kết nối Google Play và thử lại."
+                    _statusMessage.value = msg
+                    callback?.invoke(PurchaseOutcome.Failed(msg))
+                }
             }
         }
     }

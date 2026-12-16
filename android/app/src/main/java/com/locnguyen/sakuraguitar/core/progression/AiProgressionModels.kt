@@ -610,6 +610,15 @@ data class ProgramPlan(
         return if (gap > newPerSession) maxOf(1, gap / maxOf(1, newPerSession)) else 0
     }
 
+    fun isCheckinDue(onDate: LocalDate = LocalDate.now()): Boolean {
+        val dayIdx = dayIndex(onDate) ?: return false
+        val week = dayIdx / 7
+        if (week < 1) return false
+        if (checkins.any { it.dayIndex / 7 == week }) return false
+        val weekRange = ((week - 1) * 7) until (week * 7)
+        return completedDays.any { it in weekRange }
+    }
+
     fun encodeToJson(): String {
         val obj = JSONObject()
         obj.put("length", length)
@@ -621,6 +630,16 @@ data class ProgramPlan(
         obj.put("startStage", startStage)
         obj.put("pointer", pointer)
         obj.put("completedDays", JSONArray(completedDays.sorted()))
+        val checkinsArr = JSONArray()
+        for (c in checkins) {
+            checkinsArr.put(
+                JSONObject()
+                    .put("dayIndex", c.dayIndex)
+                    .put("level", c.level)
+                    .put("accuracy", c.accuracy)
+            )
+        }
+        obj.put("checkins", checkinsArr)
         val histObj = JSONObject()
         history.forEach { (k, v) -> histObj.put(k, v) }
         obj.put("history", histObj)
@@ -642,6 +661,15 @@ data class ProgramPlan(
                 val weekdays = (0 until weekdaysArr.length()).mapTo(linkedSetOf()) { weekdaysArr.getInt(it) }
                 val doneArr = obj.optJSONArray("completedDays") ?: JSONArray()
                 val doneDays = (0 until doneArr.length()).mapTo(linkedSetOf()) { doneArr.getInt(it) }
+                val checkinsArr = obj.optJSONArray("checkins") ?: JSONArray()
+                val parsedCheckins = (0 until checkinsArr.length()).mapNotNull { idx ->
+                    val cObj = checkinsArr.optJSONObject(idx) ?: return@mapNotNull null
+                    Checkin(
+                        dayIndex = cObj.optInt("dayIndex", 0),
+                        level = cObj.optInt("level", 0),
+                        accuracy = cObj.optDouble("accuracy", 0.0)
+                    )
+                }
                 val histObj = obj.optJSONObject("history") ?: JSONObject()
                 val hist = linkedMapOf<String, Double>()
                 val keys = histObj.keys()
@@ -664,6 +692,7 @@ data class ProgramPlan(
                     startStage = obj.optInt("startStage", startStageForLevel(lvl)),
                     pointer = obj.optInt("pointer", 0),
                     completedDays = doneDays,
+                    checkins = parsedCheckins,
                     history = hist
                 )
             }.getOrNull()

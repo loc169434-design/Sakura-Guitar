@@ -35,6 +35,7 @@ import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -45,12 +46,17 @@ private const val DEFAULT_BOARD_TOP_FRACTION = 0.36f
 private const val DEFAULT_BOARD_BOTTOM_FRACTION = 0.83f
 private const val DEFAULT_FAR_SCALE = 0.84f
 private const val PARTICLE_LIFETIME_SEC = 0.60
-private const val JUDGEMENT_LIFETIME_SEC = 0.72
+private const val JUDGEMENT_LIFETIME_SEC = 0.70
 private const val LANE_FLASH_DURATION_SEC = 0.28
 private const val STRING_VIBRATION_DURATION_SEC = 0.32
+private const val HIT_PULSE_DURATION_SEC = 0.18
 private const val PAUSE_DETECTION_SEC = 0.14
 private const val SKY_MOTE_COUNT = 24
 private const val STRING_VIBRATION_STEPS = 28
+private const val CHORD_SLAB_LIFT_DP = 14f
+private const val SINGLE_NOTE_SLAB_LIFT_DP = 13f
+private const val CHEVRON_SLAB_WIDTH_RATIO = 0.52f
+private const val BALL_CONTACT_LIFT_FACTOR = 0.68f
 
 private val FRETBOARD_TOP_WOOD = Color(0xFF34241D)
 private val FRETBOARD_BOTTOM_WOOD = Color(0xFF241813)
@@ -216,6 +222,54 @@ class HighwayProjection(
         point(beat, currentBeat, depthForString(string))
 }
 
+/**
+ * Perspective top-face quadrilateral geometry for extruded 3D chord & single-note slabs.
+ * Places chord names, rotated vector strum chevrons, single-note fret numbers, and pinch connectors
+ * directly on the perspective centerline (`topMid -> botMid`), equidistant from `topLeft..botLeft`
+ * and `topRight..botRight` at every perspective slant.
+ */
+class SlabTopFace(
+    private val proj: HighwayProjection,
+    beat: Double,
+    currentBeat: Double,
+    val dTop: Float,
+    val dBot: Float,
+    val halfWidthPx: Float,
+    val liftHeightPx: Float
+) {
+    val sTop: Float = proj.scaleForDepth(dTop)
+    val sBot: Float = proj.scaleForDepth(dBot)
+    val pTopBase: Offset = proj.point(beat = beat, currentBeat = currentBeat, depth = dTop)
+    val pBotBase: Offset = proj.point(beat = beat, currentBeat = currentBeat, depth = dBot)
+    val topMid: Offset = Offset(pTopBase.x, pTopBase.y - liftHeightPx * sTop)
+    val botMid: Offset = Offset(pBotBase.x, pBotBase.y - liftHeightPx * sBot)
+    val topLeft: Offset = Offset(topMid.x - halfWidthPx * sTop, topMid.y)
+    val topRight: Offset = Offset(topMid.x + halfWidthPx * sTop, topMid.y)
+    val botLeft: Offset = Offset(botMid.x - halfWidthPx * sBot, botMid.y)
+    val botRight: Offset = Offset(botMid.x + halfWidthPx * sBot, botMid.y)
+    val spanPx: Float
+    val alongDown: Offset
+
+    init {
+        val dx = botMid.x - topMid.x
+        val dy = botMid.y - topMid.y
+        val len = max(1e-4f, hypot(dx, dy))
+        spanPx = len
+        alongDown = Offset(dx / len, dy / len)
+    }
+
+    fun depthAt(t: Float): Float = dTop + (dBot - dTop) * t
+
+    fun scaleAt(t: Float): Float = proj.scaleForDepth(depthAt(t))
+
+    fun centerlinePoint(t: Float): Offset = Offset(
+        x = topMid.x + (botMid.x - topMid.x) * t,
+        y = topMid.y + (botMid.y - topMid.y) * t
+    )
+
+    fun widthAt(t: Float): Float = 2f * halfWidthPx * scaleAt(t)
+}
+
 object BounceBall {
     data class Phase(val from: Int, val to: Int, val t: Double)
 
@@ -245,7 +299,7 @@ object BounceBall {
 
     fun arcHeight(gapBeats: Double, pxPerBeat: Float, density: Float): Float {
         val minArc = 28f * density
-        val maxArc = 118f * density
+        val maxArc = 120f * density
         return (gapBeats.toFloat() * pxPerBeat * 0.35f).coerceIn(minArc, maxArc)
     }
 
@@ -254,6 +308,30 @@ object BounceBall {
         return (4.0 * clamped * (1.0 - clamped)).toFloat() * arcPx
     }
 }
+
+private data class GroupHitSpec(
+    val dTop: Float,
+    val dBot: Float,
+    val liftPx: Float
+) {
+    companion object {
+        fun interpolated(a: GroupHitSpec, b: GroupHitSpec, t: Float): GroupHitSpec = GroupHitSpec(
+            dTop = a.dTop + (b.dTop - a.dTop) * t,
+            dBot = a.dBot + (b.dBot - a.dBot) * t,
+            liftPx = a.liftPx + (b.liftPx - a.liftPx) * t
+        )
+    }
+}
+
+private data class HitSurfacePoint(
+    val point: Offset,
+    val scale: Float
+)
+
+private data class HitLineEndpoints(
+    val top: Offset,
+    val bottom: Offset
+)
 
 private data class HighwayParticle(
     val string: Int,
@@ -310,7 +388,9 @@ fun Highway3DCanvas(
     results: Map<Int, HitGrade>,
     combo: Int,
     capoFret: Int = 0,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    isPaused: Boolean = false,
+    shouldShowMinimap: Boolean = true
 ) {
     val groups = remember(track) { HighwayLayout.groups(track) }
     val groupBeats = remember(groups) { DoubleArray(groups.size) { groups[it].beat } }
@@ -332,18 +412,29 @@ fun Highway3DCanvas(
     val laneFlashes = remember(track) { mutableStateMapOf<Int, Double>() }
     val stringVibrations = remember(track) { mutableStateMapOf<Int, Double>() }
 
-    // Continuous 60 FPS stage animation loop
-    LaunchedEffect(Unit) {
+    // Stage animation loop: freezes cleanly without idle churn when paused & all transient effects settle
+    LaunchedEffect(isPaused) {
         var baseNanos = 0L
         while (true) {
             withFrameNanos { nanos ->
-                if (baseNanos == 0L) baseNanos = nanos
+                if (baseNanos == 0L) {
+                    baseNanos = nanos - (nowSec * 1e9).toLong()
+                }
                 nowSec = (nanos - baseNanos) * 1e-9
+            }
+            if (isPaused) {
+                val hasActiveEffects = particles.any { nowSec - it.createdAtSec < PARTICLE_LIFETIME_SEC } ||
+                    judgements.any { nowSec - it.createdAtSec < JUDGEMENT_LIFETIME_SEC } ||
+                    laneFlashes.values.any { nowSec - it < LANE_FLASH_DURATION_SEC } ||
+                    stringVibrations.values.any { nowSec - it < STRING_VIBRATION_DURATION_SEC }
+                if (!hasActiveEffects) {
+                    break
+                }
             }
         }
     }
 
-    // Track whether playback is paused or waiting on a note
+    // Track whether playback is stationary (paused or waiting on a pending note)
     LaunchedEffect(currentBeat) {
         if (abs(currentBeat - lastObservedBeat) > 1e-4) {
             lastObservedBeat = currentBeat
@@ -432,7 +523,12 @@ fun Highway3DCanvas(
             firstId != null && results[firstId] == null
         }?.index
     }
-    val isPausedOrWaiting = (nowSec - lastBeatMoveSec) > PAUSE_DETECTION_SEC
+    val isBeatStationary = isPaused || (nowSec - lastBeatMoveSec) > PAUSE_DETECTION_SEC
+    val isWaitingAtPendingNote = !isPaused &&
+        isBeatStationary &&
+        nextPendingGroupIndex != null &&
+        nextPendingGroupIndex in groups.indices &&
+        abs(currentBeat - groups[nextPendingGroupIndex].beat) <= 0.04
 
     Canvas(modifier = modifier) {
         if (size.width <= 24f || size.height <= 40f) return@Canvas
@@ -469,7 +565,15 @@ fun Highway3DCanvas(
             laneFlashes = laneFlashes,
             stringVibrations = stringVibrations
         )
-        drawGlowingHitLine(proj = proj, currentBeat = currentBeat, capoFret = capoFret, paints = textPaints)
+        drawGlowingHitLine(
+            proj = proj,
+            currentBeat = currentBeat,
+            slab = slab,
+            capoFret = capoFret,
+            nowSec = nowSec,
+            stringVibrations = stringVibrations,
+            paints = textPaints
+        )
         drawHighwayBlocks(
             groups = groups,
             results = results,
@@ -486,26 +590,169 @@ fun Highway3DCanvas(
             groupBeats = groupBeats,
             nextPendingGroupIndex = nextPendingGroupIndex,
             currentBeat = currentBeat,
-            isPausedOrWaiting = isPausedOrWaiting,
+            isWaitingAtPendingNote = isWaitingAtPendingNote,
             nowSec = nowSec,
             proj = proj
         )
-        drawMinimap(
-            groups = groups,
-            results = results,
-            currentBeat = currentBeat,
-            totalBeats = track.totalBeats
-        )
+        if (shouldShowMinimap) {
+            drawMinimap(
+                groups = groups,
+                results = results,
+                currentBeat = currentBeat,
+                totalBeats = track.totalBeats,
+                slab = slab
+            )
+        }
         drawParticlesAndJudgements(
             particles = particles,
             judgements = judgements,
             currentBeat = currentBeat,
             nowSec = nowSec,
             proj = proj,
+            slab = slab,
             paints = textPaints
         )
     }
 }
+
+// -----------------------------------------------------------------------------
+// Sky Band Layout (Top HUD Floor < Judgement Pill < "Ô nhịp N" < String-1 Caps)
+// -----------------------------------------------------------------------------
+
+private fun highestBlockTopY(proj: HighwayProjection, density: Float): Float {
+    return proj.laneYForDepth(-0.07f) - CHORD_SLAB_LIFT_DP * density * proj.scaleForDepth(-0.07f)
+}
+
+private fun barLabelCenterY(proj: HighwayProjection, density: Float): Float {
+    return max(56f * density, highestBlockTopY(proj, density) - 12f * density)
+}
+
+private fun hitLineEndpoints(
+    proj: HighwayProjection,
+    currentBeat: Double,
+    slab: BoardSlab
+): HitLineEndpoints {
+    val pFar = proj.point(beat = currentBeat, currentBeat = currentBeat, depth = 0f)
+    val pNear = proj.point(beat = currentBeat, currentBeat = currentBeat, depth = 1f)
+    val dy = max(1f, pNear.y - pFar.y)
+    val tTop = (slab.topY - pFar.y) / dy
+    val tBot = (slab.bottomY - pFar.y) / dy
+    return HitLineEndpoints(
+        top = Offset(x = pFar.x + (pNear.x - pFar.x) * tTop, y = slab.topY),
+        bottom = Offset(x = pFar.x + (pNear.x - pFar.x) * tBot, y = slab.bottomY)
+    )
+}
+
+private fun singleNoteTopFace(
+    proj: HighwayProjection,
+    beat: Double,
+    currentBeat: Double,
+    minGap: Double,
+    string: Int,
+    density: Float
+): SlabTopFace {
+    val dCenter = proj.depthForString(string)
+    val dTop = max(-0.07f, dCenter - 0.072f)
+    val dBot = min(1.07f, dCenter + 0.072f)
+    val slotPx = proj.pxPerBeat * max(0.25f, minGap.toFloat())
+    val halfW = (slotPx * 0.36f).coerceIn(12f * density, 18f * density)
+    return SlabTopFace(
+        proj = proj,
+        beat = beat,
+        currentBeat = currentBeat,
+        dTop = dTop,
+        dBot = dBot,
+        halfWidthPx = halfW,
+        liftHeightPx = SINGLE_NOTE_SLAB_LIFT_DP * density
+    )
+}
+
+private fun chordTopFace(
+    proj: HighwayProjection,
+    beat: Double,
+    currentBeat: Double,
+    minGap: Double,
+    minS: Int,
+    maxS: Int,
+    density: Float
+): SlabTopFace {
+    val dTop = max(-0.07f, proj.depthForString(minS) - 0.068f)
+    val dBot = min(1.07f, proj.depthForString(maxS) + 0.068f)
+    val slotPx = proj.pxPerBeat * max(0.25f, minGap.toFloat())
+    val halfW = (slotPx * 0.42f).coerceIn(14f * density, 24f * density)
+    return SlabTopFace(
+        proj = proj,
+        beat = beat,
+        currentBeat = currentBeat,
+        dTop = dTop,
+        dBot = dBot,
+        halfWidthPx = halfW,
+        liftHeightPx = CHORD_SLAB_LIFT_DP * density
+    )
+}
+
+/**
+ * Stroked 2-segment vector chevron aligned with `alongDown` (the slab's slanted perspective centerline).
+ * `isDown == true` points along `+alongDown` (`∨` toward string 6 / player);
+ * `isDown == false` points along `-alongDown` (`∧` toward string 1 / top edge).
+ */
+internal fun chevronPath(
+    center: Offset,
+    alongDown: Offset,
+    halfSpan: Float,
+    halfHeight: Float,
+    isDown: Boolean
+): Path {
+    val perp = Offset(alongDown.y, -alongDown.x)
+    val dir = if (isDown) alongDown else Offset(-alongDown.x, -alongDown.y)
+    val tip = Offset(
+        x = center.x + dir.x * halfHeight,
+        y = center.y + dir.y * halfHeight
+    )
+    val leftWing = Offset(
+        x = center.x - perp.x * halfSpan - dir.x * halfHeight,
+        y = center.y - perp.y * halfSpan - dir.y * halfHeight
+    )
+    val rightWing = Offset(
+        x = center.x + perp.x * halfSpan - dir.x * halfHeight,
+        y = center.y + perp.y * halfSpan - dir.y * halfHeight
+    )
+    return Path().apply {
+        moveTo(leftWing.x, leftWing.y)
+        lineTo(tip.x, tip.y)
+        lineTo(rightWing.x, rightWing.y)
+    }
+}
+
+private fun fitChordLabelTextSizePx(
+    paint: Paint,
+    label: String,
+    scale: Float,
+    slabWidthPx: Float,
+    density: Float
+): Float {
+    val basePx = 19f * density * scale
+    val charCount = label.length
+    val heuristicPx = when {
+        charCount <= 2 -> basePx
+        charCount == 3 -> min(basePx, slabWidthPx * 0.44f)
+        else -> min(basePx, max(10f * density, (slabWidthPx - 4f * density) / (charCount * 0.58f)))
+    }
+    val initialPx = max(11f * density, heuristicPx)
+    paint.textSize = initialPx
+    val maxAllowedWidth = max(12f * density, slabWidthPx - 4f * density)
+    val measuredWidth = paint.measureText(label)
+    if (measuredWidth > maxAllowedWidth && measuredWidth > 1f) {
+        val shrunk = max(10f * density, initialPx * (maxAllowedWidth / measuredWidth))
+        paint.textSize = shrunk
+        return shrunk
+    }
+    return initialPx
+}
+
+// -----------------------------------------------------------------------------
+// Stage & Fretboard Rendering
+// -----------------------------------------------------------------------------
 
 private fun DrawScope.drawSunnyMeadowSky(proj: HighwayProjection, nowSec: Double) {
     drawRect(
@@ -676,39 +923,50 @@ private fun DrawScope.drawBeatAndBarLines(
     val firstBeat = max(0, floor(currentBeat - 1.5).toInt())
     val lastBeat = max(firstBeat, ceil(currentBeat + visibleBeats).toInt())
     val bpb = max(1, beatsPerBar.roundToInt())
+    val labelCenterY = barLabelCenterY(proj, d)
 
     paints.barPaint.textSize = 11f * d
-    paints.barPaint.color = GuitarTheme.ink.copy(alpha = 0.68f).toArgb()
+    paints.barPaint.color = GuitarTheme.ink.copy(alpha = 0.72f).toArgb()
+    val barTextShift = (paints.barPaint.descent() + paints.barPaint.ascent()) * 0.5f
 
     for (beatIdx in firstBeat..lastBeat) {
         val pFar = proj.point(beat = beatIdx.toDouble(), currentBeat = currentBeat, depth = 0f)
         val pNear = proj.point(beat = beatIdx.toDouble(), currentBeat = currentBeat, depth = 1f)
-        if (pNear.x < slab.nearLeft - 4f * d || pNear.x > slab.nearRight + 4f * d) continue
+        val dy = max(1f, pNear.y - pFar.y)
+        val tTop = (slab.topY - pFar.y) / dy
+        val tBot = (slab.bottomY - pFar.y) / dy
+        val xTop = pFar.x + (pNear.x - pFar.x) * tTop
+        val xBot = pFar.x + (pNear.x - pFar.x) * tBot
+        if (xBot < slab.nearLeft - 4f * d || xBot > slab.nearRight + 4f * d) continue
 
         val isBar = beatIdx % bpb == 0
         if (isBar) {
-            drawLine(
-                color = Color.White.copy(alpha = 0.32f),
-                start = Offset(pFar.x, 18f * d),
-                end = Offset(pFar.x, max(18f * d, slab.topY - 2f * d)),
-                strokeWidth = 1.2f * d
-            )
+            // Short vertical bar flag-guide below the judgement/HUD sky band down to fretboard top binding
+            val guideTopY = max(48f * d, labelCenterY - 7f * d)
+            val guideBotY = slab.topY - 2f * d
+            if (guideBotY > guideTopY) {
+                drawLine(
+                    color = Color.White.copy(alpha = 0.36f),
+                    start = Offset(xTop, guideTopY),
+                    end = Offset(xTop, guideBotY),
+                    strokeWidth = 1.3f * d
+                )
+            }
         }
 
         drawLine(
-            color = if (isBar) BAR_WIRE_SILVER.copy(alpha = 0.52f) else Color.White.copy(alpha = 0.12f),
-            start = Offset(pFar.x, slab.topY),
-            end = Offset(pNear.x, slab.bottomY),
+            color = if (isBar) BAR_WIRE_SILVER.copy(alpha = 0.54f) else Color.White.copy(alpha = 0.12f),
+            start = Offset(xTop, slab.topY),
+            end = Offset(xBot, slab.bottomY),
             strokeWidth = (if (isBar) 1.8f else 1.0f) * d
         )
 
         if (isBar) {
             val barNumber = beatIdx / bpb + 1
-            val labelY = max(16f * d, slab.topY - 8f * d)
             drawContext.canvas.nativeCanvas.drawText(
                 "Ô nhịp $barNumber",
-                pFar.x + 6f * d,
-                labelY,
+                xTop + 5f * d,
+                labelCenterY - barTextShift,
                 paints.barPaint
             )
         }
@@ -723,21 +981,33 @@ private fun DrawScope.drawStringsAndVibrations(
     stringVibrations: Map<Int, Double>
 ) {
     val d = density
+    val boardSpanY = max(1f, slab.bottomY - slab.topY)
     for (string in 1..6) {
         val depth = proj.depthForString(string)
         val y = proj.laneYForDepth(depth)
         val s = proj.scaleForDepth(depth)
-        val leftX = proj.vanishX + (slab.nearLeft - proj.vanishX) * s
-        val rightX = proj.vanishX + (slab.nearRight - proj.vanishX) * s
+        val uMid = (y - slab.topY) / boardSpanY
+        val leftX = slab.farLeft + (slab.nearLeft - slab.farLeft) * uMid
+        val rightX = slab.farRight + (slab.nearRight - slab.farRight) * uMid
 
         val flashAt = laneFlashes[string]
         if (flashAt != null && nowSec - flashAt in 0.0..LANE_FLASH_DURATION_SEC) {
             val alpha = (0.34 * (1.0 - (nowSec - flashAt) / LANE_FLASH_DURATION_SEC)).toFloat()
-            val bandH = 14f * d * s
-            drawRect(
-                color = GuitarTheme.coralRose.copy(alpha = alpha.coerceIn(0f, 1f)),
-                topLeft = Offset(leftX, y - bandH * 0.5f),
-                size = Size(rightX - leftX, bandH)
+            val bandHalfH = 7f * d * s
+            val y0 = max(slab.topY, y - bandHalfH)
+            val y1 = min(slab.bottomY, y + bandHalfH)
+            val u0 = (y0 - slab.topY) / boardSpanY
+            val u1 = (y1 - slab.topY) / boardSpanY
+            val bandPath = Path().apply {
+                moveTo(slab.farLeft + (slab.nearLeft - slab.farLeft) * u0, y0)
+                lineTo(slab.farRight + (slab.nearRight - slab.farRight) * u0, y0)
+                lineTo(slab.farRight + (slab.nearRight - slab.farRight) * u1, y1)
+                lineTo(slab.farLeft + (slab.nearLeft - slab.farLeft) * u1, y1)
+                close()
+            }
+            drawPath(
+                path = bandPath,
+                color = GuitarTheme.pink.copy(alpha = alpha.coerceIn(0f, 1f))
             )
         }
 
@@ -769,6 +1039,12 @@ private fun DrawScope.drawStringsAndVibrations(
                     vibPath.lineTo(x, y + dy)
                 }
             }
+            // Always draw the physical string underneath so it never fades to invisible as decay -> 0
+            drawPath(
+                path = vibPath,
+                color = stringColor,
+                style = Stroke(width = thickness, cap = StrokeCap.Round)
+            )
             drawPath(
                 path = vibPath,
                 color = GuitarTheme.primary.copy(alpha = (0.45f * decay).coerceIn(0f, 1f)),
@@ -793,12 +1069,16 @@ private fun DrawScope.drawStringsAndVibrations(
 private fun DrawScope.drawGlowingHitLine(
     proj: HighwayProjection,
     currentBeat: Double,
+    slab: BoardSlab,
     capoFret: Int,
+    nowSec: Double,
+    stringVibrations: Map<Int, Double>,
     paints: HighwayTextPaints
 ) {
     val d = density
-    val pTop = proj.point(beat = currentBeat, currentBeat = currentBeat, depth = -0.05f)
-    val pBottom = proj.point(beat = currentBeat, currentBeat = currentBeat, depth = 1.05f)
+    val endpoints = hitLineEndpoints(proj = proj, currentBeat = currentBeat, slab = slab)
+    val pTop = endpoints.top
+    val pBottom = endpoints.bottom
 
     // If virtual Capo is clamped (1..7), render a brushed-gold 3D Capo bar just left of the hit-line
     if (capoFret > 0) {
@@ -822,10 +1102,10 @@ private fun DrawScope.drawGlowingHitLine(
         paints.capoBadgePaint.color = GuitarTheme.brownAmber.toArgb()
         val pillW = 54f * d
         val pillH = 18f * d
-        val pillX = max(8f * d, capoTop.x - pillW * 0.5f)
-        val pillY = max(8f * d, capoTop.y - pillH - 6f * d)
+        val pillX = max(8f * d, capoTop.x - pillW - 6f * d)
+        val pillY = capoTop.y + 4f * d
         drawRoundRect(
-            color = GuitarTheme.starGold.copy(alpha = 0.88f),
+            color = GuitarTheme.starGold.copy(alpha = 0.90f),
             topLeft = Offset(pillX, pillY),
             size = Size(pillW, pillH),
             cornerRadius = CornerRadius(pillH * 0.5f, pillH * 0.5f)
@@ -838,38 +1118,67 @@ private fun DrawScope.drawGlowingHitLine(
         )
     }
 
+    var hitPulse = 0f
+    for (hitAt in stringVibrations.values) {
+        val dt = nowSec - hitAt
+        if (dt in 0.0..HIT_PULSE_DURATION_SEC) {
+            hitPulse = max(hitPulse, (1.0 - dt / HIT_PULSE_DURATION_SEC).toFloat())
+        }
+    }
+
+    val outerW = (12f + 4.5f * hitPulse) * d
+    val midW = (5.5f + 1.8f * hitPulse) * d
     drawLine(
-        color = GuitarTheme.primary.copy(alpha = 0.24f),
+        color = GuitarTheme.primary.copy(alpha = (0.24f + 0.16f * hitPulse).coerceIn(0f, 1f)),
         start = pTop,
         end = pBottom,
-        strokeWidth = 12f * d,
+        strokeWidth = outerW,
         cap = StrokeCap.Round
     )
     drawLine(
-        color = GuitarTheme.primary.copy(alpha = 0.55f),
+        color = GuitarTheme.primary.copy(alpha = (0.56f + 0.18f * hitPulse).coerceIn(0f, 1f)),
         start = pTop,
         end = pBottom,
-        strokeWidth = 5.5f * d,
+        strokeWidth = midW,
         cap = StrokeCap.Round
     )
     drawLine(
-        color = Color.White.copy(alpha = 0.95f),
+        color = Color.White.copy(alpha = 0.96f),
         start = pTop,
         end = pBottom,
         strokeWidth = 2.6f * d,
         cap = StrokeCap.Round
     )
 
+    // Place all 6 string dots strictly collinear along the hit-line segment AND each string's laneY
+    val spanY = max(1f, pBottom.y - pTop.y)
     for (string in 1..6) {
-        val p = proj.point(beat = currentBeat, currentBeat = currentBeat, string = string)
-        val r = 3.4f * d * proj.scaleForString(string)
+        val stringY = proj.laneYForString(string)
+        val u = (stringY - pTop.y) / spanY
+        val stringX = pTop.x + (pBottom.x - pTop.x) * u
+        val s = proj.scaleForString(string)
+        val isPlucked = stringVibrations[string]?.let { nowSec - it in 0.0..HIT_PULSE_DURATION_SEC } ?: false
+        val r = (if (isPlucked) 4.4f else 3.4f) * d * s
+        val center = Offset(stringX, stringY)
         drawCircle(
-            color = GuitarTheme.primary,
+            color = if (isPlucked) Color.White else GuitarTheme.primary,
             radius = r,
-            center = p
+            center = center
         )
+        if (isPlucked) {
+            drawCircle(
+                color = GuitarTheme.primary,
+                radius = r,
+                center = center,
+                style = Stroke(width = 1.5f * d)
+            )
+        }
     }
 }
+
+// -----------------------------------------------------------------------------
+// Extruded 3D Blocks & Perspective Top-Face Centerline Labels / Chevrons
+// -----------------------------------------------------------------------------
 
 private fun DrawScope.drawHighwayBlocks(
     groups: List<HighwayGroup>,
@@ -942,16 +1251,28 @@ private fun DrawScope.drawHighwayBlocks(
                 paints = paints
             )
         } else {
-            // Multi-note fingerstyle pinch: connector line + individual numbered 3D fret gems
-            val pStart = proj.point(beat = group.beat, currentBeat = currentBeat, string = minS)
-            val pEnd = proj.point(beat = group.beat, currentBeat = currentBeat, string = maxS)
-            val liftStart = 13f * d * proj.scaleForString(minS)
-            val liftEnd = 13f * d * proj.scaleForString(maxS)
+            // Multi-note fingerstyle pinch: connector strictly linking top-face centers + individual gems
+            val startCenter = singleNoteTopFace(
+                proj = proj,
+                beat = group.beat,
+                currentBeat = currentBeat,
+                minGap = minGap,
+                string = minS,
+                density = d
+            ).centerlinePoint(0.5f)
+            val endCenter = singleNoteTopFace(
+                proj = proj,
+                beat = group.beat,
+                currentBeat = currentBeat,
+                minGap = minGap,
+                string = maxS,
+                density = d
+            ).centerlinePoint(0.5f)
             val connColor = if (isNextPending) GuitarTheme.mint else Color.White
             drawLine(
                 color = connColor.copy(alpha = (0.55f * alpha).coerceIn(0f, 1f)),
-                start = Offset(pStart.x, pStart.y - liftStart),
-                end = Offset(pEnd.x, pEnd.y - liftEnd),
+                start = startCenter,
+                end = endCenter,
                 strokeWidth = 2.5f * d
             )
             for (i in group.strings.indices) {
@@ -987,24 +1308,29 @@ private fun DrawScope.drawSingleNoteBlock(
     paints: HighwayTextPaints
 ) {
     val d = density
-    val dCenter = proj.depthForString(string)
-    val dTop = max(-0.07f, dCenter - 0.072f)
-    val dBot = min(1.07f, dCenter + 0.072f)
-    val slotPx = proj.pxPerBeat * max(0.25f, minGap.toFloat())
-    val halfW = (slotPx * 0.36f).coerceIn(12f * d, 18f * d)
+    val face = singleNoteTopFace(
+        proj = proj,
+        beat = beat,
+        currentBeat = currentBeat,
+        minGap = minGap,
+        string = string,
+        density = d
+    )
+    val dMid = face.depthAt(0.5f)
+    val sMid = face.scaleAt(0.5f)
 
     if (beats > 1.0) {
         val tailBeats = min(beats - 0.15, 2.2)
-        val pHead = proj.point(beat = beat, currentBeat = currentBeat, depth = dCenter)
-        val pTail = proj.point(beat = beat + tailBeats, currentBeat = currentBeat, depth = dCenter)
-        val sCenter = proj.scaleForDepth(dCenter)
-        val lift = 7f * d * sCenter
-        val ribbonH = 9f * d * sCenter
+        val pHead = proj.point(beat = beat, currentBeat = currentBeat, depth = dMid)
+        val pTail = proj.point(beat = beat + tailBeats, currentBeat = currentBeat, depth = dMid)
+        val headX = min(pTail.x, pHead.x + face.halfWidthPx * sMid * 0.85f)
+        val lift = 7f * d * sMid
+        val ribbonH = 9f * d * sMid
         val tailPath = Path().apply {
-            moveTo(pHead.x, pHead.y - lift - ribbonH * 0.5f)
+            moveTo(headX, pHead.y - lift - ribbonH * 0.5f)
             lineTo(pTail.x, pTail.y - lift - ribbonH * 0.5f)
             lineTo(pTail.x, pTail.y - lift + ribbonH * 0.5f)
-            lineTo(pHead.x, pHead.y - lift + ribbonH * 0.5f)
+            lineTo(headX, pHead.y - lift + ribbonH * 0.5f)
             close()
         }
         drawPath(
@@ -1015,28 +1341,21 @@ private fun DrawScope.drawSingleNoteBlock(
 
     drawExtruded3DSlab(
         proj = proj,
-        beat = beat,
-        currentBeat = currentBeat,
-        dTop = dTop,
-        dBot = dBot,
-        halfWidthPx = halfW,
-        liftHeightPx = 13f * d,
+        face = face,
         fillColor = fillColor,
         alpha = alpha,
         isNextPending = isNextPending
     )
 
-    val center = proj.point(beat = beat, currentBeat = currentBeat, depth = dCenter)
-    val s = proj.scaleForDepth(dCenter)
-    val topY = center.y - 13f * d * s
-    val fontSizePx = max(13.5f * d, 15f * d * s)
+    val labelCenter = face.centerlinePoint(0.5f)
+    val fontSizePx = max(13f * d, 16f * d * sMid)
     paints.blockLabelPaint.textSize = fontSizePx
     paints.blockLabelPaint.color = Color.White.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
     val textOffsetY = (paints.blockLabelPaint.descent() + paints.blockLabelPaint.ascent()) * 0.5f
     drawContext.canvas.nativeCanvas.drawText(
         label,
-        center.x,
-        topY - textOffsetY,
+        labelCenter.x,
+        labelCenter.y - textOffsetY,
         paints.blockLabelPaint
     )
 }
@@ -1055,75 +1374,93 @@ private fun DrawScope.drawChordBlock(
     paints: HighwayTextPaints
 ) {
     val d = density
-    val dTop = max(-0.07f, proj.depthForString(minS) - 0.068f)
-    val dBot = min(1.07f, proj.depthForString(maxS) + 0.068f)
-    val slotPx = proj.pxPerBeat * max(0.25f, minGap.toFloat())
-    val halfW = (slotPx * 0.42f).coerceIn(14f * d, 24f * d)
-    val liftH = 14f * d
-
-    drawExtruded3DSlab(
+    val face = chordTopFace(
         proj = proj,
         beat = group.beat,
         currentBeat = currentBeat,
-        dTop = dTop,
-        dBot = dBot,
-        halfWidthPx = halfW,
-        liftHeightPx = liftH,
+        minGap = minGap,
+        minS = minS,
+        maxS = maxS,
+        density = d
+    )
+
+    drawExtruded3DSlab(
+        proj = proj,
+        face = face,
         fillColor = fillColor,
         alpha = alpha,
         isNextPending = isNextPending
     )
 
-    val dMid = (dTop + dBot) * 0.5f
-    val midPt = proj.point(beat = group.beat, currentBeat = currentBeat, depth = dMid)
-    val sMid = proj.scaleForDepth(dMid)
-    val topFaceCenterY = midPt.y - liftH * sMid
-
-    val nameSizePx = max(15f * d, 18f * d * sMid)
-    paints.blockLabelPaint.textSize = nameSizePx
-    paints.blockLabelPaint.color = Color.White.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
-    val nameCenterShift = (paints.blockLabelPaint.descent() + paints.blockLabelPaint.ascent()) * 0.5f
-
-    val pTop = proj.point(beat = group.beat, currentBeat = currentBeat, depth = dTop)
-    val pBot = proj.point(beat = group.beat, currentBeat = currentBeat, depth = dBot)
-    val topLiftY = pTop.y - liftH * proj.scaleForDepth(dTop)
-    val botLiftY = pBot.y - liftH * proj.scaleForDepth(dBot)
-    val span = max(28f * d, botLiftY - topLiftY)
-
     val strokeCode = group.stroke?.lowercase()
     if (strokeCode == "d" || strokeCode == "u") {
-        val labelY = topFaceCenterY - span * 0.14f - nameCenterShift
+        val isDown = strokeCode == "d"
+        val nameT = if (face.spanPx < 125f * d) 0.30f else 0.33f
+        val chevronTs = when {
+            face.spanPx < 74f * d -> floatArrayOf(0.70f)
+            face.spanPx < 125f * d -> floatArrayOf(0.58f, 0.80f)
+            else -> floatArrayOf(0.58f, 0.77f)
+        }
+
+        val nameCenter = face.centerlinePoint(nameT)
+        val sName = face.scaleAt(nameT)
+        val wName = face.widthAt(nameT)
+        fitChordLabelTextSizePx(
+            paint = paints.blockLabelPaint,
+            label = group.label,
+            scale = sName,
+            slabWidthPx = wName,
+            density = d
+        )
+        paints.blockLabelPaint.color = Color.White.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
+        val nameCenterShift = (paints.blockLabelPaint.descent() + paints.blockLabelPaint.ascent()) * 0.5f
         drawContext.canvas.nativeCanvas.drawText(
             group.label,
-            midPt.x,
-            labelY,
+            nameCenter.x,
+            nameCenter.y - nameCenterShift,
             paints.blockLabelPaint
         )
 
-        // Crisp double vector strum chevrons (↓ downstroke "d" / ↑ upstroke "u")
-        val isDown = strokeCode == "d"
-        val chevHalfW = 5.2f * d * sMid
-        val chevHalfH = 2.8f * d * sMid
-        val chevColor = Color.White.copy(alpha = (0.95f * alpha).coerceIn(0f, 1f))
-        val chevStroke = Stroke(
-            width = max(1.8f * d, 2.3f * d * sMid),
-            cap = StrokeCap.Round,
-            join = StrokeJoin.Round
-        )
-        for (idx in 0 until 2) {
-            val cy = topFaceCenterY + span * (0.12f + idx * 0.16f)
-            val chevPath = Path().apply {
-                if (isDown) {
-                    moveTo(midPt.x - chevHalfW, cy - chevHalfH)
-                    lineTo(midPt.x, cy + chevHalfH)
-                    lineTo(midPt.x + chevHalfW, cy - chevHalfH)
-                } else {
-                    moveTo(midPt.x - chevHalfW, cy + chevHalfH)
-                    lineTo(midPt.x, cy - chevHalfH)
-                    lineTo(midPt.x + chevHalfW, cy + chevHalfH)
-                }
-            }
-            drawPath(path = chevPath, color = chevColor, style = chevStroke)
+        val heightCap = face.spanPx * (if (chevronTs.size == 1) 0.13f else 0.082f)
+        for (idx in chevronTs.indices) {
+            val t = chevronTs[idx]
+            val chevCenter = face.centerlinePoint(t)
+            val sChev = face.scaleAt(t)
+            val slabW = face.widthAt(t)
+            val chevronWidth = slabW * CHEVRON_SLAB_WIDTH_RATIO
+            val halfSpan = chevronWidth * 0.5f
+            val halfHeight = min(halfSpan * 0.56f, max(4.2f * d, heightCap))
+            val path = chevronPath(
+                center = chevCenter,
+                alongDown = face.alongDown,
+                halfSpan = halfSpan,
+                halfHeight = halfHeight,
+                isDown = isDown
+            )
+
+            val strokeW = max(2.8f * d, 3.6f * d * sChev)
+            val isLeading = chevronTs.size == 1 || (if (isDown) idx == chevronTs.lastIndex else idx == 0)
+            val fgAlpha = (if (isLeading) 1.0f else 0.88f) * alpha
+
+            // Subtle dark contrast backing stroke so arrows pop even on bright gold slabs
+            drawPath(
+                path = path,
+                color = Color.Black.copy(alpha = (0.22f * alpha).coerceIn(0f, 1f)),
+                style = Stroke(
+                    width = strokeW + 1.5f * d * sChev,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
+            drawPath(
+                path = path,
+                color = Color.White.copy(alpha = fgAlpha.coerceIn(0f, 1f)),
+                style = Stroke(
+                    width = strokeW,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round
+                )
+            )
         }
     } else {
         val sounding = if (capoFret > 0) {
@@ -1131,27 +1468,54 @@ private fun DrawScope.drawChordBlock(
         } else {
             group.label
         }
-        if (capoFret > 0 && sounding != group.label && span >= 44f * d) {
+        if (capoFret > 0 && sounding != group.label && face.spanPx >= 44f * d) {
+            val topCenter = face.centerlinePoint(0.39f)
+            val sTopLabel = face.scaleAt(0.39f)
+            val wTopLabel = face.widthAt(0.39f)
+            fitChordLabelTextSizePx(
+                paint = paints.blockLabelPaint,
+                label = group.label,
+                scale = sTopLabel,
+                slabWidthPx = wTopLabel,
+                density = d
+            )
+            paints.blockLabelPaint.color = Color.White.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
+            val nameShift = (paints.blockLabelPaint.descent() + paints.blockLabelPaint.ascent()) * 0.5f
             drawContext.canvas.nativeCanvas.drawText(
                 group.label,
-                midPt.x,
-                topFaceCenterY - span * 0.09f - nameCenterShift,
+                topCenter.x,
+                topCenter.y - nameShift,
                 paints.blockLabelPaint
             )
-            paints.subCapoPaint.textSize = max(9.5f * d, 10.5f * d * sMid)
+
+            val subCenter = face.centerlinePoint(0.67f)
+            val sSub = face.scaleAt(0.67f)
+            paints.subCapoPaint.textSize = max(9.5f * d, 10.5f * d * sSub)
             paints.subCapoPaint.color = Color.White.copy(alpha = (0.85f * alpha).coerceIn(0f, 1f)).toArgb()
             val subShift = (paints.subCapoPaint.descent() + paints.subCapoPaint.ascent()) * 0.5f
             drawContext.canvas.nativeCanvas.drawText(
                 "→$sounding",
-                midPt.x,
-                topFaceCenterY + span * 0.16f - subShift,
+                subCenter.x,
+                subCenter.y - subShift,
                 paints.subCapoPaint
             )
         } else {
+            val midCenter = face.centerlinePoint(0.5f)
+            val sMid = face.scaleAt(0.5f)
+            val wMid = face.widthAt(0.5f)
+            fitChordLabelTextSizePx(
+                paint = paints.blockLabelPaint,
+                label = group.label,
+                scale = sMid,
+                slabWidthPx = wMid,
+                density = d
+            )
+            paints.blockLabelPaint.color = Color.White.copy(alpha = alpha.coerceIn(0f, 1f)).toArgb()
+            val nameShift = (paints.blockLabelPaint.descent() + paints.blockLabelPaint.ascent()) * 0.5f
             drawContext.canvas.nativeCanvas.drawText(
                 group.label,
-                midPt.x,
-                topFaceCenterY - nameCenterShift,
+                midCenter.x,
+                midCenter.y - nameShift,
                 paints.blockLabelPaint
             )
         }
@@ -1160,35 +1524,24 @@ private fun DrawScope.drawChordBlock(
 
 private fun DrawScope.drawExtruded3DSlab(
     proj: HighwayProjection,
-    beat: Double,
-    currentBeat: Double,
-    dTop: Float,
-    dBot: Float,
-    halfWidthPx: Float,
-    liftHeightPx: Float,
+    face: SlabTopFace,
     fillColor: Color,
     alpha: Float,
     isNextPending: Boolean
 ) {
     val d = density
-    val topCenter = proj.point(beat = beat, currentBeat = currentBeat, depth = dTop)
-    val botCenter = proj.point(beat = beat, currentBeat = currentBeat, depth = dBot)
-    val sTop = proj.scaleForDepth(dTop)
-    val sBot = proj.scaleForDepth(dBot)
+    val topCenter = face.pTopBase
+    val botCenter = face.pBotBase
+    val hwTop = face.halfWidthPx * face.sTop
+    val hwBot = face.halfWidthPx * face.sBot
 
-    val hwTop = halfWidthPx * sTop
-    val hwBot = halfWidthPx * sBot
-    val liftTop = liftHeightPx * sTop
-    val liftBot = liftHeightPx * sBot
-
-    val tl = Offset(topCenter.x - hwTop, topCenter.y - liftTop)
-    val tr = Offset(topCenter.x + hwTop, topCenter.y - liftTop)
-    val br = Offset(botCenter.x + hwBot, botCenter.y - liftBot)
-    val bl = Offset(botCenter.x - hwBot, botCenter.y - liftBot)
+    val tl = face.topLeft
+    val tr = face.topRight
+    val br = face.botRight
+    val bl = face.botLeft
 
     val baseBL = Offset(botCenter.x - hwBot, botCenter.y)
     val baseBR = Offset(botCenter.x + hwBot, botCenter.y)
-
     val clampedAlpha = alpha.coerceIn(0f, 1f)
 
     // 1. Front extruded 3D face
@@ -1267,12 +1620,59 @@ private fun DrawScope.drawExtruded3DSlab(
     }
 }
 
+// -----------------------------------------------------------------------------
+// Bouncing Rhythm Ball & Dotted Parabolic Future Hop Arcs
+// -----------------------------------------------------------------------------
+
+private fun hitSpecForGroup(
+    group: HighwayGroup,
+    proj: HighwayProjection,
+    density: Float
+): GroupHitSpec {
+    val minS = group.strings.minOrNull()
+    val maxS = group.strings.maxOrNull()
+    if (minS == null || maxS == null) {
+        return GroupHitSpec(dTop = 0.43f, dBot = 0.57f, liftPx = SINGLE_NOTE_SLAB_LIFT_DP * density)
+    }
+    return if (group.isChord) {
+        GroupHitSpec(
+            dTop = max(-0.07f, proj.depthForString(minS) - 0.068f),
+            dBot = min(1.07f, proj.depthForString(maxS) + 0.068f),
+            liftPx = CHORD_SLAB_LIFT_DP * density
+        )
+    } else {
+        GroupHitSpec(
+            dTop = max(-0.07f, proj.depthForString(minS) - 0.072f),
+            dBot = min(1.07f, proj.depthForString(maxS) + 0.072f),
+            liftPx = SINGLE_NOTE_SLAB_LIFT_DP * density
+        )
+    }
+}
+
+private fun hitSurfaceCenter(
+    beat: Double,
+    currentBeat: Double,
+    spec: GroupHitSpec,
+    proj: HighwayProjection
+): HitSurfacePoint {
+    val pTop = proj.point(beat = beat, currentBeat = currentBeat, depth = spec.dTop)
+    val pBot = proj.point(beat = beat, currentBeat = currentBeat, depth = spec.dBot)
+    val sTop = proj.scaleForDepth(spec.dTop)
+    val sBot = proj.scaleForDepth(spec.dBot)
+    val topMidY = pTop.y - spec.liftPx * sTop
+    val botMidY = pBot.y - spec.liftPx * sBot
+    return HitSurfacePoint(
+        point = Offset(x = (pTop.x + pBot.x) * 0.5f, y = (topMidY + botMidY) * 0.5f),
+        scale = (sTop + sBot) * 0.5f
+    )
+}
+
 private fun DrawScope.drawFutureArcsAndBouncingBall(
     groups: List<HighwayGroup>,
     groupBeats: DoubleArray,
     nextPendingGroupIndex: Int?,
     currentBeat: Double,
-    isPausedOrWaiting: Boolean,
+    isWaitingAtPendingNote: Boolean,
     nowSec: Double,
     proj: HighwayProjection
 ) {
@@ -1280,64 +1680,60 @@ private fun DrawScope.drawFutureArcsAndBouncingBall(
     val d = density
     val phase = BounceBall.phase(currentBeat = currentBeat, beats = groupBeats)
 
-    fun groupDepth(group: HighwayGroup): Float {
-        val minS = group.strings.minOrNull() ?: return 0.5f
-        val maxS = group.strings.maxOrNull() ?: return 0.5f
-        val midString = (minS + maxS).toFloat() * 0.5f
-        return (midString - 1.0f) / 5.0f
-    }
-
-    fun topFaceY(depth: Float): Float {
-        return proj.laneYForDepth(depth) - 14f * d * proj.scaleForDepth(depth)
-    }
-
-    // Dotted future parabolic hop arcs for the next 3 transitions
-    val startIdx = max(0, phase.to)
-    val endIdx = min(groups.lastIndex, startIdx + 3)
-    if (startIdx < endIdx) {
-        for (idx in startIdx until endIdx) {
+    // Dotted future arcs: include remaining portion of active hop plus the next 3 hops
+    val firstHop = if (phase.from >= 0 && phase.from < phase.to) phase.from else max(0, phase.to)
+    val endIdx = min(groups.lastIndex, max(0, phase.to) + 3)
+    if (firstHop < endIdx) {
+        for (idx in firstHop until endIdx) {
             val g0 = groups[idx]
             val g1 = groups[idx + 1]
-            val d0 = groupDepth(g0)
-            val d1 = groupDepth(g1)
+            val spec0 = hitSpecForGroup(g0, proj, d)
+            val spec1 = hitSpecForGroup(g1, proj, d)
             val gap = max(0.25, g1.beat - g0.beat)
             val arc = BounceBall.arcHeight(gapBeats = gap, pxPerBeat = proj.pxPerBeat, density = d)
+            val isActiveHop = idx == phase.from && phase.from < phase.to
 
             val steps = 8
             for (step in 1 until steps) {
                 val u = step.toDouble() / steps.toDouble()
+                if (isActiveHop && u <= phase.t + 0.08) continue
                 val beat = g0.beat + (g1.beat - g0.beat) * u
-                val depth = d0 + (d1 - d0) * u.toFloat()
-                val pt = proj.point(beat = beat, currentBeat = currentBeat, depth = depth)
-                val s = proj.scaleForDepth(depth)
-                val y = max(12f * d, topFaceY(depth) - BounceBall.height(t = u, arcPx = arc))
-                val r = 2.6f * d * s
-                val opacity = max(0.35f, 0.88f - (idx - startIdx) * 0.16f)
+                val spec = GroupHitSpec.interpolated(spec0, spec1, u.toFloat())
+                val surf = hitSurfaceCenter(beat = beat, currentBeat = currentBeat, spec = spec, proj = proj)
+                val ballR = 11.5f * d * surf.scale
+                val y = max(
+                    12f * d,
+                    surf.point.y - ballR * BALL_CONTACT_LIFT_FACTOR - BounceBall.height(t = u, arcPx = arc)
+                )
+                val r = 2.6f * d * surf.scale
+                val hopDistance = max(0, idx - max(0, phase.to))
+                val opacity = max(0.35f, 0.88f - hopDistance * 0.16f)
 
                 drawCircle(
                     color = Color.Black.copy(alpha = (0.14f * opacity).coerceIn(0f, 1f)),
                     radius = r * 1.2f,
-                    center = Offset(pt.x, y)
+                    center = Offset(surf.point.x, y)
                 )
                 drawCircle(
                     color = Color.White.copy(alpha = opacity.coerceIn(0f, 1f)),
                     radius = r,
-                    center = Offset(pt.x, y)
+                    center = Offset(surf.point.x, y)
                 )
             }
         }
     }
 
-    val ballDepth: Float
+    // Ball surface point, perspective scale, and bounce offset (freezes mid-arc when paused)
+    val ballSpec: GroupHitSpec
     val bounceOffset: Float
     when {
-        isPausedOrWaiting -> {
+        isWaitingAtPendingNote -> {
             val targetIdx = (nextPendingGroupIndex ?: max(0, phase.to)).coerceIn(0, groups.lastIndex)
-            ballDepth = groupDepth(groups[targetIdx])
-            bounceOffset = (abs(sin(nowSec * 3.8)) * 10.0).toFloat() * d
+            ballSpec = hitSpecForGroup(groups[targetIdx], proj, d)
+            bounceOffset = (abs(sin(nowSec * 3.8)) * 9.0).toFloat() * d
         }
         phase.from < 0 -> {
-            ballDepth = groupDepth(groups[0])
+            ballSpec = hitSpecForGroup(groups[0], proj, d)
             val arc = BounceBall.arcHeight(
                 gapBeats = max(0.5, groups[0].beat),
                 pxPerBeat = proj.pxPerBeat,
@@ -1346,29 +1742,29 @@ private fun DrawScope.drawFutureArcsAndBouncingBall(
             bounceOffset = BounceBall.height(t = phase.t, arcPx = arc)
         }
         phase.from == phase.to -> {
-            ballDepth = groupDepth(groups[phase.from.coerceIn(0, groups.lastIndex)])
+            ballSpec = hitSpecForGroup(groups[phase.from.coerceIn(0, groups.lastIndex)], proj, d)
             bounceOffset = 0f
         }
         else -> {
             val g0 = groups[phase.from]
             val g1 = groups[phase.to]
-            val d0 = groupDepth(g0)
-            val d1 = groupDepth(g1)
-            ballDepth = d0 + (d1 - d0) * phase.t.toFloat()
+            val spec0 = hitSpecForGroup(g0, proj, d)
+            val spec1 = hitSpecForGroup(g1, proj, d)
+            ballSpec = GroupHitSpec.interpolated(spec0, spec1, phase.t.toFloat())
             val gap = max(0.25, g1.beat - g0.beat)
             val arc = BounceBall.arcHeight(gapBeats = gap, pxPerBeat = proj.pxPerBeat, density = d)
             bounceOffset = BounceBall.height(t = phase.t, arcPx = arc)
         }
     }
 
-    val ballSurfacePt = proj.point(beat = currentBeat, currentBeat = currentBeat, depth = ballDepth)
-    val ballScale = proj.scaleForDepth(ballDepth)
-    val baseTopY = topFaceY(ballDepth)
-    val ballX = ballSurfacePt.x
+    val ballSurface = hitSurfaceCenter(beat = currentBeat, currentBeat = currentBeat, spec = ballSpec, proj = proj)
+    val ballScale = ballSurface.scale
+    val baseTopY = ballSurface.point.y
+    val ballX = ballSurface.point.x
     val ballRadius = 11.5f * d * ballScale
-    val ballY = max(ballRadius + 6f * d, baseTopY - bounceOffset - ballRadius * 0.5f)
+    val ballY = max(ballRadius + 6f * d, baseTopY - bounceOffset - ballRadius * BALL_CONTACT_LIFT_FACTOR)
 
-    // Contact shadow ellipse on top block plane
+    // Contact shadow ellipse centered on the exact top-face landing point
     val shadowScale = max(0.45f, 1.0f - bounceOffset / (150f * d))
     val shadowW = 24f * d * ballScale * shadowScale
     val shadowH = 7f * d * ballScale * shadowScale
@@ -1388,7 +1784,7 @@ private fun DrawScope.drawFutureArcsAndBouncingBall(
         brush = Brush.radialGradient(
             colors = listOf(Color.White, BALL_MINT_SHADE),
             center = Offset(ballX - ballRadius * 0.25f, ballY - ballRadius * 0.25f),
-            radius = ballRadius * 1.25f
+            radius = ballRadius * 1.20f
         ),
         radius = ballRadius,
         center = Offset(ballX, ballY)
@@ -1401,17 +1797,22 @@ private fun DrawScope.drawFutureArcsAndBouncingBall(
     )
 }
 
+// -----------------------------------------------------------------------------
+// Bottom Minimap & Sky-Tier Particles / Judgements
+// -----------------------------------------------------------------------------
+
 private fun DrawScope.drawMinimap(
     groups: List<HighwayGroup>,
     results: Map<Int, HitGrade>,
     currentBeat: Double,
-    totalBeats: Double
+    totalBeats: Double,
+    slab: BoardSlab
 ) {
     val d = density
     val padX = 20f * d
     val w = max(40f * d, size.width - padX * 2f)
-    val barH = 8f * d
-    val slabBottom = size.height * DEFAULT_BOARD_BOTTOM_FRACTION + 24f * d
+    val barH = 10f * d
+    val slabBottom = slab.bottomY + 12f * d
     val preferredY = size.height * 0.945f - barH * 0.5f
     val barY = min(size.height - barH - 6f * d, max(slabBottom + 4f * d, preferredY))
     val cr = CornerRadius(barH * 0.5f, barH * 0.5f)
@@ -1425,16 +1826,25 @@ private fun DrawScope.drawMinimap(
 
     val denom = max(1.0, totalBeats)
     val progress = (currentBeat / denom).coerceIn(0.0, 1.0).toFloat()
-    drawRoundRect(
-        color = GuitarTheme.primary.copy(alpha = 0.45f),
-        topLeft = Offset(padX, barY),
-        size = Size(w * progress, barH),
-        cornerRadius = cr
-    )
+    val fillW = w * progress
+    if (fillW >= 1f * d) {
+        drawRoundRect(
+            color = GuitarTheme.primary.copy(alpha = 0.45f),
+            topLeft = Offset(padX, barY),
+            size = Size(fillW, barH),
+            cornerRadius = cr
+        )
+    }
+
+    // Capsule end padding + adaptive tick width so dense songs never smear outside rounded caps
+    val endInset = max(4f * d, barH * 0.5f)
+    val trackSpan = max(1f, w - endInset * 2f)
+    val tickW = ((trackSpan / max(1, groups.size).toFloat()) * 0.62f).coerceIn(2.0f * d, 4.0f * d)
+    val tickHalfW = tickW * 0.5f
 
     for (group in groups) {
         val frac = (group.beat / denom).coerceIn(0.0, 1.0).toFloat()
-        val segX = padX + w * frac
+        val segX = padX + endInset + trackSpan * frac
         val grade = group.noteIds.firstOrNull()?.let { results[it] }
         val tickColor = when (grade) {
             HitGrade.PERFECT, HitGrade.GOOD -> GuitarTheme.mint
@@ -1443,18 +1853,18 @@ private fun DrawScope.drawMinimap(
         }
         drawRoundRect(
             color = tickColor,
-            topLeft = Offset(segX - 1.8f * d, barY - 1.5f * d),
-            size = Size(3.6f * d, barH + 3f * d),
-            cornerRadius = CornerRadius(1.8f * d, 1.8f * d)
+            topLeft = Offset(segX - tickHalfW, barY - 2f * d),
+            size = Size(tickW, barH + 4f * d),
+            cornerRadius = CornerRadius(tickHalfW, tickHalfW)
         )
     }
 
-    val cursorX = padX + w * progress
+    val cursorX = padX + endInset + trackSpan * progress
     drawRoundRect(
         color = Color.White,
-        topLeft = Offset(cursorX - 2.8f * d, barY - 3f * d),
-        size = Size(5.6f * d, barH + 6f * d),
-        cornerRadius = CornerRadius(2.8f * d, 2.8f * d)
+        topLeft = Offset(cursorX - 3f * d, barY - 4f * d),
+        size = Size(6f * d, barH + 8f * d),
+        cornerRadius = CornerRadius(3f * d, 3f * d)
     )
 }
 
@@ -1464,19 +1874,25 @@ private fun DrawScope.drawParticlesAndJudgements(
     currentBeat: Double,
     nowSec: Double,
     proj: HighwayProjection,
+    slab: BoardSlab,
     paints: HighwayTextPaints
 ) {
     val d = density
+    val hitEndpoints = hitLineEndpoints(proj = proj, currentBeat = currentBeat, slab = slab)
+    val hitSpanY = max(1f, hitEndpoints.bottom.y - hitEndpoints.top.y)
+
     for (p in particles) {
         val dt = nowSec - p.createdAtSec
         if (dt < 0.0 || dt >= PARTICLE_LIFETIME_SEC) continue
         val progress = (dt / PARTICLE_LIFETIME_SEC).toFloat()
-        val origin = proj.point(beat = currentBeat, currentBeat = currentBeat, string = p.string)
+        val stringY = proj.laneYForString(p.string)
+        val u = (stringY - hitEndpoints.top.y) / hitSpanY
+        val hitXAtString = hitEndpoints.top.x + (hitEndpoints.bottom.x - hitEndpoints.top.x) * u
         val s = proj.scaleForString(p.string)
-        val lift = 13f * d * s
+        val lift = 10f * d * s
         val dtF = dt.toFloat()
-        val px = origin.x + p.velocityDpX * d * dtF * s
-        val py = (origin.y - lift) + p.velocityDpY * d * dtF * s + (120f * d * dtF * dtF)
+        val px = hitXAtString + p.velocityDpX * d * dtF * s
+        val py = (stringY - lift) + p.velocityDpY * d * dtF * s + (120f * d * dtF * dtF)
         val r = 4.5f * d * (1f - progress) * s
         if (r > 0.2f) {
             drawCircle(
@@ -1487,40 +1903,57 @@ private fun DrawScope.drawParticlesAndJudgements(
         }
     }
 
-    for (j in judgements) {
-        val dt = nowSec - j.createdAtSec
-        if (dt < 0.0 || dt >= JUDGEMENT_LIFETIME_SEC) continue
-        val alpha = (1.0 - dt / JUDGEMENT_LIFETIME_SEC).toFloat().coerceIn(0f, 1f)
-        val origin = proj.point(beat = currentBeat, currentBeat = currentBeat, string = j.string)
-        val s = proj.scaleForString(j.string)
-        val x = origin.x + 48f * d * s
-        val skyRowY = proj.laneYForDepth(0f) - 24f * d
-        val y = max(24f * d, min(skyRowY, origin.y - 26f * d * s) - (dt.toFloat() * 20f * d))
+    // Render ONLY the latest active judgement pill in a dedicated sky band strictly
+    // between the top HUD floor and the "Ô nhịp N" bar label row — zero overlap with either!
+    val latestJudgement = judgements.lastOrNull {
+        val dt = nowSec - it.createdAtSec
+        dt >= 0.0 && dt < JUDGEMENT_LIFETIME_SEC
+    }
+    if (latestJudgement != null) {
+        val dt = nowSec - latestJudgement.createdAtSec
+        val fadeProgress = max(0.0, (dt - 0.30) / 0.40)
+        val alpha = (1.0 - fadeProgress * fadeProgress).toFloat().coerceIn(0f, 1f)
 
-        val pillW = 76f * d
-        val pillH = 26f * d
-        val pillTopLeft = Offset(x - pillW * 0.5f, y - pillH * 0.5f)
-        val pillCr = CornerRadius(pillH * 0.5f, pillH * 0.5f)
+        val isShortStage = size.height < 460f * d
+        val isMediumStage = size.height < 500f * d
+        val pillW = 82f * d
+        val pillH = (if (isShortStage) 24f else 26f) * d
+        val halfH = pillH * 0.5f
+        val hudFloorY = (if (isMediumStage) 52f else 80f) * d
+        val barLabelTopY = barLabelCenterY(proj, d) - 8f * d
+
+        val minCenterY = hudFloorY + halfH + 2f * d
+        val maxCenterY = max(minCenterY, barLabelTopY - halfH - 4f * d)
+        val startY = min(maxCenterY, barLabelTopY - halfH - (if (isMediumStage) 5f else 14f) * d)
+        val drift = (if (isMediumStage) 9f else 14f) * d
+        val y = max(minCenterY, startY - (dt.toFloat() / JUDGEMENT_LIFETIME_SEC.toFloat()) * drift)
+
+        val minPillX = 72f * d + pillW * 0.5f
+        val maxPillX = max(minPillX, size.width - 180f * d)
+        val x = (hitEndpoints.top.x + 20f * d).coerceIn(minPillX, maxPillX)
+
+        val pillTopLeft = Offset(x - pillW * 0.5f, y - halfH)
+        val pillCr = CornerRadius(halfH, halfH)
 
         drawRoundRect(
-            color = Color.White.copy(alpha = 0.94f * alpha),
+            color = Color.White.copy(alpha = (0.96f * alpha).coerceIn(0f, 1f)),
             topLeft = pillTopLeft,
             size = Size(pillW, pillH),
             cornerRadius = pillCr
         )
         drawRoundRect(
-            color = GuitarTheme.ink.copy(alpha = 0.14f * alpha),
+            color = latestJudgement.color.copy(alpha = (0.38f * alpha).coerceIn(0f, 1f)),
             topLeft = pillTopLeft,
             size = Size(pillW, pillH),
             cornerRadius = pillCr,
-            style = Stroke(width = 1f * d)
+            style = Stroke(width = 1.5f * d)
         )
 
         paints.judgementPaint.textSize = 13.5f * d
-        paints.judgementPaint.color = j.color.copy(alpha = alpha).toArgb()
+        paints.judgementPaint.color = latestJudgement.color.copy(alpha = alpha).toArgb()
         val textShift = (paints.judgementPaint.descent() + paints.judgementPaint.ascent()) * 0.5f
         drawContext.canvas.nativeCanvas.drawText(
-            j.text,
+            latestJudgement.text,
             x,
             y - textShift,
             paints.judgementPaint

@@ -6,6 +6,7 @@ struct ScaleJamView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.referenceA4") private var reference = 440
 
@@ -16,6 +17,7 @@ struct ScaleJamView: View {
     @State private var selectedPresetIndex = 0
     @State private var jamTempo = 96.0
     @State private var isPlayingJam = false
+    @State private var isReloadingJam = false
     @State private var jamStartDate: Date = .now
     @State private var lastTappedNote: ScaleNotePosition?
 
@@ -74,6 +76,16 @@ struct ScaleJamView: View {
         .onChange(of: instrument) { _, _ in
             if isPlayingJam { startJamLoop() }
         }
+        .onChange(of: audio.mode) { _, newMode in
+            if isPlayingJam && !isReloadingJam && newMode == .idle {
+                isPlayingJam = false
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background && isPlayingJam {
+                stopAll()
+            }
+        }
         .onDisappear {
             stopAll()
         }
@@ -112,6 +124,8 @@ struct ScaleJamView: View {
                                         Capsule()
                                             .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
                                     )
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -138,6 +152,8 @@ struct ScaleJamView: View {
                                         Capsule()
                                             .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
                                     )
+                                    .frame(minHeight: 44)
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -160,6 +176,8 @@ struct ScaleJamView: View {
                                         Capsule()
                                             .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
                                     )
+                                    .frame(minHeight: 44)
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -181,7 +199,7 @@ struct ScaleJamView: View {
             FretboardView(
                 frets: 0...12,
                 highlights: fretHighlights,
-                rowHeight: isCompactHeight ? 21 : 44
+                rowHeight: 44
             ) { string, fret in
                 pluckNote(string: string, fret: fret)
             }
@@ -218,6 +236,8 @@ struct ScaleJamView: View {
                                         Capsule()
                                             .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1)
                                     )
+                                    .frame(minHeight: 44)
+                                    .contentShape(Capsule())
                             }
                             .buttonStyle(.plain)
                         }
@@ -236,8 +256,10 @@ struct ScaleJamView: View {
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                         .padding(.horizontal, 12)
-                        .frame(minHeight: isCompactHeight ? 30 : 34)
+                        .frame(minHeight: isCompactHeight ? 32 : 36)
                         .background(GuitarTheme.teal, in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
             }
@@ -297,7 +319,7 @@ struct ScaleJamView: View {
                         fill: isPlayingJam ? GuitarTheme.pink : GuitarTheme.primary,
                         lip: isPlayingJam ? GuitarTheme.lipColor(for: GuitarTheme.pink) : GuitarTheme.primaryDeep,
                         foreground: .white,
-                        minHeight: isCompactHeight ? 38 : 48,
+                        minHeight: isCompactHeight ? 44 : 48,
                         radius: 14
                     )
                 )
@@ -330,7 +352,6 @@ struct ScaleJamView: View {
     }
 
     private func pluckNote(string: Int, fret: Int) {
-        isPlayingJam = false
         let midi = Tuning.standard.midi(for: string) + fret
         let semitone = ((midi - rootPitchClass) % 12 + 12) % 12
         lastTappedNote = ScaleNotePosition(
@@ -342,7 +363,7 @@ struct ScaleJamView: View {
             degreeLabel: scale.degreeLabels[semitone] ?? ""
         )
         let samples = PracticeSound.guitar(midi: midi, reference: reference, length: 1.5, instrument: instrument)
-        audio.playSamples(samples)
+        audio.playOverlaySamples(samples)
     }
 
     private func startJamLoop() {
@@ -356,9 +377,11 @@ struct ScaleJamView: View {
             tempo: Int(jamTempo),
             instrument: instrument
         )
+        isReloadingJam = true
+        audio.playSamples(pcm, loop: true)
         jamStartDate = .now
         isPlayingJam = true
-        audio.playSamples(pcm, loop: true)
+        isReloadingJam = false
     }
 
     private func stopAll() {

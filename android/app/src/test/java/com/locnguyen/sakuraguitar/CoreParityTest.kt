@@ -10,6 +10,8 @@ import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
 import com.locnguyen.sakuraguitar.core.model.Pitch
 import com.locnguyen.sakuraguitar.core.progression.CourseProgression
+import com.locnguyen.sakuraguitar.core.progression.EarTrainerEngine
+import com.locnguyen.sakuraguitar.core.progression.EarTrainingMode
 import com.locnguyen.sakuraguitar.core.progression.GrayscalePageRaster
 import com.locnguyen.sakuraguitar.core.progression.HeartsState
 import com.locnguyen.sakuraguitar.core.progression.HitGrade
@@ -17,19 +19,26 @@ import com.locnguyen.sakuraguitar.core.progression.LessonArtwork
 import com.locnguyen.sakuraguitar.core.progression.OmrScanMode
 import com.locnguyen.sakuraguitar.core.progression.PlacementModel
 import com.locnguyen.sakuraguitar.core.progression.PlayAlongScorer
+import com.locnguyen.sakuraguitar.core.progression.PlayChordGroup
+import com.locnguyen.sakuraguitar.core.progression.PlayNote
 import com.locnguyen.sakuraguitar.core.progression.PlayTrack
+import com.locnguyen.sakuraguitar.core.progression.ProgramPlan
 import com.locnguyen.sakuraguitar.core.progression.ReviewModel
+import com.locnguyen.sakuraguitar.core.progression.SkillTracker
 import com.locnguyen.sakuraguitar.core.progression.StarProgressStore
+import com.locnguyen.sakuraguitar.core.progression.SubExercise
 import com.locnguyen.sakuraguitar.core.progression.TabOmrScanner
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.core.progression.WarmupItemStats
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.BeforeClass
 import org.junit.Test
 import java.io.File
+import java.time.LocalDate
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.sin
@@ -361,5 +370,190 @@ class CoreParityTest {
         val omrResult = scanner.scanRasters(listOf(raster), title = "Unit Test Tab", mode = OmrScanMode.TAB)
         assertEquals(4, omrResult.lesson.events.size)
         assertTrue(omrResult.lesson.isValid)
+    }
+
+    @Test
+    fun warmupStarterFallback_onFreshInstall_servesBeginnerPromptsWithoutCompletedLessons() {
+        val reviewModel = ReviewModel.loadFromJson(
+            File(assetsDir, "review-model.json").readText(Charsets.UTF_8)
+        )
+        assertFalse(WarmupEngine.hasReviewMaterial(emptySet(), SkillTracker()))
+
+        val candidates = WarmupEngine.rankedCandidatesWithStarterFallback(
+            completedIds = emptySet(),
+            tracker = SkillTracker(),
+            statsByItem = emptyMap(),
+            userBias = 0.0,
+            currentDay = 1,
+            curriculum = curriculum,
+            model = reviewModel
+        )
+        assertTrue("Expected starter fallback candidates on fresh install", candidates.isNotEmpty())
+        assertTrue(
+            candidates.all { it.itemId in WarmupEngine.STARTER_FALLBACK_ITEM_IDS }
+        )
+
+        var lastKey: String? = null
+        var lastPair: Pair<String, String>? = null
+        for (step in 1..4) {
+            val prompt = WarmupEngine.nextPrompt(
+                candidates = candidates,
+                curriculum = curriculum,
+                avoidingPromptKey = lastKey,
+                avoidingItemSkill = lastPair
+            )
+            assertNotNull("Expected non-null starter warmup prompt at step $step", prompt)
+            lastKey = prompt!!.promptKey
+            lastPair = prompt.itemId to prompt.skill
+        }
+    }
+
+    @Test
+    fun courseProgression_dayOneOpenStringsAndAllFolkSongs_preservedAcrossSubLessons() {
+        val dayOne = CourseProgression.subLesson("sub-notes-1", curriculum)
+        assertNotNull("Expected sub-notes-1 in CourseProgression", dayOne)
+        val hand3dStep = dayOne!!.exercises.filterIsInstance<SubExercise.Hand3D>().firstOrNull()
+        assertNotNull(hand3dStep)
+        assertTrue(
+            "Day-1 sub-notes-1 Hand3D step must be open-string only (no chords), got ${hand3dStep!!.chordNames}",
+            hand3dStep.chordNames.isEmpty()
+        )
+        val reviewStep = dayOne.exercises.filterIsInstance<SubExercise.SpacedReview>().firstOrNull()
+        assertNotNull(reviewStep)
+        assertEquals(listOf("q-string-names", "open-strings-01"), reviewStep!!.reviewItemIDs)
+
+        val songsUnit = curriculum.units.first { it.id == "songs" }
+        val songSubLessons = CourseProgression.subLessons(songsUnit, curriculum)
+        assertEquals(10, songSubLessons.size)
+
+        val practicedLessonIds = songSubLessons
+            .flatMap { it.exercises }
+            .filterIsInstance<SubExercise.Practice>()
+            .map { it.lessonID }
+            .toSet()
+
+        assertTrue(
+            "Folk song song-beo-dat-may-troi must be preserved in songs sub-lessons",
+            practicedLessonIds.contains("song-beo-dat-may-troi")
+        )
+        assertTrue(
+            "Folk song song-trong-com must be preserved in songs sub-lessons",
+            practicedLessonIds.contains("song-trong-com")
+        )
+        for (songId in songsUnit.items) {
+            if (curriculum.lesson(songId) != null) {
+                assertTrue(
+                    "Expected song $songId from songs unit to appear in a Practice step",
+                    practicedLessonIds.contains(songId)
+                )
+            }
+        }
+    }
+
+    @Test
+    fun chordPhotos_allCurriculumChordsAndAm7_resolveToSyncedAssets() {
+        val chordPhotosDir = File(assetsDir, "chord_photos")
+        assertTrue("Missing assets/chord_photos directory", chordPhotosDir.isDirectory)
+
+        val allExpectedNames = curriculum.chords.map { it.name } + listOf("Am7")
+        for (chordName in allExpectedNames) {
+            val slug = Hand3DPoseEngine.chordPhotoSlug(chordName)
+            assertNotNull("Expected non-null chordPhotoSlug for $chordName", slug)
+            val photoFile = File(chordPhotosDir, "$slug.jpg")
+            assertTrue(
+                "Missing or empty chord photo asset ${photoFile.path} for $chordName",
+                photoFile.exists() && photoFile.length() > 5_000L
+            )
+        }
+        assertEquals("f_barre", Hand3DPoseEngine.chordPhotoSlug("F chặn"))
+        assertEquals("fsharp_m", Hand3DPoseEngine.chordPhotoSlug("f#m"))
+        assertNull(Hand3DPoseEngine.chordPhotoSlug(null))
+        assertNull(Hand3DPoseEngine.chordPhotoSlug(""))
+    }
+
+    @Test
+    fun earTrainerScorerTunerAndProgramCheckin_matchParityContracts() {
+        // 1. EarTrainer randomized Major/Minor quality with run-length cap <= 3
+        val earRound = EarTrainerEngine.makeRound(
+            mode = EarTrainingMode.CHORD_QUALITY,
+            chords = curriculum.chords,
+            count = 8,
+            seed = 2026L,
+            allowQualityRepeats = true
+        )
+        assertEquals(8, earRound.size)
+        assertTrue(earRound.any { it.answerIndex == 0 })
+        assertTrue(earRound.any { it.answerIndex == 1 })
+        var maxRun = 1
+        var curRun = 1
+        for (i in 1 until earRound.size) {
+            if (earRound[i].answerIndex == earRound[i - 1].answerIndex) {
+                curRun += 1
+                if (curRun > maxRun) maxRun = curRun
+            } else {
+                curRun = 1
+            }
+        }
+        assertTrue("Expected quality run-length <= 3, got $maxRun", maxRun <= 3)
+
+        // 2. PlayAlongScorer clears strum direction badge on single-note events & 0ms wait-mode hit
+        val mixedTrack = PlayTrack(
+            notes = listOf(
+                PlayNote(id = 0, beat = 0.0, beats = 1.0, string = 6, fret = 0, finger = null, midi = 40, chordId = 0, stroke = "d"),
+                PlayNote(id = 1, beat = 0.0, beats = 1.0, string = 5, fret = 2, finger = 2, midi = 47, chordId = 0, stroke = "d"),
+                PlayNote(id = 2, beat = 0.0, beats = 1.0, string = 4, fret = 2, finger = 3, midi = 52, chordId = 0, stroke = "d"),
+                PlayNote(id = 3, beat = 1.0, beats = 1.0, string = 1, fret = 0, finger = null, midi = 64, chordId = null, stroke = null)
+            ),
+            tempo = 90,
+            beatsPerBar = 4.0,
+            totalBeats = 4.0,
+            chords = mapOf(
+                0 to PlayChordGroup(
+                    id = 0,
+                    name = "Em",
+                    beat = 0.0,
+                    stroke = "d",
+                    noteIds = listOf(0, 1, 2),
+                    pitchClasses = setOf(4, 7, 11)
+                )
+            )
+        )
+        val mixedScorer = PlayAlongScorer(track = mixedTrack, waitMode = true)
+        val fakeChroma = FloatArray(12) { pc -> if (pc in setOf(4, 7, 11)) 1f else 0.02f }
+        val waitModeHit = mixedScorer.input(
+            time = mixedScorer.songTimeForBeat(0.0),
+            midi = null,
+            isOnset = true,
+            chroma = fakeChroma,
+            strumDirection = "d"
+        )
+        assertNotNull(waitModeHit)
+        assertEquals(HitGrade.PERFECT, waitModeHit!!.grade)
+        assertEquals(0.0, mixedScorer.lastTimingOffsetMs ?: 999.0, 0.01)
+        assertEquals(true, mixedScorer.lastStrumDirectionMatched)
+
+        val singleNoteHit = mixedScorer.input(
+            time = mixedScorer.songTimeForBeat(1.0),
+            midi = 64,
+            isOnset = true
+        )
+        assertNotNull(singleNoteHit)
+        assertNull(mixedScorer.lastStrumDirectionMatched)
+
+        // 3. Tuner nearestString beyond ±160 cents & ProgramPlan weekly check-in round-trip
+        val lowEHz = Pitch.frequency(40, reference = 440)
+        val slackLowEHz = lowEHz * Math.pow(2.0, -220.0 / 1200.0)
+        assertEquals(6, GuitarTuning.STANDARD.nearestString(slackLowEHz, reference = 440))
+
+        val basePlan = ProgramPlan(startDateIso = "2026-01-01", completedDays = setOf(2))
+        assertTrue(basePlan.isCheckinDue(onDate = LocalDate.parse("2026-01-08")))
+        val withCheckin = basePlan.copy(
+            checkins = listOf(ProgramPlan.Checkin(dayIndex = 7, level = 1, accuracy = 0.88))
+        )
+        val roundTripped = ProgramPlan.decodeFromJson(withCheckin.encodeToJson())
+        assertNotNull(roundTripped)
+        assertEquals(1, roundTripped!!.checkins.size)
+        assertEquals(7, roundTripped.checkins.first().dayIndex)
+        assertFalse(roundTripped.isCheckinDue(onDate = LocalDate.parse("2026-01-08")))
     }
 }

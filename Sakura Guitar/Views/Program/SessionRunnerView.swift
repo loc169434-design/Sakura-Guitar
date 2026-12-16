@@ -10,7 +10,9 @@ struct SessionRunnerView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var itemIndex = 0
     @State private var scores: [String: Double] = [:]
+    @State private var completedCurrentStep = false
     @State private var completedSession = false
+    @State private var didPersistSession = false
     @State private var showWarmup: Bool
 
     init(
@@ -84,6 +86,7 @@ struct SessionRunnerView: View {
                             Button("Tự đánh dấu") {
                                 audio.stop()
                                 scores[lesson.id] = 0.7
+                                completedCurrentStep = false
                                 advanceToNext()
                             }
                             .font(.system(.caption, design: .rounded, weight: .bold))
@@ -113,7 +116,10 @@ struct SessionRunnerView: View {
             TheoryCardsView(
                 card: card,
                 chords: curriculum.chords,
-                onComplete: { scores[card.id] = 1.0 },
+                onComplete: {
+                    scores[card.id] = 1.0
+                    completedCurrentStep = true
+                },
                 onClose: { handleItemClose(id: card.id) }
             )
             .id(card.id)
@@ -124,6 +130,7 @@ struct SessionRunnerView: View {
                 chords: curriculum.chords,
                 onDone: { correct, total in
                     scores[drill.id] = Double(correct) / Double(max(1, total))
+                    completedCurrentStep = true
                 },
                 onClose: { handleItemClose(id: drill.id) }
             )
@@ -136,6 +143,7 @@ struct SessionRunnerView: View {
                 chords: curriculum.chords,
                 onFinish: { result in
                     scores[lesson.id] = result.accuracy
+                    completedCurrentStep = true
                 },
                 onClose: { handleItemClose(id: lesson.id) }
             )
@@ -144,20 +152,54 @@ struct SessionRunnerView: View {
     }
 
     private func handleItemClose(id: String) {
-        if scores[id] != nil {
+        if completedCurrentStep, scores[id] != nil {
+            completedCurrentStep = false
             advanceToNext()
         } else {
             audio.stop()
+            VoiceTutor.shared.stop()
             dismiss()
         }
     }
 
+    private func persistSessionIfNeeded() {
+        guard !didPersistSession else { return }
+        didPersistSession = true
+        onFinish(scores)
+    }
+
     private func advanceToNext() {
         audio.stop()
+        VoiceTutor.shared.stop()
+        completedCurrentStep = false
         if itemIndex + 1 < session.items.count {
             itemIndex += 1
         } else {
             completedSession = true
+            persistSessionIfNeeded()
+        }
+    }
+
+    private var resultsBreakdownCard: some View {
+        BentoCard("Kết quả", icon: "checkmark.seal.fill", tint: GuitarTheme.mint) {
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(session.items, id: \.self) { itemID in
+                    if let listed = curriculum.item(itemID) {
+                        HStack {
+                            Text(listed.title)
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .lineLimit(1)
+                            Spacer()
+                            if let score = scores[itemID] {
+                                Text("\(Int((score * 100).rounded()))%")
+                                    .font(.subheadline.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(GuitarTheme.mint)
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -165,91 +207,45 @@ struct SessionRunnerView: View {
         let count = scores.count
         let meanAcc = count > 0 ? scores.values.reduce(0, +) / Double(count) : 1.0
 
-        return Group {
-            if isRegularWidth {
-                HStack(alignment: .center, spacing: 28) {
-                    VStack(spacing: 16) {
-                        ZStack {
-                            Circle()
-                                .fill(GuitarTheme.mintSoft)
-                                .frame(width: 120, height: 120)
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 52, weight: .bold))
-                                .foregroundStyle(GuitarTheme.mint)
-                        }
-                        Text("Xong buổi!")
-                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                        Text("\(count) bài · \(Int((meanAcc * 100).rounded()))%")
-                            .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+        return ScrollView(showsIndicators: false) {
+            HStack(alignment: .center, spacing: isRegularWidth ? 28 : 18) {
+                VStack(spacing: isRegularWidth ? 16 : 10) {
+                    ZStack {
+                        Circle()
+                            .fill(GuitarTheme.mintSoft)
+                            .frame(width: isRegularWidth ? 120 : 84, height: isRegularWidth ? 120 : 84)
+                        Image(systemName: "sparkles")
+                            .font(.system(size: isRegularWidth ? 52 : 36, weight: .bold))
                             .foregroundStyle(GuitarTheme.mint)
                     }
-                    .frame(maxWidth: .infinity)
-                    .guitarCard()
-
-                    VStack(spacing: 14) {
-                        BentoCard("Kết quả", icon: "checkmark.seal.fill", tint: GuitarTheme.mint) {
-                            VStack(alignment: .leading, spacing: 10) {
-                                ForEach(session.items, id: \.self) { itemID in
-                                    if let listed = curriculum.item(itemID) {
-                                        HStack {
-                                            Text(listed.title)
-                                                .font(.subheadline.weight(.semibold))
-                                                .foregroundStyle(GuitarTheme.ink)
-                                                .lineLimit(1)
-                                            Spacer()
-                                            if let score = scores[itemID] {
-                                                Text("\(Int((score * 100).rounded()))%")
-                                                    .font(.subheadline.weight(.bold).monospacedDigit())
-                                                    .foregroundStyle(GuitarTheme.mint)
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        Button("Hoàn thành") {
-                            onFinish(scores)
-                            dismiss()
-                        }
-                        .buttonStyle(GuitarButtonStyle(primary: true))
-                    }
-                    .frame(maxWidth: .infinity)
+                    Text("Xong buổi!")
+                        .font(.system(isRegularWidth ? .largeTitle : .title2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
+                    Text("\(count) bài · \(Int((meanAcc * 100).rounded()))%")
+                        .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.mint)
                 }
-                .frame(maxWidth: 880)
-                .padding(24)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-            } else {
-                HStack(alignment: .center, spacing: 24) {
-                    VStack(spacing: 12) {
-                        ZStack {
-                            Circle()
-                                .fill(GuitarTheme.mintSoft)
-                                .frame(width: 96, height: 96)
-                            Image(systemName: "sparkles")
-                                .font(.system(size: 42, weight: .bold))
-                                .foregroundStyle(GuitarTheme.mint)
-                        }
-                        Text("Xong buổi!")
-                            .font(.system(.title, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                        Text("\(count) bài · \(Int((meanAcc * 100).rounded()))%")
-                            .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(GuitarTheme.mint)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .guitarCard()
+                .frame(maxWidth: .infinity)
+                .guitarCard()
+
+                VStack(spacing: 12) {
+                    resultsBreakdownCard
 
                     Button("Hoàn thành") {
-                        onFinish(scores)
+                        persistSessionIfNeeded()
                         dismiss()
                     }
-                    .buttonStyle(GuitarButtonStyle(primary: true))
-                    .frame(maxWidth: 260)
+                    .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isRegularWidth ? 52 : 48))
                 }
-                .guitarPage()
+                .frame(maxWidth: .infinity)
             }
+            .frame(maxWidth: 880)
+            .padding(isRegularWidth ? 24 : 16)
+            .frame(maxWidth: .infinity)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onAppear {
+            persistSessionIfNeeded()
         }
     }
 }

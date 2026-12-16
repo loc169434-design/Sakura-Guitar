@@ -34,10 +34,11 @@ enum class GuitarTuning(
             abs(Pitch.cents(frequency, from = Pitch.frequency(midiForString(s), reference)))
         } ?: return null
         val centsOff = abs(Pitch.cents(frequency, from = Pitch.frequency(midiForString(best), reference)))
-        return if (centsOff <= 135.0) best else null
+        return if (centsOff <= MAX_AUTO_DETECT_CENTS) best else null
     }
 
     companion object {
+        private const val MAX_AUTO_DETECT_CENTS = 400.0
         fun tuningsForInstrument(instrument: GuitarInstrument): List<GuitarInstrumentTuning> =
             forInstrument(instrument).map { GuitarInstrumentTuning(it, it.title, it.noteLetters) }
 

@@ -50,22 +50,32 @@ struct GuitarScoreView: View {
 
     private var eventsMinimumWidth: CGFloat {
         let shortestGap = zip(events, events.dropFirst()).map { $1.id - $0.id }.min() ?? lesson.ticksPerBeat
-        return max(cell * 3, CGFloat(lesson.ticksPerBar) / CGFloat(shortestGap) * cell)
+        return max(cell * 3, CGFloat(lesson.ticksPerBar) / CGFloat(shortestGap) * cell + cell + 5)
+    }
+
+    private func horizontalNoteBounds(width: CGFloat) -> (startX: CGFloat, span: CGFloat, lastX: CGFloat) {
+        let lastX = max(labelWidth + cell, width - 5)
+        let startX = labelWidth + cell / 2
+        let endX = max(startX + 1, lastX - cell / 2)
+        return (startX, endX - startX, lastX)
     }
 
     private func targetWidth(_ event: TabEvent, width: CGFloat) -> CGFloat {
         let gap = events.lazy.filter { $0.id != event.id }.map { abs($0.id - event.id) }.min() ?? lesson.ticksPerBeat
-        return max(44, min(cell, CGFloat(gap) / CGFloat(lesson.ticksPerBar) * (width - labelWidth)))
+        let bounds = horizontalNoteBounds(width: width)
+        return max(44, min(cell, CGFloat(gap) / CGFloat(lesson.ticksPerBar) * bounds.span))
     }
 
     private func position(_ event: TabEvent, width: CGFloat) -> CGFloat {
         let progress = CGFloat(event.startTick - lesson.ticks(in: bar).lowerBound) / CGFloat(lesson.ticksPerBar)
-        return labelWidth + cell / 2 + progress * (width - labelWidth)
+        let bounds = horizontalNoteBounds(width: width)
+        return bounds.startX + progress * bounds.span
     }
 
     private var sheet: some View {
         Canvas { context, size in
-            let lastX = size.width - 5
+            let bounds = horizontalNoteBounds(width: size.width)
+            let lastX = bounds.lastX
             if notation == .tab {
                 for string in 1...6 {
                     let y = tabY(string)
@@ -74,10 +84,18 @@ struct GuitarScoreView: View {
                     context.draw(Text(Pitch.name(midi)).font(.caption.monospaced()).foregroundStyle(GuitarTheme.muted),
                                  at: CGPoint(x: 16, y: y))
                 }
-                for beat in 0...lesson.meter[0] {
-                    let x = labelWidth - 1 + (lastX - labelWidth + 1) * CGFloat(beat) / CGFloat(lesson.meter[0])
+                let beatCount = max(1, lesson.meter[0])
+                for beat in 0...beatCount {
+                    let x: CGFloat
+                    if beat == 0 {
+                        x = labelWidth - 1
+                    } else if beat == beatCount {
+                        x = lastX
+                    } else {
+                        x = bounds.startX + bounds.span * CGFloat(beat) / CGFloat(beatCount)
+                    }
                     drawLine(context, from: CGPoint(x: x, y: tabY(1)), to: CGPoint(x: x, y: tabY(6)),
-                             opacity: beat == 0 || beat == lesson.meter[0] ? 0.57 : 0.18)
+                             opacity: beat == 0 || beat == beatCount ? 0.57 : 0.18)
                 }
             } else {
                 for line in 0..<5 {

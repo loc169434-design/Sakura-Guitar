@@ -85,6 +85,7 @@ struct GuitarRoot: View {
     @AppStorage("guitar.skills.v1") private var storedSkills = Data()
     @AppStorage("guitar.program.v1") private var storedProgram = Data()
     @AppStorage("guitar.placement.v1") private var storedPlacement = Data()
+    @AppStorage("guitar.onboardingDismissed.v1") private var onboardingDismissed = false
     @AppStorage(StarProgressStore.storageKey) private var storedSubStars = ""
     @AppStorage(HeartsState.storageKey) private var storedHearts = ""
 
@@ -125,9 +126,10 @@ struct GuitarRoot: View {
         let hasStartTab = defaults.string(forKey: "startTab") != nil
         let hasFixture = defaults.string(forKey: "importFixture") != nil
         let hasPlacement = !(defaults.data(forKey: "guitar.placement.v1")?.isEmpty ?? true)
+        let dismissed = defaults.bool(forKey: "guitar.onboardingDismissed.v1")
         if defaults.bool(forKey: "showOnboarding") {
             _showOnboarding = State(initialValue: true)
-        } else if defaults.bool(forKey: "skipOnboarding") || hasOpenRoute || hasStartTab || hasFixture || hasPlacement {
+        } else if defaults.bool(forKey: "skipOnboarding") || dismissed || hasOpenRoute || hasStartTab || hasFixture || hasPlacement {
             _showOnboarding = State(initialValue: false)
         } else {
             _showOnboarding = State(initialValue: true)
@@ -144,9 +146,13 @@ struct GuitarRoot: View {
             _demoPlanOverride = State(initialValue: nil)
         }
         #else
+        let defaults = UserDefaults.standard
+        let hasPlacement = !(defaults.data(forKey: "guitar.placement.v1")?.isEmpty ?? true)
+        let dismissed = defaults.bool(forKey: "guitar.onboardingDismissed.v1")
         _tab = State(initialValue: .learn)
         _splash = State(initialValue: true)
         _showProgramSetup = State(initialValue: false)
+        _showOnboarding = State(initialValue: !hasPlacement && !dismissed)
         _demoPlanOverride = State(initialValue: nil)
         #endif
     }
@@ -218,6 +224,8 @@ struct GuitarRoot: View {
                     curriculum: curriculum,
                     audio: audio,
                     onComplete: { level, snapshot, newTracker in
+                        stopAllAudio()
+                        onboardingDismissed = true
                         if let snapshot {
                             storedPlacement = PlacementHistoryStore.saveLatest(snapshot)
                             PlacementHistoryStore.append(features: snapshot.features, level: snapshot.level)
@@ -239,9 +247,12 @@ struct GuitarRoot: View {
                         }
                     },
                     onSkip: {
+                        stopAllAudio()
+                        onboardingDismissed = true
                         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.25)) {
                             showOnboarding = false
                         }
+                        presentDailyFlameIfNeeded()
                     }
                 )
                 .transition(.opacity)
@@ -269,7 +280,8 @@ struct GuitarRoot: View {
                     existingPlan: nil
                 ) { newPlan in
                     savePlan(newPlan)
-                    tab = .program
+                    tab = .learn
+                    path = [.program]
                 }
             }
         }
@@ -281,16 +293,19 @@ struct GuitarRoot: View {
             }
         }
         .task {
-            await StoreKitManager.shared.loadProducts()
-            if let planKey = await StoreKitManager.shared.currentActivePlanKey() {
-                var currentHearts = HeartsState.load(from: storedHearts)
-                if !currentHearts.isSubscriber {
-                    currentHearts.activatePro(plan: planKey)
-                    storedHearts = currentHearts.encoded()
-                }
+            StoreKitManager.shared.onEntitlementChange = { planKey in
+                syncStoreKitEntitlement(planKey: planKey, allowRevoke: true, isExplicitUpdate: true)
             }
+            await StoreKitManager.shared.loadProducts()
+            let activePlan = await StoreKitManager.shared.currentActivePlanKey()
+            syncStoreKitEntitlement(
+                planKey: activePlan,
+                allowRevoke: !StoreKitManager.shared.productsByID.isEmpty,
+                isExplicitUpdate: false
+            )
         }
         .onAppear {
+            VoiceTutor.shared.bind(audio: audio)
             AppOrientationDelegate.enforceLandscape()
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
                 AppOrientationDelegate.enforceLandscape()
@@ -329,18 +344,35 @@ struct GuitarRoot: View {
                 presentDailyFlameIfNeeded()
             }
         }
-        .onChange(of: path) { _, newPath in
+        .onChange(of: path) { oldPath, newPath in
+            if newPath.count < oldPath.count {
+                VoiceTutor.shared.stop()
+            }
             refreshWarmupSummary()
             if newPath.isEmpty {
                 presentDailyFlameIfNeeded()
             }
+        }
+        .onChange(of: showSettings) { _, isPresented in
+            if isPresented { stopAllAudio() }
+        }
+        .onChange(of: showPaywall) { _, isPresented in
+            if isPresented { stopAllAudio() }
+        }
+        .onChange(of: showProgramSetup) { _, isPresented in
+            if isPresented { stopAllAudio() }
+        }
+        .onChange(of: showImport) { _, isPresented in
+            if isPresented { stopAllAudio() }
         }
         .onChange(of: storedCompleted) { _, _ in
             refreshWarmupSummary()
         }
         .onChange(of: scenePhase) { _, value in
             // The permission prompt temporarily makes the scene inactive.
-            if value == .background || (value == .inactive && audio.mode != .requesting) { audio.stop() }
+            if value == .background || (value == .inactive && audio.mode != .requesting) {
+                stopAllAudio()
+            }
             if value == .active {
                 AppOrientationDelegate.enforceLandscape()
                 presentDailyFlameIfNeeded()
@@ -348,16 +380,16 @@ struct GuitarRoot: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
-                audio.stop()
+                stopAllAudio()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.routeChangeNotification)) { notification in
             if notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt == AVAudioSession.RouteChangeReason.oldDeviceUnavailable.rawValue {
-                audio.stop()
+                stopAllAudio()
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.mediaServicesWereResetNotification)) { _ in
-            audio.stop()
+            stopAllAudio()
         }
     }
 
@@ -443,6 +475,7 @@ struct GuitarRoot: View {
                         }
                     },
                     onOpenPaywall: {
+                        stopAllAudio()
                         showPaywall = true
                     },
                     onOpenNextSubLesson: {
@@ -488,16 +521,21 @@ struct GuitarRoot: View {
                     curriculum: curriculum,
                     audio: audio,
                     onSkipToSetup: {
+                        stopAllAudio()
                         setupLevel = 0
+                        tab = .learn
+                        path = [.program]
                         showProgramSetup = true
                     },
                     onFinish: { level, features, probs, initialTracker in
+                        stopAllAudio()
                         let snapshot = PlacementSnapshot(features: features, level: level, probabilities: probs, date: .now)
                         storedPlacement = PlacementHistoryStore.saveLatest(snapshot)
                         PlacementHistoryStore.append(features: features, level: level)
                         storedSkills = SkillStore.save(initialTracker)
                         setupLevel = level
-                        path.removeAll()
+                        tab = .learn
+                        path = [.program]
                         showProgramSetup = true
                     }
                 )
@@ -517,12 +555,12 @@ struct GuitarRoot: View {
                     curriculum: curriculum,
                     audio: audio,
                     onAllowContinue: {
-                        audio.stop()
+                        stopAllAudio()
                         refreshWarmupSummary()
                         if !path.isEmpty { path.removeLast() }
                     },
                     onClose: {
-                        audio.stop()
+                        stopAllAudio()
                         refreshWarmupSummary()
                         if !path.isEmpty { path.removeLast() }
                     }
@@ -653,7 +691,10 @@ struct GuitarRoot: View {
                 starStore: starStore,
                 heartsState: heartsState,
                 onOpenStreak: openStreakOverlay,
-                onOpenSubscription: { showPaywall = true },
+                onOpenSubscription: {
+                    stopAllAudio()
+                    showPaywall = true
+                },
                 open: openRoute
             )
         case .program:
@@ -673,6 +714,7 @@ struct GuitarRoot: View {
             )
         case .library:
             LibraryView(store: importedStore, open: openRoute) {
+                stopAllAudio()
                 showImport = true
             }
         case .studio:
@@ -683,7 +725,10 @@ struct GuitarRoot: View {
                 open: openRoute
             )
         case .tune:
-            TunerView(audio: audio)
+            TunerView(
+                audio: audio,
+                isModalPresented: showSettings || showPaywall || showProgramSetup || showImport || showDailyFlame || showOnboarding || splash
+            )
         }
     }
 
@@ -729,12 +774,14 @@ struct GuitarRoot: View {
                         }
                     }
                     .padding(.bottom, 2.5)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Chuỗi \(warmupSummary.streakDays) ngày, \(earnedStars) sao")
 
                 Button {
-                    audio.stop()
+                    stopAllAudio()
                     showPaywall = true
                 } label: {
                     HStack(spacing: 4) {
@@ -755,6 +802,8 @@ struct GuitarRoot: View {
                         }
                     }
                     .padding(.bottom, 2.5)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(currentHearts.isSubscriber ? "Sakura Pro mạng vô hạn" : "\(currentHearts.hearts) trên \(HeartsState.maxFreeHearts) mạng")
@@ -786,13 +835,16 @@ struct GuitarRoot: View {
                             }
                         }
                         .padding(.bottom, selected ? 2 : 0)
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(item.title)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
-            .padding(4)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
             .background(GuitarTheme.raised, in: Capsule())
             .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
 
@@ -800,7 +852,7 @@ struct GuitarRoot: View {
 
             // Right: Settings gear pill
             Button {
-                audio.stop()
+                stopAllAudio()
                 showSettings = true
             } label: {
                 HStack(spacing: 6) {
@@ -823,6 +875,8 @@ struct GuitarRoot: View {
                     }
                 }
                 .padding(.bottom, 2.5)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Cài đặt")
@@ -837,9 +891,35 @@ struct GuitarRoot: View {
         }
     }
 
+    private func stopAllAudio() {
+        audio.stop()
+        VoiceTutor.shared.stop()
+    }
+
+    private func syncStoreKitEntitlement(planKey: String?, allowRevoke: Bool, isExplicitUpdate: Bool) {
+        var currentHearts = HeartsState.load(from: storedHearts)
+        if let planKey {
+            if !currentHearts.isSubscriber || currentHearts.subscriptionPlan != planKey {
+                currentHearts.activatePro(plan: planKey)
+                storedHearts = currentHearts.encoded()
+            }
+        } else if allowRevoke {
+            #if DEBUG
+            let shouldRevoke = isExplicitUpdate
+            #else
+            let shouldRevoke = true
+            #endif
+            if shouldRevoke, currentHearts.isSubscriber {
+                currentHearts.isSubscriber = false
+                currentHearts.subscriptionPlan = nil
+                storedHearts = currentHearts.encoded()
+            }
+        }
+    }
+
     private func select(_ item: GuitarTab) {
         guard item != tab else { return }
-        audio.stop()
+        stopAllAudio()
         tab = item
         if !path.isEmpty {
             path.removeAll()
@@ -863,6 +943,7 @@ struct GuitarRoot: View {
     }
 
     private func openStreakOverlay() {
+        stopAllAudio()
         refreshWarmupSummary()
         withAnimation(reduceMotion ? nil : .easeOut(duration: 0.2)) {
             showDailyFlame = true
@@ -889,7 +970,7 @@ struct GuitarRoot: View {
     }
 
     private func openRoute(_ route: GuitarRoute) {
-        audio.stop()
+        stopAllAudio()
         if case .subLesson = route, !heartsState.canStartLesson(now: Date().timeIntervalSince1970) {
             showPaywall = true
             return

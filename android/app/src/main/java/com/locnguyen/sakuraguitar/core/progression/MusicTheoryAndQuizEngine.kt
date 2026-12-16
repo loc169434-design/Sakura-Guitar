@@ -203,7 +203,8 @@ object EarTrainerEngine {
         mode: EarTrainingMode,
         chords: List<ChordShape>,
         count: Int = 8,
-        seed: Long = System.nanoTime()
+        seed: Long = System.nanoTime(),
+        allowQualityRepeats: Boolean = false
     ): List<EarQuestion> {
         if (count <= 0) return emptyList()
         val rng = SplitMix64Random(seed)
@@ -217,18 +218,39 @@ object EarTrainerEngine {
                     .ifEmpty { listOf("C", "G", "D", "E", "A") }
                 val minors = filtered.filter { it.name.endsWith("m") }.map { it.name }
                     .ifEmpty { listOf("Em", "Am", "Dm") }
+                var previousChordName: String? = null
+                var sameQualityRun = 0
+                var sawMajor = false
+                var sawMinor = false
 
                 for (index in 0 until count) {
-                    val wantMinor = when (previousAnswer) {
-                        "Trưởng" -> true
-                        "Thứ" -> false
-                        else -> rng.nextBoolean()
+                    val wantMinor = if (!allowQualityRepeats) {
+                        when (previousAnswer) {
+                            "Trưởng" -> true
+                            "Thứ" -> false
+                            else -> rng.nextBoolean()
+                        }
+                    } else if (index == count - 1 && count >= 2 && (!sawMajor || !sawMinor)) {
+                        !sawMinor
+                    } else if (sameQualityRun >= 3 && previousAnswer != null) {
+                        previousAnswer == "Trưởng"
+                    } else {
+                        rng.nextBoolean()
                     }
-                    val pool = if (wantMinor) minors else majors
-                    val chordName = pool[rng.nextInt(pool.size)]
+                    val rawPool = if (wantMinor) minors else majors
+                    val distinctPool = rawPool.filter { it != previousChordName }.ifEmpty { rawPool }
+                    val chordName = distinctPool[rng.nextInt(distinctPool.size)]
                     val options = listOf("Trưởng", "Thứ")
                     val answerIndex = if (wantMinor) 1 else 0
-                    previousAnswer = options[answerIndex]
+                    val chosenAnswer = options[answerIndex]
+                    if (chosenAnswer == previousAnswer) {
+                        sameQualityRun += 1
+                    } else {
+                        sameQualityRun = 1
+                    }
+                    if (wantMinor) sawMinor = true else sawMajor = true
+                    previousAnswer = chosenAnswer
+                    previousChordName = chordName
                     questions.add(
                         EarQuestion(
                             id = index,

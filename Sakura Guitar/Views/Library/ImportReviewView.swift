@@ -7,10 +7,13 @@ struct ImportReviewView: View {
     let open: (GuitarRoute) -> Void
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("guitar.referenceA4") private var referenceA4 = 440
+    @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @State private var pageImages: [UIImage] = []
     @State private var selectedPage = 0
     @State private var zoomScale: CGFloat = 1.0
-    @GestureState private var gestureScale: CGFloat = 1.0
+    @State private var panOffset: CGSize = .zero
     @State private var showWarnings = false
     @State private var notation: GuitarNotation = .tab
     @State private var bar = 0
@@ -71,35 +74,58 @@ struct ImportReviewView: View {
                         Group {
                             if isSideBySide {
                                 HStack(alignment: .top, spacing: 18) {
-                                    VStack(spacing: 10) {
-                                        imageOverlayArea(record: record, height: max(200, proxy.size.height - (record.warnings.isEmpty ? 30 : 80)))
-                                        if !record.warnings.isEmpty {
-                                            warningsSection(record.warnings)
+                                    ScrollView(showsIndicators: false) {
+                                        VStack(spacing: 10) {
+                                            imageOverlayArea(record: record, height: max(180, proxy.size.height - (record.warnings.isEmpty ? 30 : 80)))
+                                            if !record.warnings.isEmpty {
+                                                warningsSection(record.warnings)
+                                            }
                                         }
+                                        .frame(maxWidth: .infinity, alignment: .top)
                                     }
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
 
-                                    VStack(spacing: 12) {
-                                        controlsBar
-                                        scoreCard(lesson: record.lesson)
-                                        Spacer(minLength: 4)
-                                        actionButtons(lesson: record.lesson)
+                                    ScrollView(showsIndicators: false) {
+                                        VStack(spacing: 12) {
+                                            controlsBar
+                                            scoreCard(lesson: record.lesson)
+                                            if record.lesson.events.isEmpty {
+                                                GuitarNotice(
+                                                    message: "Bài đã xoá hết nốt. Chưa thể luyện hoặc chơi theo.",
+                                                    icon: "exclamationmark.triangle.fill",
+                                                    tint: GuitarTheme.warning
+                                                )
+                                                .padding(.horizontal, 14)
+                                            }
+                                            actionButtons(lesson: record.lesson)
+                                        }
+                                        .frame(maxWidth: .infinity, alignment: .top)
                                     }
-                                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                                 }
                                 .padding(.horizontal, 18)
                                 .frame(maxWidth: 1400)
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                             } else {
-                                VStack(spacing: 12) {
-                                    imageOverlayArea(record: record, height: 240)
-                                    if !record.warnings.isEmpty {
-                                        warningsSection(record.warnings)
+                                ScrollView(showsIndicators: false) {
+                                    VStack(spacing: 12) {
+                                        imageOverlayArea(record: record, height: 240)
+                                        if !record.warnings.isEmpty {
+                                            warningsSection(record.warnings)
+                                        }
+                                        controlsBar
+                                        scoreCard(lesson: record.lesson)
+                                        if record.lesson.events.isEmpty {
+                                            GuitarNotice(
+                                                message: "Bài đã xoá hết nốt. Chưa thể luyện hoặc chơi theo.",
+                                                icon: "exclamationmark.triangle.fill",
+                                                tint: GuitarTheme.warning
+                                            )
+                                            .padding(.horizontal, 14)
+                                        }
+                                        actionButtons(lesson: record.lesson)
                                     }
-                                    controlsBar
-                                    scoreCard(lesson: record.lesson)
-                                    Spacer(minLength: 4)
-                                    actionButtons(lesson: record.lesson)
+                                    .padding(.bottom, 12)
                                 }
                             }
                         }
@@ -116,14 +142,43 @@ struct ImportReviewView: View {
                     editEventSheet(event: event, record: record)
                 }
             } else {
-                Text("Không tìm thấy bài đã nhập")
-                    .foregroundStyle(GuitarTheme.muted)
+                VStack(spacing: 16) {
+                    HStack {
+                        GuitarBackButton()
+                        Spacer()
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.top, 8)
+
+                    Spacer()
+                    VStack(spacing: 10) {
+                        Image(systemName: "doc.questionmark")
+                            .font(.largeTitle)
+                            .foregroundStyle(GuitarTheme.muted)
+                        Text("Không tìm thấy bài đã nhập")
+                            .font(.headline)
+                            .foregroundStyle(GuitarTheme.muted)
+                    }
+                    Spacer()
+                }
+                .toolbar(.hidden, for: .navigationBar)
             }
         }
         .onAppear {
             if let rec = record {
                 pageImages = store.images(for: rec)
+                bar = min(bar, max(0, barCount - 1))
             }
+        }
+        .onChange(of: barCount) { _, newCount in
+            bar = min(bar, max(0, newCount - 1))
+        }
+        .onChange(of: selectedPage) { _, _ in
+            zoomScale = 1.0
+            panOffset = .zero
+        }
+        .onDisappear {
+            audio.stop()
         }
     }
 
@@ -143,40 +198,41 @@ struct ImportReviewView: View {
     }
 
     private func imageOverlayArea(record: ImportedTabRecord, height: CGFloat = 240) -> some View {
-        let currentZoom = max(1.0, min(4.0, zoomScale * gestureScale))
-        return Group {
-            if pageImages.isEmpty {
-                ZStack {
-                    GuitarTheme.surface
-                    Image(systemName: "photo")
-                        .font(.title)
-                        .foregroundStyle(GuitarTheme.muted)
-                }
-            } else if pageImages.count == 1 {
-                pageOverlayView(image: pageImages[0], boxes: record.overlayBoxes.filter { $0.pageIndex == 0 })
-            } else {
-                TabView(selection: $selectedPage) {
-                    ForEach(Array(pageImages.enumerated()), id: \.offset) { idx, img in
-                        pageOverlayView(image: img, boxes: record.overlayBoxes.filter { $0.pageIndex == idx })
-                            .tag(idx)
+        GeometryReader { geo in
+            let viewport = geo.size
+            Group {
+                if pageImages.isEmpty {
+                    ZStack {
+                        GuitarTheme.surface
+                        Image(systemName: "photo")
+                            .font(.title)
+                            .foregroundStyle(GuitarTheme.muted)
                     }
+                } else if pageImages.count == 1 {
+                    pageOverlayView(image: pageImages[0], boxes: record.overlayBoxes.filter { $0.pageIndex == 0 })
+                } else {
+                    TabView(selection: $selectedPage) {
+                        ForEach(Array(pageImages.enumerated()), id: \.offset) { idx, img in
+                            pageOverlayView(image: img, boxes: record.overlayBoxes.filter { $0.pageIndex == idx })
+                                .tag(idx)
+                        }
+                    }
+                    .tabViewStyle(.page(indexDisplayMode: .automatic))
                 }
-                .tabViewStyle(.page(indexDisplayMode: .automatic))
             }
-        }
-        .scaleEffect(currentZoom)
-        .gesture(
-            MagnificationGesture()
-                .updating($gestureScale) { value, state, _ in
-                    state = value
+            .frame(width: viewport.width, height: viewport.height)
+            .modifier(
+                ZoomPanGestureModifier(
+                    zoomScale: $zoomScale,
+                    panOffset: $panOffset,
+                    viewport: viewport
+                )
+            )
+            .onTapGesture(count: 2) {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.25)) {
+                    zoomScale = 1.0
+                    panOffset = .zero
                 }
-                .onEnded { value in
-                    zoomScale = max(1.0, min(4.0, zoomScale * value))
-                }
-        )
-        .onTapGesture(count: 2) {
-            withAnimation(.spring(response: 0.25)) {
-                zoomScale = 1.0
             }
         }
         .frame(height: height)
@@ -226,7 +282,7 @@ struct ImportReviewView: View {
     private func warningsSection(_ warnings: [String]) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Button {
-                withAnimation(.easeInOut(duration: 0.18)) { showWarnings.toggle() }
+                withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { showWarnings.toggle() }
             } label: {
                 HStack(spacing: 6) {
                     Image(systemName: "info.circle")
@@ -236,6 +292,8 @@ struct ImportReviewView: View {
                 }
                 .font(.caption.weight(.medium))
                 .foregroundStyle(GuitarTheme.muted)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
 
@@ -262,42 +320,54 @@ struct ImportReviewView: View {
 
             Spacer()
 
-            HStack(spacing: 10) {
+            HStack(spacing: 4) {
+                let clampedBar = min(bar, max(0, barCount - 1))
                 Button {
-                    bar = max(0, bar - 1)
+                    bar = max(0, clampedBar - 1)
                 } label: {
                     Image(systemName: "chevron.left")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(bar > 0 ? GuitarTheme.ink : GuitarTheme.muted.opacity(0.4))
+                        .foregroundStyle(clampedBar > 0 ? GuitarTheme.ink : GuitarTheme.muted.opacity(0.4))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .disabled(bar == 0)
+                .buttonStyle(.plain)
+                .disabled(clampedBar == 0)
+                .accessibilityLabel("Ô nhịp trước")
 
-                Text("\(min(bar, barCount - 1) + 1)/\(barCount)")
+                Text("\(clampedBar + 1)/\(barCount)")
                     .font(.subheadline.weight(.semibold).monospacedDigit())
                     .foregroundStyle(GuitarTheme.ink)
                     .frame(minWidth: 42)
 
                 Button {
-                    bar = min(barCount - 1, bar + 1)
+                    bar = min(barCount - 1, clampedBar + 1)
                 } label: {
                     Image(systemName: "chevron.right")
                         .font(.subheadline.weight(.bold))
-                        .foregroundStyle(bar + 1 < barCount ? GuitarTheme.ink : GuitarTheme.muted.opacity(0.4))
+                        .foregroundStyle(clampedBar + 1 < barCount ? GuitarTheme.ink : GuitarTheme.muted.opacity(0.4))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
-                .disabled(bar + 1 >= barCount)
+                .buttonStyle(.plain)
+                .disabled(clampedBar + 1 >= barCount)
+                .accessibilityLabel("Ô nhịp tiếp theo")
             }
         }
         .padding(.horizontal, 16)
     }
 
     private func actionButtons(lesson: GuitarLesson) -> some View {
-        HStack(spacing: 12) {
+        let isEmpty = lesson.events.isEmpty
+        return HStack(spacing: 12) {
             Button {
                 open(.lesson(lesson.id))
             } label: {
                 Text("Luyện")
             }
             .buttonStyle(GuitarButtonStyle(primary: false))
+            .disabled(isEmpty)
+            .opacity(isEmpty ? 0.45 : 1)
 
             Button {
                 open(.playAlong(lesson.id))
@@ -305,6 +375,8 @@ struct ImportReviewView: View {
                 Text("Chơi theo")
             }
             .buttonStyle(GuitarButtonStyle())
+            .disabled(isEmpty)
+            .opacity(isEmpty ? 0.45 : 1)
         }
         .padding(.horizontal, 14)
     }
@@ -313,7 +385,8 @@ struct ImportReviewView: View {
         highlightedTick = event.startTick
         if let first = event.notes.first {
             let midi = first.midi(in: lesson.tuningMidiByStringFromSixToOne)
-            audio.reference(midi: midi, a4: 440, instrument: .acoustic)
+            let safeRef = (435...445).contains(referenceA4) ? referenceA4 : 440
+            audio.reference(midi: midi, a4: safeRef, instrument: instrument)
         }
         draftNotes = event.notes.map {
             DraftNote(string: $0.string, fret: $0.fret, finger: $0.finger, pluck: $0.pluck)
@@ -413,6 +486,9 @@ struct ImportReviewView: View {
         var nextRecord = record
         nextRecord.lesson = updatedLesson
         store.update(record: nextRecord)
+        let lastEnd = updatedLesson.events.map { $0.startTick + $0.durationTick }.max() ?? 0
+        let newBarCount = max(1, Int(ceil(Double(lastEnd) / Double(max(1, updatedLesson.ticksPerBar)))))
+        bar = min(bar, max(0, newBarCount - 1))
         editingEvent = nil
     }
 
@@ -439,5 +515,71 @@ struct ImportReviewView: View {
         var nextRecord = record
         nextRecord.lesson = renamed
         store.update(record: nextRecord)
+    }
+}
+
+private struct ZoomPanGestureModifier: ViewModifier {
+    @Binding var zoomScale: CGFloat
+    @Binding var panOffset: CGSize
+    let viewport: CGSize
+
+    @GestureState private var gestureScale: CGFloat = 1.0
+    @GestureState private var gesturePan: CGSize = .zero
+
+    private static func clampedPan(_ candidate: CGSize, zoom: CGFloat, viewport: CGSize) -> CGSize {
+        guard zoom > 1.01 else { return .zero }
+        let maxX = max(0, (viewport.width * (zoom - 1.0)) / 2)
+        let maxY = max(0, (viewport.height * (zoom - 1.0)) / 2)
+        return CGSize(
+            width: min(maxX, max(-maxX, candidate.width)),
+            height: min(maxY, max(-maxY, candidate.height))
+        )
+    }
+
+    private var pinch: some Gesture {
+        MagnificationGesture()
+            .updating($gestureScale) { value, state, _ in
+                state = value
+            }
+            .onEnded { value in
+                let nextZoom = max(1.0, min(4.0, zoomScale * value))
+                zoomScale = nextZoom
+                panOffset = Self.clampedPan(panOffset, zoom: nextZoom, viewport: viewport)
+            }
+    }
+
+    private var pan: some Gesture {
+        DragGesture(minimumDistance: 4)
+            .updating($gesturePan) { value, state, _ in
+                state = value.translation
+            }
+            .onEnded { value in
+                let next = CGSize(
+                    width: panOffset.width + value.translation.width,
+                    height: panOffset.height + value.translation.height
+                )
+                panOffset = Self.clampedPan(next, zoom: zoomScale, viewport: viewport)
+            }
+    }
+
+    func body(content: Content) -> some View {
+        let currentZoom = max(1.0, min(4.0, zoomScale * gestureScale))
+        let livePan = Self.clampedPan(
+            CGSize(
+                width: panOffset.width + (currentZoom > 1.01 ? gesturePan.width : 0),
+                height: panOffset.height + (currentZoom > 1.01 ? gesturePan.height : 0)
+            ),
+            zoom: currentZoom,
+            viewport: viewport
+        )
+        let transformed = content
+            .scaleEffect(currentZoom)
+            .offset(livePan)
+
+        if zoomScale > 1.01 {
+            transformed.gesture(SimultaneousGesture(pinch, pan))
+        } else {
+            transformed.gesture(pinch)
+        }
     }
 }

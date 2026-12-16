@@ -9,6 +9,10 @@ struct SettingsSheet: View {
     @AppStorage("tutor.rate") private var voiceRate = 0.5
     @AppStorage("warmup.allowSkip") private var allowSkipWarmup = true
     @State private var sampleSeed = 0
+    @State private var reviewEventCount = 0
+    @State private var exportedBundleURL: URL?
+    @State private var existingReviewURL: URL?
+    @State private var existingPlacementURL: URL?
 
     var body: some View {
         NavigationStack {
@@ -98,17 +102,16 @@ struct SettingsSheet: View {
                 }
 
                 Section("Dữ liệu Huấn luyện AI (JSONL)") {
-                    let eventCount = WarmupStore.reviewEventsCount()
                     HStack {
                         Label("Nhật ký phản xạ ôn bài", systemImage: "waveform.path.ecg")
                         Spacer()
-                        Text("\(eventCount) bản ghi")
+                        Text("\(reviewEventCount) bản ghi")
                             .font(.caption.weight(.bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.mint)
                     }
                     .listRowBackground(GuitarTheme.surface)
 
-                    if let bundleURL = WarmupStore.exportTrainingBundleURL() {
+                    if let bundleURL = exportedBundleURL {
                         ShareLink(item: bundleURL) {
                             Label("Xuất gói dữ liệu Train AI (.json)", systemImage: "square.and.arrow.up.fill")
                                 .fontWeight(.semibold)
@@ -116,16 +119,14 @@ struct SettingsSheet: View {
                         .listRowBackground(GuitarTheme.surface)
                     }
 
-                    if let reviewURL = WarmupStore.reviewEventsURL,
-                       FileManager.default.fileExists(atPath: reviewURL.path) {
+                    if let reviewURL = existingReviewURL {
                         ShareLink(item: reviewURL) {
                             Label("Xuất review-events.jsonl (Model Ôn bài)", systemImage: "doc.plaintext")
                         }
                         .listRowBackground(GuitarTheme.surface)
                     }
 
-                    if let placementURL = PlacementHistoryStore.fileURL,
-                       FileManager.default.fileExists(atPath: placementURL.path) {
+                    if let placementURL = existingPlacementURL {
                         ShareLink(item: placementURL) {
                             Label("Xuất placement-results.jsonl (Model Đầu vào)", systemImage: "target")
                         }
@@ -157,16 +158,33 @@ struct SettingsSheet: View {
             .tint(GuitarTheme.mint)
             .navigationTitle("Cài đặt")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar(.visible, for: .navigationBar)
             .toolbarBackground(GuitarTheme.background, for: .navigationBar)
             .toolbarColorScheme(.light, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Xong") { dismiss() }
-                        .fontWeight(.bold)
-                        .foregroundStyle(GuitarTheme.mint)
+                    Button("Xong") {
+                        VoiceTutor.shared.stop()
+                        dismiss()
+                    }
+                    .fontWeight(.bold)
+                    .foregroundStyle(GuitarTheme.mint)
                 }
             }
         }
         .preferredColorScheme(.light)
+        .task {
+            let count = WarmupStore.reviewEventsCount()
+            let bundle = WarmupStore.exportTrainingBundleURL()
+            let revURL = WarmupStore.reviewEventsURL.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+            let placeURL = PlacementHistoryStore.fileURL.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+            reviewEventCount = count
+            exportedBundleURL = bundle
+            existingReviewURL = revURL
+            existingPlacementURL = placeURL
+        }
+        .onDisappear {
+            VoiceTutor.shared.stop()
+        }
     }
 }

@@ -292,6 +292,7 @@ extension BentoCard where Trailing == EmptyView {
 }
 
 struct GuitarButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var primary: Bool = true
     var fill: Color? = nil
     var lip: Color? = nil
@@ -305,6 +306,7 @@ struct GuitarButtonStyle: ButtonStyle {
         let labelColor = foreground ?? (primary ? GuitarTheme.contrastForeground(for: baseFill) : GuitarTheme.ink)
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         let lipDepth: CGFloat = 4
+        let animatePress = !reduceMotion && configuration.isPressed
 
         configuration.label
             .font(.system(.headline, design: .rounded, weight: .bold))
@@ -313,7 +315,7 @@ struct GuitarButtonStyle: ButtonStyle {
             .frame(maxWidth: .infinity, minHeight: minHeight)
             .background {
                 ZStack {
-                    if !configuration.isPressed {
+                    if !animatePress {
                         shape.fill(baseLip).offset(y: lipDepth)
                     }
                     shape.fill(baseFill)
@@ -324,25 +326,30 @@ struct GuitarButtonStyle: ButtonStyle {
                     }
                 }
             }
-            .offset(y: configuration.isPressed ? lipDepth : 0)
+            .opacity(reduceMotion && configuration.isPressed ? 0.86 : 1)
+            .offset(y: animatePress ? lipDepth : 0)
             .padding(.bottom, lipDepth)
-            .animation(.spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 
 struct TactileCardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var radius: CGFloat = 20
     var lipDepth: CGFloat = 4
 
     func makeBody(configuration: Configuration) -> some View {
+        let animatePress = !reduceMotion && configuration.isPressed
         configuration.label
-            .offset(y: configuration.isPressed ? lipDepth : 0)
-            .scaleEffect(configuration.isPressed ? 0.99 : 1)
-            .animation(.spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
+            .opacity(reduceMotion && configuration.isPressed ? 0.88 : 1)
+            .offset(y: animatePress ? lipDepth : 0)
+            .scaleEffect(animatePress ? 0.99 : 1)
+            .animation(reduceMotion ? nil : .spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 
 struct CircleIconButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var fill: Color = GuitarTheme.surface
     var foreground: Color? = nil
     var lip: Color? = nil
@@ -352,6 +359,7 @@ struct CircleIconButtonStyle: ButtonStyle {
         let resolvedForeground = foreground ?? GuitarTheme.contrastForeground(for: fill)
         let resolvedLip = lip ?? GuitarTheme.lipColor(for: fill)
         let lipDepth: CGFloat = 3
+        let animatePress = !reduceMotion && configuration.isPressed
 
         configuration.label
             .font(.system(.title3, design: .rounded, weight: .bold))
@@ -359,7 +367,7 @@ struct CircleIconButtonStyle: ButtonStyle {
             .frame(width: size, height: size)
             .background {
                 ZStack {
-                    if !configuration.isPressed {
+                    if !animatePress {
                         Circle().fill(resolvedLip).offset(y: lipDepth)
                     }
                     Circle().fill(fill)
@@ -368,9 +376,10 @@ struct CircleIconButtonStyle: ButtonStyle {
                     }
                 }
             }
-            .offset(y: configuration.isPressed ? lipDepth : 0)
+            .opacity(reduceMotion && configuration.isPressed ? 0.86 : 1)
+            .offset(y: animatePress ? lipDepth : 0)
             .padding(.bottom, lipDepth)
-            .animation(.spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.16, dampingFraction: 0.78), value: configuration.isPressed)
     }
 }
 
@@ -420,7 +429,7 @@ struct GuitarBackButton: View {
             }
             .foregroundStyle(GuitarTheme.ink)
             .padding(.horizontal, 14)
-            .frame(minHeight: 40)
+            .frame(minHeight: 44)
             .background {
                 ZStack {
                     Capsule().fill(GuitarTheme.lip).offset(y: 2.5)
@@ -429,6 +438,7 @@ struct GuitarBackButton: View {
                 }
             }
             .padding(.bottom, 2.5)
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)

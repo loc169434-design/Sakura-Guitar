@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync shared iOS Sakura Guitar assets, AI models, composer portraits, and app icons into Android."""
+"""Sync shared iOS Sakura Guitar assets, AI models, composer portraits, chord photos, and app icons into Android."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ IOS_ASSETS_DIR = ROOT_DIR / "Sakura Guitar" / "Assets.xcassets"
 ANDROID_MAIN_DIR = ROOT_DIR / "android" / "app" / "src" / "main"
 ANDROID_ASSETS_DIR = ANDROID_MAIN_DIR / "assets"
 ANDROID_COMPOSERS_DIR = ANDROID_ASSETS_DIR / "composers"
+ANDROID_CHORD_PHOTOS_DIR = ANDROID_ASSETS_DIR / "chord_photos"
 ANDROID_RES_DIR = ANDROID_MAIN_DIR / "res"
 
 RESOURCE_FILES = [
@@ -63,6 +64,27 @@ def sync_composer_portraits() -> list[str]:
         src_img = jpgs[0]
         target_name = f"{imageset.stem}.jpg"
         dst_img = ANDROID_COMPOSERS_DIR / target_name
+        shutil.copy2(src_img, dst_img)
+        synced.append(target_name)
+    return synced
+
+
+def sync_chord_photos() -> list[str]:
+    ANDROID_CHORD_PHOTOS_DIR.mkdir(parents=True, exist_ok=True)
+    chord_photos_src = IOS_ASSETS_DIR / "ChordPhotos"
+    if not chord_photos_src.exists():
+        raise FileNotFoundError(f"Missing ChordPhotos asset catalog: {chord_photos_src}")
+
+    synced: list[str] = []
+    for imageset in sorted(chord_photos_src.glob("*.imageset")):
+        jpgs = sorted(imageset.glob("*.jpg")) + sorted(imageset.glob("*.jpeg")) + sorted(imageset.glob("*.png"))
+        if not jpgs:
+            continue
+        src_img = jpgs[0]
+        stem = imageset.stem
+        slug = stem[len("chord_photo_") :] if stem.startswith("chord_photo_") else stem
+        target_name = f"{slug}.jpg"
+        dst_img = ANDROID_CHORD_PHOTOS_DIR / target_name
         shutil.copy2(src_img, dst_img)
         synced.append(target_name)
     return synced
@@ -135,10 +157,11 @@ def generate_launcher_icons() -> int:
 def main() -> None:
     resources = sync_core_resources()
     portraits = sync_composer_portraits()
+    chord_photos = sync_chord_photos()
     icons = generate_launcher_icons()
     print(
         f"Synced {len(resources)} core assets, {len(portraits)} composer portraits, "
-        f"and {icons} launcher mipmap PNGs into {ANDROID_MAIN_DIR}."
+        f"{len(chord_photos)} chord photos, and {icons} launcher mipmap PNGs into {ANDROID_MAIN_DIR}."
     )
 
 

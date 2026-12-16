@@ -178,7 +178,7 @@ fun ChordLibrary3DScreen(
                 GuitarBackButton(onClick = onBack)
 
                 Text(
-                    text = "Cẩm nang ${curriculum.chords.size} Hợp âm 3D",
+                    text = "Cẩm nang ${curriculum.chords.size} Hợp âm 3D & Ảnh thật",
                     color = GuitarTheme.ink,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold

@@ -60,6 +60,9 @@ class GuitarAudioEngine(private val context: Context) {
     private val _errorMessage = MutableStateFlow<String?>(null)
     val errorMessage: StateFlow<String?> = _errorMessage.asStateFlow()
 
+    var referenceA4: Int = 440
+    var onListeningStarted: (() -> Unit)? = null
+
     private val analysisHistory = ArrayDeque<PitchReading>(4)
     private var noiseFloor = 0.005f
     private var previousRms = 0.0f
@@ -88,6 +91,7 @@ class GuitarAudioEngine(private val context: Context) {
 
     @SuppressLint("MissingPermission")
     fun startListening(checkOverlap: Boolean = false) {
+        onListeningStarted?.invoke()
         if (!hasRecordPermission()) {
             stopListening()
             _permissionDenied.value = true
@@ -174,7 +178,12 @@ class GuitarAudioEngine(private val context: Context) {
                     val overlap = model?.hearsOverlap(pitchSlice) ?: false
                     val rawPitch = if (overlap) null else PitchDetector.estimate(pitchSlice, effectiveRate)
                     val chromaSlice = decimatedRing.copyOfRange(0, ringCount)
-                    val chromaResult = ChordRecognizer.analyze(chromaSlice, effectiveRate)
+                    val safeReference = referenceA4.coerceIn(435, 445)
+                    val chromaResult = ChordRecognizer.analyze(
+                        samples = chromaSlice,
+                        sampleRate = effectiveRate,
+                        reference = safeReference
+                    )
                     val detectedStrum = StrumDirection.fromStroke(chromaResult?.detectedStroke)
 
                     processLevel(rms)

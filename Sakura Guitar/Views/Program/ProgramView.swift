@@ -195,7 +195,6 @@ struct ProgramView: View {
                         behindChip(plan: plan)
                         checkinCard(plan: plan)
                         todayHero(plan: plan, curriculum: curriculum)
-                        todayItemsCard(plan: plan, curriculum: curriculum)
                     }
                     .frame(maxWidth: .infinity, alignment: .topLeading)
 
@@ -212,7 +211,6 @@ struct ProgramView: View {
                 behindChip(plan: plan)
                 checkinCard(plan: plan)
                 todayHero(plan: plan, curriculum: curriculum)
-                todayItemsCard(plan: plan, curriculum: curriculum)
                 planHeatmapCard(plan: plan)
                 BentoCard("Kỹ năng", icon: "gauge.with.dots.needle.67percent", tint: GuitarTheme.mint) {
                     skillsBars
@@ -665,14 +663,18 @@ struct ProgramView: View {
 
     private func weekStrip(plan: ProgramPlan) -> some View {
         let calendar = Calendar.current
-        let todayWeekday = calendar.component(.weekday, from: .now)
-        let todayDone = plan.dayIndex(on: .now).map { plan.completedDays.contains($0) } ?? false
+        let todayStart = calendar.startOfDay(for: .now)
+        let todayWeekday = calendar.component(.weekday, from: todayStart)
+        let todayMonOffset = (todayWeekday + 5) % 7
 
         return HStack(spacing: 6) {
             ForEach(weekdayOrder, id: \.0) { weekday, label in
                 let isScheduled = plan.weekdays.contains(weekday)
                 let isToday = weekday == todayWeekday
-                let isDone = isToday && todayDone
+                let targetMonOffset = (weekday + 5) % 7
+                let deltaDays = targetMonOffset - todayMonOffset
+                let cellDate = calendar.date(byAdding: .day, value: deltaDays, to: todayStart) ?? todayStart
+                let isDone = plan.dayIndex(on: cellDate, calendar: calendar).map { plan.completedDays.contains($0) } ?? false
 
                 ZStack {
                     Circle()
@@ -702,14 +704,24 @@ struct ProgramView: View {
     }
 
     private func todayHero(plan: ProgramPlan, curriculum: Curriculum) -> some View {
-        let session = plan.todaySession(on: .now, tracker: tracker, curriculum: curriculum, makeUp: makeUpToday)
+        let todayIdx = plan.dayIndex(on: .now)
+        let todayAlreadyDone = todayIdx.map { plan.completedDays.contains($0) } ?? false
+        let makeUpCandidate = plan.todaySession(on: .now, tracker: tracker, curriculum: curriculum, makeUp: true)
+        let scheduledSession = plan.todaySession(on: .now, tracker: tracker, curriculum: curriculum, makeUp: makeUpToday)
+        let activeSession: ProgramPlan.Session? = (!todayAlreadyDone || makeUpToday) ? scheduledSession : nil
 
         return VStack(alignment: .leading, spacing: 14) {
-            if let session {
+            if let session = activeSession {
+                let items = session.items.compactMap { curriculum.item($0) }
                 HStack {
-                    Text("Buổi hôm nay")
-                        .font(.system(.title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.ink)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(makeUpToday ? "Buổi tập thêm" : "Buổi hôm nay")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                        Text("\(items.count) mục · ~\(plan.minutes) phút")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(GuitarTheme.muted)
+                    }
                     Spacer()
                     Button {
                         onStartSession(session)
@@ -721,20 +733,78 @@ struct ProgramView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    ForEach(session.items, id: \.self) { id in
-                        if let item = curriculum.item(id) {
-                            HStack(spacing: 10) {
-                                Image(systemName: icon(for: item))
-                                    .font(.caption.weight(.bold))
-                                    .foregroundStyle(GuitarTheme.mint)
-                                    .frame(width: 26, height: 26)
-                                    .background(GuitarTheme.mintSoft, in: Circle())
+                    ForEach(items, id: \.id) { item in
+                        HStack(spacing: 10) {
+                            Image(systemName: icon(for: item))
+                                .font(.caption.weight(.bold))
+                                .foregroundStyle(GuitarTheme.mint)
+                                .frame(width: 28, height: 28)
+                                .background(GuitarTheme.mintSoft, in: Circle())
+
+                            VStack(alignment: .leading, spacing: 2) {
                                 Text(item.title)
                                     .font(.system(.subheadline, design: .rounded, weight: .bold))
                                     .foregroundStyle(GuitarTheme.ink)
+                                    .lineLimit(1)
+                                Text(itemKindLabel(item))
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(GuitarTheme.muted)
                             }
+
+                            Spacer(minLength: 4)
+
+                            Text("\(estimatedMinutes(for: item, plan: plan, count: max(1, items.count))) phút")
+                                .font(.caption.weight(.bold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.lavender)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(GuitarTheme.raised, in: Capsule())
                         }
+                        .padding(10)
+                        .background(GuitarTheme.raised.opacity(0.45), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }
+                }
+            } else if todayIdx == nil || makeUpCandidate == nil {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Hoàn thành lộ trình! 🎉")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.ink)
+                        Text(todayIdx == nil ? "Đã đi trọn lịch \(plan.length) ngày" : "Bạn đã hoàn thành toàn bộ bài trong lộ trình")
+                            .font(.caption)
+                            .foregroundStyle(GuitarTheme.muted)
+                    }
+                    Spacer()
+                    Button("Lộ trình mới") {
+                        showSetup = true
+                    }
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(GuitarTheme.primary, in: Capsule())
+                    .contentShape(Capsule())
+                }
+            } else if todayAlreadyDone {
+                HStack {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("Đã xong buổi hôm nay ✓")
+                            .font(.system(.title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.mint)
+                        Text("Tuyệt vời! Bạn có thể nghỉ hoặc tập thêm")
+                            .font(.caption)
+                            .foregroundStyle(GuitarTheme.muted)
+                    }
+                    Spacer()
+                    Button("Tập thêm") {
+                        makeUpToday = true
+                    }
+                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: 44)
+                    .background(GuitarTheme.primary, in: Capsule())
+                    .contentShape(Capsule())
                 }
             } else {
                 HStack {
@@ -755,6 +825,7 @@ struct ProgramView: View {
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
                     .background(GuitarTheme.primary, in: Capsule())
+                    .contentShape(Capsule())
                 }
             }
         }

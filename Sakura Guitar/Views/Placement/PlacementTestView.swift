@@ -11,9 +11,11 @@ struct PlacementTestView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @AppStorage("guitar.referenceA4") private var referenceA4 = 440
 
     private var isRegularWidth: Bool { GuitarTheme.isWide(horizontalSizeClass) }
     private var placementMaxWidth: CGFloat { isRegularWidth ? 980 : GuitarTheme.readableMaxWidth }
+    private var safeReferenceA4: Int { (435...445).contains(referenceA4) ? referenceA4 : 440 }
 
     private let model = PlacementModel.bundled()
     private let quizQuestions: [QuizQuestion]
@@ -45,12 +47,14 @@ struct PlacementTestView: View {
     @State private var targetIdx = 0
     @State private var streak = 0
     @State private var timerProgress: Double = 0
+    @State private var targetStartTime = Date.now
     @State private var openHits = 0
     @State private var frettedHits = 0
     @State private var melodyHits = 0
     @State private var strumOnsets: [TimeInterval] = []
     @State private var strumSuccess = false
     @State private var taskToken = UUID()
+    @State private var showExitConfirm = false
 
     // Melody mini-scorer
     @State private var melodyScorer: PlayAlongScorer?
@@ -139,17 +143,25 @@ struct PlacementTestView: View {
         .onChange(of: audio.onsets) { _, _ in
             handleOnset()
         }
+        .onChange(of: audio.chroma?.bins ?? []) { _, _ in
+            if case .micStrum = phase,
+               let onsetTime = audio.lastOnsetTime,
+               CACurrentMediaTime() - onsetTime <= 0.28 {
+                tryRecordChordStrum(at: onsetTime)
+            }
+        }
+        .confirmationDialog("Thoát bài kiểm tra trình độ?", isPresented: $showExitConfirm, titleVisibility: .visible) {
+            Button("Thoát kiểm tra", role: .destructive) {
+                exitPlacement()
+            }
+            Button("Tiếp tục làm", role: .cancel) {}
+        }
     }
 
     private var topBar: some View {
         HStack {
             GuitarBackButton {
-                audio.stop()
-                if let onBackAction {
-                    onBackAction()
-                } else {
-                    dismiss()
-                }
+                handleBackTap()
             }
             Spacer()
         }
@@ -162,55 +174,94 @@ struct PlacementTestView: View {
         .padding(.top, 8)
     }
 
+    private func handleBackTap() {
+        switch phase {
+        case .intro, .result:
+            exitPlacement()
+        case .selfReport(let step):
+            if step > 0 {
+                phase = .selfReport(step - 1)
+            } else {
+                phase = .intro
+            }
+        case .quiz, .micOpen, .micFretted, .micMelody, .micStrum:
+            showExitConfirm = true
+        }
+    }
+
+    private func exitPlacement() {
+        taskToken = UUID()
+        audio.stop()
+        if let onBackAction {
+            onBackAction()
+        } else {
+            dismiss()
+        }
+    }
+
+    private func skipEntireMicSection() {
+        taskToken = UUID()
+        audio.stop()
+        micTaken = false
+        openHits = 0
+        frettedHits = 0
+        melodyHits = 0
+        strumOnsets.removeAll()
+        strumSuccess = false
+        finalizeResult()
+    }
+
     private var introView: some View {
         GeometryReader { proxy in
             let compactHeight = proxy.size.height < 420
-            HStack(alignment: .center, spacing: 24) {
-                VStack(spacing: compactHeight ? 12 : 18) {
-                    ZStack {
-                        Circle()
-                            .fill(GuitarTheme.primary)
-                            .frame(width: compactHeight ? 92 : 120, height: compactHeight ? 92 : 120)
-                        Image(systemName: "guitars.fill")
-                            .font(.system(size: compactHeight ? 40 : 52, weight: .bold))
-                            .foregroundStyle(.white)
-                    }
-                    .accessibilityHidden(true)
+            ScrollView(showsIndicators: false) {
+                HStack(alignment: .center, spacing: 24) {
+                    VStack(spacing: compactHeight ? 12 : 18) {
+                        ZStack {
+                            Circle()
+                                .fill(GuitarTheme.primary)
+                                .frame(width: compactHeight ? 92 : 120, height: compactHeight ? 92 : 120)
+                            Image(systemName: "guitars.fill")
+                                .font(.system(size: compactHeight ? 40 : 52, weight: .bold))
+                                .foregroundStyle(.white)
+                        }
+                        .accessibilityHidden(true)
 
-                    VStack(spacing: 6) {
-                        Text("Xếp lộ trình riêng")
-                            .font(.system(compactHeight ? .title : .largeTitle, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                            .multilineTextAlignment(.center)
-                        Text("~5 phút")
-                            .font(.system(.headline, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.mint)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 6)
-                            .background(GuitarTheme.mintSoft, in: Capsule())
+                        VStack(spacing: 6) {
+                            Text("Xếp lộ trình riêng")
+                                .font(.system(compactHeight ? .title : .largeTitle, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .multilineTextAlignment(.center)
+                            Text("~2 phút")
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.mint)
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 6)
+                                .background(GuitarTheme.mintSoft, in: Capsule())
+                        }
                     }
+                    .frame(maxWidth: .infinity)
+                    .guitarCard(padding: compactHeight ? 18 : 26)
+
+                    VStack(spacing: 12) {
+                        Button("Bắt đầu") {
+                            phase = .selfReport(0)
+                        }
+                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 54 : 62))
+
+                        Button("Bỏ qua (Mới bắt đầu)") {
+                            onSkipToSetup()
+                        }
+                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compactHeight ? 48 : 54))
+                    }
+                    .frame(maxWidth: compactHeight ? 300 : 340)
                 }
-                .frame(maxWidth: .infinity)
-                .guitarCard(padding: compactHeight ? 18 : 26)
-
-                VStack(spacing: 12) {
-                    Button("Bắt đầu") {
-                        phase = .selfReport(0)
-                    }
-                    .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compactHeight ? 54 : 62))
-
-                    Button("Bỏ qua (Mới bắt đầu)") {
-                        dismiss()
-                        onSkipToSetup()
-                    }
-                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: compactHeight ? 48 : 54))
-                }
-                .frame(maxWidth: compactHeight ? 300 : 340)
+                .frame(maxWidth: placementMaxWidth)
+                .padding(.horizontal, isRegularWidth ? 28 : 20)
+                .padding(.vertical, 12)
+                .frame(width: proxy.size.width)
+                .frame(minHeight: proxy.size.height, alignment: .center)
             }
-            .frame(maxWidth: placementMaxWidth)
-            .padding(.horizontal, isRegularWidth ? 28 : 20)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -222,51 +273,52 @@ struct PlacementTestView: View {
         default: ("Đã đọc được Tab?", report.readsTab)
         }
 
-        return VStack(alignment: .leading, spacing: 18) {
-            progressCapsule(fraction: Double(step + 1) / 3.0)
+        return ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 18) {
+                progressCapsule(fraction: Double(step + 1) / 3.0)
 
-            Text(title)
-                .font(.system(.title, design: .rounded, weight: .bold))
+                Text(title)
+                    .font(.system(.title, design: .rounded, weight: .bold))
 
-            VStack(spacing: 10) {
-                ForEach(Array(options.enumerated()), id: \.offset) { idx, label in
-                    Button {
-                        switch step {
-                        case 0:
-                            experienceIndex = idx
-                            phase = .selfReport(1)
-                        case 1:
-                            chordsKnownIndex = idx
-                            phase = .selfReport(2)
-                        default:
-                            readsTabIndex = idx
-                            quizIndex = 0
-                            quizStartTime = .now
-                            phase = .quiz
-                        }
-                    } label: {
-                        Text(label)
-                            .font(.system(.headline, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.ink)
-                            .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
-                            .padding(.horizontal, 18)
-                            .background {
-                                let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
-                                shape.fill(GuitarTheme.lip).offset(y: 3)
-                                shape.fill(GuitarTheme.surface)
-                                shape.stroke(GuitarTheme.border, lineWidth: 1.5)
+                VStack(spacing: 10) {
+                    ForEach(Array(options.enumerated()), id: \.offset) { idx, label in
+                        Button {
+                            switch step {
+                            case 0:
+                                experienceIndex = idx
+                                phase = .selfReport(1)
+                            case 1:
+                                chordsKnownIndex = idx
+                                phase = .selfReport(2)
+                            default:
+                                readsTabIndex = idx
+                                quizIndex = 0
+                                quizStartTime = .now
+                                phase = .quiz
                             }
-                            .padding(.bottom, 3)
+                        } label: {
+                            Text(label)
+                                .font(.system(.headline, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.ink)
+                                .frame(maxWidth: .infinity, minHeight: 54, alignment: .leading)
+                                .padding(.horizontal, 18)
+                                .background {
+                                    let shape = RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    shape.fill(GuitarTheme.lip).offset(y: 3)
+                                    shape.fill(GuitarTheme.surface)
+                                    shape.stroke(GuitarTheme.border, lineWidth: 1.5)
+                                }
+                                .padding(.bottom, 3)
+                        }
+                        .buttonStyle(.plain)
                     }
-                    .buttonStyle(.plain)
                 }
             }
-            Spacer()
-        }
             .frame(maxWidth: placementMaxWidth)
             .padding(.horizontal, isRegularWidth ? 28 : 20)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
+        }
     }
 
     private var quizView: some View {
@@ -347,166 +399,199 @@ struct PlacementTestView: View {
             fretNum = 0
         }
 
-        return VStack(spacing: 18) {
-            progressCapsule(fraction: Double(idx + 1) / Double(max(1, total)))
+        return ScrollView(showsIndicators: false) {
+            VStack(spacing: 16) {
+                progressCapsule(fraction: Double(idx + 1) / Double(max(1, total)))
 
-            Text(isFretted ? "Bấm & gảy nốt" : "Gảy dây buông")
-                .font(.system(.title2, design: .rounded, weight: .bold))
+                Text(isFretted ? "Bấm & gảy nốt" : "Gảy dây buông")
+                    .font(.system(.title2, design: .rounded, weight: .bold))
 
-            ZStack {
-                Circle()
-                    .stroke(GuitarTheme.raised, lineWidth: 10)
-                    .frame(width: 136, height: 136)
-                Circle()
-                    .trim(from: 0, to: max(0, 1 - timerProgress))
-                    .stroke(GuitarTheme.mint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 136, height: 136)
+                ZStack {
+                    Circle()
+                        .stroke(GuitarTheme.raised, lineWidth: 10)
+                        .frame(width: 120, height: 120)
+                    Circle()
+                        .trim(from: 0, to: max(0, 1 - timerProgress))
+                        .stroke(GuitarTheme.mint, style: StrokeStyle(lineWidth: 10, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: 120, height: 120)
 
-                VStack(spacing: 2) {
-                    Text(Pitch.letter(midi))
-                        .font(.system(size: 54, weight: .bold, design: .rounded))
-                    Text("Dây \(stringNum) · Phím \(fretNum)")
-                        .font(.caption.weight(.bold))
-                        .foregroundStyle(GuitarTheme.muted)
+                    VStack(spacing: 2) {
+                        Text(Pitch.letter(midi))
+                            .font(.system(size: 48, weight: .bold, design: .rounded))
+                        Text("Dây \(stringNum) · Phím \(fretNum)")
+                            .font(.caption.weight(.bold))
+                            .foregroundStyle(GuitarTheme.muted)
+                    }
                 }
-            }
 
-            if isFretted {
-                FretboardView(
-                    frets: 0...4,
-                    highlights: [FretHighlight(string: stringNum, fret: fretNum, label: "\(fretNum)")],
-                    rowHeight: 32
-                )
-                .guitarCard()
-            }
-
-            if let error = audio.error {
-                GuitarNotice(message: error, icon: "exclamationmark.circle")
-            }
-
-            Spacer()
-
-            Button("Bỏ qua") {
                 if isFretted {
-                    startMicMelody()
-                } else {
-                    startMicFretted()
+                    FretboardView(
+                        frets: 0...4,
+                        highlights: [FretHighlight(string: stringNum, fret: fretNum, label: "\(fretNum)")],
+                        rowHeight: 28
+                    )
+                    .guitarCard()
+                }
+
+                if let error = audio.error {
+                    GuitarNotice(message: error, icon: "exclamationmark.circle", tint: GuitarTheme.warning)
+                }
+
+                HStack(spacing: 12) {
+                    Button("Bỏ qua") {
+                        if isFretted {
+                            startMicMelody()
+                        } else {
+                            startMicFretted()
+                        }
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
+
+                    Button("Bỏ qua phần micro") {
+                        skipEntireMicSection()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
                 }
             }
-            .buttonStyle(GuitarButtonStyle(primary: false))
-        }
             .frame(maxWidth: placementMaxWidth)
             .padding(.horizontal, isRegularWidth ? 28 : 20)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
+        }
     }
 
     private var micMelodyView: some View {
         let notes = curriculum.placement.micTasks.melody.notes
-        return VStack(spacing: 18) {
-            Text("Gảy theo nhịp")
-                .font(.system(.title2, design: .rounded, weight: .bold))
+        let activeNote: PlacementMelodyNote? = {
+            guard !notes.isEmpty else { return nil }
+            if let scorer = melodyScorer,
+               let pendingIdx = notes.indices.first(where: { idx in
+                   scorer.track.notes.indices.contains(idx) && scorer.results[scorer.track.notes[idx].id] == nil
+               }) {
+                return notes[pendingIdx]
+            }
+            let beatIdx = min(max(0, Int(floor(melodyBeat + 0.25))), notes.count - 1)
+            return notes[beatIdx]
+        }()
 
-            if let scorer = melodyScorer {
-                Canvas { context, size in
-                    let hitX = size.width * 0.22
-                    let pxPerBeat = max(64, size.width / 5)
-                    let midY = size.height / 2
+        return ScrollView(showsIndicators: false) {
+            VStack(spacing: 16) {
+                Text("Gảy theo nhịp")
+                    .font(.system(.title2, design: .rounded, weight: .bold))
 
-                    var line = Path()
-                    line.move(to: CGPoint(x: 0, y: midY))
-                    line.addLine(to: CGPoint(x: size.width, y: midY))
-                    context.stroke(line, with: .color(GuitarTheme.pink.opacity(0.6)), lineWidth: 2)
+                if let scorer = melodyScorer {
+                    Canvas { context, size in
+                        let hitX = size.width * 0.22
+                        let pxPerBeat = max(64, size.width / 5)
+                        let midY = size.height / 2
 
-                    var hit = Path()
-                    hit.move(to: CGPoint(x: hitX, y: 8))
-                    hit.addLine(to: CGPoint(x: hitX, y: size.height - 8))
-                    context.stroke(hit, with: .color(GuitarTheme.mint), lineWidth: 3)
+                        var line = Path()
+                        line.move(to: CGPoint(x: 0, y: midY))
+                        line.addLine(to: CGPoint(x: size.width, y: midY))
+                        context.stroke(line, with: .color(GuitarTheme.pink.opacity(0.6)), lineWidth: 2)
 
-                    for note in scorer.track.notes {
-                        let x = hitX + CGFloat(note.beat - melodyBeat) * pxPerBeat
-                        let grade = scorer.results[note.id]
-                        let color: Color = grade == .perfect || grade == .good ? GuitarTheme.mint : (grade == .miss ? .gray : GuitarTheme.pink)
-                        let rect = CGRect(x: x - 20, y: midY - 20, width: 40, height: 40)
-                        context.fill(Path(ellipseIn: rect), with: .color(color))
-                        context.draw(
-                            Text("\(note.fret)")
-                                .font(.system(.headline, design: .rounded, weight: .bold))
-                                .foregroundStyle(.white),
-                            at: CGPoint(x: x, y: midY)
-                        )
+                        var hit = Path()
+                        hit.move(to: CGPoint(x: hitX, y: 8))
+                        hit.addLine(to: CGPoint(x: hitX, y: size.height - 8))
+                        context.stroke(hit, with: .color(GuitarTheme.mint), lineWidth: 3)
+
+                        for note in scorer.track.notes {
+                            let x = hitX + CGFloat(note.beat - melodyBeat) * pxPerBeat
+                            let grade = scorer.results[note.id]
+                            let color: Color = grade == .perfect || grade == .good ? GuitarTheme.mint : (grade == .miss ? .gray : GuitarTheme.pink)
+                            let rect = CGRect(x: x - 20, y: midY - 20, width: 40, height: 40)
+                            context.fill(Path(ellipseIn: rect), with: .color(color))
+                            context.draw(
+                                Text("\(note.fret)")
+                                    .font(.system(.headline, design: .rounded, weight: .bold))
+                                    .foregroundStyle(.white),
+                                at: CGPoint(x: x, y: midY)
+                            )
+                        }
                     }
+                    .frame(height: 110)
+                    .guitarCard()
                 }
-                .frame(height: 120)
-                .guitarCard()
-            }
 
-            if let first = notes.first {
-                FretboardView(
-                    frets: 0...4,
-                    highlights: [FretHighlight(string: first.string, fret: first.fret, label: "\(first.fret)")],
-                    rowHeight: 32
-                )
-                .guitarCard()
-            }
+                if let active = activeNote {
+                    FretboardView(
+                        frets: 0...4,
+                        highlights: [FretHighlight(string: active.string, fret: active.fret, label: "\(active.fret)")],
+                        rowHeight: 28
+                    )
+                    .guitarCard()
+                }
 
-            if let error = audio.error {
-                GuitarNotice(message: error, icon: "exclamationmark.circle")
-            }
+                if let error = audio.error {
+                    GuitarNotice(message: error, icon: "exclamationmark.circle", tint: GuitarTheme.warning)
+                }
 
-            Spacer()
+                HStack(spacing: 12) {
+                    Button("Bỏ qua") {
+                        startMicStrum()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
 
-            Button("Bỏ qua") {
-                startMicStrum()
+                    Button("Bỏ qua phần micro") {
+                        skipEntireMicSection()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
+                }
             }
-            .buttonStyle(GuitarButtonStyle(primary: false))
-        }
             .frame(maxWidth: placementMaxWidth)
             .padding(.horizontal, isRegularWidth ? 28 : 20)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
+        }
     }
 
     private var micStrumView: some View {
         let chordsList = curriculum.placement.micTasks.strum.chords
         let previewShapes = chordsList.compactMap { name in curriculum.chords.first(where: { $0.name == name }) }
 
-        return VStack(spacing: 18) {
-            Text("Quạt hợp âm")
-                .font(.system(.title2, design: .rounded, weight: .bold))
+        return ScrollView(showsIndicators: false) {
+            VStack(spacing: 16) {
+                Text("Quạt hợp âm")
+                    .font(.system(.title2, design: .rounded, weight: .bold))
 
-            HStack(spacing: 16) {
-                ForEach(previewShapes) { shape in
-                    VStack(spacing: 6) {
-                        Text(shape.name)
-                            .font(.system(.title3, design: .rounded, weight: .bold))
-                            .foregroundStyle(GuitarTheme.mint)
-                        ChordDiagramView(shape: shape, size: 115)
+                HStack(spacing: 16) {
+                    ForEach(previewShapes) { shape in
+                        VStack(spacing: 6) {
+                            Text(shape.name)
+                                .font(.system(.title3, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.mint)
+                            ChordDiagramView(shape: shape, size: 110)
+                        }
+                        .guitarCard()
                     }
-                    .guitarCard()
+                }
+
+                Text("\(min(2, strumOnsets.count))/2 lần quạt")
+                    .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
+                    .foregroundStyle(strumSuccess ? GuitarTheme.mint : GuitarTheme.muted)
+
+                if let error = audio.error {
+                    GuitarNotice(message: error, icon: "exclamationmark.circle", tint: GuitarTheme.warning)
+                }
+
+                HStack(spacing: 12) {
+                    Button("Bỏ qua") {
+                        finalizeResult()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
+
+                    Button("Bỏ qua phần micro") {
+                        skipEntireMicSection()
+                    }
+                    .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 48))
                 }
             }
-
-            Text("\(min(2, strumOnsets.count))/2 lần quạt")
-                .font(.system(.headline, design: .rounded, weight: .bold).monospacedDigit())
-                .foregroundStyle(strumSuccess ? GuitarTheme.mint : GuitarTheme.muted)
-
-            if let error = audio.error {
-                GuitarNotice(message: error, icon: "exclamationmark.circle")
-            }
-
-            Spacer()
-
-            Button("Bỏ qua") {
-                finalizeResult()
-            }
-            .buttonStyle(GuitarButtonStyle(primary: false))
-        }
             .frame(maxWidth: placementMaxWidth)
             .padding(.horizontal, isRegularWidth ? 28 : 20)
             .padding(.vertical, 12)
             .frame(maxWidth: .infinity)
+        }
     }
 
     private var resultView: some View {
@@ -615,6 +700,7 @@ struct PlacementTestView: View {
         targetIdx = 0
         streak = 0
         timerProgress = 0
+        targetStartTime = .now
         openHits = 0
         audio.listen()
         let token = UUID()
@@ -624,6 +710,7 @@ struct PlacementTestView: View {
                 targetIdx += 1
                 streak = 0
                 timerProgress = 0
+                targetStartTime = .now
                 return true
             } else {
                 startMicFretted()
@@ -637,6 +724,7 @@ struct PlacementTestView: View {
         targetIdx = 0
         streak = 0
         timerProgress = 0
+        targetStartTime = .now
         frettedHits = 0
         if audio.mode != .listening { audio.listen() }
         let token = UUID()
@@ -646,6 +734,7 @@ struct PlacementTestView: View {
                 targetIdx += 1
                 streak = 0
                 timerProgress = 0
+                targetStartTime = .now
                 return true
             } else {
                 startMicMelody()
@@ -685,6 +774,7 @@ struct PlacementTestView: View {
                 if elapsed >= totalDuration || melodyScorer?.isFinished == true {
                     if let s = melodyScorer {
                         melodyHits = s.summary.perfect + s.summary.good
+                        if melodyHits > 0 { micTaken = true }
                     }
                     startMicStrum()
                     return
@@ -709,14 +799,14 @@ struct PlacementTestView: View {
     }
 
     private func runTimeoutLoop(token: UUID, seconds: Double, onTimeout: @escaping () -> Bool) {
+        targetStartTime = .now
         Task {
-            var started = Date.now
             while taskToken == token {
-                let elapsed = Date.now.timeIntervalSince(started)
+                let elapsed = Date.now.timeIntervalSince(targetStartTime)
                 timerProgress = min(1, elapsed / seconds)
                 if elapsed >= seconds {
                     if onTimeout() {
-                        started = Date.now
+                        targetStartTime = .now
                     } else {
                         return
                     }
@@ -731,21 +821,23 @@ struct PlacementTestView: View {
             streak = 0
             return
         }
+        let ref = safeReferenceA4
         switch phase {
         case .micOpen:
-            micTaken = true
             let targets = curriculum.placement.micTasks.openStrings.targets
             guard targets.indices.contains(targetIdx) else { return }
             let targetMidi = targets[targetIdx]
-            let cents = abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi)))
-            if Pitch.midi(reading.frequency) == targetMidi && cents <= 50 {
+            let cents = abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi, reference: ref)))
+            if Pitch.midi(reading.frequency, reference: ref) == targetMidi && cents <= 50 {
                 streak += 1
                 if streak >= 3 {
+                    micTaken = true
                     openHits += 1
                     streak = 0
                     if targetIdx + 1 < targets.count {
                         targetIdx += 1
                         timerProgress = 0
+                        targetStartTime = .now
                     } else {
                         startMicFretted()
                     }
@@ -755,19 +847,20 @@ struct PlacementTestView: View {
             }
 
         case .micFretted:
-            micTaken = true
             let targets = curriculum.placement.micTasks.fretted.targets
             guard targets.indices.contains(targetIdx) else { return }
             let targetMidi = targets[targetIdx].midi
-            let cents = abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi)))
-            if Pitch.midi(reading.frequency) == targetMidi && cents <= 50 {
+            let cents = abs(Pitch.cents(reading.frequency, from: Pitch.frequency(targetMidi, reference: ref)))
+            if Pitch.midi(reading.frequency, reference: ref) == targetMidi && cents <= 50 {
                 streak += 1
                 if streak >= 3 {
+                    micTaken = true
                     frettedHits += 1
                     streak = 0
                     if targetIdx + 1 < targets.count {
                         targetIdx += 1
                         timerProgress = 0
+                        targetStartTime = .now
                     } else {
                         startMicMelody()
                     }
@@ -777,37 +870,56 @@ struct PlacementTestView: View {
             }
 
         case .micMelody:
-            micTaken = true
             let elapsed = max(0, CACurrentMediaTime() - melodyStartTime - 0.06)
-            _ = melodyScorer?.input(time: elapsed, midi: Pitch.midi(reading.frequency), isOnset: false)
+            if let hit = melodyScorer?.input(time: elapsed, midi: Pitch.midi(reading.frequency, reference: ref), isOnset: false),
+               (hit.grade == .perfect || hit.grade == .good) {
+                micTaken = true
+            }
 
         default:
             break
         }
     }
 
+    private func tryRecordChordStrum(at onsetTime: TimeInterval) {
+        guard let chroma = audio.chroma else { return }
+        let targetShapes = curriculum.placement.micTasks.strum.chords.compactMap { name in
+            curriculum.chords.first(where: { $0.name == name })
+        }
+        guard !targetShapes.isEmpty else { return }
+        let matchesChord = targetShapes.contains { shape in
+            let pcs = ChordRecognizer.pitchClasses(frets: shape.frets)
+            return ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: pcs, threshold: 0.45).matched
+        }
+        guard matchesChord else { return }
+
+        if let last = strumOnsets.last {
+            guard onsetTime - last >= 0.85 else { return }
+            strumOnsets.append(onsetTime)
+        } else {
+            strumOnsets.append(onsetTime)
+        }
+        micTaken = true
+        if strumOnsets.count >= 2 && !strumSuccess {
+            strumSuccess = true
+            finalizeResult()
+        }
+    }
+
     private func handleOnset() {
+        let ref = safeReferenceA4
         switch phase {
         case .micMelody:
-            micTaken = true
             let elapsed = max(0, (audio.lastOnsetTime ?? CACurrentMediaTime()) - melodyStartTime - 0.06)
-            let midi = audio.reading.map { Pitch.midi($0.frequency) }
-            _ = melodyScorer?.input(time: elapsed, midi: midi, isOnset: true)
+            let midi = audio.reading.map { Pitch.midi($0.frequency, reference: ref) }
+            if let hit = melodyScorer?.input(time: elapsed, midi: midi, isOnset: true),
+               (hit.grade == .perfect || hit.grade == .good) {
+                micTaken = true
+            }
 
         case .micStrum:
-            micTaken = true
             let now = audio.lastOnsetTime ?? CACurrentMediaTime()
-            if let last = strumOnsets.last {
-                if now - last >= 1.0 {
-                    strumOnsets.append(now)
-                }
-            } else {
-                strumOnsets.append(now)
-            }
-            if strumOnsets.count >= 2 && !strumSuccess {
-                strumSuccess = true
-                finalizeResult()
-            }
+            tryRecordChordStrum(at: now)
 
         default:
             break

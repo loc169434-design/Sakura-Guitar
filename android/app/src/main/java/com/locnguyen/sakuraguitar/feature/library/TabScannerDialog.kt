@@ -20,8 +20,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Close
@@ -33,10 +35,13 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.SolidColor
@@ -58,7 +63,9 @@ import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.SimpleSegmentedToggle
 import com.locnguyen.sakuraguitar.ui.TabAndStaffPreviewComposable
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -128,17 +135,34 @@ fun TabScannerDialog(
     val scope = rememberCoroutineScope()
     val viewModel = remember { TabScannerViewModel() }
     val uiState by viewModel.uiState.collectAsState()
+    var activeScanJob by remember { mutableStateOf<Job?>(null) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            activeScanJob?.cancel()
+            activeScanJob = null
+        }
+    }
+
+    val handleDismiss: () -> Unit = {
+        activeScanJob?.cancel()
+        activeScanJob = null
+        onDismiss()
+    }
 
     fun runUriScan(uri: Uri) {
+        activeScanJob?.cancel()
         viewModel.handleIntent(TabScannerIntent.StartScanning)
         val title = uiState.customTitle.trim().ifEmpty { "Bản Tab đã quét" }
         val omrMode = OmrScanMode.entries.getOrElse(uiState.modeIndex) { OmrScanMode.AUTO }
-        scope.launch {
+        activeScanJob = scope.launch {
             try {
                 val lesson = withContext(Dispatchers.Default) {
                     tabOmrScanner.scanUri(context, uri, title, omrMode)
                 }
                 viewModel.handleIntent(TabScannerIntent.ScanSuccess(lesson))
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 viewModel.handleIntent(
                     TabScannerIntent.ScanError(
@@ -150,16 +174,19 @@ fun TabScannerDialog(
     }
 
     fun runSampleBitmapScan() {
+        activeScanJob?.cancel()
         viewModel.handleIntent(TabScannerIntent.StartScanning)
         val title = uiState.customTitle.trim().ifEmpty { "Giai Điệu Xuân Mẫu (OMR)" }
         val omrMode = OmrScanMode.entries.getOrElse(uiState.modeIndex) { OmrScanMode.AUTO }
-        scope.launch {
+        activeScanJob = scope.launch {
             try {
                 val lesson = withContext(Dispatchers.Default) {
                     val sampleBmp = createPrintableSampleTabBitmap()
                     tabOmrScanner.scanBitmap(sampleBmp, title, omrMode)
                 }
                 viewModel.handleIntent(TabScannerIntent.ScanSuccess(lesson))
+            } catch (ce: CancellationException) {
+                throw ce
             } catch (e: Exception) {
                 viewModel.handleIntent(
                     TabScannerIntent.ScanError(e.message ?: "Không thể quét bản mẫu.")
@@ -181,14 +208,15 @@ fun TabScannerDialog(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = handleDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         GuitarCard(
             modifier = Modifier
                 .widthIn(max = 760.dp)
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = 20.dp, vertical = 12.dp)
+                .verticalScroll(rememberScrollState()),
             padding = 20.dp,
             radius = 24.dp
         ) {
@@ -212,8 +240,8 @@ fun TabScannerDialog(
                 CircleIconButton(
                     icon = Icons.Rounded.Close,
                     contentDescription = "Đóng",
-                    size = 38.dp,
-                    onClick = onDismiss
+                    size = 44.dp,
+                    onClick = handleDismiss
                 )
             }
 

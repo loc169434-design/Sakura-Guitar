@@ -210,7 +210,8 @@ enum EarTrainerEngine {
         mode: EarTrainingMode,
         chords: [ChordShape],
         count: Int = 8,
-        seed: UInt64
+        seed: UInt64,
+        allowQualityRepeats: Bool = false
     ) -> [EarQuestion] {
         guard count > 0 else { return [] }
         var rng = SplitMix64(seed: seed)
@@ -224,14 +225,37 @@ enum EarTrainerEngine {
             let minorPool = filtered.filter { $0.name.hasSuffix("m") }.map(\.name)
             let majors = majorPool.isEmpty ? ["C", "G", "D", "E", "A"] : majorPool
             let minors = minorPool.isEmpty ? ["Em", "Am", "Dm"] : minorPool
+            var previousChordName: String?
+            var sameQualityRun = 0
+            var sawMajor = false
+            var sawMinor = false
 
             for index in 0..<count {
-                let wantMinor = previousAnswer == "Trưởng" ? true : (previousAnswer == "Thứ" ? false : Bool.random(using: &rng))
-                let pool = wantMinor ? minors : majors
+                let wantMinor: Bool
+                if !allowQualityRepeats {
+                    wantMinor = previousAnswer == "Trưởng" ? true : (previousAnswer == "Thứ" ? false : Bool.random(using: &rng))
+                } else if index == count - 1 && count >= 2 && (!sawMajor || !sawMinor) {
+                    wantMinor = !sawMinor
+                } else if sameQualityRun >= 3, let prev = previousAnswer {
+                    wantMinor = (prev == "Trưởng")
+                } else {
+                    wantMinor = Bool.random(using: &rng)
+                }
+                let rawPool = wantMinor ? minors : majors
+                let distinctChords = rawPool.filter { $0 != previousChordName }
+                let pool = distinctChords.isEmpty ? rawPool : distinctChords
                 let chordName = pool[Int(rng.next() % UInt64(pool.count))]
                 let options = ["Trưởng", "Thứ"]
                 let answerIndex = wantMinor ? 1 : 0
-                previousAnswer = options[answerIndex]
+                let chosenAnswer = options[answerIndex]
+                if chosenAnswer == previousAnswer {
+                    sameQualityRun += 1
+                } else {
+                    sameQualityRun = 1
+                }
+                if wantMinor { sawMinor = true } else { sawMajor = true }
+                previousAnswer = chosenAnswer
+                previousChordName = chordName
                 questions.append(
                     EarQuestion(
                         id: index,

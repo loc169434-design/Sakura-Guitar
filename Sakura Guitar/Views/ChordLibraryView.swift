@@ -8,6 +8,7 @@ struct ChordLibraryView: View {
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @State private var selected: ChordShape?
     @State private var previousSelectedFrets: [Int?]?
+    @State private var capoFret: Int = 0
     @State private var sheetChord: ChordShape?
     @State private var containerWidth: CGFloat = 0
 
@@ -70,7 +71,7 @@ struct ChordLibraryView: View {
                                     let prevFrets = previousSelectedFrets
                                     selected = shape
                                     previousSelectedFrets = shape.frets
-                                    playChord(shape, fromFrets: prevFrets, audio: audio, instrument: instrument)
+                                    playChord(shape, fromFrets: prevFrets, capoFret: capoFret, audio: audio, instrument: instrument)
                                 } label: {
                                     VStack(spacing: 6) {
                                         Text(shape.name)
@@ -131,17 +132,22 @@ struct ChordLibraryView: View {
     }
 
     private func detailPanel(for shape: ChordShape, isCompactHeight: Bool) -> some View {
-        let notes = chordNotes(for: shape)
+        let notes = chordNotes(for: shape, capoFret: capoFret)
         let fingers = fingerPlacements(for: shape)
+        let transposedName = Hand3DPoseEngine.transposedChordName(shape.name, capoFret: capoFret)
 
         return ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: isCompactHeight ? 10 : 14) {
                 HStack(spacing: 8) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(shape.name)
+                        Text(capoFret > 0 && transposedName != shape.name ? "\(shape.name) → \(transposedName)" : shape.name)
                             .font(.system(isCompactHeight ? .title3 : .title, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.ink)
-                        Text(Hand3DPoseEngine.chordDisplayName(shape.name))
+                        Text(
+                            capoFret > 0
+                                ? "\(Hand3DPoseEngine.chordDisplayName(shape.name)) · Capo phím \(capoFret)"
+                                : Hand3DPoseEngine.chordDisplayName(shape.name)
+                        )
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(GuitarTheme.muted)
                     }
@@ -154,15 +160,15 @@ struct ChordLibraryView: View {
                         .background(GuitarTheme.raised, in: Capsule())
                 }
 
-                Hand3DCoachView(chord: shape, audio: audio, compact: isCompactHeight)
+                Hand3DCoachView(chord: shape, audio: audio, compact: isCompactHeight, capoFretBinding: $capoFret)
                     .id(shape.id)
-                    .frame(height: isCompactHeight ? 215 : 320)
+                    .frame(height: isCompactHeight ? 236 : 338)
 
                 HStack(alignment: .center, spacing: 12) {
                     ChordDiagramView(shape: shape, size: isCompactHeight ? 94 : 124)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("Nốt trong hợp âm")
+                        Text(capoFret > 0 ? "Nốt vang thực tế (Capo \(capoFret))" : "Nốt trong hợp âm")
                             .font(.caption.weight(.bold))
                             .foregroundStyle(GuitarTheme.muted)
                         LazyVGrid(columns: [GridItem(.adaptive(minimum: 42), spacing: 6)], alignment: .leading, spacing: 6) {
@@ -185,38 +191,36 @@ struct ChordLibraryView: View {
                         }
 
                         Button {
-                            playChord(shape, audio: audio, instrument: instrument)
+                            playChord(shape, capoFret: capoFret, audio: audio, instrument: instrument)
                         } label: {
                             Label("Nghe hợp âm", systemImage: "speaker.wave.2.fill")
                         }
-                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 38 : 44))
+                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: 44))
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 FingerLegendRow()
 
-                if !isCompactHeight {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("Ngón bấm")
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(GuitarTheme.muted)
-                        if fingers.isEmpty {
-                            Text("Dây buông")
-                                .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(GuitarTheme.ink)
-                        } else {
-                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], alignment: .leading, spacing: 6) {
-                                ForEach(fingers, id: \.string) { item in
-                                    let fill = FingerColor.fill(for: item.finger)
-                                    Text("Ngón \(item.finger): Dây \(item.string) · P\(item.fret)")
-                                        .font(.caption.weight(.bold).monospacedDigit())
-                                        .foregroundStyle(GuitarTheme.ink)
-                                        .padding(.horizontal, 10)
-                                        .padding(.vertical, 5)
-                                        .frame(maxWidth: .infinity, alignment: .leading)
-                                        .background(fill.opacity(0.24), in: Capsule())
-                                }
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Ngón bấm")
+                        .font(.caption.weight(.bold))
+                        .foregroundStyle(GuitarTheme.muted)
+                    if fingers.isEmpty {
+                        Text("Dây buông")
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(GuitarTheme.ink)
+                    } else {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 6)], alignment: .leading, spacing: 6) {
+                            ForEach(fingers, id: \.string) { item in
+                                let fill = FingerColor.fill(for: item.finger)
+                                Text("Ngón \(item.finger): Dây \(item.string) · P\(item.fret)")
+                                    .font(.caption.weight(.bold).monospacedDigit())
+                                    .foregroundStyle(GuitarTheme.ink)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(fill.opacity(0.24), in: Capsule())
                             }
                         }
                     }
@@ -226,12 +230,13 @@ struct ChordLibraryView: View {
         }
     }
 
-    private func chordNotes(for shape: ChordShape) -> [(string: Int, note: String, isRoot: Bool)] {
+    private func chordNotes(for shape: ChordShape, capoFret: Int = 0) -> [(string: Int, note: String, isRoot: Bool)] {
         let tuning = Tuning.standard.pitches
+        let shift = max(0, min(12, capoFret))
         var items: [(Int, String, Bool)] = []
         for string in (1...6).reversed() {
             guard let fret = shape.frets[6 - string] else { continue }
-            let midi = tuning[6 - string] + fret
+            let midi = tuning[6 - string] + fret + shift
             items.append((string, Pitch.letter(midi), string == shape.root))
         }
         return items
@@ -254,12 +259,15 @@ struct ChordLibraryView: View {
 private func playChord(
     _ shape: ChordShape,
     fromFrets: [Int?]? = nil,
+    capoFret: Int = 0,
     audio: GuitarAudio,
     instrument: GuitarInstrument
 ) {
+    let shiftedFrom = fromFrets.map { Hand3DPoseEngine.transposedFrets($0, capoFret: capoFret) }
+    let shiftedTo = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
     let samples = PracticeSound.chordWithSlide(
-        fromFrets: fromFrets,
-        toFrets: shape.frets,
+        fromFrets: shiftedFrom,
+        toFrets: shiftedTo,
         stroke: "d",
         length: 1.45,
         instrument: instrument,

@@ -274,7 +274,42 @@ enum Hand3DPoseEngine {
         "Cadd9": "Đô mở rộng (Cadd9)",
         "B7": "Si bảy (B7)",
         "F#m": "Pha thăng thứ (F#m)",
+        "Am7": "La thứ bảy (Am7)",
     ]
+
+    private static let chordPhotoRawSlugsByKey: [String: String] = [
+        "em": "em",
+        "e": "e",
+        "am": "am",
+        "a": "a",
+        "c": "c",
+        "g": "g",
+        "d": "d",
+        "dm": "dm",
+        "e7": "e7",
+        "a7": "a7",
+        "d7": "d7",
+        "g7": "g7",
+        "f": "f",
+        "f·chặn": "f_barre",
+        "f_barre": "f_barre",
+        "bm": "bm",
+        "cadd9": "cadd9",
+        "b7": "b7",
+        "f#m": "fsharp_m",
+        "am7": "am7",
+    ]
+
+    static func chordPhotoRawSlug(for chordName: String) -> String? {
+        let key = chordName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return nil }
+        return chordPhotoRawSlugsByKey[key]
+    }
+
+    static func chordPhotoSlug(for chordName: String) -> String? {
+        guard let raw = chordPhotoRawSlug(for: chordName) else { return nil }
+        return "chord_photo_\(raw)"
+    }
 
     static func fingerName(_ finger: Int) -> String {
         fingerNames[finger] ?? "Ngón \(finger)"

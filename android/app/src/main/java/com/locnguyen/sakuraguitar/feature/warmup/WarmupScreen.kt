@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,8 +21,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -174,7 +177,7 @@ class WarmupViewModel : ViewModel() {
                 val duration = WarmupEngine.durationSeconds(activeSkillCount)
                 val effStreak = intent.streakState.effectiveStreakOn(today)
                 val target = WarmupEngine.dailyTarget(effStreak)
-                val ranked = WarmupEngine.rankedCandidates(
+                val ranked = WarmupEngine.rankedCandidatesWithStarterFallback(
                     completedIds = intent.completedIds,
                     tracker = intent.skillTracker,
                     statsByItem = intent.itemStats,
@@ -263,7 +266,7 @@ class WarmupViewModel : ViewModel() {
                 _uiState.update { state ->
                     if (state.isFinished) return@update state
                     val today = WarmupEngine.dayNumber()
-                    val refreshedCandidates = WarmupEngine.rankedCandidates(
+                    val refreshedCandidates = WarmupEngine.rankedCandidatesWithStarterFallback(
                         completedIds = intent.completedIds,
                         tracker = state.workingTracker,
                         statsByItem = state.workingStats,
@@ -275,7 +278,8 @@ class WarmupViewModel : ViewModel() {
                     val nextPrompt = WarmupEngine.nextPrompt(
                         candidates = refreshedCandidates,
                         curriculum = intent.curriculum,
-                        avoidingPromptKey = state.currentPrompt?.promptKey
+                        avoidingPromptKey = state.currentPrompt?.promptKey,
+                        avoidingItemSkill = state.currentPrompt?.let { it.itemId to it.skill }
                     )
                     state.copy(
                         candidates = refreshedCandidates,
@@ -610,7 +614,9 @@ fun WarmupScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
-                            modifier = Modifier.weight(0.5f),
+                            modifier = Modifier
+                                .weight(0.5f)
+                                .verticalScroll(rememberScrollState()),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -644,7 +650,9 @@ fun WarmupScreen(
                         }
 
                         Column(
-                            modifier = Modifier.weight(0.5f),
+                            modifier = Modifier
+                                .weight(0.5f)
+                                .verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             // 7-day flame row
@@ -747,12 +755,13 @@ fun WarmupScreen(
 
                                     Row(
                                         modifier = Modifier
+                                            .defaultMinSize(minHeight = 44.dp)
                                             .clip(CircleShape)
                                             .background(GuitarTheme.sky.copy(alpha = 0.14f))
                                             .clickable { playPromptAudio(prompt) }
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,

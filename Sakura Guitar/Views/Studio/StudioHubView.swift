@@ -260,9 +260,10 @@ struct StudioHubView: View {
                         .font(.system(.caption, design: .rounded, weight: .bold))
                         .foregroundStyle(.white)
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 7)
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 36)
                         .background(GuitarTheme.primary, in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -288,20 +289,29 @@ struct StudioHubView: View {
                             }
                             Spacer(minLength: 4)
                             Button {
-                                if spot.skill == "chordChanges" {
+                                if let itemID = spot.itemID, let item = curriculum?.item(itemID) {
+                                    switch item {
+                                    case .lesson(let lesson):
+                                        open(.lesson(lesson.id))
+                                    case .drill(let drill):
+                                        open(.drill(drill.id))
+                                    case .theory(let card):
+                                        open(.theory(card.id))
+                                    }
+                                } else if spot.skill == "chordChanges" {
                                     open(.chordTrainer)
-                                } else if let itemID = spot.itemID, curriculum?.lesson(itemID) != nil {
-                                    open(.lesson(itemID))
                                 } else {
                                     open(.warmup)
                                 }
                             } label: {
                                 Text("Tập ngay")
-                                    .font(.system(size: 10.5, weight: .bold, design: .rounded))
+                                    .font(.system(size: 11, weight: .bold, design: .rounded))
                                     .foregroundStyle(GuitarTheme.teal)
-                                    .padding(.horizontal, 9)
-                                    .padding(.vertical, 4.5)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 6)
                                     .background(GuitarTheme.teal.opacity(0.13), in: Capsule())
+                                    .frame(minWidth: 44, minHeight: 44)
+                                    .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                         }

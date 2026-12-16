@@ -66,7 +66,14 @@ final class GuitarAudio {
 
     private static let logger = Logger(subsystem: "com.locnguyen.Sakura-Guitar", category: "Audio")
 
+    static var storedReferenceA4: Int {
+        let val = UserDefaults.standard.integer(forKey: "guitar.referenceA4")
+        return (435...445).contains(val) ? val : 440
+    }
+
     @ObservationIgnored private var engine: AVAudioEngine?
+    @ObservationIgnored private var overlayPlayers: [AVAudioPlayerNode] = []
+    @ObservationIgnored private var nextOverlayIndex = 0
     @ObservationIgnored private var hasTap = false
     @ObservationIgnored private var generation = UUID()
     @ObservationIgnored private var analysisHistory: [PitchReading] = []
@@ -77,6 +84,7 @@ final class GuitarAudio {
     @ObservationIgnored private var lastOnsetTimestamp: TimeInterval = 0
 
     func listen(checkOverlap: Bool = false) {
+        VoiceTutor.shared.stop()
         stop()
         let token = generation
         mode = .requesting
@@ -183,6 +191,30 @@ final class GuitarAudio {
         }
     }
 
+    /// Plays one-shot note samples alongside an active looping backing track without interrupting `mode == .playing`.
+    func playOverlaySamples(_ samples: [Float]) {
+        guard !samples.isEmpty else { return }
+        if mode == .playing,
+           let engine,
+           engine.isRunning,
+           !overlayPlayers.isEmpty,
+           let format = AVAudioFormat(standardFormatWithSampleRate: PracticeSound.rate, channels: 1),
+           let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+           let channel = buffer.floatChannelData?[0] {
+            buffer.frameLength = AVAudioFrameCount(samples.count)
+            samples.withUnsafeBufferPointer { source in
+                if let base = source.baseAddress { channel.update(from: base, count: source.count) }
+            }
+            let node = overlayPlayers[nextOverlayIndex % overlayPlayers.count]
+            nextOverlayIndex = (nextOverlayIndex + 1) % overlayPlayers.count
+            node.stop()
+            node.scheduleBuffer(buffer, at: nil, options: [])
+            node.play()
+            return
+        }
+        playSamples(samples, loop: false)
+    }
+
     private func prepare(loop: Bool, hasTimeline: Bool, render: @escaping @Sendable () -> PracticeSound) {
         stop()
         let token = generation
@@ -220,11 +252,18 @@ final class GuitarAudio {
         let reverb = AVAudioUnitReverb()
         reverb.loadFactoryPreset(.smallRoom)
         reverb.wetDryMix = 10
+        let auxPlayers = (0..<3).map { _ in AVAudioPlayerNode() }
         self.engine = engine
+        self.overlayPlayers = auxPlayers
+        self.nextOverlayIndex = 0
         engine.attach(player)
         engine.attach(reverb)
         engine.connect(player, to: reverb, format: format)
         engine.connect(reverb, to: engine.mainMixerNode, format: nil)
+        for aux in auxPlayers {
+            engine.attach(aux)
+            engine.connect(aux, to: engine.mainMixerNode, format: format)
+        }
         try engine.start()
         player.scheduleBuffer(buffer, at: nil, options: loop ? .loops : [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
             guard !loop, let self else { return }
@@ -254,19 +293,24 @@ final class GuitarAudio {
         }
     }
 
-    func stop() {
+    func stop(clearError: Bool = true) {
         generation = UUID()
         resumeAfterPlayback = false
         work?.cancel()
         work = nil
         if hasTap { engine?.inputNode.removeTap(onBus: 0) }
         hasTap = false
+        for aux in overlayPlayers { aux.stop() }
+        overlayPlayers.removeAll()
+        nextOverlayIndex = 0
         engine?.stop()
         engine = nil
         if mode != .idle { try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation) }
         mode = .idle
-        error = nil
-        permissionDenied = false
+        if clearError {
+            error = nil
+            permissionDenied = false
+        }
         tick = nil
         reading = nil
         chroma = nil
@@ -282,9 +326,9 @@ final class GuitarAudio {
     }
 
     private func fail(_ message: String, permissionDenied: Bool = false) {
-        stop()
         self.permissionDenied = permissionDenied
-        error = message
+        self.error = message
+        stop(clearError: false)
     }
 
     private enum AudioError: Error { case noInput, unavailable }

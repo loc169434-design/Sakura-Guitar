@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -111,7 +112,8 @@ class EarTrainerViewModel : ViewModel() {
                 val generated = EarTrainerEngine.makeRound(
                     mode = intent.mode,
                     chords = intent.chords,
-                    count = QUESTIONS_PER_EAR_ROUND
+                    count = QUESTIONS_PER_EAR_ROUND,
+                    allowQualityRepeats = true
                 )
                 _uiState.update {
                     it.copy(
@@ -329,9 +331,11 @@ fun EarTrainerScreen(
                     padding = 18.dp
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.SpaceEvenly
+                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                     ) {
                         Text(
                             text = "KẾT QUẢ LUYỆN TAI NGHE · ${uiState.selectedMode.title.uppercase()}",
@@ -489,6 +493,7 @@ fun EarTrainerScreen(
                                         Box(
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 44.dp)
                                                 .clip(RoundedCornerShape(14.dp))
                                                 .background(bg)
                                                 .border(2.dp, borderCol, RoundedCornerShape(14.dp))

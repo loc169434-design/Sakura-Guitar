@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
+import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.LibraryMusic
@@ -36,9 +37,14 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -67,10 +73,13 @@ import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.SimpleSegmentedToggle
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val MIN_REFERENCE_A4_HZ = 435
@@ -130,16 +139,34 @@ fun SettingsDialog(
     onAutoPromptWarmupChange: (Boolean) -> Unit,
     soundEngine: PracticeSoundEngine,
     onDismiss: () -> Unit,
+    onStopVoiceTutor: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
     val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
     val uiState by viewModel.uiState.collectAsState()
 
     val creditedLessons = remember(curriculum.lessons) {
         curriculum.lessons.filter { it.credit != null }
     }
-    val reviewEventCount = remember(uiState.exportFeedbackMessage) {
-        container.reviewEventsCount()
+    var reviewEventCount by remember { mutableIntStateOf(0) }
+    LaunchedEffect(uiState.exportFeedbackMessage) {
+        reviewEventCount = withContext(Dispatchers.IO) {
+            container.reviewEventsCount()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            onStopVoiceTutor()
+            soundEngine.stop()
+        }
+    }
+
+    val handleDismiss: () -> Unit = {
+        onStopVoiceTutor()
+        soundEngine.stop()
+        onDismiss()
     }
 
     fun shareExportedFile(file: File, mimeType: String, chooserTitle: String) {
@@ -169,7 +196,7 @@ fun SettingsDialog(
     }
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = handleDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         BoxWithConstraints(
@@ -237,7 +264,8 @@ fun SettingsDialog(
                         CircleIconButton(
                             icon = Icons.Rounded.Close,
                             contentDescription = "Đóng cài đặt",
-                            onClick = onDismiss
+                            size = 44.dp,
+                            onClick = handleDismiss
                         )
                     }
 
@@ -467,12 +495,16 @@ fun SettingsDialog(
                                                 color = GuitarTheme.teal,
                                                 lipColor = Color(0xFF0F766E),
                                                 onClick = {
-                                                    val bundleFile = container.exportTrainingBundleFile()
-                                                    shareExportedFile(
-                                                        file = bundleFile,
-                                                        mimeType = "application/json",
-                                                        chooserTitle = "Chia sẻ Sakura AI Training Bundle"
-                                                    )
+                                                    coroutineScope.launch {
+                                                        val bundleFile = withContext(Dispatchers.IO) {
+                                                            container.exportTrainingBundleFile()
+                                                        }
+                                                        shareExportedFile(
+                                                            file = bundleFile,
+                                                            mimeType = "application/json",
+                                                            chooserTitle = "Chia sẻ Sakura AI Training Bundle"
+                                                        )
+                                                    }
                                                 },
                                                 modifier = Modifier.fillMaxWidth()
                                             )
@@ -483,12 +515,16 @@ fun SettingsDialog(
                                                 isSelected = false,
                                                 accent = GuitarTheme.sky,
                                                 onClick = {
-                                                    val jsonlFile = container.exportReviewEventsFile()
-                                                    shareExportedFile(
-                                                        file = jsonlFile,
-                                                        mimeType = "application/jsonl",
-                                                        chooserTitle = "Chia sẻ review-events.jsonl"
-                                                    )
+                                                    coroutineScope.launch {
+                                                        val jsonlFile = withContext(Dispatchers.IO) {
+                                                            container.exportReviewEventsFile()
+                                                        }
+                                                        shareExportedFile(
+                                                            file = jsonlFile,
+                                                            mimeType = "application/jsonl",
+                                                            chooserTitle = "Chia sẻ review-events.jsonl"
+                                                        )
+                                                    }
                                                 }
                                             )
 
@@ -635,6 +671,63 @@ private fun SongCreditsListComposable(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(GuitarTheme.mint.copy(alpha = 0.14f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        item(key = "chord_photos_cc_by_sa_attribution") {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(GuitarTheme.surfaceRaised)
+                    .border(1.dp, GuitarTheme.teal.copy(alpha = 0.40f), RoundedCornerShape(12.dp))
+                    .padding(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(GuitarTheme.teal.copy(alpha = 0.14f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CameraAlt,
+                        contentDescription = null,
+                        tint = GuitarTheme.teal,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        text = "Ảnh mẫu thế tay hợp âm: © Alexander Mikhalenko & Elenaf (Wikimedia Commons · CC BY-SA 3.0)",
+                        color = GuitarTheme.ink,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        text = "Bộ 19 ảnh chụp tay thật cho các hợp âm giáo trình được biên tập khung cần đàn 16:9 và cấp phép theo giấy phép Creative Commons Attribution-ShareAlike 3.0 Unported.",
+                        color = GuitarTheme.inkSecondary,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+
+                Text(
+                    text = "CC BY-SA 3.0",
+                    color = GuitarTheme.teal,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(GuitarTheme.teal.copy(alpha = 0.14f))
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 )
             }

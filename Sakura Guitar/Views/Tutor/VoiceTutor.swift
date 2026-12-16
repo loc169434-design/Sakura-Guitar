@@ -28,6 +28,7 @@ final class VoiceTutor {
     @ObservationIgnored private let delegateProxy = SynthesizerDelegate()
     @ObservationIgnored private weak var observedAudio: GuitarAudio?
     @ObservationIgnored private weak var currentUtterance: AVSpeechUtterance?
+    @ObservationIgnored private var didActivateDuckSession = false
 
     private init() {
         delegateProxy.onStart = { [weak self] utterance in
@@ -43,6 +44,7 @@ final class VoiceTutor {
                 if self.currentUtterance === utterance || !self.synthesizer.isSpeaking {
                     self.currentUtterance = nil
                     self.isSpeaking = false
+                    self.deactivateAudioSessionIfPossible()
                 }
             }
         }
@@ -81,19 +83,40 @@ final class VoiceTutor {
             synthesizer.stopSpeaking(at: .immediate)
         }
         isSpeaking = false
+        deactivateAudioSessionIfPossible()
     }
 
     private var isGuitarAudioListening: Bool {
-        guard let audio = observedAudio else { return false }
-        return audio.mode == .listening || audio.mode == .requesting
+        if let audio = observedAudio, (audio.mode == .listening || audio.mode == .requesting) {
+            return true
+        }
+        return AVAudioSession.sharedInstance().category == .record
     }
 
     private func configureAudioSessionIfNeeded() {
         let session = AVAudioSession.sharedInstance()
+        guard session.category != .record else { return }
         if session.category != .playAndRecord {
-            try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers, .duckOthers])
+            if let audio = observedAudio, (audio.mode == .playing || audio.mode == .preparing) {
+                try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers, .duckOthers])
+            } else {
+                try? session.setCategory(.playback, mode: .spokenAudio, options: [.mixWithOthers, .duckOthers])
+            }
+            didActivateDuckSession = true
         }
         try? session.setActive(true)
+    }
+
+    private func deactivateAudioSessionIfPossible() {
+        guard didActivateDuckSession else { return }
+        didActivateDuckSession = false
+        let session = AVAudioSession.sharedInstance()
+        guard session.category != .record, session.category != .playAndRecord else { return }
+        if let audio = observedAudio, audio.mode != .idle {
+            try? session.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+            return
+        }
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
     private static func resolveVietnameseVoice() -> AVSpeechSynthesisVoice? {

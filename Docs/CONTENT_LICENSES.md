@@ -16,3 +16,31 @@ All newly added song arrangements in `Sakura Guitar/Resources/guitar-curriculum.
 | `song-fur-elise` | Für Elise (Chủ đề) | Ludwig van Beethoven | 1827 | `public-domain` (died 1827) | Original first-position fingerstyle arrangement by Sakura Guitar | https://imslp.org/wiki/Bagatelle_in_A_minor,_WoO_59_(Beethoven,_Ludwig_van) |
 | `song-lagrima` | Lágrima (Chuyển soạn) | Francisco Tárrega | 1909 | `public-domain` (died 1909) | Original first-position fingerstyle arrangement by Sakura Guitar | https://imslp.org/wiki/L%C3%A1grima_(T%C3%A1rrega,_Francisco) |
 | `song-adelita` | Adelita (Chuyển soạn) | Francisco Tárrega | 1909 | `public-domain` (died 1909) | Original first-position fingerstyle arrangement by Sakura Guitar | https://imslp.org/wiki/Adelita_(T%C3%A1rrega,_Francisco) |
+
+---
+
+## Real Guitar Chord Photographs (`CC BY-SA 3.0`)
+
+All 19 bundled real guitarist chord reference photographs (`Sakura Guitar/Assets.xcassets/ChordPhotos/chord_photo_<slug>.imageset` on iOS and `android/app/src/main/assets/chord_photos/<slug>.jpg` on Android) are sourced from **Wikimedia Commons** under the **Creative Commons Attribution-ShareAlike 3.0 Unported (`CC BY-SA 3.0`)** license (https://creativecommons.org/licenses/by-sa/3.0/) and tightly cropped to `800×450` (`16:9`) around the guitar fretboard and fretting fingers via `Tools/fetch_chord_photos.py`:
+
+- **© Alexander Mikhalenko — Wikimedia Commons (`CC BY-SA 3.0`)** (`Category:Chords for guitar (Alexander Mikhalenko)`):
+  - `em` (`Em`): `File:Accord Em photo.jpg`
+  - `e` (`E`): `File:Accord E photo.jpg`
+  - `am` (`Am`): `File:Accord Am photo.jpg`
+  - `a` (`A`): `File:Accord A photo.jpg`
+  - `c` (`C`): `File:Accord C photo.jpg`
+  - `g` (`G`): `File:Accord G photo.jpg`
+  - `d` (`D`): `File:Accord D photo.jpg`
+  - `dm` (`Dm`): `File:Accord Dm photo.jpg`
+  - `e7` (`E7`): `File:Accord E7 photo.jpg`
+  - `a7` (`A7`): `File:Accord A7 photo.jpg`
+  - `d7` (`D7`): `File:Accord D7 photo.jpg`
+  - `g7` (`G7`): `File:Accord G7 photo.jpg`
+  - `f_barre` (`F·chặn`): `File:Accord F photo.jpg`
+  - `bm` (`Bm`): `File:Accord Hm photo.jpg`
+  - `b7` (`B7`): `File:Accord H7 photo.jpg`
+  - `fsharp_m` (`F#m`): `File:Accord F-diese-m photo.jpg`
+  - `am7` (`Am7`): `File:Accord Am7 photo.jpg`
+- **© Elenaf — Wikimedia Commons (`CC BY-SA 3.0`)**:
+  - `f` (`F` mini-barre): `File:FA con mini barrè - F with mini bar.JPG`
+  - `cadd9` (`Cadd9`): `File:DOadd9 accordo chitarra - Cadd9 guitar chord.JPG`

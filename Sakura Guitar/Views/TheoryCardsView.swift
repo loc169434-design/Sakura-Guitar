@@ -8,6 +8,7 @@ struct TheoryCardsView: View {
     var embedded: Bool = false
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var page = 0
     @State private var showHand3D = true
@@ -52,10 +53,10 @@ struct TheoryCardsView: View {
                     if card.slides.count > 1 {
                         HStack(spacing: 6) {
                             ForEach(0..<card.slides.count, id: \.self) { idx in
-                                Capsule()
-                                    .fill(idx == page ? GuitarTheme.primary : GuitarTheme.lip)
-                                    .frame(width: idx == page ? 20 : 8, height: 8)
-                                    .animation(.spring(response: 0.25, dampingFraction: 0.8), value: page)
+                                    Capsule()
+                                        .fill(idx == page ? GuitarTheme.primary : GuitarTheme.lip)
+                                        .frame(width: idx == page ? 20 : 8, height: 8)
+                                        .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.8), value: page)
                             }
                         }
                     }
@@ -101,7 +102,7 @@ struct TheoryCardsView: View {
                             let isLast = page + 1 >= card.slides.count
                             Button {
                                 if !isLast {
-                                    withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) {
+                                    withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.85)) {
                                         page += 1
                                     }
                                 } else {
@@ -136,12 +137,6 @@ struct TheoryCardsView: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
-        .onAppear {
-            if card.slides.count <= 1 { onComplete() }
-        }
-        .onChange(of: page) { _, newValue in
-            if newValue >= card.slides.count - 1 { onComplete() }
-        }
     }
 
     @ViewBuilder
@@ -191,9 +186,11 @@ struct TheoryCardsView: View {
                 .font(.system(.caption, design: .rounded, weight: .bold))
                 .foregroundStyle(active ? .white : GuitarTheme.ink)
                 .padding(.horizontal, 12)
-                .padding(.vertical, 6)
+                .padding(.vertical, 8)
+                .frame(minHeight: 44)
                 .background(active ? GuitarTheme.primary : GuitarTheme.raised, in: Capsule())
                 .overlay(Capsule().stroke(active ? .clear : GuitarTheme.border, lineWidth: 1))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }

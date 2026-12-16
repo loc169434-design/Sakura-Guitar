@@ -1545,7 +1545,8 @@ fun FretboardDiagramComposable(
             // String labels + interactive cells & highlights
             Column(modifier = Modifier.fillMaxSize()) {
                 for (string in 1..6) {
-                    val noteLabel = if (string == 1) "e" else midiNoteLetter(tuning.getOrElse(6 - string) { 40 })
+                    val rawLetter = midiNoteLetter(tuning.getOrElse(6 - string) { 40 })
+                    val noteLabel = if (string == 1 && rawLetter == "E") "e" else rawLetter
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1676,7 +1677,10 @@ fun TabAndStaffPreviewComposable(
                 )
         ) {
             val labelW = if (showStaff) 56.dp.toPx() else 42.dp.toPx()
-            val lastX = size.width - 10.dp.toPx()
+            val cellPx = 36.dp.toPx()
+            val lastX = max(labelW + cellPx, size.width - 10.dp.toPx())
+            val noteStartX = labelW + cellPx * 0.5f
+            val noteSpan = max(1f, (lastX - cellPx * 0.5f) - noteStartX)
 
             if (!showStaff) {
                 val topY = 26.dp.toPx()
@@ -1704,7 +1708,11 @@ fun TabAndStaffPreviewComposable(
                 }
 
                 for (beat in 0..meterTop) {
-                    val x = labelW + (lastX - labelW) * (beat.toFloat() / meterTop.toFloat())
+                    val x = when (beat) {
+                        0 -> labelW
+                        meterTop -> lastX
+                        else -> noteStartX + noteSpan * (beat.toFloat() / meterTop.toFloat())
+                    }
                     drawLine(
                         color = GuitarTheme.ink.copy(alpha = if (beat == 0 || beat == meterTop) 0.55f else 0.16f),
                         start = Offset(x, topY),
@@ -1715,8 +1723,8 @@ fun TabAndStaffPreviewComposable(
 
                 barEvents.forEach { ev ->
                     val progress = ((ev.startTick - barStart).toFloat() / ticksPerBar.coerceAtLeast(1).toFloat())
-                        .coerceIn(0f, 0.96f)
-                    val x = labelW + 18.dp.toPx() + progress * (lastX - labelW - 28.dp.toPx())
+                        .coerceIn(0f, 1f)
+                    val x = noteStartX + progress * noteSpan
                     val isSelected = highlightedTick != null && ev.startTick == highlightedTick
 
                     if (!ev.chord.isNullOrEmpty()) {
@@ -1804,8 +1812,8 @@ fun TabAndStaffPreviewComposable(
                 val bottomLineY = staffTop + 4 * lineSpacing
                 barEvents.forEach { ev ->
                     val progress = ((ev.startTick - barStart).toFloat() / ticksPerBar.coerceAtLeast(1).toFloat())
-                        .coerceIn(0f, 0.95f)
-                    val x = labelW + 18.dp.toPx() + progress * (lastX - labelW - 28.dp.toPx())
+                        .coerceIn(0f, 1f)
+                    val x = noteStartX + progress * noteSpan
                     val isSelected = highlightedTick != null && ev.startTick == highlightedTick
                     val headColor = if (isSelected) GuitarTheme.primary else GuitarTheme.ink
 

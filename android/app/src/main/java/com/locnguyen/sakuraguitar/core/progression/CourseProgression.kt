@@ -337,10 +337,10 @@ object CourseProgression {
                 title = "Làm quen 6 dây buông",
                 subtitle = "Tên dây E–A–D–G–B–e & gảy đều tay phải",
                 handTitle = "Tư thế ôm đàn & 6 dây buông",
-                chords = listOf("Em"),
+                chords = emptyList(),
                 handLessonId = "open-strings-01",
                 itemIds = listOf("th-strings", "q-string-names", "open-strings-01"),
-                reviewIds = listOf("chords-em-am")
+                reviewIds = listOf("q-string-names", "open-strings-01")
             ),
             Blueprint(
                 tier = DifficultyTier.BEGINNER,
@@ -644,22 +644,22 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Dân ca Việt Nam ba miền",
-                subtitle = "Bèo Dạt Mây Trôi, Lý Cây Bông, Cây Trúc Xinh & Lý Ngựa Ô",
-                handTitle = "Thế tay ngũ cung Dân ca Bắc – Trung – Nam",
+                title = "Dân ca Quan họ & Bắc Bộ",
+                subtitle = "Bèo Dạt Mây Trôi, Trống Cơm & Cây Trúc Xinh",
+                handTitle = "Thế tay ngũ cung Dân ca Bắc Bộ",
                 chords = listOf("C", "Am", "Dm", "G"),
                 handLessonId = "song-beo-dat-may-troi",
-                itemIds = listOf("song-beo-dat-may-troi", "song-ly-cay-bong", "song-cay-truc-xinh", "song-ly-ngua-o"),
+                itemIds = listOf("song-beo-dat-may-troi", "song-trong-com", "song-cay-truc-xinh"),
                 reviewIds = listOf("fs-vn-pentatonic", "chords-anchor-c-am-dm-g7")
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Nhạc Tết & Vũ khúc Đón Xuân",
-                subtitle = "Trống Cơm, Khúc Hội Xuân, Mùa Xuân Vivaldi & Valse Strauss",
-                handTitle = "Thế tay rộn ràng Khúc Hội Xuân & Nhạc Tết",
+                title = "Dân ca Nam Bộ & Hội Xuân",
+                subtitle = "Lý Cây Bông, Lý Ngựa Ô & Khúc Hội Xuân",
+                handTitle = "Thế tay rộn ràng Dân ca & Khúc Hội Xuân",
                 chords = listOf("C", "G", "Am", "F"),
                 handLessonId = "song-tet-hoi-xuan",
-                itemIds = listOf("song-trong-com", "song-tet-hoi-xuan", "song-vivaldi-spring", "song-strauss-spring-waltz"),
+                itemIds = listOf("song-ly-cay-bong", "song-ly-ngua-o", "song-tet-hoi-xuan"),
                 reviewIds = listOf("strum-tet-festival", "song-beo-dat-may-troi")
             ),
             Blueprint(
@@ -674,12 +674,12 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Ca khúc lễ hội & sum họp",
-                subtitle = "The First Noel & Happy Birthday",
-                handTitle = "Vị trí ngón tay thế bấm đầu",
+                title = "Ca khúc lễ hội & Vũ khúc Xuân",
+                subtitle = "The First Noel, Happy Birthday & Valse Strauss",
+                handTitle = "Vị trí ngón tay thế bấm đầu & nhịp 3/4",
                 chords = listOf("G", "C", "D"),
                 handLessonId = "song-first-noel",
-                itemIds = listOf("song-first-noel", "song-happy-birthday"),
+                itemIds = listOf("song-first-noel", "song-happy-birthday", "song-strauss-spring-waltz"),
                 reviewIds = listOf("song-auld-lang-syne", "song-ode-to-joy")
             ),
             Blueprint(
@@ -714,12 +714,12 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Kiệt tác Bach & Beethoven",
-                subtitle = "Minuet in G & Für Elise",
-                handTitle = "Thế bấm Minuet in G & Für Elise",
+                title = "Kiệt tác Vivaldi, Bach & Beethoven",
+                subtitle = "Mùa Xuân Vivaldi, Minuet in G & Für Elise",
+                handTitle = "Thế bấm Vivaldi, Minuet in G & Für Elise",
                 chords = listOf("G", "D", "Am", "E7"),
                 handLessonId = "song-fur-elise",
-                itemIds = listOf("song-minuet-in-g", "song-fur-elise"),
+                itemIds = listOf("song-vivaldi-spring", "song-minuet-in-g", "song-fur-elise"),
                 reviewIds = listOf("song-greensleeves", "song-londonderry-air")
             ),
             Blueprint(
@@ -833,7 +833,7 @@ object CourseProgression {
         val built = mutableListOf<SubLesson>()
         val earlier = mutableListOf<String>()
         chunks.forEachIndexed { idx, chunk ->
-            val prior = if (earlier.isEmpty()) listOf("open-strings-01", "chords-em-am") else earlier.takeLast(2)
+            val prior = if (earlier.isEmpty()) listOf("open-strings-01", "q-string-names") else earlier.takeLast(2)
             val sub = buildFallbackSubLesson(
                 unitId = unit.id,
                 index = idx + 1,
@@ -895,11 +895,11 @@ object CourseProgression {
             if (extraTheoryIdx != null) {
                 list.removeAt(extraTheoryIdx)
             } else {
-                list.removeAt(1)
+                list.removeAt(list.lastIndex)
             }
         }
         val fallbackReviews = if (reviewIds.isEmpty()) {
-            listOf("open-strings-01", "q-chords-1").filter { curriculum.item(it) != null }
+            listOf("open-strings-01", "q-string-names").filter { curriculum.item(it) != null }
         } else {
             reviewIds
         }

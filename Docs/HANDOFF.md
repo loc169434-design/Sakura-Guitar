@@ -506,3 +506,36 @@
   - `Build/SakuraGuitar-Android-PlayStore.aab`: **`18 MB`** (Signed Google Play App Bundle)
   - `Build/Sakura Guitar.ipa`: **`44 MB`** (Signed iOS Release IPA, Team `NDHU92Q9K8`)
   - `Build/Sakura Guitar-Unsigned.ipa`: **`44 MB`** (Clean Unsigned iOS Release IPA)
+
+## Phase 21 — Chế độ Ảnh Tay Thật `CC BY-SA 3.0` (`🖐 Tay 3D | 📷 Ảnh thật`), Khung Cần Đàn PiP Tinh Gọn & Đồng bộ Kiểm toán 37 Hạng mục iOS + Android (16/12/2026)
+
+### Đã hoàn tất
+- **19 Ảnh Chụp Tay Bấm Hợp Âm Thật Thương mại Miễn phí (`CC BY-SA 3.0`) & Đồng bộ Đa nền tảng ([fetch_chord_photos.py](Tools/fetch_chord_photos.py), [sync_android_assets.py](Tools/sync_android_assets.py), [CONTENT_LICENSES.md](Docs/CONTENT_LICENSES.md), [SongCreditsView.swift](Sakura%20Guitar/Views/Songs/SongCreditsView.swift), [SettingsDialog.kt](android/app/src/main/java/com/locnguyen/sakuraguitar/feature/settings/SettingsDialog.kt))**:
+  - Tuyển chọn và cắt khung chuẩn `16:9` (`800×450` JPEG, tập trung sát mặt phím + thế ngón tay + đầu cần đàn) cho đủ **19 hợp âm** (`em`, `e`, `am`, `a`, `c`, `g`, `d`, `dm`, `e7`, `a7`, `d7`, `g7`, `f`, `f_barre`, `bm`, `cadd9`, `b7`, `fsharp_m`, `am7`) từ Wikimedia Commons (`© Alexander Mikhalenko & Elenaf — CC BY-SA 3.0`).
+  - Đóng gói vào `Sakura Guitar/Assets.xcassets/ChordPhotos/chord_photo_<slug>.imageset/`, đồng bộ tự động sang `android/app/src/main/assets/chord_photos/<slug>.jpg` qua `Tools/sync_android_assets.py`, và bổ sung ghi công giấy phép `CC BY-SA 3.0` đầy đủ trong `Docs/CONTENT_LICENSES.md`, `SongCreditsView.swift` (iOS) và `SettingsDialog.kt` (Android).
+- **Tuỳ chọn `🖐 Tay 3D | 📷 Ảnh thật` Ngoài Màn Đàn & Khung Cần Đàn Tay 3D Tinh Gọn Khi Đang Đàn ([Hand3DPoseEngine.swift](Sakura%20Guitar/Core/Hand3DPoseEngine.swift), [Hand3DCoachView.swift](Sakura%20Guitar/Views/Hand3D/Hand3DCoachView.swift), [Hand3DPoseEngine.kt](android/app/src/main/java/com/locnguyen/sakuraguitar/core/model/Hand3DPoseEngine.kt), [Hand3DGlRenderer.kt](android/app/src/main/java/com/locnguyen/sakuraguitar/gl3d/Hand3DGlRenderer.kt), [Hand3DCoachComposable.kt](android/app/src/main/java/com/locnguyen/sakuraguitar/gl3d/Hand3DCoachComposable.kt))**:
+  - **Trong lúc đàn (`PlayAlong` PiP, `minimalOverlay == true`)**: Thu hẹp góc máy `SceneKit` (iOS) và `OpenGL ES 3.0` (Android) ôm sát khung cần đàn phím `0..5`, ẩn thân đàn/pickguard và cắt gọn phần cẳng tay/cổ tay dưới mép cần đàn để chỉ hiển thị cần đàn và các ngón bấm gọn trong khung PiP.
+  - **Ngoài lúc đàn (`SubLesson` Bước 1, `Thư viện hợp âm`, `Đổi hợp âm 60s`, `minimalOverlay == false`)**: Bổ sung thanh chuyển đổi `44pt/44dp` lưu trạng thái `guitar.chordVisualMode` (**`🖐 Tay 3D` | `📷 Ảnh thật`**, tự động chuyển về 3D ở các bài nốt đơn/dây buông), giữ hoạt động đầy đủ cho chọn hợp âm, kẹp `Capo 0–7`, kiểm âm trực tiếp **`🎙 Bấm thử đàn thật`** và **`🔊 Gảy thử`**.
+- **Chuẩn hoá Phối cảnh Đường chạy Nốt 3D, Mũi tên Quạt Vector `∨`/`∧` & Bóng Nhịp ([Highway3DCanvas.swift](Sakura%20Guitar/Views/PlayAlong/Highway3DCanvas.swift), [Highway3DCanvas.kt](android/app/src/main/java/com/locnguyen/sakuraguitar/gl3d/Highway3DCanvas.kt))**:
+  - Tính hình học mặt trên phối cảnh `SlabTopFace` để đặt tên hợp âm, số phím và mũi tên quạt vector 2 nét bo tròn (`52%` bề rộng khối tại vị trí `t`, xoay theo góc nghiêng phối cảnh `alongDown`, kèm viền tương phản) nằm chính giữa trục tâm từng khối 3D.
+  - Đưa nhãn `"Ô nhịp N"` lên trên đỉnh khối hợp âm dây 1 và tách riêng dải hiển thị `"Tuyệt!"` / `"Tốt!"` / `"Trượt"` phía trên `"Ô nhịp N"` (không chồng chữ), khớp quỹ đạo bóng trắng nhảy parabol lên đúng tâm mặt khối `GroupHitSpec`.
+- **Đồng bộ 37 Hạng mục Kiểm toán Tính năng, Âm thanh, Chấm điểm & Hiệu năng trên cả iOS và Android**:
+  - **PlayAlong**: Chấm điểm `0 ms` chính xác khi dừng đợi ở chế độ `Chờ` (`songTimeForBeat(pendingBeat)`), mở cuộn mượt ở chế độ Xem khi không có quyền micro, tự tắt huy hiệu `"↓/↑ Đúng/Ngược chiều quạt"` sau `1.5s`, và đồng bộ tần số chuẩn `A4 (435–445 Hz)`.
+  - **Tiến trình Học, Trắc nghiệm & Ôn mỗi ngày**: Thẻ lý thuyết chỉ hoàn tất khi bấm `"Hiểu rồi! ✓"` ở trang cuối; khoá chọn đáp án và không lộ đáp án xanh khi chạm `0/5 ❤️`; tính điểm trung bình từng bước `stepAccuracies`, cập nhật `SkillTracker` và chỉ đánh dấu hoàn thành khi đạt `≥ 1★`; bổ sung bộ câu hỏi khởi đầu cho `"Ôn mỗi ngày"` trên máy mới cài và bảo toàn *Bèo Dạt Mây Trôi* / *Trống Cơm* trong `CourseProgression`.
+  - **Hiệu năng GPU, Bảo mật Gói Pro, Vòng đời TTS ↔ Micro & Công cụ**: Dừng vòng lặp lửa `StreakFlame` sau `1.8s` và giới hạn nhịp thở nút Play còn `4` chu kỳ; khoá chế độ mở thử Pro ngoại tuyến chỉ trong `DEBUG` (`#if DEBUG` / `BuildConfig.DEBUG`); tự ngắt giọng đọc `VoiceTutor` ngay khi mở micro hoặc đóng màn hình; mở rộng bắt kim Lên dây tới `±400 cents`, ngẫu nhiên hoá Trưởng/Thứ ở Luyện tai, gảy đè nốt trên nền nhạc ở Ngũ cung & Jam, và chuẩn hoá nhịp `6/8` ở Máy đếm nhịp.
+
+### Lệnh & Kết quả kiểm tra
+- Đồng bộ tài nguyên & Kiểm định iOS:
+  - `Tools/.venv/bin/python Tools/sync_android_assets.py`: đồng bộ 7 tài nguyên lõi, 29 chân dung, **19 ảnh hợp âm thật**, 15 icon mipmap.
+  - `Tools/.venv/bin/python Tools/melody_check/check_melodies.py --no-wav`: **`22/22 passed`**.
+  - `./Tools/run_checks.sh`: **`21/21 PASS`** (`curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d`).
+  - Build iOS Simulator (`iPad Pro 11-inch (M5)`, `-jobs 4`) & iOS Release (`-jobs 4`): **`** BUILD SUCCEEDED **`**, kiểm định trực quan chế độ `📷 Ảnh thật` và khung `Tay 3D PiP` trên iPad Pro 11-inch Landscape rồi tắt hoàn toàn Simulator (`0` thiết bị chạy).
+- Kiểm định Android, Chuẩn 16 KB Google Play & Visual QA (`Medium_Tablet`):
+  - `./gradlew testDebugUnitTest assembleDebug assembleRelease bundleRelease --max-workers=4 --no-daemon`: **`BUILD SUCCESSFUL`**, **`11/11` JUnit tests PASS** (`CoreParityTest`).
+  - Kiểm định **Google Play 16 KB Page Size** (`zipalign -c -P 16 -v 4 Build/SakuraGuitar-Android.apk`): **`Verification successful`**, chữ ký `apksigner` v2+v3 **`Verifies`**.
+  - Visual QA trên `Medium_Tablet` (Landscape): kiểm định trực quan 3 màn hình (`PlayAlong` Note Highway 3D với mũi tên vector `∨`/`∧` + `"Tuyệt!"` tách trên `"Ô nhịp 2"` + khung cần đàn Tay 3D PiP, `Cẩm nang Hợp âm` chế độ `📷 Ảnh thật`, `Đổi hợp âm 60s` chế độ `🖐 Tay 3D`) rồi tắt hoàn toàn `Medium_Tablet` (`0` thiết bị chạy).
+- Gói phát hành đã làm mới tại `Build/`:
+  - `Build/SakuraGuitar-Android.apk`: **`20 MB`** (Signed Release APK v2+v3, chuẩn trang 16 KB)
+  - `Build/SakuraGuitar-Android-PlayStore.aab`: **`19 MB`** (Signed Google Play App Bundle)
+  - `Build/Sakura Guitar.ipa`: **`47 MB`** (Signed iOS Release IPA, Team `NDHU92Q9K8`)
+  - `Build/Sakura Guitar-Unsigned.ipa`: **`47 MB`** (Clean Unsigned iOS Release IPA)

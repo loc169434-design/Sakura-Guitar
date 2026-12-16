@@ -316,15 +316,16 @@ class PlayAlongScorer(
                 }
 
                 val expectedStroke = group.stroke?.lowercase()
-                if ((expectedStroke == "d" || expectedStroke == "u") &&
-                    strumDirection != null &&
-                    strumDirection != StrumDirection.UNKNOWN
-                ) {
-                    checkedStrumDirections += 1
-                    val dirOk = (expectedStroke == "d" && strumDirection == StrumDirection.DOWN) ||
-                        (expectedStroke == "u" && strumDirection == StrumDirection.UP)
-                    if (dirOk) matchedStrumDirections += 1
-                    lastStrumDirectionMatched = dirOk
+                if (expectedStroke == "d" || expectedStroke == "u") {
+                    if (strumDirection != null && strumDirection != StrumDirection.UNKNOWN) {
+                        checkedStrumDirections += 1
+                        val dirOk = (expectedStroke == "d" && strumDirection == StrumDirection.DOWN) ||
+                            (expectedStroke == "u" && strumDirection == StrumDirection.UP)
+                        if (dirOk) matchedStrumDirections += 1
+                        lastStrumDirectionMatched = dirOk
+                    }
+                } else {
+                    lastStrumDirectionMatched = null
                 }
 
                 for (nid in group.noteIds) {
@@ -337,6 +338,7 @@ class PlayAlongScorer(
                 return PlayAlongHitOutcome(hitNoteIds = group.noteIds, grade = grade)
             } else {
                 if (midi == null || midi != note.midi + shift) continue
+                lastStrumDirectionMatched = null
                 mutableResults[note.id] = grade
                 combo += 1
                 maxCombo = maxOf(maxCombo, combo)

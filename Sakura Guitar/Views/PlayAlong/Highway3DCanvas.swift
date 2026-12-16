@@ -31,6 +31,7 @@ struct Highway3DCanvas: View {
     let particles: [PlayAlongParticle]
     let judgements: [PlayAlongJudgement]
     let laneColors: [Color]
+    let isPaused: Bool
     let isPausedOrWaiting: Bool
     let reduceMotion: Bool
     var showMinimap: Bool = false
@@ -52,6 +53,7 @@ struct Highway3DCanvas: View {
         particles: [PlayAlongParticle],
         judgements: [PlayAlongJudgement],
         laneColors: [Color],
+        isPaused: Bool = false,
         isPausedOrWaiting: Bool,
         reduceMotion: Bool,
         showMinimap: Bool = false
@@ -70,6 +72,7 @@ struct Highway3DCanvas: View {
         self.particles = particles
         self.judgements = judgements
         self.laneColors = laneColors
+        self.isPaused = isPaused
         self.isPausedOrWaiting = isPausedOrWaiting
         self.reduceMotion = reduceMotion
         self.showMinimap = showMinimap
@@ -97,13 +100,13 @@ struct Highway3DCanvas: View {
             let slab = drawFretboardSlab(&context, size: size, proj: proj)
             drawBeatAndBarLines(&context, proj: proj, visibleBeats: visibleBeats, slab: slab, resolved: resolved)
             drawStringsAndFlashes(&context, size: size, proj: proj, slab: slab)
-            drawHitLine(&context, proj: proj)
+            drawHitLine(&context, proj: proj, slab: slab)
             drawBlocks(&context, proj: proj, visibleBeats: visibleBeats, resolved: resolved)
             drawFutureArcsAndBall(&context, proj: proj)
             if showMinimap {
-                drawMinimap(&context, size: size)
+                drawMinimap(&context, size: size, slab: slab)
             }
-            drawParticlesAndJudgements(&context, proj: proj, resolved: resolved)
+            drawParticlesAndJudgements(&context, size: size, proj: proj, slab: slab, resolved: resolved)
         }
     }
 
@@ -256,6 +259,18 @@ struct Highway3DCanvas: View {
         )
     }
 
+    // MARK: - Sky Band Layout (Bar Labels vs Judgement Pills vs Top HUD)
+
+    /// Highest lifted top-edge Y of a string-1 block (`dTop = -0.07`, `liftHeight = 14`).
+    private func highestBlockTopY(proj: HighwayProjection) -> CGFloat {
+        proj.laneY(depth: -0.07) - 14 * proj.scale(depth: -0.07)
+    }
+
+    /// Y baseline center for "Ô nhịp N" bar labels, kept strictly above string-1 chord caps and below the judgement band.
+    private func barLabelCenterY(proj: HighwayProjection) -> CGFloat {
+        max(56, highestBlockTopY(proj: proj) - 12)
+    }
+
     // MARK: - Beat & Bar Lines
 
     private func drawBeatAndBarLines(
@@ -268,27 +283,33 @@ struct Highway3DCanvas: View {
         let firstBeat = max(0, Int(floor(currentBeat - 1.5)))
         let lastBeat = max(firstBeat, Int(ceil(currentBeat + visibleBeats)))
         let bpb = max(1, Int(beatsPerBar.rounded()))
+        let labelY = barLabelCenterY(proj: proj)
 
         for beatIdx in firstBeat...lastBeat {
             let pFar = proj.point(beat: Double(beatIdx), currentBeat: currentBeat, depth: 0)
             let pNear = proj.point(beat: Double(beatIdx), currentBeat: currentBeat, depth: 1)
-            guard pNear.x >= slab.nearLeft - 4 && pNear.x <= slab.nearRight + 4 else { continue }
+            let dy = max(1, pNear.y - pFar.y)
+            let tTop = (slab.topY - pFar.y) / dy
+            let tBot = (slab.bottomY - pFar.y) / dy
+            let xTop = pFar.x + (pNear.x - pFar.x) * tTop
+            let xBot = pFar.x + (pNear.x - pFar.x) * tBot
+            guard xBot >= slab.nearLeft - 4 && xBot <= slab.nearRight + 4 else { continue }
 
             let isBar = beatIdx % bpb == 0
             if isBar {
-                // Faint vertical bar guide lines in the sunny sky
+                // Short vertical bar flag-guide below the judgement/HUD band down to the fretboard top binding
                 var skyGuide = Path()
-                skyGuide.move(to: CGPoint(x: pFar.x, y: 18))
-                skyGuide.addLine(to: CGPoint(x: pFar.x, y: slab.topY - 2))
-                context.stroke(skyGuide, with: .color(Color.white.opacity(0.32)), lineWidth: 1.2)
+                skyGuide.move(to: CGPoint(x: xTop, y: max(48, labelY - 7)))
+                skyGuide.addLine(to: CGPoint(x: xTop, y: slab.topY - 2))
+                context.stroke(skyGuide, with: .color(Color.white.opacity(0.36)), lineWidth: 1.3)
             }
 
             var line = Path()
-            line.move(to: CGPoint(x: pFar.x, y: slab.topY))
-            line.addLine(to: CGPoint(x: pNear.x, y: slab.bottomY))
+            line.move(to: CGPoint(x: xTop, y: slab.topY))
+            line.addLine(to: CGPoint(x: xBot, y: slab.bottomY))
             context.stroke(
                 line,
-                with: .color(isBar ? GuitarTheme.color(0xC9CED6).opacity(0.52) : Color.white.opacity(0.12)),
+                with: .color(isBar ? GuitarTheme.color(0xC9CED6).opacity(0.54) : Color.white.opacity(0.12)),
                 lineWidth: isBar ? 1.8 : 1.0
             )
 
@@ -298,9 +319,9 @@ struct Highway3DCanvas: View {
                     "bar_\(barNumber)",
                     Text("Ô nhịp \(barNumber)")
                         .font(.system(size: 11, weight: .bold, design: .rounded).monospacedDigit())
-                        .foregroundStyle(GuitarTheme.ink.opacity(0.68))
+                        .foregroundStyle(GuitarTheme.ink.opacity(0.72))
                 )
-                context.draw(label, at: CGPoint(x: pFar.x + 28, y: max(14, slab.topY - 22)))
+                context.draw(label, at: CGPoint(x: xTop + 5, y: labelY), anchor: .leading)
             }
         }
     }
@@ -313,18 +334,29 @@ struct Highway3DCanvas: View {
         proj: HighwayProjection,
         slab: BoardSlab
     ) {
+        let boardSpanY = max(1, slab.bottomY - slab.topY)
         for string in 1...6 {
             let d = proj.depth(forString: string)
             let y = proj.laneY(depth: d)
             let s = proj.scale(depth: d)
-            let leftX = proj.vanishX + (slab.nearLeft - proj.vanishX) * s
-            let rightX = proj.vanishX + (slab.nearRight - proj.vanishX) * s
+            let uMid = (y - slab.topY) / boardSpanY
+            let leftX = slab.farLeft + (slab.nearLeft - slab.farLeft) * uMid
+            let rightX = slab.farRight + (slab.nearRight - slab.farRight) * uMid
 
-            if !reduceMotion, let flashAt = laneFlashes[string], now - flashAt < 0.28 {
+            if !reduceMotion, let flashAt = laneFlashes[string], now - flashAt >= 0, now - flashAt < 0.28 {
                 let alpha = 0.34 * (1 - (now - flashAt) / 0.28)
-                let bandH = 14 * s
-                let rect = CGRect(x: leftX, y: y - bandH / 2, width: rightX - leftX, height: bandH)
-                context.fill(Path(rect), with: .color(GuitarTheme.pink.opacity(alpha)))
+                let bandHalfH = 7 * s
+                let y0 = max(slab.topY, y - bandHalfH)
+                let y1 = min(slab.bottomY, y + bandHalfH)
+                let u0 = (y0 - slab.topY) / boardSpanY
+                let u1 = (y1 - slab.topY) / boardSpanY
+                var band = Path()
+                band.move(to: CGPoint(x: slab.farLeft + (slab.nearLeft - slab.farLeft) * u0, y: y0))
+                band.addLine(to: CGPoint(x: slab.farRight + (slab.nearRight - slab.farRight) * u0, y: y0))
+                band.addLine(to: CGPoint(x: slab.farRight + (slab.nearRight - slab.farRight) * u1, y: y1))
+                band.addLine(to: CGPoint(x: slab.farLeft + (slab.nearLeft - slab.farLeft) * u1, y: y1))
+                band.closeSubpath()
+                context.fill(band, with: .color(GuitarTheme.pink.opacity(alpha)))
             }
 
             var path = Path()
@@ -353,6 +385,8 @@ struct Highway3DCanvas: View {
                         path.addLine(to: pt)
                     }
                 }
+                // Always draw the physical string underneath so it never fades to invisible as decay -> 0
+                context.stroke(path, with: .color(stringColor), lineWidth: thickness)
                 context.stroke(path, with: .color(GuitarTheme.primary.opacity(0.45 * decay)), lineWidth: thickness + 3.2)
                 context.stroke(path, with: .color(Color.white.opacity(0.95 * decay)), lineWidth: thickness + 0.6)
             } else {
@@ -365,29 +399,213 @@ struct Highway3DCanvas: View {
 
     // MARK: - Hit Line
 
-    private func drawHitLine(_ context: inout GraphicsContext, proj: HighwayProjection) {
-        let pTop = proj.point(beat: currentBeat, currentBeat: currentBeat, depth: -0.05)
-        let pBottom = proj.point(beat: currentBeat, currentBeat: currentBeat, depth: 1.05)
+    private func hitLineEndpoints(proj: HighwayProjection, slab: BoardSlab) -> (top: CGPoint, bottom: CGPoint) {
+        let pFar = proj.point(beat: currentBeat, currentBeat: currentBeat, depth: 0)
+        let pNear = proj.point(beat: currentBeat, currentBeat: currentBeat, depth: 1)
+        let dy = max(1, pNear.y - pFar.y)
+        let tTop = (slab.topY - pFar.y) / dy
+        let tBot = (slab.bottomY - pFar.y) / dy
+        return (
+            CGPoint(x: pFar.x + (pNear.x - pFar.x) * tTop, y: slab.topY),
+            CGPoint(x: pFar.x + (pNear.x - pFar.x) * tBot, y: slab.bottomY)
+        )
+    }
+
+    private func drawHitLine(_ context: inout GraphicsContext, proj: HighwayProjection, slab: BoardSlab) {
+        let endpoints = hitLineEndpoints(proj: proj, slab: slab)
+        let pTop = endpoints.top
+        let pBottom = endpoints.bottom
+
+        var hitPulse: Double = 0
+        if !reduceMotion {
+            for (_, hitAt) in stringVibrations {
+                let dt = now - hitAt
+                if dt >= 0 && dt < 0.18 {
+                    hitPulse = max(hitPulse, 1.0 - dt / 0.18)
+                }
+            }
+        }
 
         var hitPath = Path()
         hitPath.move(to: pTop)
         hitPath.addLine(to: pBottom)
 
-        context.stroke(hitPath, with: .color(GuitarTheme.primary.opacity(0.24)), lineWidth: 12)
-        context.stroke(hitPath, with: .color(GuitarTheme.primary.opacity(0.55)), lineWidth: 5.5)
-        context.stroke(hitPath, with: .color(Color.white.opacity(0.95)), lineWidth: 2.6)
+        let outerW: CGFloat = 12 + CGFloat(hitPulse) * 4.5
+        let midW: CGFloat = 5.5 + CGFloat(hitPulse) * 1.8
+        context.stroke(
+            hitPath,
+            with: .color(GuitarTheme.primary.opacity(0.24 + 0.16 * hitPulse)),
+            style: StrokeStyle(lineWidth: outerW, lineCap: .round)
+        )
+        context.stroke(
+            hitPath,
+            with: .color(GuitarTheme.primary.opacity(0.56 + 0.18 * hitPulse)),
+            style: StrokeStyle(lineWidth: midW, lineCap: .round)
+        )
+        context.stroke(
+            hitPath,
+            with: .color(Color.white.opacity(0.96)),
+            style: StrokeStyle(lineWidth: 2.6, lineCap: .round)
+        )
 
+        let spanY = max(1, pBottom.y - pTop.y)
         for string in 1...6 {
-            let p = proj.point(beat: currentBeat, currentBeat: currentBeat, string: string)
-            let r: CGFloat = 3.4 * proj.scale(string: string)
+            let stringY = proj.laneY(string: string)
+            let u = (stringY - pTop.y) / spanY
+            let stringX = pTop.x + (pBottom.x - pTop.x) * u
+            let s = proj.scale(string: string)
+            let isPlucked = !reduceMotion && (stringVibrations[string].map { now - $0 >= 0 && now - $0 < 0.18 } ?? false)
+            let r: CGFloat = (isPlucked ? 4.4 : 3.4) * s
             context.fill(
-                Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)),
-                with: .color(GuitarTheme.primary)
+                Path(ellipseIn: CGRect(x: stringX - r, y: stringY - r, width: r * 2, height: r * 2)),
+                with: .color(isPlucked ? .white : GuitarTheme.primary)
             )
+            if isPlucked {
+                context.stroke(
+                    Path(ellipseIn: CGRect(x: stringX - r, y: stringY - r, width: r * 2, height: r * 2)),
+                    with: .color(GuitarTheme.primary),
+                    lineWidth: 1.5
+                )
+            }
         }
     }
 
-    // MARK: - Extruded 3D Blocks
+    // MARK: - Extruded 3D Blocks & Perspective Top-Face Geometry
+
+    private struct SlabTopFace {
+        let dTop: CGFloat
+        let dBot: CGFloat
+        let sTop: CGFloat
+        let sBot: CGFloat
+        let halfWidth: CGFloat
+        let liftHeight: CGFloat
+        let pTopBase: CGPoint
+        let pBotBase: CGPoint
+        let topMid: CGPoint
+        let botMid: CGPoint
+        let alongDown: CGPoint
+        let span: CGFloat
+
+        init(
+            proj: HighwayProjection,
+            beat: Double,
+            currentBeat: Double,
+            dTop: CGFloat,
+            dBot: CGFloat,
+            halfWidth: CGFloat,
+            liftHeight: CGFloat
+        ) {
+            self.dTop = dTop
+            self.dBot = dBot
+            let sTop = proj.scale(depth: dTop)
+            let sBot = proj.scale(depth: dBot)
+            self.sTop = sTop
+            self.sBot = sBot
+            self.halfWidth = halfWidth
+            self.liftHeight = liftHeight
+
+            let pTopBase = proj.point(beat: beat, currentBeat: currentBeat, depth: dTop)
+            let pBotBase = proj.point(beat: beat, currentBeat: currentBeat, depth: dBot)
+            self.pTopBase = pTopBase
+            self.pBotBase = pBotBase
+
+            let topMid = CGPoint(x: pTopBase.x, y: pTopBase.y - liftHeight * sTop)
+            let botMid = CGPoint(x: pBotBase.x, y: pBotBase.y - liftHeight * sBot)
+            self.topMid = topMid
+            self.botMid = botMid
+
+            let dx = botMid.x - topMid.x
+            let dy = botMid.y - topMid.y
+            let len = max(1e-4, hypot(dx, dy))
+            self.span = len
+            self.alongDown = CGPoint(x: dx / len, y: dy / len)
+        }
+
+        func depth(at t: CGFloat) -> CGFloat {
+            dTop + (dBot - dTop) * t
+        }
+
+        func scale(proj: HighwayProjection, at t: CGFloat) -> CGFloat {
+            proj.scale(depth: depth(at: t))
+        }
+
+        /// Exact centerline point on the top-face quadrilateral (`topMid -> botMid`),
+        /// equidistant from the left and right edges at every perspective slant.
+        func centerlinePoint(at t: CGFloat) -> CGPoint {
+            CGPoint(
+                x: topMid.x + (botMid.x - topMid.x) * t,
+                y: topMid.y + (botMid.y - topMid.y) * t
+            )
+        }
+
+        func slabWidth(proj: HighwayProjection, at t: CGFloat) -> CGFloat {
+            2 * halfWidth * scale(proj: proj, at: t)
+        }
+    }
+
+    private func singleNoteTopFace(proj: HighwayProjection, beat: Double, string: Int) -> SlabTopFace {
+        let dCenter = proj.depth(forString: string)
+        let dTop = max(-0.07, dCenter - 0.072)
+        let dBot = min(1.07, dCenter + 0.072)
+        let slotPx = proj.pxPerBeat * CGFloat(max(0.25, minGap))
+        let halfW: CGFloat = min(18, max(12, slotPx * 0.36))
+        return SlabTopFace(
+            proj: proj,
+            beat: beat,
+            currentBeat: currentBeat,
+            dTop: dTop,
+            dBot: dBot,
+            halfWidth: halfW,
+            liftHeight: 13
+        )
+    }
+
+    private func chordTopFace(proj: HighwayProjection, beat: Double, minS: Int, maxS: Int) -> SlabTopFace {
+        let dTop = max(-0.07, proj.depth(forString: minS) - 0.068)
+        let dBot = min(1.07, proj.depth(forString: maxS) + 0.068)
+        let slotPx = proj.pxPerBeat * CGFloat(max(0.25, minGap))
+        let halfW: CGFloat = min(24, max(14, slotPx * 0.42))
+        return SlabTopFace(
+            proj: proj,
+            beat: beat,
+            currentBeat: currentBeat,
+            dTop: dTop,
+            dBot: dBot,
+            halfWidth: halfW,
+            liftHeight: 14
+        )
+    }
+
+    /// Two-segment stroked V chevron aligned with `alongDown` (the slab's slanted top-face centerline).
+    /// `isDown == true` points along `+alongDown` (toward string 6 / player side: ∨);
+    /// `isDown == false` points along `-alongDown` (toward string 1 / top edge: ∧).
+    private func chevronPath(
+        center: CGPoint,
+        alongDown: CGPoint,
+        halfSpan: CGFloat,
+        halfHeight: CGFloat,
+        isDown: Bool
+    ) -> Path {
+        let perp = CGPoint(x: alongDown.y, y: -alongDown.x)
+        let dir = isDown ? alongDown : CGPoint(x: -alongDown.x, y: -alongDown.y)
+        let tip = CGPoint(
+            x: center.x + dir.x * halfHeight,
+            y: center.y + dir.y * halfHeight
+        )
+        let leftWing = CGPoint(
+            x: center.x - perp.x * halfSpan - dir.x * halfHeight,
+            y: center.y - perp.y * halfSpan - dir.y * halfHeight
+        )
+        let rightWing = CGPoint(
+            x: center.x + perp.x * halfSpan - dir.x * halfHeight,
+            y: center.y + perp.y * halfSpan - dir.y * halfHeight
+        )
+        var path = Path()
+        path.move(to: leftWing)
+        path.addLine(to: tip)
+        path.addLine(to: rightWing)
+        return path
+    }
 
     private func drawBlocks(
         _ context: inout GraphicsContext,
@@ -447,14 +665,12 @@ struct Highway3DCanvas: View {
                     resolved: resolved
                 )
             } else {
-                // Unnamed multi-note group (e.g., bass + melody pinch): separate blocks + connector
-                let pStart = proj.point(beat: group.beat, currentBeat: currentBeat, string: minS)
-                let pEnd = proj.point(beat: group.beat, currentBeat: currentBeat, string: maxS)
-                let liftStart = 13 * proj.scale(string: minS)
-                let liftEnd = 13 * proj.scale(string: maxS)
+                // Unnamed multi-note group (e.g., bass + melody pinch): separate blocks + centerline connector
+                let startCenter = singleNoteTopFace(proj: proj, beat: group.beat, string: minS).centerlinePoint(at: 0.5)
+                let endCenter = singleNoteTopFace(proj: proj, beat: group.beat, string: maxS).centerlinePoint(at: 0.5)
                 var connector = Path()
-                connector.move(to: CGPoint(x: pStart.x, y: pStart.y - liftStart))
-                connector.addLine(to: CGPoint(x: pEnd.x, y: pEnd.y - liftEnd))
+                connector.move(to: startCenter)
+                connector.addLine(to: endCenter)
                 context.stroke(
                     connector,
                     with: .color((isNextPending ? GuitarTheme.mint : Color.white).opacity(0.55 * alpha)),
@@ -495,23 +711,22 @@ struct Highway3DCanvas: View {
         grade: HitGrade?,
         resolved: (String, Text) -> GraphicsContext.ResolvedText
     ) {
-        let dCenter = proj.depth(forString: string)
-        let dTop = max(-0.07, dCenter - 0.072)
-        let dBot = min(1.07, dCenter + 0.072)
-        let slotPx = proj.pxPerBeat * CGFloat(max(0.25, minGap))
-        let halfW: CGFloat = min(18, max(12, slotPx * 0.36))
+        let face = singleNoteTopFace(proj: proj, beat: beat, string: string)
+        let dMid = face.depth(at: 0.5)
+        let sMid = face.scale(proj: proj, at: 0.5)
 
         if beats > 1.0 {
             let tailBeats = min(beats - 0.15, 2.2)
-            let pHead = proj.point(beat: beat, currentBeat: currentBeat, depth: dCenter)
-            let pTail = proj.point(beat: beat + tailBeats, currentBeat: currentBeat, depth: dCenter)
-            let lift = 7 * proj.scale(depth: dCenter)
-            let ribbonH = 9 * proj.scale(depth: dCenter)
+            let pHead = proj.point(beat: beat, currentBeat: currentBeat, depth: dMid)
+            let pTail = proj.point(beat: beat + tailBeats, currentBeat: currentBeat, depth: dMid)
+            let headX = min(pTail.x, pHead.x + face.halfWidth * sMid * 0.85)
+            let lift = 7 * sMid
+            let ribbonH = 9 * sMid
             var tail = Path()
-            tail.move(to: CGPoint(x: pHead.x, y: pHead.y - lift - ribbonH / 2))
+            tail.move(to: CGPoint(x: headX, y: pHead.y - lift - ribbonH / 2))
             tail.addLine(to: CGPoint(x: pTail.x, y: pTail.y - lift - ribbonH / 2))
             tail.addLine(to: CGPoint(x: pTail.x, y: pTail.y - lift + ribbonH / 2))
-            tail.addLine(to: CGPoint(x: pHead.x, y: pHead.y - lift + ribbonH / 2))
+            tail.addLine(to: CGPoint(x: headX, y: pHead.y - lift + ribbonH / 2))
             tail.closeSubpath()
             context.fill(tail, with: .color(fillColor.opacity(0.32 * alpha)))
         }
@@ -519,28 +734,34 @@ struct Highway3DCanvas: View {
         drawExtrudedSlab(
             &context,
             proj: proj,
-            beat: beat,
-            dTop: dTop,
-            dBot: dBot,
-            halfWidth: halfW,
-            liftHeight: 13,
+            face: face,
             fillColor: fillColor,
             alpha: alpha,
             isNextPending: isNextPending
         )
 
-        let center = proj.point(beat: beat, currentBeat: currentBeat, depth: dCenter)
-        let s = proj.scale(depth: dCenter)
-        let topY = center.y - 13 * s
-        let textColor = Color.white.opacity(alpha)
-        let fontSize = max(14, Int((15 * s).rounded()))
+        let labelCenter = face.centerlinePoint(at: 0.5)
+        let fontSize = max(13, Int((16 * sMid).rounded()))
         let text = resolved(
             "single_\(label)_\(fontSize)_\(Int((alpha * 10).rounded()))",
             Text(label)
                 .font(.system(size: CGFloat(fontSize), weight: .heavy, design: .rounded).monospacedDigit())
-                .foregroundStyle(textColor)
+                .foregroundStyle(Color.white.opacity(alpha))
         )
-        context.draw(text, at: CGPoint(x: center.x, y: topY))
+        context.draw(text, at: labelCenter)
+    }
+
+    private func chordLabelFontSize(scale: CGFloat, slabWidth: CGFloat, labelCount: Int) -> Int {
+        let base = 19.0 * scale
+        let fitted: CGFloat
+        if labelCount <= 2 {
+            fitted = base
+        } else if labelCount == 3 {
+            fitted = min(base, slabWidth * 0.44)
+        } else {
+            fitted = min(base, max(10, (slabWidth - 4) / (CGFloat(labelCount) * 0.58)))
+        }
+        return max(11, Int(fitted.rounded()))
     }
 
     private func drawChordBlock(
@@ -554,89 +775,105 @@ struct Highway3DCanvas: View {
         isNextPending: Bool,
         resolved: (String, Text) -> GraphicsContext.ResolvedText
     ) {
-        let dTop = max(-0.07, proj.depth(forString: minS) - 0.068)
-        let dBot = min(1.07, proj.depth(forString: maxS) + 0.068)
-        let slotPx = proj.pxPerBeat * CGFloat(max(0.25, minGap))
-        let halfW: CGFloat = min(24, max(14, slotPx * 0.42))
+        let face = chordTopFace(proj: proj, beat: group.beat, minS: minS, maxS: maxS)
 
         drawExtrudedSlab(
             &context,
             proj: proj,
-            beat: group.beat,
-            dTop: dTop,
-            dBot: dBot,
-            halfWidth: halfW,
-            liftHeight: 14,
+            face: face,
             fillColor: fillColor,
             alpha: alpha,
             isNextPending: isNextPending
         )
 
-        let dMid = (dTop + dBot) / 2
-        let midPt = proj.point(beat: group.beat, currentBeat: currentBeat, depth: dMid)
-        let sMid = proj.scale(depth: dMid)
-        let topFaceCenterY = midPt.y - 14 * sMid
-
-        let nameSize = max(16, Int((18 * sMid).rounded()))
-        let nameKey = "chord_\(group.label)_\(nameSize)_\(Int((alpha * 10).rounded()))"
-        let nameText = resolved(
-            nameKey,
-            Text(group.label)
-                .font(.system(size: CGFloat(nameSize), weight: .heavy, design: .rounded))
-                .foregroundStyle(Color.white.opacity(alpha))
-        )
-
         if let stroke = group.stroke {
-            let chevron = stroke == "d" ? "∨" : "∧"
-            let chevSize = Int((13 * sMid).rounded())
-            let chevText = resolved(
-                "chev_\(chevron)_\(chevSize)_\(Int((alpha * 10).rounded()))",
-                Text(chevron)
-                    .font(.system(size: CGFloat(chevSize), weight: .heavy))
-                    .foregroundStyle(Color.white.opacity(0.95 * alpha))
-            )
-            let pTop = proj.point(beat: group.beat, currentBeat: currentBeat, depth: dTop)
-            let pBot = proj.point(beat: group.beat, currentBeat: currentBeat, depth: dBot)
-            let topLiftY = pTop.y - 14 * proj.scale(depth: dTop)
-            let botLiftY = pBot.y - 14 * proj.scale(depth: dBot)
-            let span = max(28, botLiftY - topLiftY)
+            let isDown = stroke == "d"
+            let nameT: CGFloat = face.span < 125 ? 0.30 : 0.33
+            let chevronTs: [CGFloat]
+            if face.span < 74 {
+                chevronTs = [0.70]
+            } else if face.span < 125 {
+                chevronTs = [0.58, 0.80]
+            } else {
+                chevronTs = [0.58, 0.77]
+            }
 
-            context.draw(nameText, at: CGPoint(x: midPt.x, y: topFaceCenterY - span * 0.14))
-            for idx in 0..<2 {
-                let offset = span * (0.12 + CGFloat(idx) * 0.16)
-                context.draw(chevText, at: CGPoint(x: midPt.x, y: topFaceCenterY + offset))
+            let nameCenter = face.centerlinePoint(at: nameT)
+            let sName = face.scale(proj: proj, at: nameT)
+            let wName = face.slabWidth(proj: proj, at: nameT)
+            let nameSize = chordLabelFontSize(scale: sName, slabWidth: wName, labelCount: group.label.count)
+            let nameText = resolved(
+                "chord_\(group.label)_\(nameSize)_\(Int((alpha * 10).rounded()))",
+                Text(group.label)
+                    .font(.system(size: CGFloat(nameSize), weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(alpha))
+            )
+            context.draw(nameText, at: nameCenter)
+
+            let heightCap = face.span * (chevronTs.count == 1 ? 0.13 : 0.082)
+            for (idx, t) in chevronTs.enumerated() {
+                let chevCenter = face.centerlinePoint(at: t)
+                let sChev = face.scale(proj: proj, at: t)
+                let slabW = face.slabWidth(proj: proj, at: t)
+                // Target >= 40% of slab width for kids & elders: 52% of local perspective slab width
+                let chevronWidth = slabW * 0.52
+                let halfSpan = chevronWidth * 0.5
+                let halfHeight = min(halfSpan * 0.56, max(4.2, heightCap))
+                let path = chevronPath(
+                    center: chevCenter,
+                    alongDown: face.alongDown,
+                    halfSpan: halfSpan,
+                    halfHeight: halfHeight,
+                    isDown: isDown
+                )
+
+                let strokeW = max(2.8, 3.6 * sChev)
+                let isLeading = chevronTs.count == 1 || (isDown ? idx == chevronTs.count - 1 : idx == 0)
+                let fgAlpha = (isLeading ? 1.0 : 0.88) * alpha
+
+                context.stroke(
+                    path,
+                    with: .color(Color.black.opacity(0.22 * alpha)),
+                    style: StrokeStyle(lineWidth: strokeW + 1.5 * sChev, lineCap: .round, lineJoin: .round)
+                )
+                context.stroke(
+                    path,
+                    with: .color(Color.white.opacity(fgAlpha)),
+                    style: StrokeStyle(lineWidth: strokeW, lineCap: .round, lineJoin: .round)
+                )
             }
         } else {
-            context.draw(nameText, at: CGPoint(x: midPt.x, y: topFaceCenterY))
+            let nameCenter = face.centerlinePoint(at: 0.5)
+            let sMid = face.scale(proj: proj, at: 0.5)
+            let wMid = face.slabWidth(proj: proj, at: 0.5)
+            let nameSize = chordLabelFontSize(scale: sMid, slabWidth: wMid, labelCount: group.label.count)
+            let nameText = resolved(
+                "chord_\(group.label)_\(nameSize)_\(Int((alpha * 10).rounded()))",
+                Text(group.label)
+                    .font(.system(size: CGFloat(nameSize), weight: .heavy, design: .rounded))
+                    .foregroundStyle(Color.white.opacity(alpha))
+            )
+            context.draw(nameText, at: nameCenter)
         }
     }
 
     private func drawExtrudedSlab(
         _ context: inout GraphicsContext,
         proj: HighwayProjection,
-        beat: Double,
-        dTop: CGFloat,
-        dBot: CGFloat,
-        halfWidth: CGFloat,
-        liftHeight: CGFloat,
+        face: SlabTopFace,
         fillColor: Color,
         alpha: Double,
         isNextPending: Bool
     ) {
-        let topCenter = proj.point(beat: beat, currentBeat: currentBeat, depth: dTop)
-        let botCenter = proj.point(beat: beat, currentBeat: currentBeat, depth: dBot)
-        let sTop = proj.scale(depth: dTop)
-        let sBot = proj.scale(depth: dBot)
+        let topCenter = face.pTopBase
+        let botCenter = face.pBotBase
+        let hwTop = face.halfWidth * face.sTop
+        let hwBot = face.halfWidth * face.sBot
 
-        let hwTop = halfWidth * sTop
-        let hwBot = halfWidth * sBot
-        let liftTop = liftHeight * sTop
-        let liftBot = liftHeight * sBot
-
-        let tl = CGPoint(x: topCenter.x - hwTop, y: topCenter.y - liftTop)
-        let tr = CGPoint(x: topCenter.x + hwTop, y: topCenter.y - liftTop)
-        let br = CGPoint(x: botCenter.x + hwBot, y: botCenter.y - liftBot)
-        let bl = CGPoint(x: botCenter.x - hwBot, y: botCenter.y - liftBot)
+        let tl = CGPoint(x: face.topMid.x - hwTop, y: face.topMid.y)
+        let tr = CGPoint(x: face.topMid.x + hwTop, y: face.topMid.y)
+        let br = CGPoint(x: face.botMid.x + hwBot, y: face.botMid.y)
+        let bl = CGPoint(x: face.botMid.x - hwBot, y: face.botMid.y)
 
         let baseBL = CGPoint(x: botCenter.x - hwBot, y: botCenter.y)
         let baseBR = CGPoint(x: botCenter.x + hwBot, y: botCenter.y)
@@ -707,49 +944,90 @@ struct Highway3DCanvas: View {
 
     // MARK: - Bouncing Ball & Future Arcs
 
+    private struct GroupHitSpec {
+        let dTop: CGFloat
+        let dBot: CGFloat
+        let lift: CGFloat
+
+        static func interpolated(_ a: GroupHitSpec, _ b: GroupHitSpec, t: CGFloat) -> GroupHitSpec {
+            GroupHitSpec(
+                dTop: a.dTop + (b.dTop - a.dTop) * t,
+                dBot: a.dBot + (b.dBot - a.dBot) * t,
+                lift: a.lift + (b.lift - a.lift) * t
+            )
+        }
+    }
+
+    private func hitSpec(for group: HighwayGroup, proj: HighwayProjection) -> GroupHitSpec {
+        guard let minS = group.strings.min(), let maxS = group.strings.max() else {
+            return GroupHitSpec(dTop: 0.43, dBot: 0.57, lift: 13)
+        }
+        if group.isChord {
+            return GroupHitSpec(
+                dTop: max(-0.07, proj.depth(forString: minS) - 0.068),
+                dBot: min(1.07, proj.depth(forString: maxS) + 0.068),
+                lift: 14
+            )
+        } else {
+            return GroupHitSpec(
+                dTop: max(-0.07, proj.depth(forString: minS) - 0.072),
+                dBot: min(1.07, proj.depth(forString: maxS) + 0.072),
+                lift: 13
+            )
+        }
+    }
+
+    /// Exact top-face center point `(topMid + botMid) / 2` where the bouncing ball lands on a block.
+    private func hitSurfaceCenter(beat: Double, spec: GroupHitSpec, proj: HighwayProjection) -> (point: CGPoint, scale: CGFloat) {
+        let pTop = proj.point(beat: beat, currentBeat: currentBeat, depth: spec.dTop)
+        let pBot = proj.point(beat: beat, currentBeat: currentBeat, depth: spec.dBot)
+        let sTop = proj.scale(depth: spec.dTop)
+        let sBot = proj.scale(depth: spec.dBot)
+        let topMidY = pTop.y - spec.lift * sTop
+        let botMidY = pBot.y - spec.lift * sBot
+        return (
+            CGPoint(x: (pTop.x + pBot.x) * 0.5, y: (topMidY + botMidY) * 0.5),
+            (sTop + sBot) * 0.5
+        )
+    }
+
     private func drawFutureArcsAndBall(_ context: inout GraphicsContext, proj: HighwayProjection) {
         guard !groups.isEmpty else { return }
         let phase = BounceBall.phase(currentBeat: currentBeat, beats: groupBeats)
+        let contactLiftFactor: CGFloat = 0.68
 
-        func groupDepth(_ group: HighwayGroup) -> CGFloat {
-            guard let minS = group.strings.min(), let maxS = group.strings.max() else { return 0.5 }
-            let midString = (CGFloat(minS) + CGFloat(maxS)) / 2.0
-            return (midString - 1.0) / 5.0
-        }
-
-        func topFaceY(depth: CGFloat) -> CGFloat {
-            proj.laneY(depth: depth) - 14 * proj.scale(depth: depth)
-        }
-
-        // Dotted future arcs for the next 3 hops
+        // Dotted future arcs: include remaining portion of the active hop plus the next 3 hops
         if !reduceMotion {
-            let startIdx = max(0, phase.to)
-            let endIdx = min(groups.count - 1, startIdx + 3)
-            if startIdx < endIdx {
-                for idx in startIdx..<endIdx {
+            let firstHop = phase.from >= 0 && phase.from < phase.to ? phase.from : max(0, phase.to)
+            let endIdx = min(groups.count - 1, max(0, phase.to) + 3)
+            if firstHop < endIdx {
+                for idx in firstHop..<endIdx {
                     let g0 = groups[idx]
                     let g1 = groups[idx + 1]
-                    let d0 = groupDepth(g0)
-                    let d1 = groupDepth(g1)
+                    let spec0 = hitSpec(for: g0, proj: proj)
+                    let spec1 = hitSpec(for: g1, proj: proj)
                     let gap = max(0.25, g1.beat - g0.beat)
                     let arc = BounceBall.arcHeight(gapBeats: gap, pxPerBeat: proj.pxPerBeat)
+                    let isActiveHop = (idx == phase.from && phase.from < phase.to)
 
                     let steps = 8
                     for step in 1..<steps {
                         let u = Double(step) / Double(steps)
+                        if isActiveHop && u <= phase.t + 0.08 { continue }
                         let beat = g0.beat + (g1.beat - g0.beat) * u
-                        let d = d0 + (d1 - d0) * CGFloat(u)
-                        let pt = proj.point(beat: beat, currentBeat: currentBeat, depth: d)
-                        let s = proj.scale(depth: d)
-                        let y = max(12, topFaceY(depth: d) - BounceBall.height(t: u, arc: arc))
-                        let r: CGFloat = 2.6 * s
-                        let opacity = max(0.35, 0.88 - Double(idx - startIdx) * 0.16)
+                        let spec = GroupHitSpec.interpolated(spec0, spec1, t: CGFloat(u))
+                        let surf = hitSurfaceCenter(beat: beat, spec: spec, proj: proj)
+                        let ballR: CGFloat = 11.5 * surf.scale
+                        let y = max(12, surf.point.y - ballR * contactLiftFactor - BounceBall.height(t: u, arc: arc))
+                        let r: CGFloat = 2.6 * surf.scale
+                        let hopDistance = max(0, idx - max(0, phase.to))
+                        let opacity = max(0.35, 0.88 - Double(hopDistance) * 0.16)
                         context.fill(
-                            Path(ellipseIn: CGRect(x: pt.x - r * 1.2, y: y - r * 1.2, width: r * 2.4, height: r * 2.4)),
+                            Path(ellipseIn: CGRect(x: surf.point.x - r * 1.2, y: y - r * 1.2, width: r * 2.4, height: r * 2.4)),
                             with: .color(Color.black.opacity(0.14 * opacity))
                         )
                         context.fill(
-                            Path(ellipseIn: CGRect(x: pt.x - r, y: y - r, width: r * 2, height: r * 2)),
+                            Path(ellipseIn: CGRect(x: surf.point.x - r, y: y - r, width: r * 2, height: r * 2)),
                             with: .color(.white.opacity(opacity))
                         )
                     }
@@ -757,46 +1035,47 @@ struct Highway3DCanvas: View {
             }
         }
 
-        // Ball X, Depth, Height
-        let ballDepth: CGFloat
+        // Ball surface point, perspective scale, and bounce offset
+        let ballSpec: GroupHitSpec
         let bounceOffset: CGFloat
+        let isWaitingAtPending = !isPaused && isPausedOrWaiting
 
         if reduceMotion {
             let targetIdx = nextPendingGroupIndex ?? max(0, phase.to)
             let target = groups[min(groups.count - 1, max(0, targetIdx))]
-            ballDepth = groupDepth(target)
+            ballSpec = hitSpec(for: target, proj: proj)
             bounceOffset = 0
-        } else if isPausedOrWaiting {
+        } else if isWaitingAtPending {
             let targetIdx = nextPendingGroupIndex ?? max(0, phase.to)
             let target = groups[min(groups.count - 1, max(0, targetIdx))]
-            ballDepth = groupDepth(target)
-            bounceOffset = CGFloat(abs(sin(now * 3.8)) * 10.0)
+            ballSpec = hitSpec(for: target, proj: proj)
+            bounceOffset = CGFloat(abs(sin(now * 3.8)) * 9.0)
         } else if phase.from < 0 {
-            ballDepth = groupDepth(groups[0])
+            ballSpec = hitSpec(for: groups[0], proj: proj)
             let arc = BounceBall.arcHeight(gapBeats: max(0.5, groups[0].beat), pxPerBeat: proj.pxPerBeat) * 0.65
             bounceOffset = BounceBall.height(t: phase.t, arc: arc)
         } else if phase.from == phase.to {
-            ballDepth = groupDepth(groups[phase.from])
+            ballSpec = hitSpec(for: groups[phase.from], proj: proj)
             bounceOffset = 0
         } else {
             let g0 = groups[phase.from]
             let g1 = groups[phase.to]
-            let d0 = groupDepth(g0)
-            let d1 = groupDepth(g1)
-            ballDepth = d0 + (d1 - d0) * CGFloat(phase.t)
+            let spec0 = hitSpec(for: g0, proj: proj)
+            let spec1 = hitSpec(for: g1, proj: proj)
+            ballSpec = GroupHitSpec.interpolated(spec0, spec1, t: CGFloat(phase.t))
             let gap = max(0.25, g1.beat - g0.beat)
             let arc = BounceBall.arcHeight(gapBeats: gap, pxPerBeat: proj.pxPerBeat)
             bounceOffset = BounceBall.height(t: phase.t, arc: arc)
         }
 
-        let ballSurfacePt = proj.point(beat: currentBeat, currentBeat: currentBeat, depth: ballDepth)
-        let ballScale = proj.scale(depth: ballDepth)
-        let baseTopY = topFaceY(depth: ballDepth)
-        let ballX = ballSurfacePt.x
+        let ballSurface = hitSurfaceCenter(beat: currentBeat, spec: ballSpec, proj: proj)
+        let ballScale = ballSurface.scale
+        let baseTopY = ballSurface.point.y
+        let ballX = ballSurface.point.x
         let ballRadius: CGFloat = 11.5 * ballScale
-        let ballY = max(ballRadius + 6, baseTopY - bounceOffset - ballRadius * 0.5)
+        let ballY = max(ballRadius + 6, baseTopY - bounceOffset - ballRadius * contactLiftFactor)
 
-        // Shadow ellipse on top plane
+        // Shadow ellipse centered on the exact top-face landing point
         let shadowScale = max(0.45, 1.0 - bounceOffset / 150.0)
         let shadowW = 24 * ballScale * shadowScale
         let shadowH = 7 * ballScale * shadowScale
@@ -825,11 +1104,11 @@ struct Highway3DCanvas: View {
 
     // MARK: - Bottom Mini-map
 
-    private func drawMinimap(_ context: inout GraphicsContext, size: CGSize) {
+    private func drawMinimap(_ context: inout GraphicsContext, size: CGSize, slab: BoardSlab) {
         let padX: CGFloat = 20
         let w = max(40, size.width - padX * 2)
         let barH: CGFloat = 10
-        let slabBottom = size.height * 0.88 + 23
+        let slabBottom = slab.bottomY + 12
         let preferredY = size.height * 0.945 - barH / 2
         let barY = min(size.height - barH - 6, max(slabBottom + 4, preferredY))
         let bgRect = CGRect(x: padX, y: barY, width: w, height: barH)
@@ -837,9 +1116,13 @@ struct Highway3DCanvas: View {
 
         let denom = max(1.0, totalBeats)
         let progress = min(1.0, max(0.0, currentBeat / denom))
-        let fillRect = CGRect(x: padX, y: barY, width: w * CGFloat(progress), height: barH)
-        context.fill(Path(roundedRect: fillRect, cornerRadius: 5), with: .color(GuitarTheme.primary.opacity(0.45)))
+        let fillW = w * CGFloat(progress)
+        if fillW >= 1 {
+            let fillRect = CGRect(x: padX, y: barY, width: fillW, height: barH)
+            context.fill(Path(roundedRect: fillRect, cornerRadius: 5), with: .color(GuitarTheme.primary.opacity(0.45)))
+        }
 
+        let tickW = min(4.0, max(2.0, (w / CGFloat(max(1, groups.count))) * 0.62))
         for group in groups {
             let frac = min(1.0, max(0.0, group.beat / denom))
             let segX = padX + w * CGFloat(frac)
@@ -850,8 +1133,8 @@ struct Highway3DCanvas: View {
             case .miss: color = .gray.opacity(0.55)
             case nil: color = laneColors[group.colorIndex % max(1, laneColors.count)]
             }
-            let tick = CGRect(x: segX - 2, y: barY - 2, width: 4, height: barH + 4)
-            context.fill(Path(roundedRect: tick, cornerRadius: 2), with: .color(color))
+            let tick = CGRect(x: segX - tickW / 2, y: barY - 2, width: tickW, height: barH + 4)
+            context.fill(Path(roundedRect: tick, cornerRadius: tickW / 2), with: .color(color))
         }
 
         let cursorX = padX + w * CGFloat(progress)
@@ -863,20 +1146,27 @@ struct Highway3DCanvas: View {
 
     private func drawParticlesAndJudgements(
         _ context: inout GraphicsContext,
+        size: CGSize,
         proj: HighwayProjection,
+        slab: BoardSlab,
         resolved: (String, Text) -> GraphicsContext.ResolvedText
     ) {
         guard !reduceMotion else { return }
+
+        let hitEndpoints = hitLineEndpoints(proj: proj, slab: slab)
+        let hitSpanY = max(1, hitEndpoints.bottom.y - hitEndpoints.top.y)
 
         for p in particles {
             let dt = now - p.createdAt
             guard dt >= 0 && dt < 0.6 else { continue }
             let progress = dt / 0.6
-            let origin = proj.point(beat: currentBeat, currentBeat: currentBeat, string: p.string)
+            let stringY = proj.laneY(string: p.string)
+            let u = (stringY - hitEndpoints.top.y) / hitSpanY
+            let hitXAtString = hitEndpoints.top.x + (hitEndpoints.bottom.x - hitEndpoints.top.x) * u
             let s = proj.scale(string: p.string)
-            let lift = 13 * s
-            let px = origin.x + p.velocity.x * CGFloat(dt) * s
-            let py = (origin.y - lift) + p.velocity.y * CGFloat(dt) * s + CGFloat(120 * dt * dt)
+            let lift = 10 * s
+            let px = hitXAtString + p.velocity.x * CGFloat(dt) * s
+            let py = (stringY - lift) + p.velocity.y * CGFloat(dt) * s + CGFloat(120 * dt * dt)
             let r = CGFloat(4.5 * (1 - progress)) * s
             context.fill(
                 Path(ellipseIn: CGRect(x: px - r, y: py - r, width: r * 2, height: r * 2)),
@@ -884,19 +1174,30 @@ struct Highway3DCanvas: View {
             )
         }
 
-        for j in judgements {
+        // Render only the latest active judgement pill in a dedicated sky tier strictly
+        // between the top HUD floor and the "Ô nhịp N" bar label row — zero overlap with either.
+        if let j = judgements.last(where: { now - $0.createdAt >= 0 && now - $0.createdAt < 0.7 }) {
             let dt = now - j.createdAt
-            guard dt >= 0 && dt < 0.7 else { continue }
-            let alpha = 1 - dt / 0.7
-            let origin = proj.point(beat: currentBeat, currentBeat: currentBeat, string: j.string)
-            let s = proj.scale(string: j.string)
-            let x = origin.x + 48 * s
-            let skyRowY = proj.laneY(depth: 0) - 24
-            let y = max(24, min(skyRowY, origin.y - 26 * s) - CGFloat(dt * 20))
-            let bg = CGRect(x: x - 38, y: y - 13, width: 76, height: 26)
-            let pillPath = Path(roundedRect: bg, cornerRadius: 13)
-            context.fill(pillPath, with: .color(Color.white.opacity(0.94 * alpha)))
-            context.stroke(pillPath, with: .color(GuitarTheme.ink.opacity(0.12 * alpha)), lineWidth: 1)
+            let fadeProgress = max(0, (dt - 0.30) / 0.40)
+            let alpha = 1.0 - fadeProgress * fadeProgress
+
+            let pillW: CGFloat = 82
+            let pillH: CGFloat = size.height < 460 ? 24 : 26
+            let halfH = pillH * 0.5
+            let hudFloorY: CGFloat = size.height < 500 ? 52 : 80
+            let barLabelTopY = barLabelCenterY(proj: proj) - 8
+
+            let minCenterY = hudFloorY + halfH + 2
+            let maxCenterY = max(minCenterY, barLabelTopY - halfH - 4)
+            let startY = min(maxCenterY, barLabelTopY - halfH - (size.height < 500 ? 5 : 14))
+            let drift: CGFloat = size.height < 500 ? 9 : 14
+            let y = max(minCenterY, startY - CGFloat(dt / 0.7) * drift)
+            let x = max(72 + pillW * 0.5, min(size.width - 180, hitEndpoints.top.x + 20))
+
+            let bg = CGRect(x: x - pillW * 0.5, y: y - halfH, width: pillW, height: pillH)
+            let pillPath = Path(roundedRect: bg, cornerRadius: halfH)
+            context.fill(pillPath, with: .color(Color.white.opacity(0.96 * alpha)))
+            context.stroke(pillPath, with: .color(j.color.opacity(0.38 * alpha)), lineWidth: 1.5)
             let label = resolved(
                 "judge_\(j.text)_\(Int((alpha * 10).rounded()))",
                 Text(j.text)

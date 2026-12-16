@@ -25,45 +25,46 @@ struct HeadstockView: View {
     let onSelect: (Int) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var pulseRing = false
 
     private static let leftStrings = [4, 5, 6]
     private static let rightStrings = [3, 2, 1]
     private static let rowFractions: [CGFloat] = [0.22, 0.43, 0.64]
 
     var body: some View {
-        GeometryReader { proxy in
-            let size = proxy.size
-            let cx = size.width / 2
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || !showPegCoach || selected == nil)) { timeline in
+            let pulsePhase: CGFloat = {
+                guard !reduceMotion, showPegCoach, selected != nil else { return 0 }
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                return CGFloat(0.5 - 0.5 * cos(t * .pi / 1.05))
+            }()
 
-            ZStack {
-                Canvas { context, canvasSize in
-                    drawHeadstock(&context, size: canvasSize)
-                }
-                .accessibilityHidden(true)
+            GeometryReader { proxy in
+                let size = proxy.size
+                let cx = size.width / 2
 
-                ForEach(0..<3, id: \.self) { row in
-                    let y = size.height * Self.rowFractions[row]
-                    let pegSize = min(50, max(36, size.height * 0.19))
-                    pegButton(string: Self.leftStrings[row], pegSize: pegSize)
-                        .position(x: cx - size.width * 0.39, y: y)
-                    pegButton(string: Self.rightStrings[row], pegSize: pegSize)
-                        .position(x: cx + size.width * 0.39, y: y)
+                ZStack {
+                    Canvas { context, canvasSize in
+                        drawHeadstock(&context, size: canvasSize)
+                    }
+                    .accessibilityHidden(true)
+
+                    ForEach(0..<3, id: \.self) { row in
+                        let y = size.height * Self.rowFractions[row]
+                        let pegSize = min(50, max(36, size.height * 0.19))
+                        pegButton(string: Self.leftStrings[row], pegSize: pegSize, pulsePhase: pulsePhase)
+                            .position(x: cx - size.width * 0.39, y: y)
+                        pegButton(string: Self.rightStrings[row], pegSize: pegSize, pulsePhase: pulsePhase)
+                            .position(x: cx + size.width * 0.39, y: y)
+                    }
                 }
             }
         }
         .frame(maxWidth: 340)
         .aspectRatio(1.22, contentMode: .fit)
-        .onAppear {
-            guard !reduceMotion else { return }
-            withAnimation(.easeInOut(duration: 1.05).repeatForever(autoreverses: true)) {
-                pulseRing = true
-            }
-        }
     }
 
     @ViewBuilder
-    private func pegButton(string: Int, pegSize: CGFloat = 50) -> some View {
+    private func pegButton(string: Int, pegSize: CGFloat = 50, pulsePhase: CGFloat = 0) -> some View {
         let midi = tuning.midi(for: string)
         let letter = Pitch.letter(midi)
         let isSelected = selected == string
@@ -92,9 +93,11 @@ struct HeadstockView: View {
         } label: {
             ZStack {
                 if isSelected && showPegCoach {
+                    let ringScale = 1.24 + (1.46 - 1.24) * pulsePhase
+                    let ringOpacity = Double(0.72 - (0.72 - 0.30) * pulsePhase)
                     Circle()
-                        .stroke(coachTint.opacity(pulseRing ? 0.30 : 0.72), lineWidth: 3)
-                        .frame(width: pegSize * (pulseRing ? 1.46 : 1.24), height: pegSize * (pulseRing ? 1.46 : 1.24))
+                        .stroke(coachTint.opacity(ringOpacity), lineWidth: 3)
+                        .frame(width: pegSize * ringScale, height: pegSize * ringScale)
 
                     if let turnDirection, turnDirection != .tuned {
                         let ccw = PegTurnDirection.isCounterClockwise(string: string, direction: turnDirection)
@@ -146,6 +149,8 @@ struct HeadstockView: View {
                     }
                 }
             }
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Dây \(string), \(Pitch.name(midi))")

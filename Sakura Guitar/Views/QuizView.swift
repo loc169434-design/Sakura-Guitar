@@ -71,6 +71,8 @@ struct QuizView: View {
     var badgeTitle: String? = nil
     var embedded: Bool = false
     var onMistake: (() -> Bool)? = nil
+    var canInteract: (() -> Bool)? = nil
+    var onBlockedInteraction: (() -> Void)? = nil
     var onFinishWithAccuracy: ((Double) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
@@ -81,6 +83,8 @@ struct QuizView: View {
     @State private var correctCount = 0
     @State private var selectedOption: Int?
     @State private var tappedPosition: (Int, Int)?
+    @State private var blockedByHearts = false
+    @State private var penalizedQuestionIndices: Set<Int> = []
     @State private var showPlusOne = false
     @State private var shakeOffset: CGFloat = 0
     @State private var successTrigger = 0
@@ -89,6 +93,13 @@ struct QuizView: View {
 
     private var isWide: Bool {
         GuitarTheme.isWide(horizontalSizeClass)
+    }
+
+    private var isHeartsLockedOut: Bool {
+        if let canInteract {
+            return !canInteract()
+        }
+        return blockedByHearts
     }
 
     var body: some View {
@@ -212,47 +223,86 @@ struct QuizView: View {
 
     @ViewBuilder
     private func answerArea(_ question: QuizQuestion, isCompactHeight: Bool) -> some View {
-        if question.kind == .noteToFret {
-            let maxFret = drill.params.maxFret ?? 3
-            let highlights = noteToFretHighlights(question)
-            VStack(spacing: isCompactHeight ? 6 : 10) {
-                Text("Chạm đúng dây & phím trên cần đàn")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.muted)
-                Spacer(minLength: 0)
-                FretboardView(
-                    frets: 0...maxFret,
-                    highlights: highlights,
-                    rowHeight: isCompactHeight ? 28 : 42
-                ) { s, f in
-                    guard tappedPosition == nil else { return }
-                    handleFretTap(string: s, fret: f, question: question)
-                }
-                Spacer(minLength: 0)
-            }
-            .guitarCard(padding: isCompactHeight ? 12 : 18, radius: 22)
-        } else {
-            let spacing: CGFloat = isCompactHeight ? 10 : 14
-            let cols = [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)]
-            VStack(spacing: spacing) {
-                Spacer(minLength: 0)
-                LazyVGrid(columns: cols, spacing: spacing) {
-                    ForEach(Array(question.options.enumerated()), id: \.offset) { idx, option in
-                        optionButton(option, index: idx, question: question, isCompactHeight: isCompactHeight)
+        let lockedOut = isHeartsLockedOut
+        VStack(spacing: isCompactHeight ? 8 : 12) {
+            if lockedOut {
+                HStack(spacing: 10) {
+                    Image(systemName: "heart.slash.fill")
+                        .font(.subheadline.weight(.bold))
+                        .foregroundStyle(GuitarTheme.pink)
+                    Text("Bạn đã hết mạng — mở Sakura Pro để tiếp tục câu này")
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
+                        .lineLimit(2)
+                    Spacer(minLength: 4)
+                    Button {
+                        onBlockedInteraction?()
+                    } label: {
+                        Text("Mở Pro")
+                            .font(.system(.caption, design: .rounded, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 12)
+                            .frame(minHeight: 44)
+                            .background(GuitarTheme.pink, in: Capsule())
                     }
+                    .buttonStyle(.plain)
                 }
-                Spacer(minLength: 0)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .stroke(GuitarTheme.pink, lineWidth: 1.5)
+                )
+            }
+
+            if question.kind == .noteToFret {
+                let maxFret = drill.params.maxFret ?? 3
+                let highlights = noteToFretHighlights(question)
+                VStack(spacing: isCompactHeight ? 6 : 10) {
+                    Text("Chạm đúng dây & phím trên cần đàn")
+                        .font(.system(.subheadline, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.muted)
+                    Spacer(minLength: 0)
+                    FretboardView(
+                        frets: 0...maxFret,
+                        highlights: highlights,
+                        rowHeight: isCompactHeight ? 28 : 42
+                    ) { s, f in
+                        if isHeartsLockedOut {
+                            onBlockedInteraction?()
+                            return
+                        }
+                        guard tappedPosition == nil else { return }
+                        handleFretTap(string: s, fret: f, question: question)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .guitarCard(padding: isCompactHeight ? 12 : 18, radius: 22)
+            } else {
+                let spacing: CGFloat = isCompactHeight ? 10 : 14
+                let cols = [GridItem(.flexible(), spacing: spacing), GridItem(.flexible(), spacing: spacing)]
+                VStack(spacing: spacing) {
+                    Spacer(minLength: 0)
+                    LazyVGrid(columns: cols, spacing: spacing) {
+                        ForEach(Array(question.options.enumerated()), id: \.offset) { idx, option in
+                            optionButton(option, index: idx, question: question, isCompactHeight: isCompactHeight)
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
             }
         }
     }
 
     private func optionButton(_ title: String, index idx: Int, question: QuizQuestion, isCompactHeight: Bool) -> some View {
-        let isCorrect = idx == question.answerIndex
         let isChosen = idx == selectedOption
         let locked = selectedOption != nil
+        let isCorrect = idx == question.answerIndex && !(blockedByHearts && !isChosen)
+        let lockedOut = isHeartsLockedOut
 
         let fill: Color = if !locked {
-            GuitarTheme.surface
+            lockedOut ? GuitarTheme.raised : GuitarTheme.surface
         } else if isCorrect {
             GuitarTheme.primary
         } else if isChosen {
@@ -272,7 +322,7 @@ struct QuizView: View {
         }
 
         let fg: Color = if !locked {
-            GuitarTheme.ink
+            lockedOut ? GuitarTheme.muted : GuitarTheme.ink
         } else if isCorrect || isChosen {
             .white
         } else {
@@ -280,6 +330,10 @@ struct QuizView: View {
         }
 
         return Button {
+            if isHeartsLockedOut {
+                onBlockedInteraction?()
+                return
+            }
             guard !locked else { return }
             handleOptionTap(idx, question: question)
         } label: {
@@ -310,6 +364,9 @@ struct QuizView: View {
         if isCorrect {
             return [FretHighlight(string: tapped.0, fret: tapped.1, label: "✓", color: GuitarTheme.primary, textColor: .white)]
         }
+        if blockedByHearts {
+            return [FretHighlight(string: tapped.0, fret: tapped.1, label: "×", color: GuitarTheme.pink, textColor: .white)]
+        }
         return [
             FretHighlight(string: tapped.0, fret: tapped.1, label: "×", color: GuitarTheme.pink, textColor: .white),
             FretHighlight(string: answer.string, fret: answer.fret, label: "✓", color: GuitarTheme.primary, textColor: .white),
@@ -317,12 +374,22 @@ struct QuizView: View {
     }
 
     private func handleOptionTap(_ idx: Int, question: QuizQuestion) {
+        if isHeartsLockedOut {
+            onBlockedInteraction?()
+            return
+        }
+        blockedByHearts = false
         selectedOption = idx
         let correct = idx == question.answerIndex
         recordOutcome(correct)
     }
 
     private func handleFretTap(string: Int, fret: Int, question: QuizQuestion) {
+        if isHeartsLockedOut {
+            onBlockedInteraction?()
+            return
+        }
+        blockedByHearts = false
         tappedPosition = (string, fret)
         let correct = question.answerPosition.map { $0.string == string && $0.fret == fret } ?? false
         recordOutcome(correct)
@@ -331,15 +398,24 @@ struct QuizView: View {
     private func recordOutcome(_ correct: Bool) {
         var canAdvance = true
         if correct {
-            correctCount += 1
+            let wasPenalized = penalizedQuestionIndices.contains(index)
+            if !wasPenalized {
+                correctCount += 1
+            }
             successTrigger += 1
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6)) {
-                showPlusOne = true
+            if !wasPenalized {
+                withAnimation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.6)) {
+                    showPlusOne = true
+                }
             }
         } else {
+            penalizedQuestionIndices.insert(index)
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             canAdvance = onMistake?() ?? true
+            if !canAdvance {
+                blockedByHearts = true
+            }
             if !reduceMotion {
                 withAnimation(.default) { shakeOffset = -10 }
                 Task {
@@ -437,6 +513,8 @@ struct QuizView: View {
         correctCount = 0
         selectedOption = nil
         tappedPosition = nil
+        blockedByHearts = false
+        penalizedQuestionIndices = []
         showPlusOne = false
         finished = false
     }
@@ -463,7 +541,10 @@ extension QuizView {
         chords: [ChordShape],
         badgeTitle: String? = "🔄 Ôn bài cũ & Bài mới",
         embedded: Bool = true,
+        onDone: ((_ correct: Int, _ total: Int) -> Void)? = nil,
         onMistake: (() -> Bool)? = nil,
+        canInteract: (() -> Bool)? = nil,
+        onBlockedInteraction: (() -> Void)? = nil,
         onFinishWithAccuracy: ((Double) -> Void)? = nil
     ) {
         self.drill = Drill(
@@ -483,12 +564,14 @@ extension QuizView {
             skill: "mixed"
         )
         self.chords = chords
-        self.onDone = { _, _ in }
+        self.onDone = onDone ?? { _, _ in }
         self.onClose = nil
         self.customQuestions = questions
         self.badgeTitle = badgeTitle
         self.embedded = embedded
         self.onMistake = onMistake
+        self.canInteract = canInteract
+        self.onBlockedInteraction = onBlockedInteraction
         self.onFinishWithAccuracy = onFinishWithAccuracy
     }
 }

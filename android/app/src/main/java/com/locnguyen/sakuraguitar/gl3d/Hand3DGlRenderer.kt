@@ -31,6 +31,8 @@ import kotlin.math.sqrt
 import kotlin.math.tan
 
 private const val HORIZONTAL_FOV_DEGREES = 58.0
+private const val FRETBOARD_ONLY_HORIZONTAL_FOV_DEGREES = 45.0
+private const val FRETBOARD_ONLY_MIN_BIND_Z = 0.88f
 private const val Z_NEAR = 0.1f
 private const val Z_FAR = 60.0f
 private const val POSE_MORPH_DURATION_SEC = 0.36f
@@ -68,7 +70,8 @@ data class Hand3DRenderSnapshot(
     val cameraPreset: Hand3DCameraPreset,
     val cameraResetToken: Int,
     val strumGlowToken: Int,
-    val micVerifiedGlowToken: Int
+    val micVerifiedGlowToken: Int,
+    val isFretboardOnlyFraming: Boolean = false
 )
 
 /**
@@ -77,6 +80,9 @@ data class Hand3DRenderSnapshot(
  */
 class Hand3DGlSurfaceView(context: Context) : GLSurfaceView(context) {
     val sceneRenderer: Hand3DGlRenderer
+
+    @Volatile
+    var isTouchOrbitEnabled: Boolean = true
 
     private var lastTouchX = 0f
     private var lastTouchY = 0f
@@ -106,6 +112,9 @@ class Hand3DGlSurfaceView(context: Context) : GLSurfaceView(context) {
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (!isTouchOrbitEnabled) {
+            return false
+        }
         scaleDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -233,12 +242,14 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
     // Asset & GPU handles (accessed exclusively on GL thread)
     private var rig: GuitarHandRigAsset? = null
     private var skinnedProgram: StudioProgramHandles? = null
+    private var skinnedFretboardClippedProgram: StudioProgramHandles? = null
     private var staticProgram: StudioProgramHandles? = null
 
     private val stageGpuMeshes = ArrayList<GpuStaticMesh>()
     private var pickGpuMesh: GpuStaticMesh? = null
     private var handVboId = 0
     private val handSubmeshes = ArrayList<GpuSkinnedSubmesh>()
+    private val fretboardOnlyHandSubmeshes = ArrayList<GpuSkinnedSubmesh>()
 
     private var unitCylinderMesh: GpuStaticMesh? = null
     private var unitSphereMesh: GpuStaticMesh? = null
@@ -307,6 +318,7 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
     private var lastCapoFret = -1
     private var lastCameraPreset: Hand3DCameraPreset? = null
     private var lastCameraResetToken = -1
+    private var lastFretboardOnlyFraming = false
     private var lastStrumToken = 0
     private var lastMicVerifiedToken = 0
 
@@ -354,6 +366,10 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             GlslShaders.SKINNED_HAND_VERTEX_SHADER,
             GlslShaders.STUDIO_PBR_FRAGMENT_SHADER
         )
+        skinnedFretboardClippedProgram = GlslShaders.buildProgram(
+            GlslShaders.SKINNED_HAND_VERTEX_SHADER,
+            buildFretboardClippedFragmentShader()
+        )
         staticProgram = GlslShaders.buildProgram(
             GlslShaders.STATIC_STAGE_VERTEX_SHADER,
             GlslShaders.STUDIO_PBR_FRAGMENT_SHADER
@@ -364,12 +380,14 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
 
         stageGpuMeshes.clear()
         handSubmeshes.clear()
+        fretboardOnlyHandSubmeshes.clear()
         hasInitializedPose = false
         hasInitializedCamera = false
         lastPoseRef = null
         lastCapoFret = -1
         lastCameraPreset = null
         lastCameraResetToken = -1
+        lastFretboardOnlyFraming = false
 
         buildProceduralPrimitives()
         if (loadedRig != null) {
@@ -386,11 +404,16 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
 
     private fun updateProjectionMatrix() {
         val aspect = viewportWidth.toFloat() / max(1, viewportHeight).toFloat()
-        // Match iOS SceneKit SCNCamera(projectionDirection = .horizontal, fieldOfView = 58°)
-        val halfHorizRad = Math.toRadians(HORIZONTAL_FOV_DEGREES * 0.5)
+        val isFretboardOnly = activeSnapshot?.isFretboardOnlyFraming == true || lastFretboardOnlyFraming
+        val horizFovDeg = if (isFretboardOnly) {
+            FRETBOARD_ONLY_HORIZONTAL_FOV_DEGREES
+        } else {
+            HORIZONTAL_FOV_DEGREES
+        }
+        val halfHorizRad = Math.toRadians(horizFovDeg * 0.5)
         val safeAspect = aspect.coerceAtLeast(0.45f).toDouble()
         val fovYDeg = Math.toDegrees(2.0 * atan(tan(halfHorizRad) / safeAspect)).toFloat()
-            .coerceIn(18.0f, 95.0f)
+            .coerceIn(16.0f, 95.0f)
         Matrix.perspectiveM(projMatrix, 0, fovYDeg, aspect, Z_NEAR, Z_FAR)
     }
 
@@ -405,6 +428,11 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
 
         val snapshot = activeSnapshot ?: return
         val resolved = activeResolvedPose ?: return
+        val activeHandProgram = if (snapshot.isFretboardOnlyFraming) {
+            skinnedFretboardClippedProgram ?: hProg
+        } else {
+            hProg
+        }
 
         // 1. Evaluate smooth 60 FPS camera interpolation + 360° user orbit/zoom
         evaluateCamera(nowSec)
@@ -421,15 +449,17 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         GLES30.glUniform3f(sProg.uCameraPosLoc, finalCamPos[0], finalCamPos[1], finalCamPos[2])
 
         val isClassical = snapshot.instrument == GuitarInstrument.CLASSICAL
+        val isFretboardOnly = snapshot.isFretboardOnlyFraming
 
-        // 3a. 14 Guitar stage meshes
+        // 3a. Guitar stage meshes (suppress acoustic body/bridge/pickguard in fretboard-only PiP mode)
         for (stageMesh in stageGpuMeshes) {
             if (isClassical && stageMesh.name == "Guitar_Pickguard") continue
+            if (isFretboardOnly && isBodyOnlyStageMesh(stageMesh.name)) continue
             drawStaticMesh(sProg, stageMesh, identityMatrix, stageMesh.defaultMaterial)
         }
 
-        // 3b. Right-hand Coral Pick (animated sweep across soundhole strings on strum)
-        if (!isClassical) {
+        // 3b. Right-hand Coral Pick (animated sweep across soundhole strings on strum; hidden in fretboard-only PiP)
+        if (!isClassical && !isFretboardOnly) {
             pickGpuMesh?.let { pick ->
                 buildPickModelMatrix(currentRig.pickMesh.pivot, nowSec, tempModelMatrix)
                 drawStaticMesh(sProg, pick, tempModelMatrix, pick.defaultMaterial)
@@ -452,7 +482,7 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         drawTargetAndBarreRings(sProg, currentRig, snapshot, resolved, drawTranslucentParts = false)
 
         // 4. Draw 22-Bone 7,720-Vertex Skinned Anatomical Left Hand (10 submeshes)
-        drawSkinnedHand(hProg, snapshot)
+        drawSkinnedHand(activeHandProgram, snapshot)
 
         // 5. Draw translucent bullseye inner discs & All-String Sky Barre Clamp rail
         GLES30.glEnable(GLES30.GL_BLEND)
@@ -482,10 +512,20 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         val isCapoChanged = lastCapoFret != clampedCapo
         val isResetTriggered = lastCameraResetToken != incoming.cameraResetToken
         val isPresetChanged = lastCameraPreset != incoming.cameraPreset
-        val isCameraChanged = isFirstApply || isPresetChanged || isResetTriggered || isPoseChanged || isCapoChanged
+        val isFramingModeChanged = lastFretboardOnlyFraming != incoming.isFretboardOnlyFraming
+        val isCameraChanged = isFirstApply ||
+            isPresetChanged ||
+            isResetTriggered ||
+            isFramingModeChanged ||
+            isPoseChanged ||
+            isCapoChanged
 
-        if (isPresetChanged || isResetTriggered) {
+        if (isPresetChanged || isResetTriggered || isFramingModeChanged) {
             resetOrbit()
+        }
+        if (isFirstApply || isFramingModeChanged) {
+            lastFretboardOnlyFraming = incoming.isFretboardOnlyFraming
+            updateProjectionMatrix()
         }
 
         val capoOffsetX = worldXOffset(clampedCapo, currentRig)
@@ -546,13 +586,22 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         }
 
         if (isCameraChanged) {
-            val (goalPos, goalLook) = computePresetCamera(
-                pose = incoming.pose,
-                rig = currentRig,
-                preset = incoming.cameraPreset,
-                capoOffsetX = capoOffsetX
-            )
-            if (!hasInitializedCamera) {
+            val (goalPos, goalLook) = if (incoming.isFretboardOnlyFraming) {
+                computeFretboardOnlyCamera(
+                    pose = incoming.pose,
+                    rig = currentRig,
+                    capoFret = clampedCapo,
+                    capoOffsetX = capoOffsetX
+                )
+            } else {
+                computePresetCamera(
+                    pose = incoming.pose,
+                    rig = currentRig,
+                    preset = incoming.cameraPreset,
+                    capoOffsetX = capoOffsetX
+                )
+            }
+            if (!hasInitializedCamera || isFramingModeChanged) {
                 copyVec3(goalPos, baseCamPos)
                 copyVec3(goalPos, fromCamPos)
                 copyVec3(goalPos, toCamPos)
@@ -584,6 +633,7 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
         lastCapoFret = clampedCapo
         lastCameraPreset = incoming.cameraPreset
         lastCameraResetToken = incoming.cameraResetToken
+        lastFretboardOnlyFraming = incoming.isFretboardOnlyFraming
         lastStrumToken = incoming.strumGlowToken
         lastMicVerifiedToken = incoming.micVerifiedGlowToken
     }
@@ -637,6 +687,53 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
                 lookTarget = floatArrayOf(centerX + 0.20f, -0.36f, 0.0f)
             }
         }
+        return camPos to lookTarget
+    }
+
+    /**
+     * Tight fretboard-only framing for PlayAlong PiP (`minimalOverlay == true`):
+     * centers the look-at target squarely on the 6-string fingerboard (`frets 0..5`) and computes
+     * the exact telephoto camera distance so the guitar neck + pressing fingers fill the PiP frame
+     * without empty space or dangling forearm below the neck.
+     */
+    private fun computeFretboardOnlyCamera(
+        pose: Hand3DPose,
+        rig: GuitarHandRigAsset,
+        capoFret: Int,
+        capoOffsetX: Float
+    ): Pair<FloatArray, FloatArray> {
+        val pressedFrets = pose.steps.map { it.fret }.filter { it > 0 }
+        val minFret = pressedFrets.minOrNull() ?: 1
+        val maxFret = pressedFrets.maxOrNull() ?: 3
+
+        val leftWorldX: Float
+        val rightWorldX: Float
+        if (capoFret == 0 && minFret <= 3) {
+            leftWorldX = -0.40f
+            val endFretIdx = min(rig.fretXs.size - 1, max(4, min(5, maxFret + 1)))
+            val rawEndX = if (endFretIdx in rig.fretXs.indices) rig.fretXs[endFretIdx] else 4.95f
+            rightWorldX = max(4.75f, rawEndX + 0.08f)
+        } else if (capoFret > 0 && minFret <= 3) {
+            val capoLeftIdx = (capoFret - 1).coerceIn(0, max(0, rig.fretXs.size - 1))
+            leftWorldX = (if (capoLeftIdx in rig.fretXs.indices) rig.fretXs[capoLeftIdx] else 0f) - 0.16f
+            val endFretIdx = min(rig.fretXs.size - 1, capoFret + max(4, maxFret + 1))
+            val rawEndX = if (endFretIdx in rig.fretXs.indices) rig.fretXs[endFretIdx] else (leftWorldX + 5.0f)
+            rightWorldX = max(leftWorldX + 4.85f, rawEndX + 0.08f)
+        } else {
+            val startIdx = max(0, minFret - 1)
+            val endIdx = min(rig.fretXs.size - 1, max(startIdx + 4, maxFret + 1))
+            leftWorldX = (if (startIdx in rig.fretXs.indices) rig.fretXs[startIdx] else 0f) + capoOffsetX - 0.22f
+            val rawEndX = (if (endIdx in rig.fretXs.indices) rig.fretXs[endIdx] else 5.0f) + capoOffsetX
+            rightWorldX = max(leftWorldX + 4.85f, rawEndX + 0.12f)
+        }
+
+        val spanX = (rightWorldX - leftWorldX).coerceAtLeast(4.75f)
+        val midX = (leftWorldX + rightWorldX) * 0.5f
+        val halfHorizTan = tan(Math.toRadians(FRETBOARD_ONLY_HORIZONTAL_FOV_DEGREES * 0.5)).toFloat()
+        val requiredZ = ((spanX * 0.5f) / halfHorizTan) * 1.03f
+
+        val camPos = floatArrayOf(midX - 0.06f, 0.94f, requiredZ)
+        val lookTarget = floatArrayOf(midX + 0.02f, 0.02f, 0.10f)
         return camPos to lookTarget
     }
 
@@ -766,8 +863,13 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             10 * BYTES_PER_FLOAT
         )
 
+        val activeSubmeshes = if (snapshot.isFretboardOnlyFraming && fretboardOnlyHandSubmeshes.isNotEmpty()) {
+            fretboardOnlyHandSubmeshes
+        } else {
+            handSubmeshes
+        }
         val activeFingers = snapshot.pose.steps.mapTo(HashSet(4)) { it.finger }
-        for (sub in handSubmeshes) {
+        for (sub in activeSubmeshes) {
             val matSpec = resolveHandSubmeshMaterial(
                 materialName = sub.materialName,
                 activeFingers = activeFingers,
@@ -1396,15 +1498,79 @@ class Hand3DGlRenderer(private val appContext: Context) : GLSurfaceView.Renderer
             for (sub in hm.submeshes) {
                 if (sub.indices.isEmpty()) continue
                 val ibo = createIndexBuffer(sub.indices)
-                handSubmeshes.add(
-                    GpuSkinnedSubmesh(
-                        materialName = sub.material,
-                        iboId = ibo,
-                        indexCount = sub.indices.size
-                    )
+                val fullSubmesh = GpuSkinnedSubmesh(
+                    materialName = sub.material,
+                    iboId = ibo,
+                    indexCount = sub.indices.size
                 )
+                handSubmeshes.add(fullSubmesh)
+
+                if (sub.material == "Mat_HumanSkin") {
+                    val trimmedIndices = filterForearmTriangles(sub.indices, hm.positions)
+                    if (trimmedIndices.isNotEmpty()) {
+                        fretboardOnlyHandSubmeshes.add(
+                            GpuSkinnedSubmesh(
+                                materialName = sub.material,
+                                iboId = createIndexBuffer(trimmedIndices),
+                                indexCount = trimmedIndices.size
+                            )
+                        )
+                    }
+                } else {
+                    fretboardOnlyHandSubmeshes.add(fullSubmesh)
+                }
             }
         }
+    }
+
+    /**
+     * Strips lower forearm & wrist triangles (`bindZ < FRETBOARD_ONLY_MIN_BIND_Z`) from `Mat_HumanSkin`
+     * for PlayAlong fretboard-only framing while keeping palm knuckles, thumb, and all 4 fingers intact.
+     */
+    private fun filterForearmTriangles(indices: IntArray, bindPositions: FloatArray): IntArray {
+        val triCount = indices.size / 3
+        val kept = IntArray(indices.size)
+        var outCount = 0
+        for (t in 0 until triCount) {
+            val i0 = indices[t * 3]
+            val i1 = indices[t * 3 + 1]
+            val i2 = indices[t * 3 + 2]
+            val z0 = bindPositions.getOrElse(i0 * 3 + 2) { 0f }
+            val z1 = bindPositions.getOrElse(i1 * 3 + 2) { 0f }
+            val z2 = bindPositions.getOrElse(i2 * 3 + 2) { 0f }
+            if (max(z0, max(z1, z2)) >= FRETBOARD_ONLY_MIN_BIND_Z) {
+                kept[outCount++] = i0
+                kept[outCount++] = i1
+                kept[outCount++] = i2
+            }
+        }
+        return if (outCount == kept.size) kept else kept.copyOf(outCount)
+    }
+
+    private fun isBodyOnlyStageMesh(meshName: String): Boolean {
+        return when (meshName) {
+            "Guitar_AcousticBody",
+            "Guitar_BodyBinding",
+            "Guitar_MahoganySides",
+            "Guitar_Soundhole",
+            "Guitar_Rosette",
+            "Guitar_Pickguard",
+            "Guitar_Bridge",
+            "Guitar_BridgeSaddle" -> true
+            else -> false
+        }
+    }
+
+    private fun buildFretboardClippedFragmentShader(): String {
+        return GlslShaders.STUDIO_PBR_FRAGMENT_SHADER.replaceFirst(
+            "void main() {",
+            """
+            void main() {
+                if (vWorldPos.y < -1.168 && (vWorldPos.z < -0.14 || vWorldPos.y < -1.92)) {
+                    discard;
+                }
+            """.trimIndent()
+        )
     }
 
     private fun buildProceduralPrimitives() {

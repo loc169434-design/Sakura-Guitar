@@ -405,6 +405,20 @@ object WarmupEngine {
     fun arrowString(strokes: List<String>): String =
         strokes.joinToString(" ") { if (it == "u") "↑" else "↓" }
 
+    val STARTER_FALLBACK_ITEM_IDS: Set<String> = linkedSetOf(
+        "open-strings-01",
+        "q-string-names",
+        "th-strings",
+        "fret-1234"
+    )
+
+    fun hasReviewMaterial(completedIds: Set<String>, tracker: SkillTracker): Boolean {
+        return completedIds.isNotEmpty() || tracker.mastery.values.any { it > 0.1 }
+    }
+
+    fun skillsForCurriculumItem(id: String, curriculum: Curriculum): List<String> =
+        skillsForItem(id, curriculum)
+
     fun rankedCandidates(
         completedIds: Set<String>,
         tracker: SkillTracker,
@@ -418,13 +432,7 @@ object WarmupEngine {
         val seenPairs = hashSetOf<String>()
         val coveredSkills = hashSetOf<String>()
 
-        val seedIds = if (completedIds.isEmpty()) {
-            listOf("open-strings-01", "chords-em-am", "q-string-names", "q-chords-1")
-        } else {
-            completedIds.sorted()
-        }
-
-        for (itemId in seedIds) {
+        for (itemId in completedIds.sorted()) {
             for (skill in skillsForItem(itemId, curriculum)) {
                 if (seenPairs.add("$itemId#$skill")) {
                     pairs.add(itemId to skill)
@@ -488,16 +496,62 @@ object WarmupEngine {
         return sweetSpot + fallback
     }
 
+    fun rankedCandidatesWithStarterFallback(
+        completedIds: Set<String>,
+        tracker: SkillTracker,
+        statsByItem: Map<String, WarmupItemStats>,
+        userBias: Double,
+        currentDay: Int,
+        curriculum: Curriculum,
+        model: ReviewModel = ReviewModel.HEURISTIC
+    ): List<WarmupCandidate> {
+        val primary = rankedCandidates(
+            completedIds = completedIds,
+            tracker = tracker,
+            statsByItem = statsByItem,
+            userBias = userBias,
+            currentDay = currentDay,
+            curriculum = curriculum,
+            model = model
+        )
+        if (primary.isNotEmpty()) {
+            return primary
+        }
+        val resolvedSeed = STARTER_FALLBACK_ITEM_IDS.filter { curriculum.item(it) != null }.toSet()
+        val fallbackIds = resolvedSeed.ifEmpty { curriculum.lessons.take(2).map { it.id }.toSet() }
+        return rankedCandidates(
+            completedIds = fallbackIds,
+            tracker = tracker,
+            statsByItem = statsByItem,
+            userBias = userBias,
+            currentDay = currentDay,
+            curriculum = curriculum,
+            model = model
+        )
+    }
+
     fun nextPrompt(
         candidates: List<WarmupCandidate>,
         curriculum: Curriculum,
         avoidingPromptKey: String? = null,
-        seed: Long = System.nanoTime()
+        seed: Long = System.nanoTime(),
+        avoidingItemSkill: Pair<String, String>? = null
     ): WarmupPrompt? {
         if (candidates.isEmpty()) return null
+        val ordered = if (avoidingItemSkill != null && candidates.size > 1) {
+            val others = candidates.filterNot {
+                it.itemId == avoidingItemSkill.first && it.skill == avoidingItemSkill.second
+            }
+            val same = candidates.filter {
+                it.itemId == avoidingItemSkill.first && it.skill == avoidingItemSkill.second
+            }
+            others + same
+        } else {
+            candidates
+        }
         val rng = SplitMix64Random(seed)
         var fallback: WarmupPrompt? = null
-        for (candidate in candidates) {
+        for (candidate in ordered) {
             repeat(6) {
                 val prompt = makePrompt(candidate, curriculum, avoidingPromptKey, rng)
                 if (fallback == null) fallback = prompt

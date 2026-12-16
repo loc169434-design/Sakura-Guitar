@@ -5,33 +5,67 @@ struct StreakFlame: View {
     let lit: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isIgniting = false
+    @State private var ignitionTask: Task<Void, Never>?
 
     var body: some View {
         Group {
-            if reduceMotion {
-                flameCanvas(time: 0)
+            if !lit || reduceMotion || !isIgniting {
+                flameCanvas(time: 0, animate: false)
             } else {
                 TimelineView(.animation) { timeline in
-                    flameCanvas(time: timeline.date.timeIntervalSinceReferenceDate)
+                    flameCanvas(time: timeline.date.timeIntervalSinceReferenceDate, animate: true)
                 }
             }
         }
         .frame(width: size, height: size)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(lit ? "Ngọn lửa đang cháy" : "Ngọn lửa chưa thắp")
+        .onAppear {
+            if lit && !reduceMotion {
+                startIgnitionWindow()
+            }
+        }
+        .onChange(of: lit) { _, newLit in
+            if newLit && !reduceMotion {
+                startIgnitionWindow()
+            } else {
+                ignitionTask?.cancel()
+                isIgniting = false
+            }
+        }
+        .onChange(of: reduceMotion) { _, newReduce in
+            if newReduce {
+                ignitionTask?.cancel()
+                isIgniting = false
+            }
+        }
+        .onDisappear {
+            ignitionTask?.cancel()
+            isIgniting = false
+        }
     }
 
-    private func flameCanvas(time: TimeInterval) -> some View {
+    private func startIgnitionWindow() {
+        ignitionTask?.cancel()
+        isIgniting = true
+        ignitionTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1800))
+            guard !Task.isCancelled else { return }
+            isIgniting = false
+        }
+    }
+
+    private func flameCanvas(time: TimeInterval, animate: Bool) -> some View {
         Canvas { context, canvasSize in
             let w = canvasSize.width
             let h = canvasSize.height
             let minDim = min(w, h)
-            let animate = !reduceMotion
 
             if lit {
                 drawLitFlame(&context, w: w, h: h, minDim: minDim, time: time, animate: animate)
             } else {
-                drawUnlitFlame(&context, w: w, h: h, minDim: minDim, time: time, animate: animate)
+                drawUnlitFlame(&context, w: w, h: h, minDim: minDim, time: 0, animate: false)
             }
         }
     }

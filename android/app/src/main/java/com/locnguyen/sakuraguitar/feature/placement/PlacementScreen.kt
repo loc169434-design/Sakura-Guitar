@@ -297,15 +297,18 @@ fun PlacementScreen(
     onApplyPlacement: (PlacementCompletionResult) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    referenceA4Hz: Int = 440,
     viewModel: PlacementViewModel = viewModel()
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
     val liveReading by audioEngine.reading.collectAsState()
     val liveChroma by audioEngine.chroma.collectAsState()
+    val onsetCounter by audioEngine.onsetCounter.collectAsState()
     val isListening by audioEngine.isListening.collectAsState()
 
     var didStartMicHere by remember { mutableStateOf(false) }
+    var lastStrumOnset by remember { mutableStateOf(onsetCounter) }
 
     LaunchedEffect(curriculum) {
         viewModel.handleIntent(PlacementIntent.InitializeQuiz(curriculum))
@@ -337,13 +340,14 @@ fun PlacementScreen(
     }
 
     // Live Mic evaluation during MIC_CHECK stage
-    LaunchedEffect(uiState.stage, uiState.micPhase, liveReading, liveChroma) {
+    LaunchedEffect(uiState.stage, uiState.micPhase, liveReading, liveChroma, onsetCounter, referenceA4Hz) {
         if (uiState.stage != PlacementStage.MIC_CHECK) return@LaunchedEffect
+        val safeReference = referenceA4Hz.coerceIn(435, 445)
         when (uiState.micPhase) {
             MicTaskPhase.OPEN_STRING -> {
                 val targetMidi = curriculum.placement.micTasks.openStrings.targets.firstOrNull() ?: 64
                 val reading = liveReading ?: return@LaunchedEffect
-                val cents = abs(Pitch.cents(reading.frequency, from = Pitch.frequency(targetMidi)))
+                val cents = abs(Pitch.cents(reading.frequency, from = Pitch.frequency(targetMidi, reference = safeReference)))
                 if (cents <= PLACEMENT_NOTE_TOLERANCE_CENTS) {
                     delay(180L)
                     viewModel.handleIntent(
@@ -356,7 +360,7 @@ fun PlacementScreen(
                 val target = curriculum.placement.micTasks.fretted.targets.firstOrNull()
                 val targetMidi = target?.midi ?: 60
                 val reading = liveReading ?: return@LaunchedEffect
-                val cents = abs(Pitch.cents(reading.frequency, from = Pitch.frequency(targetMidi)))
+                val cents = abs(Pitch.cents(reading.frequency, from = Pitch.frequency(targetMidi, reference = safeReference)))
                 if (cents <= PLACEMENT_NOTE_TOLERANCE_CENTS) {
                     delay(180L)
                     viewModel.handleIntent(
@@ -369,8 +373,14 @@ fun PlacementScreen(
                 val chordName = curriculum.placement.micTasks.strum.chords.firstOrNull() ?: "Em"
                 val shape = curriculum.chord(chordName) ?: return@LaunchedEffect
                 val frame = liveChroma ?: return@LaunchedEffect
+                val isNewOnset = onsetCounter != lastStrumOnset
+                if (isNewOnset) {
+                    lastStrumOnset = onsetCounter
+                }
                 val pcs = ChordRecognizer.pitchClasses(shape.frets)
-                if (ChordRecognizer.matches(frame.bins, pcs, threshold = PLACEMENT_CHORD_THRESHOLD).matched) {
+                if ((isNewOnset || frame.confidence >= 0.35f) &&
+                    ChordRecognizer.matches(frame.bins, pcs, threshold = PLACEMENT_CHORD_THRESHOLD).matched
+                ) {
                     delay(180L)
                     viewModel.handleIntent(
                         PlacementIntent.RecordMicPhaseSuccess(MicTaskPhase.CHORD_STRUM, placementModel)
@@ -432,9 +442,11 @@ fun PlacementScreen(
                         padding = 18.dp
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceEvenly
+                            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AutoAwesome,
@@ -692,9 +704,11 @@ fun PlacementScreen(
                         padding = 16.dp
                     ) {
                         Column(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState()),
                             horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.SpaceEvenly
+                            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
                         ) {
                             Text(
                                 text = "KIỂM TRA TIẾNG ĐÀN THỰC TẾ (TUỲ CHỌN)",
@@ -786,9 +800,11 @@ fun PlacementScreen(
                                 padding = 16.dp
                             ) {
                                 Column(
-                                    modifier = Modifier.fillMaxSize(),
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .verticalScroll(rememberScrollState()),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.SpaceEvenly
+                                    verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                                 ) {
                                     Text(
                                         text = "CẤP ĐỘ ĐỀ XUẤT CHO BẠN",

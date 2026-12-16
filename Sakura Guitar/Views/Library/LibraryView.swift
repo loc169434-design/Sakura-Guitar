@@ -26,10 +26,18 @@ struct LibraryView: View {
     let open: (GuitarRoute) -> Void
     let onImport: () -> Void
 
+    private static var initialFilter: LibraryFilter {
+        #if DEBUG
+        return UserDefaults.standard.string(forKey: "libraryFilter").flatMap(LibraryFilter.init(rawValue:)) ?? .all
+        #else
+        return .all
+        #endif
+    }
+
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @State private var thumbnails: [UUID: UIImage] = [:]
     @State private var curriculum = Curriculum.bundled()
-    @State private var filter: LibraryFilter = .all
+    @State private var filter: LibraryFilter = Self.initialFilter
     @State private var searchText: String = ""
     @State private var selectedArtist: String?
     @State private var selection: LibrarySelection?
@@ -232,6 +240,11 @@ struct LibraryView: View {
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
+        .dropDestination(for: Data.self) { items, _ in
+            handleDroppedData(items)
+        } isTargeted: { targeted in
+            isDropTargeted = targeted
+        }
         .onAppear {
             if curriculum == nil { curriculum = Curriculum.bundled() }
             reloadThumbnails()
@@ -297,6 +310,8 @@ struct LibraryView: View {
                     }
                 }
                 .padding(.bottom, 2.5)
+                .frame(minHeight: 44)
+                .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)
@@ -323,13 +338,16 @@ struct LibraryView: View {
                     Image(systemName: "xmark.circle.fill")
                         .font(.caption)
                         .foregroundStyle(GuitarTheme.muted)
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Xoá tìm kiếm")
             }
         }
-        .padding(.horizontal, 12)
-        .frame(height: compact ? 34 : 38)
+        .padding(.leading, 12)
+        .padding(.trailing, searchText.isEmpty ? 12 : 2)
+        .frame(height: compact ? 38 : 42)
         .background(GuitarTheme.surface, in: Capsule())
         .overlay(
             Capsule()
@@ -367,6 +385,8 @@ struct LibraryView: View {
                             Capsule()
                                 .stroke(allActive ? GuitarTheme.primary : GuitarTheme.border, lineWidth: 1.3)
                         )
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
 
@@ -416,6 +436,8 @@ struct LibraryView: View {
                             Capsule()
                                 .stroke(active ? GuitarTheme.primary : GuitarTheme.border, lineWidth: 1.3)
                         )
+                        .frame(minHeight: 44)
+                        .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                 }
@@ -434,6 +456,10 @@ struct LibraryView: View {
 
         return ScrollView(showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 14) {
+                if filter == .imported || isWide || isDropTargeted || isDropImporting || dropError != nil {
+                    dropZoneCard
+                }
+
                 if filter == .all || filter == .imported {
                     if !visibleImported.isEmpty {
                         SectionHeader("Đã quét", icon: "doc.text.image", tint: GuitarTheme.mint) {
@@ -462,8 +488,6 @@ struct LibraryView: View {
                                 }
                             }
                         }
-                    } else if filter == .imported {
-                        dropZoneCard
                     }
                 }
 
@@ -641,7 +665,7 @@ struct LibraryView: View {
                 searchText = ""
                 selectedArtist = nil
             }
-            .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 38))
+            .buttonStyle(GuitarButtonStyle(primary: false, minHeight: 44))
         }
         .frame(maxWidth: .infinity)
         .guitarCard()
@@ -754,9 +778,11 @@ struct LibraryView: View {
                     Label("Chơi", systemImage: "play.fill")
                         .font(.caption2.weight(.bold))
                         .foregroundStyle(.white)
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .padding(.horizontal, 11)
+                        .padding(.vertical, 6)
                         .background(GuitarTheme.primary, in: Capsule())
+                        .frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
             }
@@ -798,6 +824,8 @@ struct LibraryView: View {
                                 }
                             }
                             .padding(.bottom, 2)
+                            .frame(minHeight: 44)
+                            .contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
                     .fixedSize(horizontal: true, vertical: false)
@@ -848,11 +876,6 @@ struct LibraryView: View {
                 )
             }
             .buttonStyle(.plain)
-            .dropDestination(for: Data.self) { items, _ in
-                handleDroppedData(items)
-            } isTargeted: { targeted in
-                isDropTargeted = targeted
-            }
 
             if let dropError {
                 GuitarNotice(message: dropError, icon: "exclamationmark.triangle.fill", tint: GuitarTheme.warning)
@@ -1033,6 +1056,8 @@ struct LibraryView: View {
                         Label("Mở trình chỉnh sửa & ảnh gốc", systemImage: "pencil.and.outline")
                             .font(.subheadline.weight(.bold))
                             .foregroundStyle(GuitarTheme.teal)
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }

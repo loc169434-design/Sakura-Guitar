@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -37,6 +38,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,11 +76,16 @@ private const val MAX_BPM = 220
 private const val AUTO_SPEEDUP_BAR_INTERVAL = 4
 private const val MAX_TAP_INTERVAL_MS = 2_500L
 
-enum class MetronomeMeter(val label: String, val beatsPerBar: Int) {
-    FOUR_FOUR("4/4", 4),
-    THREE_FOUR("3/4", 3),
-    TWO_FOUR("2/4", 2),
-    SIX_EIGHT("6/8", 6)
+enum class MetronomeMeter(
+    val label: String,
+    val beatsPerBar: Int,
+    val pulseScale: Double = 1.0,
+    val secondaryAccentBeat: Int? = null
+) {
+    FOUR_FOUR("4/4", 4, pulseScale = 1.0),
+    THREE_FOUR("3/4", 3, pulseScale = 1.0),
+    TWO_FOUR("2/4", 2, pulseScale = 1.0),
+    SIX_EIGHT("6/8", 6, pulseScale = 0.5, secondaryAccentBeat = 3)
 }
 
 enum class MetronomeSubdivision(val label: String, val multiplier: Int) {
@@ -230,6 +240,9 @@ fun MetronomeScreen(
     viewModel: MetronomeViewModel = viewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
+    val isEnginePlaying by soundEngine.isPlaying.collectAsState()
+    var didStartMetronomeLoop by remember { mutableStateOf(false) }
+    var sliderDraftBpm by remember(uiState.tempoBpm) { mutableFloatStateOf(uiState.tempoBpm.toFloat()) }
 
     // Drive low-latency audio metronome loop whenever parameters or running state change
     LaunchedEffect(
@@ -244,17 +257,31 @@ fun MetronomeScreen(
                 tempo = uiState.tempoBpm,
                 beatsPerBar = uiState.meter.beatsPerBar,
                 subdivision = uiState.subdivision.multiplier,
-                accentFirst = uiState.shouldAccentFirstBeat
+                accentFirst = uiState.shouldAccentFirstBeat,
+                pulseScale = uiState.meter.pulseScale,
+                secondaryAccentBeat = uiState.meter.secondaryAccentBeat
             )
+            didStartMetronomeLoop = true
         } else {
+            didStartMetronomeLoop = false
             soundEngine.stop()
         }
     }
 
-    // Visual pendulum & beat orb synchronized loop
-    LaunchedEffect(uiState.isRunning, uiState.tempoBpm) {
+    LaunchedEffect(isEnginePlaying) {
+        if (uiState.isRunning && didStartMetronomeLoop && !isEnginePlaying) {
+            didStartMetronomeLoop = false
+            viewModel.handleIntent(MetronomeIntent.StopRunning)
+        }
+    }
+
+    // Visual pendulum & beat orb synchronized loop (honors 6/8 eighth-note pulseScale = 0.5)
+    LaunchedEffect(uiState.isRunning, uiState.tempoBpm, uiState.meter) {
         if (!uiState.isRunning) return@LaunchedEffect
-        val beatMs = (60_000L / uiState.tempoBpm.coerceAtLeast(MIN_BPM)).coerceAtLeast(120L)
+        val beatMs = ((60_000.0 * uiState.meter.pulseScale) / uiState.tempoBpm.coerceAtLeast(MIN_BPM).toDouble())
+            .roundToInt()
+            .toLong()
+            .coerceAtLeast(90L)
         while (uiState.isRunning) {
             delay(beatMs)
             viewModel.handleIntent(MetronomeIntent.OnVisualBeatStep)
@@ -334,7 +361,9 @@ fun MetronomeScreen(
                     padding = if (isCompactHeight) 10.dp else 14.dp
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState()),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -346,10 +375,13 @@ fun MetronomeScreen(
                             for (beatIdx in 0 until uiState.meter.beatsPerBar) {
                                 val isCurrent = uiState.isRunning && uiState.activeBeatIndex == beatIdx
                                 val isAccent = beatIdx == 0 && uiState.shouldAccentFirstBeat
+                                val isSecondaryAccent = beatIdx == uiState.meter.secondaryAccentBeat
                                 val orbColor = when {
                                     isCurrent && isAccent -> GuitarTheme.gold
+                                    isCurrent && isSecondaryAccent -> GuitarTheme.teal
                                     isCurrent -> GuitarTheme.primary
                                     isAccent -> GuitarTheme.gold.copy(alpha = 0.25f)
+                                    isSecondaryAccent -> GuitarTheme.teal.copy(alpha = 0.22f)
                                     else -> GuitarTheme.border
                                 }
                                 Box(
@@ -374,6 +406,7 @@ fun MetronomeScreen(
                             isRunning = uiState.isRunning,
                             pendulumRight = uiState.pendulumRight,
                             tempoBpm = uiState.tempoBpm,
+                            pulseScale = uiState.meter.pulseScale,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(if (isCompactHeight) 74.dp else 108.dp)
@@ -398,7 +431,7 @@ fun MetronomeScreen(
                                 modifier = Modifier.padding(horizontal = 8.dp)
                             ) {
                                 Text(
-                                    text = "${uiState.tempoBpm}",
+                                    text = "${sliderDraftBpm.roundToInt()}",
                                     color = GuitarTheme.ink,
                                     fontSize = if (isCompactHeight) 30.sp else 38.sp,
                                     fontWeight = FontWeight.Black
@@ -422,9 +455,15 @@ fun MetronomeScreen(
                         }
 
                         Slider(
-                            value = uiState.tempoBpm.toFloat(),
-                            onValueChange = {
-                                viewModel.handleIntent(MetronomeIntent.SetTempo(it.roundToInt()))
+                            value = sliderDraftBpm,
+                            onValueChange = { nextVal ->
+                                sliderDraftBpm = nextVal
+                                if (!uiState.isRunning) {
+                                    viewModel.handleIntent(MetronomeIntent.SetTempo(nextVal.roundToInt()))
+                                }
+                            },
+                            onValueChangeFinished = {
+                                viewModel.handleIntent(MetronomeIntent.SetTempo(sliderDraftBpm.roundToInt()))
                             },
                             valueRange = MIN_BPM.toFloat()..MAX_BPM.toFloat(),
                             colors = SliderDefaults.colors(
@@ -601,11 +640,12 @@ private fun TempoDeltaPill(
 ) {
     Box(
         modifier = Modifier
+            .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(GuitarTheme.surfaceRaised)
             .border(1.dp, GuitarTheme.borderStrong, RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -622,6 +662,7 @@ private fun MetronomePendulumCanvas(
     isRunning: Boolean,
     pendulumRight: Boolean,
     tempoBpm: Int,
+    pulseScale: Double = 1.0,
     modifier: Modifier = Modifier
 ) {
     val targetDeg = when {
@@ -629,7 +670,9 @@ private fun MetronomePendulumCanvas(
         pendulumRight -> 34f
         else -> -34f
     }
-    val durationMs = (60_000 / tempoBpm.coerceIn(MIN_BPM, MAX_BPM)).coerceIn(180, 1400)
+    val durationMs = ((60_000.0 * pulseScale) / tempoBpm.coerceIn(MIN_BPM, MAX_BPM).toDouble())
+        .roundToInt()
+        .coerceIn(110, 1400)
     val animatedDeg by animateFloatAsState(
         targetValue = targetDeg,
         animationSpec = tween(durationMillis = durationMs),

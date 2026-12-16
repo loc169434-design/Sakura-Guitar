@@ -7,6 +7,8 @@ struct ProgramSetupView: View {
     let onSave: (ProgramPlan) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var step = 0
     @State private var length: Int
     @State private var weekdays: Set<Int>
@@ -55,33 +57,38 @@ struct ProgramSetupView: View {
     }
 
     var body: some View {
+        let isCompactHeight = verticalSizeClass == .compact
         NavigationStack {
-            VStack(spacing: 18) {
+            VStack(spacing: isCompactHeight ? 12 : 18) {
                 progressDots
 
-                switch step {
-                case 0: durationLengthStep
-                case 1: weekdaysStep
-                case 2: dailyMinutesStep
-                case 3: reminderStep
-                default: summaryStep
+                ScrollView(showsIndicators: false) {
+                    Group {
+                        switch step {
+                        case 0: durationLengthStep
+                        case 1: weekdaysStep
+                        case 2: dailyMinutesStep
+                        case 3: reminderStep(isCompactHeight: isCompactHeight)
+                        default: summaryStep
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 4)
                 }
-
-                Spacer()
 
                 HStack(spacing: 12) {
                     if step > 0 {
                         Button("Quay lại") {
-                            withAnimation { step -= 1 }
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { step -= 1 }
                         }
-                        .buttonStyle(GuitarButtonStyle(primary: false))
+                        .buttonStyle(GuitarButtonStyle(primary: false, minHeight: isCompactHeight ? 46 : 52))
                     }
 
                     if step < 4 {
                         Button("Tiếp") {
-                            withAnimation { step += 1 }
+                            withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { step += 1 }
                         }
-                        .buttonStyle(GuitarButtonStyle(primary: true))
+                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 46 : 52))
                         .disabled(step == 1 && weekdays.count < 3)
                     } else {
                         Button(existingPlan == nil ? "Tạo lộ trình" : "Lưu lịch") {
@@ -90,11 +97,11 @@ struct ProgramSetupView: View {
                             onSave(saved)
                             dismiss()
                         }
-                        .buttonStyle(GuitarButtonStyle(primary: true))
+                        .buttonStyle(GuitarButtonStyle(primary: true, minHeight: isCompactHeight ? 46 : 52))
                     }
                 }
             }
-            .padding(20)
+            .padding(isCompactHeight ? 14 : 20)
             .foregroundStyle(GuitarTheme.ink)
             .background(GuitarTheme.background.ignoresSafeArea())
             .navigationTitle("Lập lịch học")
@@ -230,7 +237,7 @@ struct ProgramSetupView: View {
         }
     }
 
-    private var reminderStep: some View {
+    private func reminderStep(isCompactHeight: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Nhắc giờ tập")
                 .font(.system(.title2, design: .rounded, weight: .bold))
@@ -241,10 +248,22 @@ struct ProgramSetupView: View {
                     .tint(GuitarTheme.mint)
 
                 if reminderEnabled {
-                    DatePicker("Giờ tập", selection: $reminderTime, displayedComponents: .hourAndMinute)
-                        .datePickerStyle(.wheel)
-                        .labelsHidden()
-                        .frame(maxWidth: .infinity)
+                    if isCompactHeight {
+                        HStack {
+                            Text("Giờ nhắc mỗi ngày")
+                                .font(.subheadline.weight(.semibold))
+                                .foregroundStyle(GuitarTheme.muted)
+                            Spacer()
+                            DatePicker("Giờ tập", selection: $reminderTime, displayedComponents: .hourAndMinute)
+                                .datePickerStyle(.compact)
+                                .labelsHidden()
+                        }
+                    } else {
+                        DatePicker("Giờ tập", selection: $reminderTime, displayedComponents: .hourAndMinute)
+                            .datePickerStyle(.wheel)
+                            .labelsHidden()
+                            .frame(maxWidth: .infinity)
+                    }
                 }
             }
             .guitarCard()

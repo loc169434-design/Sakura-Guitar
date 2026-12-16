@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -489,7 +490,7 @@ private fun LibraryHeaderBar(
                         GuitarPillButton(
                             text = chip.title,
                             isSelected = uiState.filter == chip,
-                            minHeight = if (isCompactHeight) 32.dp else 36.dp,
+                            minHeight = 44.dp,
                             onClick = { onSelectFilter(chip) }
                         )
                     }
@@ -509,7 +510,7 @@ private fun LibraryHeaderBar(
                     icon = Icons.Rounded.CameraAlt,
                     isSelected = true,
                     activeTint = GuitarTheme.primary,
-                    minHeight = if (isCompactHeight) 32.dp else 36.dp,
+                    minHeight = 44.dp,
                     onClick = onOpenScanner
                 )
             }
@@ -529,7 +530,7 @@ private fun LibraryHeaderBar(
                         GuitarPillButton(
                             text = chip.title,
                             isSelected = uiState.filter == chip,
-                            minHeight = 31.dp,
+                            minHeight = 44.dp,
                             onClick = { onSelectFilter(chip) }
                         )
                     }
@@ -538,7 +539,7 @@ private fun LibraryHeaderBar(
                     text = "Quét Tab",
                     icon = Icons.Rounded.CameraAlt,
                     isSelected = true,
-                    minHeight = 31.dp,
+                    minHeight = 44.dp,
                     onClick = onOpenScanner
                 )
             }
@@ -580,7 +581,7 @@ private fun LibraryHeaderBar(
                     val allActive = uiState.selectedArtist == null
                     Box(
                         modifier = Modifier
-                            .height(if (isCompactHeight) 27.dp else 31.dp)
+                            .defaultMinSize(minHeight = 44.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
                                 if (allActive) GuitarTheme.mintSoft else GuitarTheme.surface,
@@ -592,7 +593,7 @@ private fun LibraryHeaderBar(
                                 RoundedCornerShape(50)
                             )
                             .clickable { onSelectArtist(null) }
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -608,7 +609,7 @@ private fun LibraryHeaderBar(
                     val isSelected = uiState.selectedArtist == item.artist
                     Row(
                         modifier = Modifier
-                            .height(if (isCompactHeight) 27.dp else 31.dp)
+                            .defaultMinSize(minHeight = 44.dp)
                             .clip(RoundedCornerShape(50))
                             .background(
                                 if (isSelected) GuitarTheme.mintSoft else GuitarTheme.surface,
@@ -620,7 +621,7 @@ private fun LibraryHeaderBar(
                                 RoundedCornerShape(50)
                             )
                             .clickable { onSelectArtist(item.artist) }
-                            .padding(start = 4.dp, end = 9.dp),
+                            .padding(start = 6.dp, end = 10.dp, top = 4.dp, bottom = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -666,7 +667,7 @@ private fun LibrarySearchPill(
 ) {
     Row(
         modifier = modifier
-            .height(if (isCompact) 32.dp else 36.dp)
+            .defaultMinSize(minHeight = 44.dp)
             .background(GuitarTheme.surface, RoundedCornerShape(50))
             .border(
                 1.4.dp,
@@ -868,7 +869,7 @@ private fun LibraryMasterListColumn(
                     GuitarTactileButton(
                         text = "Xoá bộ lọc",
                         isPrimary = false,
-                        minHeight = 38.dp,
+                        minHeight = 44.dp,
                         onClick = onClearFilters
                     )
                 }
@@ -981,14 +982,20 @@ private fun LibrarySongCard(
             }
 
             if (onDelete != null) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "Xoá bản quét",
-                    tint = GuitarTheme.pink,
+                Box(
                     modifier = Modifier
-                        .size(18.dp)
-                        .clickable(onClick = onDelete)
-                )
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onDelete),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "Xoá bản quét",
+                        tint = GuitarTheme.pink,
+                        modifier = Modifier.size(19.dp)
+                    )
+                }
             }
         }
 
@@ -1016,12 +1023,13 @@ private fun LibrarySongCard(
             Spacer(modifier = Modifier.weight(1f))
             Row(
                 modifier = Modifier
+                    .defaultMinSize(minHeight = 44.dp)
                     .clip(RoundedCornerShape(50))
                     .background(GuitarTheme.primary, RoundedCornerShape(50))
                     .clickable(onClick = onPlayNow)
-                    .padding(horizontal = 9.dp, vertical = 4.dp),
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.PlayArrow,

@@ -1,4 +1,3 @@
-import Combine
 import SwiftUI
 
 struct ChordTrainerView: View {
@@ -7,8 +6,10 @@ struct ChordTrainerView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.capoFret") private var capoFret: Int = 0
+    @AppStorage("guitar.chordVisualMode") private var chordVisualMode: String = "3d"
     @AppStorage("studio.chordTrainer.hand3D") private var showHand3D = true
     @AppStorage("studio.bestChordCPM.v1") private var overallBestCPM = 0
 
@@ -41,8 +42,7 @@ struct ChordTrainerView: View {
     @State private var startDate: Date = .now
     @State private var lastSwitchDate: Date = .distantPast
     @State private var records: [String: Int] = Self.loadRecords()
-
-    private let pollTimer = Timer.publish(every: 0.08, on: .main, in: .common).autoconnect()
+    @State private var pollTask: Task<Void, Never>?
 
     private var isWide: Bool {
         GuitarTheme.isWide(horizontalSizeClass)
@@ -52,9 +52,17 @@ struct ChordTrainerView: View {
         presets.first(where: { $0.id == selectedPresetID }) ?? presets[0]
     }
 
+    private func distinctPartner(for chordName: String) -> String {
+        if let other = curriculum?.chords.first(where: { $0.name != chordName })?.name {
+            return other
+        }
+        return chordName == "G" ? "C" : "G"
+    }
+
     private var activeChordNames: [String] {
         if selectedPresetID == "custom" {
-            return [customChordA, customChordB == customChordA ? "G" : customChordB]
+            let second = customChordB == customChordA ? distinctPartner(for: customChordA) : customChordB
+            return [customChordA, second]
         }
         return activePreset.chords
     }
@@ -148,22 +156,14 @@ struct ChordTrainerView: View {
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onReceive(pollTimer) { _ in
-            guard isRunning else { return }
-            let elapsed = Date.now.timeIntervalSince(startDate)
-            let rem = max(0, 60.0 - elapsed)
-            remainingSeconds = rem
-            if rem <= 0 {
-                completeRound()
-                return
+        .onChange(of: audio.mode) { _, newMode in
+            if isRunning && useMic && newMode == .idle && audio.error == nil {
+                stopRound()
             }
-            if useMic, let chroma = audio.chroma, let shape = currentShape {
-                let shiftedFrets = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
-                let targetPCs = ChordRecognizer.pitchClasses(frets: shiftedFrets)
-                if ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: targetPCs, threshold: 0.50).matched,
-                   Date.now.timeIntervalSince(lastSwitchDate) >= 0.38 {
-                    advanceSwitch(playTone: false)
-                }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background && isRunning {
+                stopRound()
             }
         }
         .onDisappear {
@@ -222,8 +222,11 @@ struct ChordTrainerView: View {
                                 Capsule()
                                     .stroke(selected ? .clear : GuitarTheme.border, lineWidth: 1.5)
                             )
+                            .frame(minHeight: 44)
+                            .contentShape(Capsule())
                         }
                         .buttonStyle(.plain)
+                        .disabled(isRunning)
                     }
                 }
             }
@@ -231,13 +234,19 @@ struct ChordTrainerView: View {
             Button {
                 showHand3D.toggle()
             } label: {
-                Label(showHand3D ? "Tay 3D" : "Sơ đồ", systemImage: showHand3D ? "hand.raised.fill" : "square.grid.3x3.fill")
+                let isPhoto = chordVisualMode == "photo"
+                Label(
+                    showHand3D ? (isPhoto ? "Ảnh thật" : "Tay 3D") : "Sơ đồ",
+                    systemImage: showHand3D ? (isPhoto ? "camera.fill" : "hand.raised.fill") : "square.grid.3x3.fill"
+                )
                     .font(.system(.caption, design: .rounded, weight: .bold))
                     .foregroundStyle(showHand3D ? .white : GuitarTheme.ink)
                     .padding(.horizontal, 11)
                     .frame(minHeight: 36)
                     .background(showHand3D ? GuitarTheme.teal : GuitarTheme.surface, in: Capsule())
                     .overlay(Capsule().stroke(showHand3D ? .clear : GuitarTheme.border, lineWidth: 1.5))
+                    .frame(minHeight: 44)
+                    .contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .fixedSize(horizontal: true, vertical: false)
@@ -245,7 +254,8 @@ struct ChordTrainerView: View {
     }
 
     private func customChordBar(chords: [ChordShape]) -> some View {
-        HStack(spacing: 12) {
+        let partnerOptions = chords.filter { $0.name != customChordA }
+        return HStack(spacing: 12) {
             Text("Tuỳ chọn:")
                 .font(.caption.weight(.bold))
                 .foregroundStyle(GuitarTheme.muted)
@@ -256,17 +266,19 @@ struct ChordTrainerView: View {
             }
             .pickerStyle(.menu)
             .tint(GuitarTheme.mint)
+            .disabled(isRunning)
 
             Image(systemName: "arrow.left.arrow.right")
                 .foregroundStyle(GuitarTheme.muted)
 
             Picker("Hợp âm 2", selection: $customChordB) {
-                ForEach(chords) { chord in
+                ForEach(partnerOptions.isEmpty ? chords : partnerOptions) { chord in
                     Text(chord.name).tag(chord.name)
                 }
             }
             .pickerStyle(.menu)
             .tint(GuitarTheme.teal)
+            .disabled(isRunning)
 
             Spacer()
         }
@@ -274,6 +286,26 @@ struct ChordTrainerView: View {
         .padding(.vertical, 6)
         .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(GuitarTheme.border, lineWidth: 1.5))
+        .onChange(of: customChordA) { _, newA in
+            if customChordB == newA {
+                customChordB = distinctPartner(for: newA)
+            }
+            if !isRunning {
+                finishedCount = nil
+                stepIndex = 0
+                switches = 0
+            }
+        }
+        .onChange(of: customChordB) { _, newB in
+            if newB == customChordA {
+                customChordB = distinctPartner(for: customChordA)
+            }
+            if !isRunning {
+                finishedCount = nil
+                stepIndex = 0
+                switches = 0
+            }
+        }
     }
 
     private func threeColumnWorkspace(isCompactHeight: Bool) -> some View {
@@ -284,7 +316,8 @@ struct ChordTrainerView: View {
             if showHand3D && !trainerPoses.isEmpty {
                 VStack(spacing: isCompactHeight ? 6 : 10) {
                     HStack {
-                        Text("Mô phỏng Tay 3D · Mục tiêu: \(currentTargetName)")
+                        let visualLabel = (!isRunning && chordVisualMode == "photo") ? "Ảnh tay thật" : "Mô phỏng Tay 3D"
+                        Text("\(visualLabel) · Mục tiêu: \(currentTargetName)")
                             .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.ink)
                         Spacer()
@@ -305,7 +338,7 @@ struct ChordTrainerView: View {
                         poses: trainerPoses,
                         audio: audio,
                         compact: true,
-                        minimalOverlay: true,
+                        minimalOverlay: isRunning,
                         externalPoseIndex: stepIndex % max(1, trainerPoses.count)
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -417,19 +450,23 @@ struct ChordTrainerView: View {
         isCompactHeight: Bool
     ) -> some View {
         VStack(spacing: isCompactHeight ? 6 : 12) {
-            HStack {
+            HStack(spacing: 6) {
                 Text(title)
                     .font(.caption.weight(.bold))
                     .foregroundStyle(highlight ? .white : GuitarTheme.muted)
+                    .lineLimit(1)
+                    .fixedSize(horizontal: true, vertical: false)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 4)
                     .background(highlight ? GuitarTheme.primary : GuitarTheme.raised, in: Capsule())
 
-                Spacer()
+                Spacer(minLength: 4)
 
                 Text(name)
                     .font(.system(isCompactHeight ? .title2 : .largeTitle, design: .rounded, weight: .bold))
                     .foregroundStyle(highlight ? GuitarTheme.ink : GuitarTheme.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.55)
             }
 
             Spacer(minLength: 0)
@@ -472,7 +509,7 @@ struct ChordTrainerView: View {
                 Button("Dừng") {
                     stopRound()
                 }
-                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: isCompactHeight ? 42 : 48))
+                .buttonStyle(GuitarButtonStyle(primary: false, minHeight: isCompactHeight ? 44 : 48))
             }
         } else {
             Button {
@@ -516,6 +553,10 @@ struct ChordTrainerView: View {
     }
 
     private func startRound() {
+        pollTask?.cancel()
+        if selectedPresetID == "custom" && customChordB == customChordA {
+            customChordB = distinctPartner(for: customChordA)
+        }
         finishedCount = nil
         switches = 0
         stepIndex = 0
@@ -527,6 +568,31 @@ struct ChordTrainerView: View {
             audio.listen(checkOverlap: false)
         } else {
             audio.stop()
+        }
+        pollTask = Task { @MainActor in
+            while !Task.isCancelled && isRunning {
+                pollRoundTick()
+                try? await Task.sleep(for: .milliseconds(80))
+            }
+        }
+    }
+
+    private func pollRoundTick() {
+        guard isRunning else { return }
+        let elapsed = Date.now.timeIntervalSince(startDate)
+        let rem = max(0, 60.0 - elapsed)
+        remainingSeconds = rem
+        if rem <= 0 {
+            completeRound()
+            return
+        }
+        if useMic, let chroma = audio.chroma, let shape = currentShape {
+            let shiftedFrets = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
+            let targetPCs = ChordRecognizer.pitchClasses(frets: shiftedFrets)
+            if ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: targetPCs, threshold: 0.50).matched,
+               Date.now.timeIntervalSince(lastSwitchDate) >= 0.38 {
+                advanceSwitch(playTone: false)
+            }
         }
     }
 
@@ -551,6 +617,8 @@ struct ChordTrainerView: View {
     }
 
     private func completeRound() {
+        pollTask?.cancel()
+        pollTask = nil
         isRunning = false
         audio.stop()
         finishedCount = switches
@@ -565,6 +633,8 @@ struct ChordTrainerView: View {
     }
 
     private func stopRound() {
+        pollTask?.cancel()
+        pollTask = nil
         isRunning = false
         audio.stop()
     }

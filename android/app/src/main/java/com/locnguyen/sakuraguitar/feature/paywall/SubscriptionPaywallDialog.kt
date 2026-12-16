@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -46,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.locnguyen.sakuraguitar.BuildConfig
 import com.locnguyen.sakuraguitar.core.progression.BillingManager
 import com.locnguyen.sakuraguitar.core.progression.HeartsState
 import com.locnguyen.sakuraguitar.core.progression.PurchaseOutcome
@@ -111,13 +113,14 @@ private val PRO_BENEFIT_ITEMS: List<String> = listOf(
 sealed interface PaywallIntent {
     data class SelectPlan(val planKey: String) : PaywallIntent
     data class UpdateCountdown(val countdownText: String?) : PaywallIntent
-    data class SetFeedbackBanner(val message: String?) : PaywallIntent
+    data class SetFeedbackBanner(val message: String?, val isWarning: Boolean = false) : PaywallIntent
 }
 
 data class PaywallUiState(
     val selectedPlanKey: String = PLAN_KEY_YEAR,
     val countdownText: String? = null,
-    val feedbackBanner: String? = null
+    val feedbackBanner: String? = null,
+    val isWarningBanner: Boolean = false
 )
 
 class PaywallViewModel : ViewModel() {
@@ -127,7 +130,13 @@ class PaywallViewModel : ViewModel() {
     fun handleIntent(intent: PaywallIntent) {
         when (intent) {
             is PaywallIntent.SelectPlan -> {
-                _uiState.update { it.copy(selectedPlanKey = intent.planKey, feedbackBanner = null) }
+                _uiState.update {
+                    it.copy(
+                        selectedPlanKey = intent.planKey,
+                        feedbackBanner = null,
+                        isWarningBanner = false
+                    )
+                }
             }
 
             is PaywallIntent.UpdateCountdown -> {
@@ -135,7 +144,12 @@ class PaywallViewModel : ViewModel() {
             }
 
             is PaywallIntent.SetFeedbackBanner -> {
-                _uiState.update { it.copy(feedbackBanner = intent.message) }
+                _uiState.update {
+                    it.copy(
+                        feedbackBanner = intent.message,
+                        isWarningBanner = intent.isWarning
+                    )
+                }
             }
         }
     }
@@ -194,7 +208,9 @@ fun SubscriptionPaywallDialog(
                 padding = if (isCompactHeight) 12.dp else 18.dp
             ) {
                 Column(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 8.dp else 12.dp)
                 ) {
                     // Header row
@@ -243,24 +259,20 @@ fun SubscriptionPaywallDialog(
                         CircleIconButton(
                             icon = Icons.Rounded.Close,
                             contentDescription = "Đóng",
+                            size = 44.dp,
                             onClick = onDismiss
                         )
                     }
 
                     // 2-Column Body
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         // Left Column: Current Hearts Status + 4 Benefits + Debug Helpers
                         Column(
-                            modifier = Modifier
-                                .weight(0.48f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.weight(0.48f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 // Hearts Status Card
@@ -334,47 +346,48 @@ fun SubscriptionPaywallDialog(
                                 }
                             }
 
-                            // Debug controls for QA / Sandbox testing
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                GuitarPillButton(
-                                    text = "Debug: +5 ❤️",
-                                    isSelected = false,
-                                    accent = GuitarTheme.coralRose,
-                                    onClick = {
-                                        onDebugRefillHearts()
-                                        viewModel.handleIntent(
-                                            PaywallIntent.SetFeedbackBanner("Đã nạp đầy 5/5 trái tim (Debug)")
-                                        )
-                                    }
-                                )
-                                if (heartsState.isSubscriber) {
+                            // Debug controls strictly gated behind BuildConfig.DEBUG
+                            if (BuildConfig.DEBUG) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
                                     GuitarPillButton(
-                                        text = "Debug: Về bản Free",
+                                        text = "Debug: +5 ❤️",
                                         isSelected = false,
-                                        accent = GuitarTheme.inkMuted,
+                                        accent = GuitarTheme.coralRose,
+                                        minHeight = 44.dp,
                                         onClick = {
-                                            onDebugResetFree()
+                                            onDebugRefillHearts()
                                             viewModel.handleIntent(
-                                                PaywallIntent.SetFeedbackBanner("Đã chuyển về tài khoản Free (Debug)")
+                                                PaywallIntent.SetFeedbackBanner("Đã nạp đầy 5/5 trái tim (Debug)")
                                             )
                                         }
                                     )
+                                    if (heartsState.isSubscriber) {
+                                        GuitarPillButton(
+                                            text = "Debug: Về bản Free",
+                                            isSelected = false,
+                                            accent = GuitarTheme.inkMuted,
+                                            minHeight = 44.dp,
+                                            onClick = {
+                                                onDebugResetFree()
+                                                viewModel.handleIntent(
+                                                    PaywallIntent.SetFeedbackBanner("Đã chuyển về tài khoản Free (Debug)")
+                                                )
+                                            }
+                                        )
+                                    }
                                 }
                             }
                         }
 
-                        // Right Column: 3 Tactile Plans + Purchase CTA + Restore CTA
+                        // Right Column: 3 Tactile Plans + Purchase CTA + 44dp Footer CTAs
                         Column(
-                            modifier = Modifier
-                                .weight(0.52f)
-                                .fillMaxHeight()
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.SpaceBetween
+                            modifier = Modifier.weight(0.52f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 PRO_PLAN_OPTIONS.forEach { option ->
@@ -449,10 +462,15 @@ fun SubscriptionPaywallDialog(
                             }
 
                             val banner = uiState.feedbackBanner ?: billingStatus
+                            val isWarning = uiState.isWarningBanner ||
+                                (uiState.feedbackBanner == null && !billingStatus.isNullOrBlank() &&
+                                    (billingStatus!!.contains("Không thể", ignoreCase = true) ||
+                                        billingStatus!!.contains("Chưa tìm thấy", ignoreCase = true) ||
+                                        billingStatus!!.contains("chưa hoàn tất", ignoreCase = true)))
                             if (!banner.isNullOrBlank()) {
                                 Text(
                                     text = banner,
-                                    color = GuitarTheme.teal,
+                                    color = if (isWarning) GuitarTheme.warning else GuitarTheme.teal,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(vertical = 2.dp)
@@ -474,23 +492,52 @@ fun SubscriptionPaywallDialog(
                                                 is PurchaseOutcome.Purchased -> {
                                                     onActivatePro(outcome.planKey)
                                                     viewModel.handleIntent(
-                                                        PaywallIntent.SetFeedbackBanner("Đã kích hoạt Sakura Pro thành công!")
+                                                        PaywallIntent.SetFeedbackBanner(
+                                                            message = "Đã kích hoạt Sakura Pro thành công!",
+                                                            isWarning = false
+                                                        )
                                                     )
                                                 }
                                                 is PurchaseOutcome.FallbackLocal -> {
-                                                    onActivatePro(outcome.planKey)
+                                                    if (BuildConfig.DEBUG) {
+                                                        onActivatePro(outcome.planKey)
+                                                        viewModel.handleIntent(
+                                                            PaywallIntent.SetFeedbackBanner(
+                                                                message = "Đã kích hoạt Sakura Pro (chế độ Debug cục bộ)!",
+                                                                isWarning = false
+                                                            )
+                                                        )
+                                                    } else {
+                                                        viewModel.handleIntent(
+                                                            PaywallIntent.SetFeedbackBanner(
+                                                                message = "Không thể kết nối Google Play. Vui lòng kiểm tra mạng và thử lại.",
+                                                                isWarning = true
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                                is PurchaseOutcome.Failed -> {
                                                     viewModel.handleIntent(
-                                                        PaywallIntent.SetFeedbackBanner("Đã kích hoạt Sakura Pro (chế độ ngoại tuyến)!")
+                                                        PaywallIntent.SetFeedbackBanner(
+                                                            message = outcome.message,
+                                                            isWarning = true
+                                                        )
                                                     )
                                                 }
                                                 PurchaseOutcome.Pending -> {
                                                     viewModel.handleIntent(
-                                                        PaywallIntent.SetFeedbackBanner("Giao dịch đang chờ xác nhận từ Google Play.")
+                                                        PaywallIntent.SetFeedbackBanner(
+                                                            message = "Giao dịch đang chờ xác nhận từ Google Play.",
+                                                            isWarning = false
+                                                        )
                                                     )
                                                 }
                                                 PurchaseOutcome.Cancelled -> {
                                                     viewModel.handleIntent(
-                                                        PaywallIntent.SetFeedbackBanner("Đã huỷ giao dịch.")
+                                                        PaywallIntent.SetFeedbackBanner(
+                                                            message = "Đã huỷ giao dịch.",
+                                                            isWarning = true
+                                                        )
                                                     )
                                                 }
                                             }
@@ -500,40 +547,73 @@ fun SubscriptionPaywallDialog(
                                 )
 
                                 Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable(enabled = !isPurchasing && !isRestoring) {
-                                            scope.launch {
-                                                val restoredPlan = billingManager.restorePurchases()
-                                                if (restoredPlan != null) {
-                                                    onActivatePro(restoredPlan)
-                                                    viewModel.handleIntent(
-                                                        PaywallIntent.SetFeedbackBanner("Đã khôi phục gói Sakura Pro ($restoredPlan)!")
-                                                    )
-                                                } else {
-                                                    viewModel.handleIntent(
-                                                        PaywallIntent.SetFeedbackBanner("Chưa tìm thấy giao dịch Sakura Pro trước đó.")
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        .padding(vertical = 6.dp),
-                                    horizontalArrangement = Arrangement.Center,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Restore,
-                                        contentDescription = null,
-                                        tint = GuitarTheme.inkSecondary,
-                                        modifier = Modifier.size(15.dp)
-                                    )
-                                    Text(
-                                        text = if (isRestoring) " Đang khôi phục..." else " Khôi phục giao dịch đã mua",
-                                        color = GuitarTheme.inkSecondary,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
+                                    Row(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .defaultMinSize(minHeight = 44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(GuitarTheme.surfaceRaised)
+                                            .border(1.dp, GuitarTheme.border, RoundedCornerShape(12.dp))
+                                            .clickable(enabled = !isPurchasing && !isRestoring) {
+                                                scope.launch {
+                                                    val restoredPlan = billingManager.restorePurchases()
+                                                    if (restoredPlan != null) {
+                                                        onActivatePro(restoredPlan)
+                                                        viewModel.handleIntent(
+                                                            PaywallIntent.SetFeedbackBanner(
+                                                                message = "Đã khôi phục gói Sakura Pro ($restoredPlan)!",
+                                                                isWarning = false
+                                                            )
+                                                        )
+                                                    } else {
+                                                        viewModel.handleIntent(
+                                                            PaywallIntent.SetFeedbackBanner(
+                                                                message = "Chưa tìm thấy giao dịch Sakura Pro trước đó.",
+                                                                isWarning = true
+                                                            )
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                        horizontalArrangement = Arrangement.Center,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Restore,
+                                            contentDescription = null,
+                                            tint = GuitarTheme.inkSecondary,
+                                            modifier = Modifier.size(15.dp)
+                                        )
+                                        Text(
+                                            text = if (isRestoring) " Đang khôi phục..." else " Khôi phục giao dịch",
+                                            color = GuitarTheme.inkSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+
+                                    Box(
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 84.dp, minHeight = 44.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(GuitarTheme.surfaceRaised)
+                                            .border(1.dp, GuitarTheme.border, RoundedCornerShape(12.dp))
+                                            .clickable(onClick = onDismiss)
+                                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = "Để sau",
+                                            color = GuitarTheme.inkSecondary,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
                             }
                         }

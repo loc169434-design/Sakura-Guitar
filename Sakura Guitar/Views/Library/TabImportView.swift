@@ -14,6 +14,8 @@ struct TabImportView: View {
     @State private var titleText = ""
     @State private var isRunning = false
     @State private var errorMessage: String?
+    @State private var recognitionTask: Task<Void, Never>?
+    @State private var isClearingPickerForPDF = false
 
     var body: some View {
         NavigationStack {
@@ -58,15 +60,28 @@ struct TabImportView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Đóng") { dismiss() }
-                        .foregroundStyle(GuitarTheme.muted)
+                    Button("Đóng") {
+                        cancelRecognition()
+                        dismiss()
+                    }
+                    .foregroundStyle(GuitarTheme.muted)
                 }
             }
             .onChange(of: pickerItems) { _, items in
-                guard !items.isEmpty else { return }
+                if items.isEmpty {
+                    if isClearingPickerForPDF {
+                        isClearingPickerForPDF = false
+                    } else {
+                        selectedImages = []
+                    }
+                    return
+                }
                 Task {
                     await loadPickedPhotos(items)
                 }
+            }
+            .onDisappear {
+                cancelRecognition()
             }
             .fileImporter(
                 isPresented: $showFileImporter,
@@ -201,6 +216,10 @@ struct TabImportView: View {
                     return
                 }
                 selectedImages = pages
+                if !pickerItems.isEmpty {
+                    isClearingPickerForPDF = true
+                    pickerItems = []
+                }
                 if titleText.isEmpty {
                     titleText = url.deletingPathExtension().lastPathComponent
                 }
@@ -212,7 +231,14 @@ struct TabImportView: View {
         }
     }
 
+    private func cancelRecognition() {
+        recognitionTask?.cancel()
+        recognitionTask = nil
+        isRunning = false
+    }
+
     private func runRecognition() {
+        recognitionTask?.cancel()
         let images = selectedImages
         let chosenMode = mode
         let title = titleText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -221,10 +247,12 @@ struct TabImportView: View {
         errorMessage = nil
         isRunning = true
 
-        Task {
+        recognitionTask = Task {
             do {
                 let result = try await ImportPipeline.run(images: images, mode: chosenMode, title: title)
+                guard !Task.isCancelled else { return }
                 await MainActor.run {
+                    guard !Task.isCancelled else { return }
                     let saved = store.save(
                         lesson: result.lesson,
                         sourceKind: result.sourceKind,
@@ -233,11 +261,20 @@ struct TabImportView: View {
                         pageImages: result.pageImages
                     )
                     isRunning = false
+                    recognitionTask = nil
                     onFinished(saved.id)
                 }
-            } catch {
+            } catch is CancellationError {
                 await MainActor.run {
                     isRunning = false
+                    recognitionTask = nil
+                }
+            } catch {
+                guard !Task.isCancelled else { return }
+                await MainActor.run {
+                    guard !Task.isCancelled else { return }
+                    isRunning = false
+                    recognitionTask = nil
                     errorMessage = error.localizedDescription
                 }
             }

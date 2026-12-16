@@ -54,6 +54,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -80,6 +81,7 @@ import com.locnguyen.sakuraguitar.core.progression.PlayAlongResult
 import com.locnguyen.sakuraguitar.core.progression.PlayAlongScorer
 import com.locnguyen.sakuraguitar.core.progression.PlayNote
 import com.locnguyen.sakuraguitar.core.progression.PlayTrack
+import com.locnguyen.sakuraguitar.core.progression.TutorScript
 import com.locnguyen.sakuraguitar.feature.navigation.VietnameseVoiceTutor
 import com.locnguyen.sakuraguitar.gl3d.Hand3DCoachComposable
 import com.locnguyen.sakuraguitar.gl3d.Highway3DCanvas
@@ -103,6 +105,9 @@ import kotlinx.coroutines.isActive
 
 private const val COUNTDOWN_START_VALUE = 3
 private const val AUDIO_LATENCY_COMPENSATION_SEC = 0.055
+private const val STRUM_FEEDBACK_EXPIRY_MS = 1_500L
+private const val MIN_REFERENCE_A4_HZ = 435
+private const val MAX_REFERENCE_A4_HZ = 445
 
 enum class LoopSliceOption(val title: String, val shortLabel: String) {
     FULL("Cả bài", "Cả bài"),
@@ -241,7 +246,7 @@ class PlayAlongViewModel(
                         currentBeat = intent.currentBeat,
                         results = intent.results,
                         combo = intent.combo,
-                        lastStrumDirectionMatched = intent.strumMatched ?: state.lastStrumDirectionMatched,
+                        lastStrumDirectionMatched = intent.strumMatched,
                         completedResult = intent.summary ?: state.completedResult
                     )
                 }
@@ -295,9 +300,11 @@ fun PlayAlongScreen(
     onFinishResult: (PlayAlongResult) -> Unit,
     onClose: () -> Unit,
     forceDemoAutoPlay: Boolean = false,
+    referenceA4Hz: Int = 440,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val safeReferenceA4 = referenceA4Hz.coerceIn(MIN_REFERENCE_A4_HZ, MAX_REFERENCE_A4_HZ)
     val hasMicPermissionInitially = remember {
         ContextCompat.checkSelfPermission(
             context,
@@ -309,14 +316,24 @@ fun PlayAlongScreen(
     val viewModel = remember(lesson.id, forceDemoAutoPlay) {
         PlayAlongViewModel(
             lesson = lesson,
-            initialDemoMode = forceDemoAutoPlay || !hasMicPermissionInitially
+            initialDemoMode = forceDemoAutoPlay
         )
     }
     val uiState by viewModel.uiState.collectAsState()
     val permissionDenied by audioEngine.permissionDenied.collectAsState()
+    val isAudioListening by audioEngine.isListening.collectAsState()
+    val audioError by audioEngine.errorMessage.collectAsState()
     val liveReading by audioEngine.reading.collectAsState()
     val liveChroma by audioEngine.chroma.collectAsState()
     val onsetCounter by audioEngine.onsetCounter.collectAsState()
+
+    val isViewOnly = !uiState.isDemoAutoPlay &&
+        (!hasMicPermission || permissionDenied || (!isAudioListening && audioError != null))
+
+    LaunchedEffect(safeReferenceA4) {
+        audioEngine.referenceA4 = safeReferenceA4
+        soundEngine.referenceA4 = safeReferenceA4
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -346,14 +363,14 @@ fun PlayAlongScreen(
     val scorer = remember(uiState.runGeneration, uiState.activeTrack) {
         PlayAlongScorer(uiState.activeTrack).also {
             it.capoFret = capoFret
-            it.waitMode = uiState.isWaitMode
+            it.waitMode = uiState.isWaitMode && !isViewOnly
             it.speed = uiState.speedMultiplier
         }
     }
 
-    LaunchedEffect(capoFret, uiState.isWaitMode, uiState.speedMultiplier) {
+    LaunchedEffect(capoFret, uiState.isWaitMode, uiState.speedMultiplier, isViewOnly) {
         scorer.capoFret = capoFret
-        scorer.waitMode = uiState.isWaitMode
+        scorer.waitMode = uiState.isWaitMode && !isViewOnly
         scorer.speed = uiState.speedMultiplier
     }
 
@@ -367,7 +384,7 @@ fun PlayAlongScreen(
         viewModel.handleIntent(PlayAlongIntent.SetCountdown(null))
     }
 
-    // Real-time 60 FPS Beat & Scoring Loop (supports both Live Mic & Demo Auto-Play)
+    // Real-time 60 FPS Beat & Scoring Loop (supports Live Mic, View-Only & Demo Auto-Play)
     val demoTriggeredBeats = remember(uiState.runGeneration) { mutableSetOf<Int>() }
     var lastObservedOnset by remember(uiState.runGeneration) { mutableStateOf(onsetCounter) }
 
@@ -379,6 +396,9 @@ fun PlayAlongScreen(
         if (uiState.countdown != null || uiState.isPaused) return@LaunchedEffect
         var accumulatedBeats = uiState.currentBeat
         var lastFrameNs = 0L
+        var lastCheckedStrums = scorer.checkedStrumDirections
+        var activeStrumFeedback: Boolean? = uiState.lastStrumDirectionMatched
+        var strumFeedbackExpiresAtMs = 0L
 
         while (isActive) {
             val frameNs = withFrameNanos { it }
@@ -392,11 +412,21 @@ fun PlayAlongScreen(
             val stateNow = viewModel.uiState.value
             if (stateNow.isPaused || stateNow.completedResult != null) break
 
+            val isViewOnlyNow = !stateNow.isDemoAutoPlay &&
+                (!hasMicPermission || audioEngine.permissionDenied.value ||
+                    (!audioEngine.isListening.value && audioEngine.errorMessage.value != null))
+            scorer.waitMode = stateNow.isWaitMode && !isViewOnlyNow
+
             val tempoBpm = stateNow.activeTrack.tempo.coerceAtLeast(30)
             val rawNextBeat = accumulatedBeats + dtSec * (tempoBpm * stateNow.speedMultiplier / 60.0)
-            val pendingBeat = scorer.nextPendingBeat
-            val resolvedBeat = if (stateNow.isWaitMode && !stateNow.isDemoAutoPlay && pendingBeat != null && rawNextBeat >= pendingBeat) {
-                pendingBeat
+            val effectivePendingBeat = if (stateNow.isWaitMode && !stateNow.isDemoAutoPlay && !isViewOnlyNow) {
+                scorer.nextPendingBeat
+            } else {
+                null
+            }
+            val isWaitingOnPendingBeat = effectivePendingBeat != null && rawNextBeat >= effectivePendingBeat
+            val resolvedBeat = if (isWaitingOnPendingBeat) {
+                effectivePendingBeat!!
             } else {
                 rawNextBeat
             }
@@ -429,7 +459,7 @@ fun PlayAlongScreen(
                                 syntheticChroma[shiftedPc] = 1f
                             }
                             scorer.input(
-                                time = songTimeSec,
+                                time = scorer.songTimeForBeat(firstNote.beat),
                                 midi = firstNote.midi + capoFret,
                                 isOnset = true,
                                 chroma = syntheticChroma,
@@ -438,10 +468,11 @@ fun PlayAlongScreen(
                         } else {
                             soundEngine.playNote(
                                 midi = firstNote.midi + capoFret,
+                                reference = safeReferenceA4,
                                 instrument = instrument
                             )
                             scorer.input(
-                                time = songTimeSec,
+                                time = scorer.songTimeForBeat(firstNote.beat),
                                 midi = firstNote.midi + capoFret,
                                 isOnset = true,
                                 chroma = null as List<Float>?,
@@ -450,7 +481,7 @@ fun PlayAlongScreen(
                         }
                     }
                 }
-            } else if (hasMicPermission && !permissionDenied) {
+            } else if (!isViewOnlyNow) {
                 val reading = liveReading
                 val chroma = liveChroma
                 val isNewOnset = onsetCounter != lastObservedOnset
@@ -458,27 +489,55 @@ fun PlayAlongScreen(
                     lastObservedOnset = onsetCounter
                 }
                 if (reading != null || isNewOnset) {
+                    val refHz = safeReferenceA4.toDouble()
                     val detectedMidi = reading?.frequency?.takeIf { it > 40.0 }?.let { freq ->
-                        (69.0 + 12.0 * (ln(freq / 440.0) / ln(2.0))).roundToInt()
+                        (69.0 + 12.0 * (ln(freq / refHz) / ln(2.0))).roundToInt()
                     }
                     val strokeDir = if (isNewOnset) {
                         StrumDirection.fromStroke(chroma?.detectedStroke)
                     } else {
                         null
                     }
+                    // Stationary Wait-Mode 0 ms timing offset: score right at clamped pendingBeat target time
+                    val scoringTimeSec = if (isWaitingOnPendingBeat) {
+                        scorer.songTimeForBeat(resolvedBeat)
+                    } else {
+                        (songTimeSec - AUDIO_LATENCY_COMPENSATION_SEC).coerceAtLeast(0.0)
+                    }
+                    val prevResultsSize = scorer.results.size
                     scorer.input(
-                        time = (songTimeSec - AUDIO_LATENCY_COMPENSATION_SEC).coerceAtLeast(0.0),
+                        time = scoringTimeSec,
                         midi = detectedMidi,
                         isOnset = isNewOnset,
                         chroma = chroma?.bins?.toList(),
                         strumDirection = strokeDir
                     )
+                    if (scorer.results.size > prevResultsSize && scorer.lastStrumDirectionMatched == null) {
+                        activeStrumFeedback = null
+                        strumFeedbackExpiresAtMs = 0L
+                    }
                 }
             }
 
-            scorer.advance(songTimeSec)
+            // Update auto-expiring strum direction feedback pill (1.5s or non-stroke hit)
+            val nowMs = System.currentTimeMillis()
+            if (scorer.checkedStrumDirections > lastCheckedStrums) {
+                lastCheckedStrums = scorer.checkedStrumDirections
+                activeStrumFeedback = scorer.lastStrumDirectionMatched
+                strumFeedbackExpiresAtMs = nowMs + STRUM_FEEDBACK_EXPIRY_MS
+            } else if (scorer.lastStrumDirectionMatched == null) {
+                activeStrumFeedback = null
+                strumFeedbackExpiresAtMs = 0L
+            } else if (activeStrumFeedback != null && nowMs >= strumFeedbackExpiresAtMs) {
+                activeStrumFeedback = null
+            }
 
-            val isSongDone = scorer.isFinished || resolvedBeat >= stateNow.activeTrack.totalBeats + 0.65
+            if (!isViewOnlyNow) {
+                scorer.advance(songTimeSec)
+            }
+
+            val isSongDone = (!isViewOnlyNow && scorer.isFinished) ||
+                resolvedBeat >= stateNow.activeTrack.totalBeats + 0.65
             val finalSummary = if (isSongDone) scorer.summary() else null
 
             viewModel.handleIntent(
@@ -486,7 +545,7 @@ fun PlayAlongScreen(
                     currentBeat = resolvedBeat,
                     results = scorer.results.toMap(),
                     combo = scorer.combo,
-                    strumMatched = scorer.lastStrumDirectionMatched,
+                    strumMatched = activeStrumFeedback,
                     summary = finalSummary
                 )
             )
@@ -495,6 +554,12 @@ fun PlayAlongScreen(
                 val looped = viewModel.bumpSpeedOnCleanLoopIfNeeded(finalSummary.accuracy)
                 if (!looped) {
                     audioEngine.stop()
+                    if (!isViewOnlyNow) {
+                        voiceTutor.say(
+                            text = TutorScript.playAlongSummary(finalSummary.accuracy, finalSummary.stars),
+                            isMicListening = false
+                        )
+                    }
                     onFinishResult(finalSummary)
                     break
                 }
@@ -502,11 +567,14 @@ fun PlayAlongScreen(
         }
     }
 
-    val pendingNotes = remember(uiState.results, uiState.activeTrack) {
-        uiState.activeTrack.notes.filter { !uiState.results.containsKey(it.id) }.let { remaining ->
-            val firstBeat = remaining.firstOrNull()?.beat
-            if (firstBeat == null) emptyList() else remaining.filter { kotlin.math.abs(it.beat - firstBeat) < 0.05 }
+    val pendingNotes = remember(uiState.results, uiState.activeTrack, isViewOnly, uiState.currentBeat) {
+        val candidateNotes = if (isViewOnly) {
+            uiState.activeTrack.notes.filter { it.beat >= uiState.currentBeat - 0.12 }
+        } else {
+            uiState.activeTrack.notes.filter { !uiState.results.containsKey(it.id) }
         }
+        val firstBeat = candidateNotes.firstOrNull()?.beat
+        if (firstBeat == null) emptyList() else candidateNotes.filter { kotlin.math.abs(it.beat - firstBeat) < 0.05 }
     }
 
     val livePendingPose = remember(pendingNotes, chords, lesson.title) {
@@ -533,6 +601,7 @@ fun PlayAlongScreen(
             results = uiState.results,
             combo = uiState.combo,
             capoFret = capoFret,
+            isPaused = uiState.isPaused || uiState.completedResult != null,
             modifier = Modifier.fillMaxSize()
         )
 
@@ -551,13 +620,14 @@ fun PlayAlongScreen(
                 uiState = uiState,
                 capoFret = capoFret,
                 uiMode = uiMode,
-                isViewOnly = (!hasMicPermission || permissionDenied) && !uiState.isDemoAutoPlay,
+                isViewOnly = isViewOnly,
                 isCompact = isCompactHeight || containerWidth < 640.dp,
                 onBack = {
                     audioEngine.stop()
                     soundEngine.stop()
                     onClose()
                 },
+                onTogglePause = { viewModel.handleIntent(PlayAlongIntent.TogglePause) },
                 onSelectLoop = { viewModel.handleIntent(PlayAlongIntent.SelectLoopSlice(it)) },
                 onToggleAutoSpeedUp = { viewModel.handleIntent(PlayAlongIntent.ToggleAutoSpeedUp) },
                 onCapoChange = onCapoChange,
@@ -648,14 +718,15 @@ fun PlayAlongScreen(
 
             Spacer(modifier = Modifier.weight(1f))
 
-            // Floating Live 3D Hand Coach PiP (bottom-right above dock)
+            // Floating Live 3D Hand Coach PiP (tightly clipped to rounded fretboard card frame in Easy & Pro modes)
             if (uiState.shouldShowLiveHand3D && uiState.completedResult == null) {
                 val pipWidth = if (isCompactHeight) {
-                    (containerWidth * 0.25f).coerceIn(174.dp, 224.dp)
+                    (containerWidth * 0.25f).coerceIn(176.dp, 224.dp)
                 } else {
-                    (containerWidth * 0.28f).coerceIn(238.dp, 310.dp)
+                    (containerWidth * 0.27f).coerceIn(236.dp, 296.dp)
                 }
-                val pipHeight = if (isCompactHeight) 114.dp else 176.dp
+                val pipHeight = if (isCompactHeight) 104.dp else 156.dp
+                val pipShape = RoundedCornerShape(16.dp)
 
                 Row(
                     modifier = Modifier
@@ -666,10 +737,11 @@ fun PlayAlongScreen(
                     Box(
                         modifier = Modifier
                             .size(width = pipWidth, height = pipHeight)
-                            .shadow(8.dp, RoundedCornerShape(18.dp))
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(GuitarTheme.surface.copy(alpha = 0.96f))
-                            .border(1.5.dp, GuitarTheme.border, RoundedCornerShape(18.dp))
+                            .shadow(8.dp, pipShape)
+                            .clip(pipShape)
+                            .clipToBounds()
+                            .background(Color(0xFF2B1A12))
+                            .border(1.8.dp, GuitarTheme.mapleEdge, pipShape)
                     ) {
                         Hand3DCoachComposable(
                             poses = listOf(livePendingPose),
@@ -680,7 +752,9 @@ fun PlayAlongScreen(
                             onCapoChange = onCapoChange,
                             compact = true,
                             minimalOverlay = true,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clipToBounds()
                         )
                     }
                 }
@@ -693,7 +767,7 @@ fun PlayAlongScreen(
                 pendingNotes = pendingNotes,
                 chords = chords,
                 capoFret = capoFret,
-                isListening = (hasMicPermission && !permissionDenied) || uiState.isDemoAutoPlay,
+                isListening = !isViewOnly,
                 isCompactHeight = isCompactHeight,
                 onTogglePause = { viewModel.handleIntent(PlayAlongIntent.TogglePause) },
                 onRestart = { viewModel.handleIntent(PlayAlongIntent.RestartRun) }
@@ -749,6 +823,7 @@ private fun PlayAlongTopBar(
     isViewOnly: Boolean,
     isCompact: Boolean,
     onBack: () -> Unit,
+    onTogglePause: () -> Unit,
     onSelectLoop: (LoopSliceOption) -> Unit,
     onToggleAutoSpeedUp: () -> Unit,
     onCapoChange: (Int) -> Unit,
@@ -785,20 +860,25 @@ private fun PlayAlongTopBar(
         }
 
         if (isViewOnly) {
-            Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .background(GuitarTheme.surface, CircleShape)
-                    .border(1.4.dp, GuitarTheme.border, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.MicOff,
-                    contentDescription = "Chưa có micro",
-                    tint = GuitarTheme.gold,
-                    modifier = Modifier.size(16.dp)
-                )
-            }
+            CircleIconButton(
+                icon = Icons.Rounded.MicOff,
+                contentDescription = "Chưa có micro · Chạm để bật Mẫu tự chơi",
+                fill = GuitarTheme.surface,
+                foreground = GuitarTheme.gold,
+                size = 44.dp,
+                onClick = onToggleDemo
+            )
+        }
+
+        if (uiMode == GuitarUIMode.PRO) {
+            CircleIconButton(
+                icon = if (uiState.isPaused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                contentDescription = if (uiState.isPaused) "Tiếp tục" else "Tạm dừng",
+                fill = if (uiState.isPaused) GuitarTheme.primary else GuitarTheme.surface,
+                foreground = if (uiState.isPaused) Color.White else GuitarTheme.ink,
+                size = 44.dp,
+                onClick = onTogglePause
+            )
         }
 
         // Loop slice dropdown pill
@@ -808,7 +888,7 @@ private fun PlayAlongTopBar(
                 text = if (uiState.loopSlice == LoopSliceOption.FULL) "Lặp" else uiState.loopSlice.shortLabel,
                 icon = Icons.Rounded.Repeat,
                 isSelected = isLoopActive,
-                minHeight = 36.dp,
+                minHeight = 44.dp,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 onClick = { showLoopMenu = true }
             )
@@ -864,6 +944,36 @@ private fun PlayAlongTopBar(
                         onToggleAutoSpeedUp()
                     }
                 )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (uiState.isWaitMode) {
+                                "✓ Chờ nốt (đợi gảy đúng)"
+                            } else {
+                                "Chờ nốt (đợi gảy đúng)"
+                            }
+                        )
+                    },
+                    onClick = {
+                        showLoopMenu = false
+                        onToggleWaitMode()
+                    }
+                )
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            if (uiState.isDemoAutoPlay) {
+                                "✓ Xem mẫu tự chơi"
+                            } else {
+                                "Xem mẫu tự chơi"
+                            }
+                        )
+                    },
+                    onClick = {
+                        showLoopMenu = false
+                        onToggleDemo()
+                    }
+                )
             }
         }
 
@@ -874,7 +984,7 @@ private fun PlayAlongTopBar(
                 icon = Icons.Rounded.AttachFile,
                 isSelected = capoFret > 0,
                 activeTint = GuitarTheme.gold,
-                minHeight = 36.dp,
+                minHeight = 44.dp,
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                 onClick = { showCapoMenu = true }
             )
@@ -919,7 +1029,7 @@ private fun PlayAlongTopBar(
             icon = Icons.Rounded.PanTool,
             isSelected = uiState.shouldShowLiveHand3D,
             activeTint = GuitarTheme.teal,
-            minHeight = 36.dp,
+            minHeight = 44.dp,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             onClick = onToggleHand3D
         )
@@ -930,40 +1040,38 @@ private fun PlayAlongTopBar(
             icon = Icons.Rounded.Speed,
             isSelected = uiState.speedMultiplier < 0.99,
             activeTint = GuitarTheme.gold,
-            minHeight = 36.dp,
+            minHeight = 44.dp,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             onClick = onCycleSpeed
         )
 
-        // Chờ / Nhịp
+        // Chờ / Nhịp (44dp in both Easy 3D & Pro/Tab modes)
         GuitarPillButton(
             text = if (uiState.isWaitMode) "Chờ" else "Nhịp",
             isSelected = uiState.isWaitMode,
             activeTint = GuitarTheme.primary,
-            minHeight = 36.dp,
+            minHeight = 44.dp,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             onClick = onToggleWaitMode
         )
 
-        // Demo Auto-Play toggle
+        // Mẫu (Demo Auto-Play) toggle (44dp in both Easy 3D & Pro/Tab modes)
         GuitarPillButton(
-            text = "Demo",
+            text = "Mẫu",
             icon = Icons.Rounded.SmartToy,
             isSelected = uiState.isDemoAutoPlay,
             activeTint = GuitarTheme.lavender,
-            minHeight = 36.dp,
+            minHeight = 44.dp,
             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
             onClick = onToggleDemo
         )
 
-        if (!isCompact) {
-            GuitarPillButton(
-                text = if (uiMode == GuitarUIMode.EASY) "Dễ" else "Tab",
-                minHeight = 36.dp,
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                onClick = onToggleUiMode
-            )
-        }
+        GuitarPillButton(
+            text = if (uiMode == GuitarUIMode.EASY) "Dễ" else "Tab",
+            minHeight = 44.dp,
+            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+            onClick = onToggleUiMode
+        )
     }
 }
 
@@ -1010,7 +1118,7 @@ private fun PlayAlongBottomDock(
             contentDescription = if (uiState.isPaused) "Tiếp tục" else "Tạm dừng",
             fill = if (uiState.isPaused) GuitarTheme.primary else GuitarTheme.raised,
             foreground = if (uiState.isPaused) Color.White else GuitarTheme.ink,
-            size = if (isCompactHeight) 40.dp else 48.dp,
+            size = if (isCompactHeight) 44.dp else 48.dp,
             onClick = onTogglePause
         )
 
@@ -1094,7 +1202,7 @@ private fun PlayAlongBottomDock(
             contentDescription = "Chơi lại",
             fill = GuitarTheme.raised,
             foreground = GuitarTheme.ink,
-            size = if (isCompactHeight) 38.dp else 44.dp,
+            size = 44.dp,
             onClick = onRestart
         )
     }
@@ -1172,6 +1280,31 @@ private fun PlayAlongResultDialog(
                         tint = GuitarTheme.tangerine,
                         modifier = Modifier.weight(1f)
                     )
+                }
+
+                if (result.checkedStrumDirections > 0) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(GuitarTheme.teal.copy(alpha = 0.14f))
+                            .border(1.dp, GuitarTheme.teal.copy(alpha = 0.42f), RoundedCornerShape(50))
+                            .padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SwapVert,
+                            contentDescription = null,
+                            tint = GuitarTheme.teal,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = "Chiều quạt ↓/↑: ${result.matchedStrumDirections}/${result.checkedStrumDirections}",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = GuitarTheme.teal
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +27,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -274,7 +276,9 @@ private fun LeftFocalColumn(
     }
 
     Column(
-        modifier = modifier,
+        modifier = modifier
+            .fillMaxHeight()
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(if (isCompactHeight) 7.dp else 11.dp)
     ) {
         // Hero "BÀI HỌC TIẾP THEO" Card
@@ -374,7 +378,7 @@ private fun LeftFocalColumn(
                     trailingIcon = Icons.Rounded.PlayArrow,
                     onClick = { onNavigate(SakuraRoute.SubLessonRunner(sub.id)) },
                     modifier = Modifier.fillMaxWidth(),
-                    minHeight = if (isCompactHeight) 40.dp else 50.dp,
+                    minHeight = if (isCompactHeight) 44.dp else 50.dp,
                     radius = 14.dp
                 )
             } else {
@@ -417,99 +421,99 @@ private fun LeftFocalColumn(
             )
         }
 
-        // Today Summary & Streak Card (wide/tablet height)
-        if (!isCompactHeight) {
-            GuitarCard(
+        // Today Summary & Streak Card (visible on both tablet and scrollable compact phone landscape)
+        GuitarCard(
+            modifier = Modifier.fillMaxWidth(),
+            padding = if (isCompactHeight) 10.dp else 12.dp,
+            radius = 18.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 44.dp)
+                    .clickable(onClick = onOpenStreak),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                StreakFlameComposable(size = if (isCompactHeight) 24.dp else 28.dp, isLit = isActiveToday)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = if (hasPassedWarmupToday) {
+                            "Đã ôn bài hôm nay ✓"
+                        } else {
+                            "Ôn bài mỗi ngày · Chuỗi $streakDays ngày"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                        color = GuitarTheme.ink,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = if (hasPassedWarmupToday) {
+                            "Tiếp tục bài mới hoặc lấy 3★ bài cũ"
+                        } else {
+                            "Ôn nhanh $dueCount câu để giữ trí nhớ dài hạn"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = GuitarTheme.muted,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(if (isCompactHeight) 7.dp else 9.dp))
+
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                padding = 12.dp,
-                radius = 18.dp
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(onClick = onOpenStreak),
+                        .background(GuitarTheme.teal.copy(alpha = 0.12f), RoundedCornerShape(50))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    StreakFlameComposable(size = 28.dp, isLit = isActiveToday)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (hasPassedWarmupToday) {
-                                "Đã ôn bài hôm nay ✓"
-                            } else {
-                                "Ôn bài mỗi ngày · Chuỗi $streakDays ngày"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                            color = GuitarTheme.ink,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = if (hasPassedWarmupToday) {
-                                "Tiếp tục bài mới hoặc lấy 3★ bài cũ"
-                            } else {
-                                "Ôn nhanh $dueCount câu để giữ trí nhớ dài hạn"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = GuitarTheme.muted,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = GuitarTheme.teal,
+                        modifier = Modifier.size(13.dp)
+                    )
+                    Text(
+                        text = "Trọng tâm: Hợp âm & Nhịp",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = GuitarTheme.teal
+                    )
                 }
 
-                Spacer(modifier = Modifier.height(9.dp))
-
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 44.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(
+                            if (hasPassedWarmupToday) GuitarTheme.teal else GuitarTheme.tangerine,
+                            RoundedCornerShape(50)
+                        )
+                        .clickable { onNavigate(SakuraRoute.Warmup) }
+                        .padding(horizontal = 13.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .background(GuitarTheme.teal.copy(alpha = 0.12f), RoundedCornerShape(50))
-                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = null,
-                            tint = GuitarTheme.teal,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "Trọng tâm: Hợp âm & Nhịp",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = GuitarTheme.teal
-                        )
-                    }
-
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(50))
-                            .background(
-                                if (hasPassedWarmupToday) GuitarTheme.teal else GuitarTheme.tangerine,
-                                RoundedCornerShape(50)
-                            )
-                            .clickable { onNavigate(SakuraRoute.Warmup) }
-                            .padding(horizontal = 11.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = if (hasPassedWarmupToday) "Ôn thêm" else "Ôn ngay",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = Color.White
-                        )
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
+                    Text(
+                        text = if (hasPassedWarmupToday) "Ôn thêm" else "Ôn ngay",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color.White
+                    )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(13.dp)
+                    )
                 }
             }
         }
@@ -526,7 +530,7 @@ private fun QuickShortcutPill(
     modifier: Modifier = Modifier
 ) {
     GuitarCard(
-        modifier = modifier,
+        modifier = modifier.defaultMinSize(minHeight = 44.dp),
         padding = if (isCompactHeight) 6.dp else 8.dp,
         radius = 14.dp,
         lipHeight = 2.8.dp,
@@ -620,7 +624,7 @@ private fun RightChaptersColumn(
             GuitarPillButton(
                 text = if (uiMode == GuitarUIMode.EASY) "Chế độ: Dễ" else "Chuyên nghiệp",
                 onClick = onToggleUiMode,
-                minHeight = if (isCompactHeight) 32.dp else 36.dp,
+                minHeight = 44.dp,
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
             )
         }
@@ -637,8 +641,8 @@ private fun RightChaptersColumn(
                 text = "Tất cả",
                 isSelected = selectedTier == null,
                 activeTint = GuitarTheme.ink,
-                minHeight = if (isCompactHeight) 29.dp else 33.dp,
-                contentPadding = PaddingValues(horizontal = 11.dp, vertical = 3.dp),
+                minHeight = 44.dp,
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                 onClick = { onSelectTier(null) }
             )
             DifficultyTier.entries.forEach { tier ->
@@ -646,8 +650,8 @@ private fun RightChaptersColumn(
                     text = tier.title,
                     isSelected = selectedTier == tier,
                     activeTint = tierBadgeTint(tier),
-                    minHeight = if (isCompactHeight) 29.dp else 33.dp,
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 3.dp),
+                    minHeight = 44.dp,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     onClick = { onSelectTier(tier) }
                 )
             }
@@ -969,7 +973,7 @@ private fun ChordLibraryChapterCard(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Bàn tay 3D & nghe thử",
+                text = "Tay 3D, ảnh thật & nghe thử",
                 style = MaterialTheme.typography.labelSmall,
                 color = GuitarTheme.muted
             )

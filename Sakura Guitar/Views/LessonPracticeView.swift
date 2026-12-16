@@ -114,6 +114,12 @@ struct LessonPracticeView: View {
                 activeChordPreview = nil
             }
         }
+        .onChange(of: uiMode) { _, newMode in
+            if newMode == .easy, coach != nil || hearing {
+                coach = nil
+                audio.stop()
+            }
+        }
         .onDisappear {
             audio.stop()
             VoiceTutor.shared.stop()
@@ -367,6 +373,8 @@ struct LessonPracticeView: View {
                     Capsule()
                         .stroke(active ? .clear : GuitarTheme.border, lineWidth: 1)
                 )
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -635,6 +643,10 @@ struct LessonPracticeView: View {
 
             modeSwitchPill(label: "Xem đơn giản", icon: "hand.tap.fill") {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                if coach != nil || hearing {
+                    coach = nil
+                    audio.stop()
+                }
                 uiMode = .easy
             }
         }
@@ -675,6 +687,8 @@ struct LessonPracticeView: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(GuitarTheme.raised, in: Capsule())
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Cách đọc nhạc")
             .accessibilityValue(notation.rawValue)

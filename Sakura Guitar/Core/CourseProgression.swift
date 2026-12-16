@@ -271,10 +271,10 @@ enum CourseProgression {
                 title: "Làm quen 6 dây buông",
                 subtitle: "Tên dây E–A–D–G–B–e & gảy đều tay phải",
                 handTitle: "Tư thế ôm đàn & 6 dây buông",
-                chords: ["Em"],
+                chords: [],
                 handLessonID: "open-strings-01",
                 itemIDs: ["th-strings", "q-string-names", "open-strings-01"],
-                reviewIDs: ["chords-em-am"]
+                reviewIDs: ["q-string-names", "open-strings-01"]
             ),
             Blueprint(
                 tier: .beginner,
@@ -578,22 +578,22 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Dân ca Việt Nam ba miền",
-                subtitle: "Bèo Dạt Mây Trôi, Lý Cây Bông, Cây Trúc Xinh & Lý Ngựa Ô",
-                handTitle: "Thế tay ngũ cung Dân ca Bắc – Trung – Nam",
+                title: "Dân ca Quan họ & Bắc Bộ",
+                subtitle: "Bèo Dạt Mây Trôi, Trống Cơm & Cây Trúc Xinh",
+                handTitle: "Thế tay ngũ cung Dân ca Bắc Bộ",
                 chords: ["C", "Am", "Dm", "G"],
                 handLessonID: "song-beo-dat-may-troi",
-                itemIDs: ["song-beo-dat-may-troi", "song-ly-cay-bong", "song-cay-truc-xinh", "song-ly-ngua-o"],
+                itemIDs: ["song-beo-dat-may-troi", "song-trong-com", "song-cay-truc-xinh"],
                 reviewIDs: ["fs-vn-pentatonic", "chords-anchor-c-am-dm-g7"]
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Nhạc Tết & Vũ khúc Đón Xuân",
-                subtitle: "Trống Cơm, Khúc Hội Xuân, Mùa Xuân Vivaldi & Valse Strauss",
-                handTitle: "Thế tay rộn ràng Khúc Hội Xuân & Nhạc Tết",
+                title: "Dân ca Nam Bộ & Hội Xuân",
+                subtitle: "Lý Cây Bông, Lý Ngựa Ô & Khúc Hội Xuân",
+                handTitle: "Thế tay rộn ràng Dân ca & Khúc Hội Xuân",
                 chords: ["C", "G", "Am", "F"],
                 handLessonID: "song-tet-hoi-xuan",
-                itemIDs: ["song-trong-com", "song-tet-hoi-xuan", "song-vivaldi-spring", "song-strauss-spring-waltz"],
+                itemIDs: ["song-ly-cay-bong", "song-ly-ngua-o", "song-tet-hoi-xuan"],
                 reviewIDs: ["strum-tet-festival", "song-beo-dat-may-troi"]
             ),
             Blueprint(
@@ -608,12 +608,12 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Ca khúc lễ hội & sum họp",
-                subtitle: "The First Noel & Happy Birthday",
-                handTitle: "Vị trí ngón tay thế bấm đầu",
+                title: "Ca khúc lễ hội & Vũ khúc Xuân",
+                subtitle: "The First Noel, Happy Birthday & Valse Strauss",
+                handTitle: "Vị trí ngón tay thế bấm đầu & nhịp 3/4",
                 chords: ["G", "C", "D"],
                 handLessonID: "song-first-noel",
-                itemIDs: ["song-first-noel", "song-happy-birthday"],
+                itemIDs: ["song-first-noel", "song-happy-birthday", "song-strauss-spring-waltz"],
                 reviewIDs: ["song-auld-lang-syne", "song-ode-to-joy"]
             ),
             Blueprint(
@@ -648,12 +648,12 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Kiệt tác Bach & Beethoven",
-                subtitle: "Minuet in G & Für Elise",
-                handTitle: "Thế bấm Minuet in G & Für Elise",
+                title: "Kiệt tác Vivaldi, Bach & Beethoven",
+                subtitle: "Mùa Xuân Vivaldi, Minuet in G & Für Elise",
+                handTitle: "Thế bấm Vivaldi, Minuet in G & Für Elise",
                 chords: ["G", "D", "Am", "E7"],
                 handLessonID: "song-fur-elise",
-                itemIDs: ["song-minuet-in-g", "song-fur-elise"],
+                itemIDs: ["song-vivaldi-spring", "song-minuet-in-g", "song-fur-elise"],
                 reviewIDs: ["song-greensleeves", "song-londonderry-air"]
             ),
             Blueprint(
@@ -768,7 +768,7 @@ enum CourseProgression {
                 index: idx + 1,
                 tier: DifficultyTier.tier(forUnitID: unit.id),
                 itemIDs: chunk,
-                priorReview: earlier.isEmpty ? ["open-strings-01", "chords-em-am"] : Array(earlier.suffix(2)),
+                priorReview: earlier.isEmpty ? ["open-strings-01", "q-string-names"] : Array(earlier.suffix(2)),
                 in: curriculum
             )
             built.append(sub)
@@ -807,7 +807,7 @@ enum CourseProgression {
                 list.append(.practice(lessonID: id))
             }
         }
-        // Keep spacedReview at the end and cap total steps at 5 (trimming middle extras only if needed)
+        // Keep spacedReview at the end and cap total steps at 5 (trimming trailing extras only if needed so lead item is preserved)
         while list.count >= 5 {
             if let extraIdx = list.dropFirst().lastIndex(where: {
                 if case .theory = $0 { return true }
@@ -815,10 +815,10 @@ enum CourseProgression {
             }) {
                 list.remove(at: extraIdx)
             } else {
-                list.remove(at: 1)
+                list.removeLast()
             }
         }
-        let fallbackReviews = reviewIDs.isEmpty ? ["open-strings-01", "q-chords-1"].filter { curriculum.item($0) != nil } : reviewIDs
+        let fallbackReviews = reviewIDs.isEmpty ? ["open-strings-01", "q-string-names"].filter { curriculum.item($0) != nil } : reviewIDs
         list.append(.spacedReview(reviewItemIDs: fallbackReviews, currentItemIDs: itemIDs))
         return list
     }

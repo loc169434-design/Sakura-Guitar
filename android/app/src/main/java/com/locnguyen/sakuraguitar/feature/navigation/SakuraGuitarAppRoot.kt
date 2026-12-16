@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -57,7 +58,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlin.math.roundToInt
 import com.locnguyen.sakuraguitar.core.model.DifficultyTier
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.GuitarLesson
@@ -208,7 +213,14 @@ sealed interface AppRootIntent {
     data object ConsumeHeartOnMistake : AppRootIntent
     data object RefillHeartsForTesting : AppRootIntent
     data class ActivateProSubscription(val planKey: String) : AppRootIntent
+    data object RevokeExpiredProSubscription : AppRootIntent
     data object DeactivateProForTesting : AppRootIntent
+    data class ObserveSkills(
+        val skills: List<String>,
+        val correct: Int,
+        val total: Int,
+        val guess: Double = 0.2
+    ) : AppRootIntent
     data class AddScannedLesson(val lesson: GuitarLesson) : AppRootIntent
     data class DeleteScannedLesson(val lessonId: String) : AppRootIntent
 }
@@ -370,9 +382,12 @@ class AppRootViewModel(
             ?: GuitarInstrument.ACOUSTIC
 
         val refA4 = prefs.getInt(KEY_REFERENCE_A4, DEFAULT_REFERENCE_A4_HZ).coerceIn(435, 445)
+        container.audioEngine.referenceA4 = refA4
+        container.soundEngine.referenceA4 = refA4
+        container.soundEngine.defaultInstrument = instrument
         val capo = (capoOverride ?: prefs.getInt(KEY_CAPO_FRET, 0)).coerceIn(0, MAX_CAPO_FRET)
         val voiceEnabled = prefs.getBoolean(KEY_VOICE_ENABLED, true)
-        val voiceRate = prefs.getFloat(KEY_VOICE_RATE, 1.0f).coerceIn(0.75f, 1.25f)
+        val voiceRate = prefs.getFloat(KEY_VOICE_RATE, 1.0f).coerceIn(0.75f, 1.35f)
         val allowSkip = prefs.getBoolean(KEY_ALLOW_SKIP_WARMUP, true)
 
         val completedRaw = prefs.getString(KEY_COMPLETED_ITEMS, "").orEmpty()
@@ -519,14 +534,17 @@ class AppRootViewModel(
         when (intent) {
             is AppRootIntent.SelectTab -> {
                 container.audioEngine.stop()
+                container.soundEngine.stop()
                 _uiState.update { it.copy(selectedTab = intent.tab, backStack = emptyList()) }
             }
             is AppRootIntent.NavigateTo -> {
                 container.audioEngine.stop()
+                container.soundEngine.stop()
                 _uiState.update { it.copy(backStack = it.backStack + intent.route) }
             }
             is AppRootIntent.ReplaceTopRoute -> {
                 container.audioEngine.stop()
+                container.soundEngine.stop()
                 _uiState.update { state ->
                     val nextStack = if (state.backStack.isEmpty()) {
                         listOf(intent.route)
@@ -538,12 +556,14 @@ class AppRootViewModel(
             }
             AppRootIntent.NavigateBack -> {
                 container.audioEngine.stop()
+                container.soundEngine.stop()
                 _uiState.update { state ->
                     if (state.backStack.isEmpty()) state else state.copy(backStack = state.backStack.dropLast(1))
                 }
             }
             AppRootIntent.PopToRoot -> {
                 container.audioEngine.stop()
+                container.soundEngine.stop()
                 _uiState.update { it.copy(backStack = emptyList()) }
             }
             AppRootIntent.ToggleUiMode -> {
@@ -555,11 +575,14 @@ class AppRootViewModel(
                 _uiState.update { it.copy(uiMode = intent.mode) }
             }
             is AppRootIntent.SetInstrument -> {
+                container.soundEngine.defaultInstrument = intent.instrument
                 prefs.edit().putString(KEY_INSTRUMENT, intent.instrument.name).apply()
                 _uiState.update { it.copy(instrument = intent.instrument) }
             }
             is AppRootIntent.SetReferenceA4 -> {
                 val clamped = intent.hz.coerceIn(435, 445)
+                container.audioEngine.referenceA4 = clamped
+                container.soundEngine.referenceA4 = clamped
                 prefs.edit().putInt(KEY_REFERENCE_A4, clamped).apply()
                 _uiState.update { it.copy(referenceA4Hz = clamped) }
             }
@@ -582,15 +605,31 @@ class AppRootViewModel(
                 _uiState.update { it.copy(canSkipWarmup = intent.allowSkip) }
             }
             is AppRootIntent.SetShowPaywall -> {
+                if (intent.shouldShow) {
+                    container.audioEngine.stop()
+                    container.soundEngine.stop()
+                }
                 _uiState.update { it.copy(shouldShowPaywall = intent.shouldShow) }
             }
             is AppRootIntent.SetShowSettings -> {
+                if (intent.shouldShow) {
+                    container.audioEngine.stop()
+                    container.soundEngine.stop()
+                }
                 _uiState.update { it.copy(shouldShowSettings = intent.shouldShow) }
             }
             is AppRootIntent.SetShowStreakOverlay -> {
+                if (intent.shouldShow) {
+                    container.audioEngine.stop()
+                    container.soundEngine.stop()
+                }
                 _uiState.update { it.copy(shouldShowStreakOverlay = intent.shouldShow) }
             }
             is AppRootIntent.SetShowTabScanner -> {
+                if (intent.shouldShow) {
+                    container.audioEngine.stop()
+                    container.soundEngine.stop()
+                }
                 _uiState.update { it.copy(shouldShowTabScanner = intent.shouldShow) }
             }
             is AppRootIntent.RecordSubLessonCompletion -> {
@@ -611,6 +650,21 @@ class AppRootViewModel(
                 )
             }
             is AppRootIntent.RecordPlayAlongResult -> {
+                val lessonSkills = WarmupEngine.skillsForCurriculumItem(intent.lessonId, container.curriculum)
+                if (lessonSkills.isNotEmpty()) {
+                    val approxCorrect = (intent.accuracy.coerceIn(0.0, 1.0) * 10.0).roundToInt()
+                    var updatedTracker = _uiState.value.skillTracker
+                    for (sk in lessonSkills.distinct()) {
+                        updatedTracker = updatedTracker.observe(
+                            skill = sk,
+                            correct = approxCorrect,
+                            total = 10,
+                            guess = 0.15
+                        )
+                    }
+                    container.saveSkillTracker(updatedTracker)
+                    _uiState.update { it.copy(skillTracker = updatedTracker) }
+                }
                 val updatedCompleted = if (intent.accuracy >= 0.70) {
                     _uiState.value.completedItemIds + intent.lessonId
                 } else {
@@ -774,10 +828,37 @@ class AppRootViewModel(
                 prefs.edit().putString(KEY_HEARTS_STATE, activated.encoded()).apply()
                 _uiState.update { it.copy(heartsState = activated) }
             }
+            AppRootIntent.RevokeExpiredProSubscription -> {
+                val current = _uiState.value.heartsState
+                if (current.isSubscriber) {
+                    val revoked = current.copy(
+                        isSubscriber = false,
+                        subscriptionPlan = null,
+                        hearts = current.hearts.coerceIn(0, HeartsState.MAX_FREE_HEARTS)
+                    )
+                    prefs.edit().putString(KEY_HEARTS_STATE, revoked.encoded()).apply()
+                    _uiState.update { it.copy(heartsState = revoked) }
+                }
+            }
             AppRootIntent.DeactivateProForTesting -> {
                 val freeState = _uiState.value.heartsState.withDeactivatedProForTesting()
                 prefs.edit().putString(KEY_HEARTS_STATE, freeState.encoded()).apply()
                 _uiState.update { it.copy(heartsState = freeState) }
+            }
+            is AppRootIntent.ObserveSkills -> {
+                if (intent.total > 0 && intent.skills.isNotEmpty()) {
+                    var nextTracker = _uiState.value.skillTracker
+                    for (skill in intent.skills.distinct()) {
+                        nextTracker = nextTracker.observe(
+                            skill = skill,
+                            correct = intent.correct,
+                            total = intent.total,
+                            guess = intent.guess
+                        )
+                    }
+                    container.saveSkillTracker(nextTracker)
+                    _uiState.update { it.copy(skillTracker = nextTracker) }
+                }
             }
             is AppRootIntent.AddScannedLesson -> {
                 _uiState.update { state ->
@@ -897,6 +978,7 @@ fun SakuraGuitarAppRoot(
     }
     val uiState by viewModel.uiState.collectAsState()
     val voiceTutor = remember(context) { VietnameseVoiceTutor(context) }
+    val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(uiState.isVoiceEnabled, uiState.voiceRate) {
         voiceTutor.isEnabled = uiState.isVoiceEnabled
@@ -906,12 +988,60 @@ fun SakuraGuitarAppRoot(
         }
     }
 
+    LaunchedEffect(uiState.referenceA4Hz, uiState.instrument) {
+        container.audioEngine.referenceA4 = uiState.referenceA4Hz
+        container.soundEngine.referenceA4 = uiState.referenceA4Hz
+        container.soundEngine.defaultInstrument = uiState.instrument
+        context.getSharedPreferences("sakura_guitar_prefs", Context.MODE_PRIVATE)
+            .edit()
+            .putInt(KEY_REFERENCE_A4, uiState.referenceA4Hz)
+            .apply()
+    }
+
+    // Stop active Vietnamese TTS whenever tab, route, or modal dialog transitions occur
+    LaunchedEffect(
+        uiState.selectedTab,
+        uiState.backStack.lastOrNull(),
+        uiState.shouldShowPaywall,
+        uiState.shouldShowSettings,
+        uiState.shouldShowStreakOverlay,
+        uiState.shouldShowTabScanner
+    ) {
+        voiceTutor.stop()
+    }
+
+    DisposableEffect(container) {
+        container.billingManager.onEntitlementActivated = { planKey ->
+            viewModel.handleIntent(AppRootIntent.ActivateProSubscription(planKey))
+        }
+        container.billingManager.onEntitlementRevoked = {
+            viewModel.handleIntent(AppRootIntent.RevokeExpiredProSubscription)
+        }
+        onDispose {
+            container.billingManager.onEntitlementActivated = null
+            container.billingManager.onEntitlementRevoked = null
+        }
+    }
+
     LaunchedEffect(Unit) {
         container.billingManager.startConnection()
     }
 
-    DisposableEffect(voiceTutor) {
+    DisposableEffect(voiceTutor, container, lifecycleOwner) {
+        container.audioEngine.onListeningStarted = {
+            voiceTutor.stop()
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                voiceTutor.stop()
+                container.audioEngine.stop()
+                container.soundEngine.stop()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            container.audioEngine.onListeningStarted = null
             voiceTutor.shutdown()
         }
     }
@@ -982,6 +1112,13 @@ fun SakuraGuitarAppRoot(
                             soundEngine = container.soundEngine,
                             instrument = uiState.instrument,
                             referenceA4Hz = uiState.referenceA4Hz,
+                            isModalOpen = uiState.shouldShowSettings ||
+                                uiState.shouldShowPaywall ||
+                                uiState.shouldShowStreakOverlay ||
+                                uiState.shouldShowTabScanner,
+                            onOpenSettings = {
+                                viewModel.handleIntent(AppRootIntent.SetShowSettings(true))
+                            },
                             onInstrumentChange = { inst ->
                                 viewModel.handleIntent(AppRootIntent.SetInstrument(inst))
                             }
@@ -1009,8 +1146,21 @@ fun SakuraGuitarAppRoot(
                             onOpenWarmup = {
                                 viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.Warmup))
                             },
-                            onOpenWeakSpotLesson = { lessonId ->
-                                viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.PlayAlong(lessonId)))
+                            onOpenWeakSpotLesson = { itemId ->
+                                val sub = CourseProgression.allSubLessons(container.curriculum).firstOrNull {
+                                    it.primaryItemIDs.contains(itemId)
+                                }
+                                when {
+                                    container.curriculum.lesson(itemId) != null -> {
+                                        viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.PlayAlong(itemId)))
+                                    }
+                                    sub != null -> {
+                                        viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.SubLessonRunner(sub.id)))
+                                    }
+                                    else -> {
+                                        viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.Warmup))
+                                    }
+                                }
                             }
                         )
                     }
@@ -1092,7 +1242,11 @@ fun SakuraGuitarAppRoot(
             shouldAutoPromptWarmup = uiState.canSkipWarmup,
             onAutoPromptWarmupChange = { viewModel.handleIntent(AppRootIntent.SetAllowSkipWarmup(it)) },
             soundEngine = container.soundEngine,
-            onDismiss = { viewModel.handleIntent(AppRootIntent.SetShowSettings(false)) }
+            onStopVoiceTutor = { voiceTutor.stop() },
+            onDismiss = {
+                voiceTutor.stop()
+                viewModel.handleIntent(AppRootIntent.SetShowSettings(false))
+            }
         )
     }
 
@@ -1121,7 +1275,7 @@ private fun SakuraTopNavigationBar(
     val totalStars = remember(uiState.starStore, container.curriculum) {
         uiState.starStore.totalStars(container.curriculum)
     }
-    val pillHeight = if (isCompactHeight) 35.dp else 40.dp
+    val pillHeight = 44.dp
     val hearts = uiState.heartsState
 
     Row(
@@ -1140,9 +1294,10 @@ private fun SakuraTopNavigationBar(
             horizontalArrangement = Arrangement.spacedBy(if (isCompactHeight) 6.dp else 8.dp)
         ) {
             GuitarCard(
+                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
                 padding = PaddingValuesSymmetric(
-                    horizontal = if (isCompactHeight) 9.dp else 12.dp,
-                    vertical = if (isCompactHeight) 5.dp else 7.dp
+                    horizontal = if (isCompactHeight) 10.dp else 12.dp,
+                    vertical = if (isCompactHeight) 8.dp else 9.dp
                 ),
                 radius = 50.dp,
                 lipHeight = 2.5.dp,
@@ -1181,9 +1336,10 @@ private fun SakuraTopNavigationBar(
             }
 
             GuitarCard(
+                modifier = Modifier.defaultMinSize(minHeight = 44.dp),
                 padding = PaddingValuesSymmetric(
-                    horizontal = if (isCompactHeight) 9.dp else 12.dp,
-                    vertical = if (isCompactHeight) 5.dp else 7.dp
+                    horizontal = if (isCompactHeight) 10.dp else 12.dp,
+                    vertical = if (isCompactHeight) 8.dp else 9.dp
                 ),
                 radius = 50.dp,
                 fill = if (hearts.isSubscriber) GuitarTheme.mintSoft else GuitarTheme.surface,
@@ -1234,14 +1390,15 @@ private fun SakuraTopNavigationBar(
                 val isSelected = uiState.selectedTab == tab
                 Box(
                     modifier = Modifier
-                        .height(if (isCompactHeight) 32.dp else 38.dp)
+                        .defaultMinSize(minHeight = 40.dp)
+                        .height(if (isCompactHeight) 40.dp else 42.dp)
                         .clip(RoundedCornerShape(50))
                         .background(
                             color = if (isSelected) GuitarTheme.primary else Color.Transparent,
                             shape = RoundedCornerShape(50)
                         )
                         .clickable { onIntent(AppRootIntent.SelectTab(tab)) }
-                        .padding(horizontal = if (isCompactHeight) 11.dp else 16.dp),
+                        .padding(horizontal = if (isCompactHeight) 12.dp else 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Row(
@@ -1308,10 +1465,16 @@ private fun FullScreenRouteHost(
                     unit = unit,
                     curriculum = container.curriculum,
                     starStore = uiState.starStore,
+                    heartsState = uiState.heartsState,
                     uiMode = uiState.uiMode,
                     onToggleUiMode = { viewModel.handleIntent(AppRootIntent.ToggleUiMode) },
+                    onOpenPaywall = { viewModel.handleIntent(AppRootIntent.SetShowPaywall(true)) },
                     onOpenSubLesson = { subId ->
-                        viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.SubLessonRunner(subId)))
+                        if (uiState.heartsState.canStartLesson()) {
+                            viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.SubLessonRunner(subId)))
+                        } else {
+                            viewModel.handleIntent(AppRootIntent.SetShowPaywall(true))
+                        }
                     },
                     onBack = { viewModel.handleIntent(AppRootIntent.NavigateBack) }
                 )
@@ -1330,6 +1493,7 @@ private fun FullScreenRouteHost(
                     soundEngine = container.soundEngine,
                     audioEngine = container.audioEngine,
                     instrument = uiState.instrument,
+                    referenceA4Hz = uiState.referenceA4Hz,
                     capoFret = uiState.capoFret,
                     onCapoChange = { viewModel.handleIntent(AppRootIntent.SetCapoFret(it)) },
                     heartsState = uiState.heartsState,
@@ -1339,6 +1503,16 @@ private fun FullScreenRouteHost(
                     voiceTutor = voiceTutor,
                     onConsumeHeart = { viewModel.handleIntent(AppRootIntent.ConsumeHeartOnMistake) },
                     onOpenPaywall = { viewModel.handleIntent(AppRootIntent.SetShowPaywall(true)) },
+                    onObserveSkills = { skills, correct, total, guess ->
+                        viewModel.handleIntent(
+                            AppRootIntent.ObserveSkills(
+                                skills = skills,
+                                correct = correct,
+                                total = total,
+                                guess = guess
+                            )
+                        )
+                    },
                     onRecordCompletion = { accuracy, itemIds ->
                         viewModel.handleIntent(
                             AppRootIntent.RecordSubLessonCompletion(
@@ -1379,6 +1553,7 @@ private fun FullScreenRouteHost(
                     soundEngine = container.soundEngine,
                     audioEngine = container.audioEngine,
                     instrument = uiState.instrument,
+                    referenceA4Hz = uiState.referenceA4Hz,
                     uiMode = uiState.uiMode,
                     capoFret = uiState.capoFret,
                     onCapoChange = { viewModel.handleIntent(AppRootIntent.SetCapoFret(it)) },
@@ -1515,6 +1690,7 @@ private fun FullScreenRouteHost(
             placementModel = container.placementModel,
             existingPlan = uiState.programPlan,
             instrument = uiState.instrument,
+            referenceA4Hz = uiState.referenceA4Hz,
             soundEngine = container.soundEngine,
             audioEngine = container.audioEngine,
             onApplyPlacement = { result ->

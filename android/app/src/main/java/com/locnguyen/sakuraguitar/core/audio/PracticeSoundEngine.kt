@@ -254,7 +254,8 @@ object PracticeSound {
         stroke: String = "d",
         length: Double = 1.6,
         instrument: GuitarInstrument = GuitarInstrument.ACOUSTIC,
-        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull()
+        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull(),
+        reference: Int = 440
     ): FloatArray {
         val totalFrames = (length * SAMPLE_RATE).roundToInt()
         if (totalFrames <= 0) return FloatArray(0)
@@ -284,7 +285,7 @@ object PracticeSound {
                 val noteLen = (totalFrames - start).toDouble() / SAMPLE_RATE
                 val noteSamples = guitar(
                     midi = midi,
-                    reference = 440,
+                    reference = reference.coerceIn(435, 445),
                     length = noteLen,
                     instrument = instrument,
                     sampleBank = sampleBank
@@ -333,7 +334,8 @@ object PracticeSound {
         length: Double = 1.6,
         instrument: GuitarInstrument = GuitarInstrument.ACOUSTIC,
         seed: Int = 0,
-        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull()
+        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull(),
+        reference: Int = 440
     ): FloatArray {
         val chordAudio = chord(
             frets = toFrets,
@@ -341,7 +343,8 @@ object PracticeSound {
             stroke = stroke,
             length = length,
             instrument = instrument,
-            sampleBank = sampleBank
+            sampleBank = sampleBank,
+            reference = reference
         )
         val slide = fretSlide(
             fromFrets = fromFrets,
@@ -365,14 +368,16 @@ object PracticeSound {
         secondMidi: Int,
         harmonic: Boolean = false,
         instrument: GuitarInstrument = GuitarInstrument.ACOUSTIC,
-        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull()
+        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull(),
+        reference: Int = 440
     ): FloatArray {
+        val safeRef = reference.coerceIn(435, 445)
         return if (harmonic) {
             val length = 1.5
             val totalFrames = (length * SAMPLE_RATE).roundToInt()
             val buffer = FloatArray(totalFrames)
-            val s1 = guitar(firstMidi, 440, length, instrument, sampleBank)
-            val s2 = guitar(secondMidi, 440, length, instrument, sampleBank)
+            val s1 = guitar(firstMidi, safeRef, length, instrument, sampleBank)
+            val s2 = guitar(secondMidi, safeRef, length, instrument, sampleBank)
             val offset = (0.012 * SAMPLE_RATE).roundToInt()
             for (i in 0 until minOf(s1.size, totalFrames)) buffer[i] += s1[i] * 0.55f
             for (i in 0 until minOf(s2.size, maxOf(0, totalFrames - offset))) {
@@ -381,8 +386,8 @@ object PracticeSound {
             peakLimit(buffer, maxPeak = 0.75f)
         } else {
             val gapFrames = (0.72 * SAMPLE_RATE).roundToInt()
-            val s1 = guitar(firstMidi, 440, 0.85, instrument, sampleBank)
-            val s2 = guitar(secondMidi, 440, 0.95, instrument, sampleBank)
+            val s1 = guitar(firstMidi, safeRef, 0.85, instrument, sampleBank)
+            val s2 = guitar(secondMidi, safeRef, 0.95, instrument, sampleBank)
             val totalFrames = maxOf(s1.size, gapFrames + s2.size)
             val buffer = FloatArray(totalFrames)
             for (i in s1.indices) buffer[i] += s1[i] * 0.85f
@@ -410,16 +415,20 @@ object PracticeSound {
         tempo: Int,
         beatsPerBar: Int = 4,
         subdivision: Int = 1,
-        accentFirst: Boolean = true
+        accentFirst: Boolean = true,
+        pulseScale: Double = 1.0,
+        secondaryAccentBeat: Int? = null
     ): FloatArray {
         val safeTempo = tempo.coerceIn(30, 260)
         val safeBeats = beatsPerBar.coerceIn(1, 12)
         val safeSub = subdivision.coerceIn(1, 6)
-        val barSeconds = safeBeats.toDouble() * 60.0 / safeTempo.toDouble()
+        val safePulseScale = pulseScale.coerceIn(0.25, 2.0)
+        val barSeconds = safeBeats.toDouble() * (60.0 / safeTempo.toDouble()) * safePulseScale
         val totalFrames = maxOf(1, (barSeconds * SAMPLE_RATE).roundToInt())
         val buffer = FloatArray(totalFrames)
 
         val accentClick = woodblockTick(accent = true, subdivision = false)
+        val secondaryClick = FloatArray(accentClick.size) { i -> accentClick[i] * 0.78f }
         val beatClick = woodblockTick(accent = false, subdivision = false)
         val subClick = woodblockTick(accent = false, subdivision = true)
 
@@ -428,8 +437,10 @@ object PracticeSound {
         for (tick in 0 until totalTicks) {
             val start = (tick.toDouble() * framesPerTick).roundToInt()
             val isBeat = tick % safeSub == 0
+            val beatIndex = tick / safeSub
             val click = when {
                 tick == 0 && accentFirst -> accentClick
+                isBeat && secondaryAccentBeat != null && beatIndex == secondaryAccentBeat && accentFirst -> secondaryClick
                 isBeat -> beatClick
                 else -> subClick
             }
@@ -446,9 +457,11 @@ object PracticeSound {
         groove: BackingGroove,
         tempo: Int,
         instrument: GuitarInstrument = GuitarInstrument.ACOUSTIC,
-        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull()
+        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull(),
+        reference: Int = 440
     ): FloatArray {
         if (chordsFrets.isEmpty()) return FloatArray(0)
+        val safeRef = reference.coerceIn(435, 445)
         val safeTempo = tempo.coerceIn(40, 220)
         val beatSeconds = 60.0 / safeTempo.toDouble()
         val beatsPerBar = 4.0
@@ -459,7 +472,7 @@ object PracticeSound {
 
         fun noteSound(midi: Int): FloatArray {
             return tones.getOrPut(midi) {
-                guitar(midi, 440, 1.4, instrument, sampleBank)
+                guitar(midi, safeRef, 1.4, instrument, sampleBank)
             }
         }
 
@@ -645,8 +658,10 @@ object PracticeSound {
         metronome: Boolean = false,
         instrument: GuitarInstrument = GuitarInstrument.ACOUSTIC,
         capoFret: Int = 0,
-        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull()
+        sampleBank: AcousticSampleBank? = AcousticSampleBank.sharedOrNull(),
+        reference: Int = 440
     ): RenderedLessonAudio {
+        val safeRef = reference.coerceIn(435, 445)
         val safeTempo = tempo.coerceIn(25, 240)
         val ticksPerSecond = (lesson.ticksPerBeat * safeTempo).toDouble() / 60.0
         val framesPerTick = SAMPLE_RATE / ticksPerSecond
@@ -689,7 +704,7 @@ object PracticeSound {
                 for (note in event.notes) {
                     val midi = note.midi(lesson.tuningMidiByStringFromSixToOne) + shift
                     val tone = tones.getOrPut(midi) {
-                        guitar(midi, 440, 1.8, instrument, sampleBank)
+                        guitar(midi, safeRef, 1.8, instrument, sampleBank)
                     }
                     val nextTick = lesson.events.firstOrNull { later ->
                         later.startTick > event.startTick && later.notes.any { it.string == note.string }
@@ -799,9 +814,11 @@ class PracticeSoundEngine(context: Context? = null) {
     private val sampleBank: AcousticSampleBank? = context?.let { AcousticSampleBank.loadFromAssets(it) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val trackLock = Any()
+    private val overlayLock = Any()
 
     private var activeTrack: AudioTrack? = null
     private var playbackJob: Job? = null
+    private val overlayTracks = ArrayDeque<AudioTrack>()
 
     var defaultInstrument: GuitarInstrument = GuitarInstrument.ACOUSTIC
     var referenceA4: Int = 440
@@ -844,6 +861,50 @@ class PracticeSoundEngine(context: Context? = null) {
         playNote(midi = midi, reference = reference, length = length, instrument = instrument)
     }
 
+    fun playOverlayNote(
+        string: Int,
+        fret: Int,
+        capoFret: Int = 0,
+        reference: Int = referenceA4,
+        length: Double = 1.15,
+        instrument: GuitarInstrument = defaultInstrument,
+        tuning: List<Int> = GuitarTuning.STANDARD.pitches
+    ) {
+        val idx = (6 - string).coerceIn(0, tuning.lastIndex)
+        val midi = tuning[idx] + fret + capoFret.coerceAtLeast(0)
+        scope.launch {
+            val raw = PracticeSound.guitar(
+                midi = midi,
+                reference = reference.coerceIn(435, 445),
+                length = length,
+                instrument = instrument,
+                sampleBank = sampleBank
+            )
+            playOverlaySamplesInternal(PracticeSound.applySmallRoomReverb(raw))
+        }
+    }
+
+    fun playOverlayChord(
+        chord: ChordShape,
+        stroke: String = "d",
+        instrument: GuitarInstrument = defaultInstrument,
+        capoFret: Int = 0,
+        length: Double = 1.45
+    ) {
+        scope.launch {
+            val shifted = Hand3DPoseEngine.transposedFrets(chord.frets, capoFret = capoFret)
+            val raw = PracticeSound.chord(
+                frets = shifted,
+                stroke = stroke,
+                length = length,
+                instrument = instrument,
+                sampleBank = sampleBank,
+                reference = referenceA4
+            )
+            playOverlaySamplesInternal(PracticeSound.applySmallRoomReverb(raw))
+        }
+    }
+
     fun playChord(
         frets: List<Int?>,
         stroke: String = "d",
@@ -860,7 +921,8 @@ class PracticeSoundEngine(context: Context? = null) {
                 stroke = stroke,
                 length = length,
                 instrument = instrument,
-                sampleBank = sampleBank
+                sampleBank = sampleBank,
+                reference = referenceA4
             )
             playPcmInternal(PracticeSound.applySmallRoomReverb(raw), loop = false, timeline = null)
         }
@@ -917,7 +979,8 @@ class PracticeSoundEngine(context: Context? = null) {
                 length = length,
                 instrument = instrument,
                 seed = seed,
-                sampleBank = sampleBank
+                sampleBank = sampleBank,
+                reference = referenceA4
             )
             playPcmInternal(PracticeSound.applySmallRoomReverb(raw), loop = false, timeline = null)
         }
@@ -935,7 +998,8 @@ class PracticeSoundEngine(context: Context? = null) {
                 secondMidi = secondMidi,
                 harmonic = harmonic,
                 instrument = instrument,
-                sampleBank = sampleBank
+                sampleBank = sampleBank,
+                reference = referenceA4
             )
             playPcmInternal(PracticeSound.applySmallRoomReverb(raw), loop = false, timeline = null)
         }
@@ -974,7 +1038,8 @@ class PracticeSoundEngine(context: Context? = null) {
                 metronome = metronome,
                 instrument = instrument,
                 capoFret = capoFret,
-                sampleBank = sampleBank
+                sampleBank = sampleBank,
+                reference = referenceA4
             )
             if (isActive) {
                 playPcmInternal(rendered.samples, loop = loop, timeline = rendered)
@@ -993,7 +1058,9 @@ class PracticeSoundEngine(context: Context? = null) {
         tempo: Int,
         beatsPerBar: Int = 4,
         subdivision: Int = 1,
-        accentFirst: Boolean = true
+        accentFirst: Boolean = true,
+        pulseScale: Double = 1.0,
+        secondaryAccentBeat: Int? = null
     ) {
         stop()
         playbackJob = scope.launch {
@@ -1001,7 +1068,9 @@ class PracticeSoundEngine(context: Context? = null) {
                 tempo = tempo,
                 beatsPerBar = beatsPerBar,
                 subdivision = subdivision,
-                accentFirst = accentFirst
+                accentFirst = accentFirst,
+                pulseScale = pulseScale,
+                secondaryAccentBeat = secondaryAccentBeat
             )
             if (isActive) {
                 playPcmInternal(loopSamples, loop = true, timeline = null)
@@ -1023,7 +1092,8 @@ class PracticeSoundEngine(context: Context? = null) {
                 groove = groove,
                 tempo = tempo,
                 instrument = instrument,
-                sampleBank = sampleBank
+                sampleBank = sampleBank,
+                reference = referenceA4
             )
             if (isActive) {
                 playPcmInternal(PracticeSound.applySmallRoomReverb(samples), loop = loop, timeline = null)
@@ -1044,7 +1114,8 @@ class PracticeSoundEngine(context: Context? = null) {
                 groove = groove,
                 tempo = tempo,
                 instrument = instrument,
-                sampleBank = sampleBank
+                sampleBank = sampleBank,
+                reference = referenceA4
             )
             if (isActive) {
                 playPcmInternal(PracticeSound.applySmallRoomReverb(samples), loop = true, timeline = null)
@@ -1071,6 +1142,7 @@ class PracticeSoundEngine(context: Context? = null) {
         playbackJob?.cancel()
         playbackJob = null
         releaseActiveTrack()
+        releaseOverlayTracks()
         _isPlaying.value = false
         _previewTick.value = null
     }
@@ -1192,6 +1264,79 @@ class PracticeSoundEngine(context: Context? = null) {
         }
     }
 
+    private suspend fun playOverlaySamplesInternal(samples: FloatArray) {
+        if (samples.isEmpty()) return
+        val cappedSize = minOf(samples.size, MAX_STATIC_BUFFER_BYTES / 2)
+        val pcm16 = ShortArray(cappedSize) { i ->
+            (samples[i].coerceIn(-1.0f, 1.0f) * 32767.0f).toInt().toShort()
+        }
+        val minBufBytes = AudioTrack.getMinBufferSize(
+            PracticeSound.SAMPLE_RATE_INT,
+            AudioFormat.CHANNEL_OUT_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(4096)
+        val attributes = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+            .build()
+        val format = AudioFormat.Builder()
+            .setSampleRate(PracticeSound.SAMPLE_RATE_INT)
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+            .build()
+        val staticBytes = maxOf(minBufBytes, pcm16.size * 2)
+        val track = runCatching {
+            AudioTrack.Builder()
+                .setAudioAttributes(attributes)
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(staticBytes)
+                .setTransferMode(AudioTrack.MODE_STATIC)
+                .build()
+        }.getOrNull() ?: return
+
+        var evicted: AudioTrack? = null
+        synchronized(overlayLock) {
+            if (overlayTracks.size >= MAX_OVERLAY_TRACKS) {
+                evicted = overlayTracks.removeFirst()
+            }
+            overlayTracks.addLast(track)
+        }
+        evicted?.let { safeReleaseTrack(it) }
+
+        track.write(pcm16, 0, pcm16.size)
+        track.play()
+
+        val durationMs = ((pcm16.size.toDouble() / PracticeSound.SAMPLE_RATE) * 1000.0).toLong()
+        delay(durationMs + 40L)
+
+        val shouldRelease = synchronized(overlayLock) {
+            overlayTracks.remove(track)
+        }
+        if (shouldRelease) {
+            safeReleaseTrack(track)
+        }
+    }
+
+    private fun releaseOverlayTracks() {
+        val snapshot = synchronized(overlayLock) {
+            val copy = overlayTracks.toList()
+            overlayTracks.clear()
+            copy
+        }
+        snapshot.forEach { safeReleaseTrack(it) }
+    }
+
+    private fun safeReleaseTrack(track: AudioTrack) {
+        runCatching {
+            if (track.playState == AudioTrack.PLAYSTATE_PLAYING) {
+                track.pause()
+                track.flush()
+            }
+            track.stop()
+        }
+        runCatching { track.release() }
+    }
+
     private fun releaseActiveTrack() {
         synchronized(trackLock) {
             releaseActiveTrackLocked()
@@ -1201,17 +1346,11 @@ class PracticeSoundEngine(context: Context? = null) {
     private fun releaseActiveTrackLocked() {
         val existing = activeTrack ?: return
         activeTrack = null
-        runCatching {
-            if (existing.playState == AudioTrack.PLAYSTATE_PLAYING) {
-                existing.pause()
-                existing.flush()
-            }
-            existing.stop()
-        }
-        runCatching { existing.release() }
+        safeReleaseTrack(existing)
     }
 
     companion object {
         private const val MAX_STATIC_BUFFER_BYTES = 4 * 1024 * 1024
+        private const val MAX_OVERLAY_TRACKS = 4
     }
 }

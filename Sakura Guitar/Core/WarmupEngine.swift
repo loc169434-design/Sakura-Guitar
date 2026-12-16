@@ -359,6 +359,47 @@ enum WarmupEngine {
         return sweetSpot + fallback
     }
 
+    static let starterFallbackItemIDs: Set<String> = [
+        "open-strings-01",
+        "q-string-names",
+        "th-strings",
+        "fret-1234",
+    ]
+
+    static func rankedCandidatesWithStarterFallback(
+        completedIDs: Set<String>,
+        tracker: SkillTracker,
+        statsByItem: [String: WarmupItemStats],
+        userBias: Double,
+        currentDay: Int,
+        curriculum: Curriculum,
+        model: ReviewModel = .bundled()
+    ) -> [WarmupCandidate] {
+        let primary = rankedCandidates(
+            completedIDs: completedIDs,
+            tracker: tracker,
+            statsByItem: statsByItem,
+            userBias: userBias,
+            currentDay: currentDay,
+            curriculum: curriculum,
+            model: model
+        )
+        if !primary.isEmpty {
+            return primary
+        }
+        let resolvedSeed = Set(starterFallbackItemIDs.filter { curriculum.item($0) != nil })
+        let fallbackIDs = resolvedSeed.isEmpty ? Set(curriculum.lessons.prefix(2).map(\.id)) : resolvedSeed
+        return rankedCandidates(
+            completedIDs: fallbackIDs,
+            tracker: tracker,
+            statsByItem: statsByItem,
+            userBias: userBias,
+            currentDay: currentDay,
+            curriculum: curriculum,
+            model: model
+        )
+    }
+
     static func nextPrompt(
         candidates: [WarmupCandidate],
         curriculum: Curriculum,
