@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.feature.learn
 
+import com.locnguyen.sakuraguitar.ui.localized
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -264,14 +265,14 @@ fun UnitDetailScreen(
                 }
 
                 GuitarPillButton(
-                    text = if (uiMode == GuitarUIMode.EASY) "Chế độ: Dễ" else "Chuyên nghiệp",
+                    text = if (uiMode == GuitarUIMode.EASY) localized("Chế độ: Dễ", "Easy mode") else localized("Chuyên nghiệp", "Advanced"),
                     onClick = onToggleUiMode,
                     minHeight = 44.dp
                 )
 
                 if (nextSub != null) {
                     GuitarPillButton(
-                        text = "Tiếp tục",
+                        text = localized("Tiếp tục", "Continue"),
                         sakuraIcon = SakuraIconName.Play,
                         isSelected = true,
                         activeTint = GuitarTheme.primary,
@@ -581,7 +582,7 @@ private fun LevelStoneCard(
 
         if (isCurrent) {
             TapHint(
-                text = "Bắt đầu!",
+                text = localized("Bắt đầu!", "Start"),
                 modifier = Modifier.offset(y = (-22).dp)
             )
         }

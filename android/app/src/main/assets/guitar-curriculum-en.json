@@ -1,0 +1,698 @@
+{
+  "schemaVersion": 1,
+  "locale": "en",
+  "lessons": {
+    "open-strings-01": {
+      "title": "Six Open Strings",
+      "coaching": "Relax your wrist. Pluck each string with your thumb, letting the note ring for one full beat before moving on.",
+      "detail": "Play each open string from low E to high E."
+    },
+    "fret-1234": {
+      "title": "1–2–3–4 Finger Exercise",
+      "coaching": "Place each fingertip just behind the fret toward the guitar body. Use enough pressure for a clear note and relax your little finger before changing strings.",
+      "detail": "Fret the first four positions on two adjacent strings."
+    },
+    "chords-em-am": {
+      "title": "Switching Between Em and Am",
+      "coaching": "For Em, strum all six strings. For Am, start on string 5. Pluck each string separately to check for muted notes before strumming the chord.",
+      "detail": "Keep a steady beat as you switch between the two shapes."
+    },
+    "fingerstyle-pima": {
+      "title": "p–i–m–a Arpeggios",
+      "coaching": "Use the thumb (p) for the bass on string 6 or 5. Use i on string 3, m on string 2, and a on string 1. Let the bass ring as you pluck the higher strings.",
+      "detail": "Separate the bass and melody lines with four fingers."
+    },
+    "fingerstyle-bass-melody": {
+      "title": "Bass and Melody",
+      "coaching": "Practice p and a together slowly. Let the bass ring and keep your hand relaxed as i and m play the inner notes.",
+      "detail": "Pluck the thumb and ring finger together."
+    },
+    "open-strings-02": {
+      "title": "Open Strings 2",
+      "coaching": "Play evenly from low to high and back again."
+    },
+    "notes-s1": {
+      "title": "Notes on String 1",
+      "coaching": "Keep your fingertip close to the fret for a clear, full tone."
+    },
+    "notes-s2": {
+      "title": "Notes on String 2",
+      "coaching": "Curve your index finger so it does not touch string 1."
+    },
+    "strum-em-am-quarters": {
+      "title": "Em and Am in Time",
+      "coaching": "Strum down evenly for four beats, preparing the next chord before beat 1."
+    },
+    "song-ode-to-joy": {
+      "coaching": "Read the fret numbers in a steady rhythm and hold the final note for its full beat.",
+      "credit": {
+        "eraNote": "Symphony No. 9 · 1824",
+        "title": "Ode to Joy (Symphony No. 9)"
+      }
+    },
+    "strum-c-g": {
+      "title": "C and G",
+      "coaching": "Keep your wrist relaxed as you switch between C and G."
+    },
+    "strum-g-d-em-c": {
+      "coaching": "Play down–down–up–up–down–up across the four-chord cycle."
+    },
+    "song-twinkle": {
+      "coaching": "Listen for the half note at the end of each two-bar phrase.",
+      "credit": {
+        "eraNote": "12 Variations, K. 265 · 1781",
+        "title": "Twinkle Twinkle (Variations, K. 265)"
+      }
+    },
+    "song-jingle-bells": {
+      "coaching": "Watch for the dotted beats and the eighth notes connecting the phrases.",
+      "credit": {
+        "eraNote": "Composed in 1857"
+      }
+    },
+    "fs-arpeggio-c-am-g-em": {
+      "title": "C Am G Em Arpeggios",
+      "coaching": "Keep the bass steady with p and play i–m–a evenly."
+    },
+    "song-happy-birthday": {
+      "coaching": "Count in 3/4 and read the pitches from the staff.",
+      "credit": {
+        "eraNote": "Good Morning to All melody · 1893"
+      }
+    },
+    "song-rising-sun": {
+      "coaching": "Play six even arpeggio notes per bar in 6/8.",
+      "credit": {
+        "eraNote": "American folk ballad · 1933",
+        "composer": "American traditional",
+        "artist": "American folk music"
+      }
+    },
+    "strum-am-dm-e": {
+      "coaching": "Keep the strumming steady when moving from Dm to E."
+    },
+    "song-amazing-grace": {
+      "coaching": "Strum the three beats lightly in 3/4.",
+      "credit": {
+        "eraNote": "New Britain hymn tune · 1772"
+      }
+    },
+    "fs-travis-c-g": {
+      "title": "Travis Picking in C and G",
+      "coaching": "Alternate between the two bass strings with your thumb (p)."
+    },
+    "strum-f-barre": {
+      "title": "F Barre Chord",
+      "coaching": "Press the side of your index finger close to fret 1 to sound all six strings."
+    },
+    "song-romance-intro": {
+      "title": "Romance Challenge",
+      "coaching": "Pluck p and a together at the start of the bar, then release m–i evenly.",
+      "credit": {
+        "eraNote": "Spanish guitar romance · 19th century",
+        "title": "Romance Anónimo (Spanish Guitar Romance)",
+        "composer": "Spanish traditional / 19th-century tradition",
+        "artist": "Fernando Sor · Spain"
+      }
+    },
+    "strum-style-pop": {
+      "title": "Pop Strum (D–DU–UDU)",
+      "coaching": "Keep the wrist moving through down–down–up–up–down–up over C–G–Am–F."
+    },
+    "strum-style-ballad": {
+      "title": "Ballad Strum in 4/4",
+      "coaching": "Strum the bass gently on beat 1, then add a down–up stroke at the end of the bar to connect the chords."
+    },
+    "strum-style-slow-rock": {
+      "title": "Slow Rock Strum in 6/8",
+      "coaching": "Accent beats 1 and 4 while keeping the six eighth notes even."
+    },
+    "strum-style-valse": {
+      "title": "Waltz Strum in 3/4",
+      "coaching": "Pluck the bass with p on beat 1, then lightly strum the three higher strings on beats 2 and 3."
+    },
+    "strum-style-bolero": {
+      "title": "Bolero Strum",
+      "coaching": "Play the bass on beat 1, then a quick down–up stroke. Alternate the bass evenly on beats 2–4."
+    },
+    "strum-style-reggae": {
+      "title": "Reggae Strum (Offbeats)",
+      "coaching": "Play short strokes on the offbeat (&), then release the fretting pressure immediately."
+    },
+    "strum-style-bossa-nova": {
+      "title": "Bossa Nova",
+      "coaching": "Alternate the bass with p and lift the three higher strings evenly with i–m–a on the syncopated rhythm."
+    },
+    "strum-style-rumba": {
+      "title": "Flamenco Rumba",
+      "coaching": "Rotate the wrist freely through the sixteenth-note rhythm and accent the offbeats."
+    },
+    "strum-style-flamenco": {
+      "title": "Flamenco Rasgueado",
+      "coaching": "Release three fingers in quick succession on the downstroke, then flick upward."
+    },
+    "song-auld-lang-syne": {
+      "title": "Auld Lang Syne",
+      "coaching": "Pluck each melody note clearly in 4/4 and let the dotted notes ring through their full values.",
+      "credit": {
+        "eraNote": "New Year’s Eve song · 1788",
+        "title": "Auld Lang Syne (New Year’s Eve Song)",
+        "composer": "Traditional (Scotland) · Robert Burns (1759–1796)"
+      }
+    },
+    "song-first-noel": {
+      "coaching": "Keep a steady 3/4 pulse and hold the opening half notes for their full length.",
+      "credit": {
+        "eraNote": "Cornish folk carol · 1823",
+        "composer": "Traditional (England, published 1833)",
+        "artist": "William Sandys · English folk song"
+      }
+    },
+    "song-pachelbel-canon": {
+      "title": "Canon in D (Theme)",
+      "coaching": "Pluck the bass with p and the melody on the higher strings together every two beats.",
+      "credit": {
+        "eraNote": "Baroque period · c. 1680"
+      }
+    },
+    "song-brahms-lullaby": {
+      "title": "Brahms’ Lullaby",
+      "coaching": "Read the staff in 3/4 and let the opening half notes ring gently.",
+      "credit": {
+        "eraNote": "Wiegenlied, Op. 49 No. 4 · 1868"
+      }
+    },
+    "song-greensleeves": {
+      "coaching": "Play the 6/8 melody gently and keep the thumb bass distinct from strings 1 and 2.",
+      "credit": {
+        "eraNote": "Early English melody · 1580",
+        "composer": "Traditional (England, 16th century)",
+        "artist": "Early English folk song"
+      }
+    },
+    "song-scarborough-fair": {
+      "coaching": "Keep a warm, rounded tone in first position and a steady 3/4 pulse.",
+      "credit": {
+        "eraNote": "Early English ballad · 1670",
+        "composer": "Traditional (England)",
+        "artist": "Early English folk song"
+      }
+    },
+    "song-silent-night": {
+      "coaching": "Pluck gently in 6/8 in first position, with D3 and A2 in the bass.",
+      "credit": {
+        "eraNote": "Originally written for guitar · 1818"
+      }
+    },
+    "song-londonderry-air": {
+      "coaching": "Play the melody softly on strings 1–3 and let the bass ring for the full beat.",
+      "credit": {
+        "eraNote": "Irish folk tune (Danny Boy) · 1855",
+        "composer": "Traditional (Ireland, 1855)",
+        "artist": "George Petrie · Irish folk music"
+      }
+    },
+    "song-minuet-in-g": {
+      "coaching": "Distinguish the quarter note on beat 1 from the light eighth-note groups on beats 2 and 3.",
+      "credit": {
+        "eraNote": "Anna Magdalena Bach’s notebook · 1725"
+      }
+    },
+    "song-fur-elise": {
+      "title": "Für Elise (Theme)",
+      "coaching": "Play the arrangement in first position and connect the E4–D#4 passage smoothly.",
+      "credit": {
+        "eraNote": "Bagatelle in A minor · 1810"
+      }
+    },
+    "song-lagrima": {
+      "title": "Lágrima (Arrangement)",
+      "coaching": "Sustain open string 4 underneath the melody on strings 2 and 1.",
+      "credit": {
+        "eraNote": "Prelude written in London · 1891",
+        "title": "Lágrima (Prelude)"
+      }
+    },
+    "song-adelita": {
+      "title": "Adelita (Arrangement)",
+      "coaching": "Bring out the melody gently with a while keeping the Em and B7 accompaniment smooth.",
+      "credit": {
+        "eraNote": "Classical mazurka · 1899"
+      }
+    },
+    "barre-f-c-am-g": {
+      "title": "Pop Progression with F Barre",
+      "coaching": "Roll the index finger slightly onto its side to barre fret 1 for F. Keep the pop rhythm steady as you change to C, Am, and G."
+    },
+    "barre-bm-g-d-a": {
+      "title": "Mastering the Bm Barre at Fret 2",
+      "coaching": "Barre strings 5 through 1 at fret 2 for Bm. Place fingers 2–3–4 cleanly before strumming to G, D, and A."
+    },
+    "scale-am-pentatonic": {
+      "title": "A Minor Pentatonic (Fret 5 Box)",
+      "coaching": "Keep the index at fret 5, ring finger at fret 7, and little finger at fret 8. Play the Am pentatonic box evenly up and down."
+    },
+    "scale-c-major-open": {
+      "title": "C Major Scale in First Position",
+      "coaching": "Play C–D–E–F–G–A–B–C evenly across the first three frets, connecting the notes smoothly."
+    },
+    "lead-blues-riff": {
+      "title": "Blues Riff and Pentatonic Solo",
+      "coaching": "Combine the blue note Eb at fret 8 on string 3 with the A bass note to form a blues phrase in the Am pentatonic box."
+    },
+    "chords-anchor-c-am-dm-g7": {
+      "title": "Quick Chord Changes with an Anchor: C–Am–Dm–G7",
+      "coaching": "Keep your index finger on string 2, fret 1 as an anchor when changing between C, Am, and G7."
+    },
+    "strum-newyear-countdown": {
+      "title": "New Year Countdown Strum",
+      "coaching": "Play an energetic D–DU–UDU pop pattern over G–D–Em–C–G–D–C–D for the New Year’s countdown."
+    },
+    "strum-tet-festival": {
+      "title": "Spring Festival and Tết Strum",
+      "coaching": "Play down–down–up–up–down–up with a bright, festive feel for spring outings and Tết gatherings."
+    },
+    "fs-vn-pentatonic": {
+      "title": "Vietnamese Folk Pentatonic",
+      "coaching": "Pluck the five notes Hò–Xự–Xang–Xê–Cống (C–D–E–G–A) smoothly over a resonant low bass."
+    },
+    "song-beo-dat-may-troi": {
+      "coaching": "Sustain the high G on “trôi” over warm low C and A bass notes.",
+      "credit": {
+        "eraNote": "Northern Vietnamese folk tune · 19th century",
+        "composer": "Traditional folk music of northern Vietnam",
+        "artist": "Vietnamese folk music"
+      }
+    },
+    "song-trong-com": {
+      "title": "Trống Cơm (Spring Festival)",
+      "coaching": "Pluck the phrase “Tình bằng có cái trống cơm” crisply and keep a lively bass pulse.",
+      "credit": {
+        "eraNote": "Northern Vietnamese spring festival song · 19th century",
+        "title": "Trống Cơm (Spring Festival)",
+        "composer": "Traditional folk music of northern Vietnam",
+        "artist": "Vietnamese folk music"
+      }
+    },
+    "song-ly-cay-bong": {
+      "coaching": "Play the Southern Vietnamese pentatonic melody in first position, lightly accenting the ornaments on “ơi bạn ơi.”",
+      "credit": {
+        "eraNote": "Southern Vietnamese lý tune · 19th century",
+        "composer": "Traditional folk music of southern Vietnam",
+        "artist": "Southern Vietnamese folk music"
+      }
+    },
+    "song-cay-truc-xinh": {
+      "coaching": "Relax your picking hand and let the Quan họ phrase “tang tình là cây trúc mọc” ring naturally.",
+      "credit": {
+        "eraNote": "Kinh Bắc Quan họ melody · 19th century",
+        "composer": "Bắc Ninh Quan họ folk music",
+        "artist": "Bắc Ninh Quan họ"
+      }
+    },
+    "song-ly-ngua-o": {
+      "title": "Lý Ngựa Ô (Spring Outing)",
+      "coaching": "Keep the eighth notes lively and strong, like the rhythm of horses’ hooves on a spring outing.",
+      "credit": {
+        "eraNote": "Lively spring lý tune · 19th century",
+        "title": "Lý Ngựa Ô (Spring Outing)",
+        "composer": "Traditional folk music of southern and central Vietnam",
+        "artist": "Southern Vietnamese folk music"
+      }
+    },
+    "song-tet-hoi-xuan": {
+      "title": "Spring Festival and Lion Dance",
+      "coaching": "Sound the bass brightly on the first beat of each bar, like the opening drum of a Tết lion dance.",
+      "credit": {
+        "eraNote": "Pentatonic melody for the opening of Tết festivities",
+        "title": "Spring Festival and Lion Dance",
+        "composer": "Traditional Vietnamese Tết festival music",
+        "artist": "Traditional Tết music"
+      }
+    },
+    "song-vivaldi-spring": {
+      "title": "Spring (La Primavera)",
+      "coaching": "Play Vivaldi’s Spring theme in a bright, lively first-position C major arrangement.",
+      "credit": {
+        "eraNote": "The Four Seasons · Spring, Op. 8 No. 1 · 1725",
+        "title": "Spring (La Primavera, RV 269)"
+      }
+    },
+    "song-strauss-spring-waltz": {
+      "title": "The Blue Danube Waltz",
+      "coaching": "Keep the flowing 3/4 waltz pulse. Play the low bass on beat 1 and let the melody float over beats 2–3.",
+      "credit": {
+        "eraNote": "Viennese waltz, Op. 314 · 1867",
+        "title": "The Blue Danube (Op. 314)"
+      }
+    },
+    "song-radetzky-new-year": {
+      "title": "Radetzky March",
+      "coaching": "Play the E–D#–E motif crisply over a strong C–G bass.",
+      "credit": {
+        "eraNote": "Vienna New Year’s concert march · 1848",
+        "title": "Radetzky March (Op. 228)"
+      }
+    },
+    "song-handel-fireworks": {
+      "title": "Royal Fireworks (La Réjouissance)",
+      "coaching": "Play the four opening fanfare notes clearly in first-position G major, with p supporting the festive bass.",
+      "credit": {
+        "eraNote": "Music for the Royal Fireworks, HWV 351 · 1749",
+        "title": "Royal Fireworks (La Réjouissance, HWV 351)"
+      }
+    },
+    "melody-first-light": {
+      "title": "First Light",
+      "detail": "An original eight-bar melody that develops a rising motif and returns to E.",
+      "coaching": "Pluck softly, keep the pulse steady, and let the final E ring.",
+      "credit": {
+        "eraNote": "Original composition for Sakura Guitar."
+      }
+    },
+    "melody-quiet-river": {
+      "title": "Quiet River",
+      "detail": "An original eight-bar melody with gentle variations on a flowing motif.",
+      "coaching": "Keep a slow pulse, connect the phrases, and let the last E ring.",
+      "credit": {
+        "eraNote": "Original composition for Sakura Guitar."
+      }
+    },
+    "melody-evening-star": {
+      "title": "Evening Star",
+      "detail": "An original eight-bar melody that rises to a high point before settling on E.",
+      "coaching": "Relax your fretting hand, shape the rise, and let the final E ring.",
+      "credit": {
+        "eraNote": "Original composition for Sakura Guitar."
+      }
+    }
+  },
+  "theory": {
+    "th-strings": {
+      "title": "The Six Guitar Strings",
+      "captions": [
+        "String 1 is the thinnest and appears at the bottom; string 6 is the thickest.",
+        "Support the neck with your thumb and curve your fretting fingers."
+      ]
+    },
+    "th-frets": {
+      "title": "Frets and Fingers",
+      "captions": [
+        "Each fret raises the pitch by one semitone.",
+        "Fret close to the metal wire for a clear tone."
+      ]
+    },
+    "th-chord-diagram": {
+      "title": "Reading Chord Diagrams",
+      "captions": [
+        "Dots mark fretted notes, o means open, and x means muted.",
+        "The arrows show downstrokes and upstrokes."
+      ]
+    },
+    "th-tab": {
+      "title": "Reading Guitar TAB",
+      "captions": [
+        "The six lines represent the strings, with string 1 at the top.",
+        "Numbers show the fret to play, and 0 means open."
+      ]
+    },
+    "th-rhythm": {
+      "title": "Note Lengths and Meter",
+      "captions": [
+        "A whole note lasts 4 beats, a half note 2, a quarter note 1, and an eighth note half a beat.",
+        "Count 1–2–3–4 evenly in each bar."
+      ]
+    },
+    "th-staff": {
+      "title": "Reading the Staff",
+      "captions": [
+        "The staff has five lines and four spaces. The treble clef identifies G4.",
+        "Guitar music is written one octave above its sounding pitch."
+      ]
+    },
+    "th-pima": {
+      "title": "The p–i–m–a Fingers",
+      "captions": [
+        "p plays the bass, while i–m–a play strings 3–2–1."
+      ]
+    },
+    "th-barre": {
+      "title": "Barre Chords",
+      "captions": [
+        "Roll the index finger slightly onto its firmer side to press across the fret."
+      ]
+    },
+    "th-classical-stroke": {
+      "title": "Free and Rest Strokes",
+      "captions": [
+        "Free stroke (tirando) curls the fingertip toward the palm without touching the next string.",
+        "Rest stroke (apoyando) passes through the string and rests on the adjacent string for a fuller tone."
+      ]
+    },
+    "th-travis": {
+      "title": "Travis Picking",
+      "captions": [
+        "Alternate between two bass strings with p on each beat.",
+        "Alternate i and m on the higher strings to play a melody over the bass."
+      ]
+    },
+    "th-strum-pop-ballad": {
+      "title": "Pop and Ballad Strumming",
+      "captions": [
+        "Relax the wrist and move it evenly up and down with the beat.",
+        "Move past the strings without touching them on rests to keep time."
+      ]
+    },
+    "th-strum-valse-bolero": {
+      "title": "Bass-Led Waltz and Bolero",
+      "captions": [
+        "Touch the bass with p on beat 1, then flick the wrist lightly across the three higher strings.",
+        "Keep the waltz strokes short on 1–2–3. In bolero, add a quick down–up stroke after beat 1."
+      ]
+    },
+    "th-strum-latin-flamenco": {
+      "title": "Rumba and Rasgueado",
+      "captions": [
+        "Rotate the wrist compactly through the sixteenth notes and accent the offbeats.",
+        "For rasgueado, release a–m–i in quick succession, then flick upward."
+      ]
+    },
+    "th-strum-reggae-bossa": {
+      "title": "Reggae and Bossa Nova",
+      "captions": [
+        "Strum short reggae strokes on the offbeat (&), then lift your fretting fingers slightly to stop the sound.",
+        "For bossa nova, combine the thumb bass with even lifts on the three higher strings using i–m–a."
+      ]
+    },
+    "th-barre-power": {
+      "title": "Barre Chord Technique",
+      "captions": [
+        "Roll the index finger slightly onto its side near the fret to press all six strings evenly.",
+        "Rest your thumb near the middle of the back of the neck to support the index finger."
+      ]
+    },
+    "th-pentatonic-box": {
+      "title": "A Minor Pentatonic Box (Fret 5)",
+      "captions": [
+        "The five notes A–C–D–E–G repeat within frets 5–8.",
+        "The yellow dots mark the root A, a useful place to finish a solo phrase."
+      ]
+    },
+    "th-anchor-fingers": {
+      "title": "Anchor Finger Technique",
+      "captions": [
+        "An anchor finger stays on a string when you change chords, such as index on string 2, fret 1 between C and Am.",
+        "Pivot around the anchor finger to change chords quickly without lifting the whole hand."
+      ]
+    },
+    "th-capo-transpose": {
+      "title": "Capo and Transposition",
+      "captions": [
+        "Each capo fret raises the song by one semitone while you keep familiar C–G–Am–F shapes.",
+        "Place the capo just behind the fret wire so all six strings ring clearly without buzzing or sounding sharp."
+      ]
+    },
+    "th-arch-no-mute": {
+      "title": "Curve Your Fingers to Keep Strings Clear",
+      "captions": [
+        "Curve the last finger joint into a C shape so the string below can ring without touching your fingertip."
+      ]
+    },
+    "th-thumb-neck": {
+      "title": "Thumb Support Behind the Neck",
+      "captions": [
+        "Rest the pad of your thumb near the middle of the back of the neck to support the four fretting fingers gently."
+      ]
+    },
+    "th-strum-wrist": {
+      "title": "Relax the Wrist for ↓ ↑ Strums",
+      "captions": [
+        "Swing the wrist smoothly and start each stroke on the correct bass string to avoid muted strings marked ×."
+      ]
+    }
+  },
+  "drills": {
+    "q-string-names": {
+      "title": "Remember the Six Strings"
+    },
+    "q-notes-s12": {
+      "title": "Notes on Strings 1–2"
+    },
+    "q-notes-s34": {
+      "title": "Notes on Strings 3–4"
+    },
+    "q-find-notes": {
+      "title": "Find Notes on the Fretboard"
+    },
+    "q-chords-1": {
+      "title": "Identify Em and Am"
+    },
+    "q-chords-2": {
+      "title": "Identify C, G, D, Em and Am"
+    },
+    "q-chords-3": {
+      "title": "Identify Am, C, D and F"
+    },
+    "q-chords-4": {
+      "title": "Identify E, A, Dm, D and Am"
+    },
+    "q-capo-anchor": {
+      "title": "Anchor Chords and Accompaniment"
+    },
+    "q-tab-1": {
+      "title": "Read TAB Positions"
+    },
+    "q-rhythm-1": {
+      "title": "Count Note Durations"
+    },
+    "q-staff-1": {
+      "title": "Read Staff Notes"
+    },
+    "q-staff-tab": {
+      "title": "Staff to TAB"
+    },
+    "q-barre-lead": {
+      "title": "Identify Barre and Extended Chords"
+    },
+    "q-final-mix": {
+      "title": "Mixed Music Reading"
+    }
+  },
+  "units": {
+    "chords": {
+      "title": "Chords"
+    },
+    "notes": {
+      "title": "Notes"
+    },
+    "strum-styles": {
+      "title": "Strumming Styles"
+    },
+    "fingerstyle": {
+      "title": "Fingerstyle"
+    },
+    "reading": {
+      "title": "TAB and Staff Reading"
+    },
+    "songs": {
+      "title": "Songs"
+    },
+    "lead-barre": {
+      "title": "Lead and Barre"
+    }
+  },
+  "stages": {
+    "1": {
+      "title": "Getting Started"
+    },
+    "2": {
+      "title": "Left Hand"
+    },
+    "3": {
+      "title": "First Chords"
+    },
+    "4": {
+      "title": "Reading TAB"
+    },
+    "5": {
+      "title": "C · G · D and Anchor Fingers"
+    },
+    "6": {
+      "title": "Rhythm and Spring Festival"
+    },
+    "7": {
+      "title": "Fingerstyle and Folk Music"
+    },
+    "8": {
+      "title": "Staff Reading and Quan Họ"
+    },
+    "9": {
+      "title": "Songs and Seasonal Music"
+    },
+    "10": {
+      "title": "Spring Waltz and Bolero"
+    },
+    "11": {
+      "title": "Fingerstyle 2"
+    },
+    "12": {
+      "title": "Review"
+    }
+  },
+  "chords": {
+    "Em": {
+      "displayName": "E minor"
+    },
+    "E": {
+      "displayName": "E major"
+    },
+    "Am": {
+      "displayName": "A minor"
+    },
+    "A": {
+      "displayName": "A major"
+    },
+    "C": {
+      "displayName": "C major"
+    },
+    "G": {
+      "displayName": "G major"
+    },
+    "D": {
+      "displayName": "D major"
+    },
+    "Dm": {
+      "displayName": "D minor"
+    },
+    "E7": {
+      "displayName": "E dominant seventh"
+    },
+    "A7": {
+      "displayName": "A dominant seventh"
+    },
+    "D7": {
+      "displayName": "D dominant seventh"
+    },
+    "G7": {
+      "displayName": "G dominant seventh"
+    },
+    "F": {
+      "displayName": "F major"
+    },
+    "F·chặn": {
+      "displayName": "F major barre"
+    },
+    "Bm": {
+      "displayName": "B minor"
+    },
+    "Cadd9": {
+      "displayName": "C add 9"
+    },
+    "B7": {
+      "displayName": "B dominant seventh"
+    },
+    "F#m": {
+      "displayName": "F-sharp minor"
+    }
+  }
+}

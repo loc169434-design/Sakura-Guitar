@@ -23,9 +23,11 @@ class CoachAudioModel private constructor(
     )
 
     fun hearsOverlap(samples: FloatArray): Boolean {
-        val prob = overlapProbability(samples) ?: return false
-        return prob >= threshold
+        return isOverlap(overlapProbability(samples))
     }
+
+    /** Reuse the probability computed for this analysis window. */
+    fun isOverlap(probability: Float?): Boolean = probability != null && probability >= threshold
 
     fun overlapProbability(samples: FloatArray): Float? {
         if (samples.size < 2) return null

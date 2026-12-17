@@ -1,7 +1,9 @@
 package com.locnguyen.sakuraguitar
 
-import android.content.pm.ActivityInfo
 import android.os.Bundle
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.locnguyen.sakuraguitar.ui.StudioSplash
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -22,7 +24,6 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.light(
                 WARM_DAYLIGHT_BAR_COLOR,
@@ -34,6 +35,8 @@ class MainActivity : ComponentActivity() {
             )
         )
         super.onCreate(savedInstanceState)
+        // Keep non-Compose course labels and TTS in sync with Android app language.
+        resources.configuration.locales[0]?.let { java.util.Locale.setDefault(it) }
 
         val initialTabHint = intent?.getStringExtra(EXTRA_START_TAB)
         val initialRouteHint = intent?.getStringExtra(EXTRA_OPEN_ROUTE)
@@ -50,7 +53,9 @@ class MainActivity : ComponentActivity() {
                         .background(GuitarTheme.background),
                     color = GuitarTheme.background
                 ) {
-                    SakuraGuitarAppRoot(
+                    var opening by rememberSaveable { mutableStateOf(savedInstanceState == null && !skipDailyOverlay && initialRouteHint == null) }
+                    if (opening) StudioSplash { opening = false }
+                    else SakuraGuitarAppRoot(
                         container = container,
                         initialTabHint = initialTabHint,
                         initialRouteHint = initialRouteHint,
@@ -72,7 +77,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val WARM_DAYLIGHT_BAR_COLOR: Int = 0xFFF7F4EC.toInt()
+        private const val WARM_DAYLIGHT_BAR_COLOR: Int = 0xFFF6F7F9.toInt()
         const val EXTRA_START_TAB = "start_tab"
         const val EXTRA_OPEN_ROUTE = "open_route"
         const val EXTRA_LIBRARY_FILTER = "library_filter"

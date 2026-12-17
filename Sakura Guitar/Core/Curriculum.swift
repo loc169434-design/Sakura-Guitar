@@ -163,6 +163,9 @@ struct Curriculum {
     let units: [CourseUnit]
     let stages: [ProgramStage]
     let placement: PlacementBank
+    var chordLabels: [String: String] = [:]
+
+    func chordDisplayName(_ name: String) -> String { chordLabels[name] ?? name }
 
     private struct MetadataEnvelope: Codable {
         let schemaVersion: Int
@@ -174,10 +177,11 @@ struct Curriculum {
         let placement: PlacementBank
     }
 
-    static func load(from data: Data) throws -> Curriculum {
+    static func load(from data: Data, englishOverlay: Data? = nil) throws -> Curriculum {
+        let localized = localizedData(data, overlay: englishOverlay)
         let decoder = JSONDecoder()
-        let meta = try decoder.decode(MetadataEnvelope.self, from: data)
-        let catalog = try LessonCatalog.load(from: data)
+        let meta = try decoder.decode(MetadataEnvelope.self, from: localized.data)
+        let catalog = try LessonCatalog.load(from: localized.data)
         return Curriculum(
             schemaVersion: meta.schemaVersion,
             chords: meta.chords,
@@ -187,8 +191,55 @@ struct Curriculum {
             drills: meta.drills,
             units: meta.units,
             stages: meta.stages,
-            placement: meta.placement
+            placement: meta.placement,
+            chordLabels: localized.chordLabels
         )
+    }
+
+    // Apply only display text. IDs, chord symbols, musical events and grading data stay intact.
+    private static func localizedData(_ data: Data, overlay: Data?) -> (data: Data, chordLabels: [String: String]) {
+        guard let overlay,
+              let patch = (try? JSONSerialization.jsonObject(with: overlay)) as? [String: Any],
+              patch["schemaVersion"] as? Int == 1, patch["locale"] as? String == "en",
+              var root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
+            return (data, [:])
+        }
+        for (section, fields) in [
+            ("lessons", ["title", "detail", "coaching"]),
+            ("theory", ["title"]), ("drills", ["title"]), ("units", ["title"]), ("stages", ["title"])
+        ] {
+            guard let rows = root[section] as? [[String: Any]],
+                  let translations = patch[section] as? [String: [String: Any]] else { continue }
+            root[section] = rows.map { row -> [String: Any] in
+                var result = row
+                let id = section == "stages" ? (row["index"] as? Int).map(String.init) : row["id"] as? String
+                guard let id, let translated = translations[id] else { return row }
+                for field in fields {
+                    if let text = translated[field] as? String, !text.isEmpty { result[field] = text }
+                }
+                if section == "lessons", var credit = row["credit"] as? [String: Any],
+                   let translatedCredit = translated["credit"] as? [String: String] {
+                    for field in ["title", "composer", "artist", "eraNote"] {
+                        if let text = translatedCredit[field], !text.isEmpty, credit[field] != nil { credit[field] = text }
+                    }
+                    result["credit"] = credit
+                }
+                if section == "theory", let captions = translated["captions"] as? [String],
+                   let slides = row["slides"] as? [[String: Any]], captions.count == slides.count {
+                    result["slides"] = zip(slides, captions).map { slide, caption -> [String: Any] in
+                        var result = slide
+                        if !caption.isEmpty { result["caption"] = caption }
+                        return result
+                    }
+                }
+                return result
+            }
+        }
+        let translations = patch["chords"] as? [String: [String: String]] ?? [:]
+        let names = Set((root["chords"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String })
+        let labels = translations.compactMapValues { $0["displayName"] }.filter { names.contains($0.key) && !$0.value.isEmpty }
+        guard let localized = try? JSONSerialization.data(withJSONObject: root) else { return (data, [:]) }
+        return (localized, labels)
     }
 
     func item(_ id: String) -> CurriculumItem? {

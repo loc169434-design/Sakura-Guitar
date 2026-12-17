@@ -33,7 +33,7 @@ enum LessonArtworkTests {
         let songsUnit = curriculum.units.first { $0.id == "songs" }
         precondition(songsUnit != nil, "Missing songs unit")
         let songIDs = Set(songsUnit?.items ?? [])
-        precondition(songIDs.count == 29, "Expected 29 songs in unit:songs, got \(songIDs.count)")
+        precondition(songIDs.count == 32, "Expected 32 songs in unit:songs, got \(songIDs.count)")
 
         for songID in songIDs {
             guard let song = curriculum.lesson(songID) else {
@@ -41,6 +41,13 @@ enum LessonArtworkTests {
             }
             guard let credit = song.credit else {
                 preconditionFailure("Missing credit on song \(songID)")
+            }
+            if credit.license == "original" {
+                precondition(["melody-first-light", "melody-quiet-river", "melody-evening-star"].contains(songID), "Unexpected original song in unit:songs: \(songID)")
+                precondition(credit.composer == "Sakura Guitar" && credit.arranger == "Sakura Guitar", "Original song must credit Sakura Guitar on \(songID)")
+                precondition(credit.artist == "Sakura Guitar" && credit.source == "Tools/curriculum/build_curriculum.py", "Missing internal original-work attribution on \(songID)")
+                precondition(credit.year == nil && credit.portraitAsset == nil, "Original song must not claim historical composer metadata on \(songID)")
+                continue
             }
             precondition(!(credit.artist ?? "").isEmpty, "Missing credit.artist on \(songID)")
             precondition(credit.year != nil, "Missing credit.year on \(songID)")
@@ -63,8 +70,8 @@ enum LessonArtworkTests {
             precondition(LessonArtwork.coverSpec(forKey: key) == spec, "Roundtrip mismatch for lesson \(lesson.id)")
         }
 
-        let creditedSongs = curriculum.lessons.filter { $0.credit != nil }
-        precondition(creditedSongs.count >= 29, "Expected all 29 songs to be credited, got \(creditedSongs.count)")
+        let creditedSongs = curriculum.lessons.filter { $0.credit != nil && $0.credit?.portraitAsset != nil }
+        precondition(creditedSongs.count >= 29, "Expected the public-domain and licensed portrait songs to remain credited, got \(creditedSongs.count)")
         var previousSongSpec: LessonCoverStyle?
         for song in creditedSongs {
             let spec = LessonArtwork.coverSpec(forLesson: song)

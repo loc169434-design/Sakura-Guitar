@@ -179,7 +179,8 @@ struct PracticeSound {
         tuning: [Int] = Tuning.standard.pitches,
         stroke: String = "d",
         length: Double = 1.6,
-        instrument: GuitarInstrument = .acoustic
+        instrument: GuitarInstrument = .acoustic,
+        reference: Int = 440
     ) -> [Float] {
         let totalFrames = Int((length * rate).rounded())
         guard totalFrames > 0 else { return [] }
@@ -211,7 +212,7 @@ struct PracticeSound {
             let start = Int((startSec * rate).rounded())
             guard start < totalFrames else { continue }
             let noteLen = Double(totalFrames - start) / rate
-            let noteSamples = guitar(midi: entry.midi, reference: 440, length: noteLen, instrument: instrument)
+            let noteSamples = guitar(midi: entry.midi, reference: reference, length: noteLen, instrument: instrument)
             let count = min(noteSamples.count, totalFrames - start)
             // Downstrokes soften upper-harmonic pick click on initial bass strings while accentuating treble follow-through
             let posFrac = ordered.count > 1 ? Float(step) / Float(ordered.count - 1) : 0.5
@@ -264,14 +265,16 @@ struct PracticeSound {
         stroke: String = "d",
         length: Double = 1.6,
         instrument: GuitarInstrument = .acoustic,
-        seed: Int = 0
+        seed: Int = 0,
+        reference: Int = 440
     ) -> [Float] {
         let chordAudio = chord(
             frets: toFrets,
             tuning: tuning,
             stroke: stroke,
             length: length,
-            instrument: instrument
+            instrument: instrument,
+            reference: reference
         )
         let slide = fretSlide(fromFrets: fromFrets, toFrets: toFrets, instrument: instrument, seed: seed)
         guard !slide.isEmpty else { return chordAudio }
@@ -532,7 +535,7 @@ struct PracticeSound {
 
     private static func fretsArray(for event: TabEvent) -> [Int?] {
         var frets = [Int?](repeating: nil, count: 6)
-        for note in event.notes where (1...6).contains(note.string) {
+        for note in event.notes where (1...6).contains(note.string) && !note.isMuted {
             frets[6 - note.string] = note.fret
         }
         return frets
@@ -544,6 +547,15 @@ struct PracticeSound {
         var samples = [Float](repeating: 0, count: Int((Double(window.count) * framesPerTick).rounded()))
         var tones: [Int: [Float]] = [:]
         var previousFrettedGrip: [Int?]?
+        // Sorted onset lists let each string find its next attack in linear time.
+        var stringOnsets = Array(repeating: [Int](), count: 6)
+        for event in lesson.events {
+            for note in event.notes where (1...6).contains(note.string) {
+                stringOnsets[note.string - 1].append(event.startTick)
+            }
+        }
+        var onsetCursor = Array(repeating: 0, count: 6)
+        let mutedSound = GuitarPracticeSound.mute()
 
         func mix(_ sound: [Float], start: Int, duration: Int, gain: Float) {
             let count = min(sound.count, duration, samples.count - start)
@@ -578,15 +590,29 @@ struct PracticeSound {
 
             // Fingerstyle bass can ring under later events until the same string is played again.
             for note in event.notes {
-                let midi = note.midi(in: lesson.tuningMidiByStringFromSixToOne)
-                if tones[midi] == nil { tones[midi] = guitar(midi: midi, reference: 440, length: 1.8, instrument: instrument) }
-                let next = lesson.events.first {
-                    $0.startTick > event.startTick && $0.notes.contains { $0.string == note.string }
-                }?.startTick ?? window.upperBound
+                let stringIndex = note.string - 1
+                while onsetCursor[stringIndex] < stringOnsets[stringIndex].count &&
+                        stringOnsets[stringIndex][onsetCursor[stringIndex]] <= event.startTick {
+                    onsetCursor[stringIndex] += 1
+                }
+                let next = onsetCursor[stringIndex] < stringOnsets[stringIndex].count
+                    ? stringOnsets[stringIndex][onsetCursor[stringIndex]] : window.upperBound
+                let tone: [Float]
+                if note.isMuted {
+                    tone = mutedSound
+                } else {
+                    let midi = note.midi(in: lesson.tuningMidiByStringFromSixToOne)
+                    if tones[midi] == nil { tones[midi] = guitar(midi: midi, reference: 440, length: 1.8, instrument: instrument) }
+                    tone = tones[midi] ?? []
+                }
                 let strum = event.chord == nil ? 0 : (event.stroke == "u" ? (note.string - 1) : (6 - note.string)) * Int(rate * 0.006)
                 let endTick = lesson.track == .fingerstyle ? next : event.startTick + event.durationTick
                 let duration = Int(Double(endTick - event.startTick) * framesPerTick) - strum
-                mix(tones[midi] ?? [], start: start + strum, duration: duration, gain: 0.64 / sqrt(Float(event.notes.count)))
+                let gain = 0.64 / sqrt(Float(event.notes.count))
+                mix(tone, start: start + strum, duration: duration, gain: gain)
+                if note.technique == .slap {
+                    mix(mutedSound, start: start + strum, duration: duration, gain: gain * 0.45)
+                }
             }
         }
 

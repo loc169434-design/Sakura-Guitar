@@ -4,9 +4,14 @@ import UniformTypeIdentifiers
 
 struct TabImportView: View {
     let store: ImportedTabStore
+    var isSubscriber: Bool = false
+    var quotaStore: TabScanQuotaStore = TabScanQuotaStore()
+    var onOpenPaywall: (() -> Void)? = nil
     let onFinished: (UUID) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(TabScanQuotaStore.countKey) private var storedScanCount = 0
+    @AppStorage(TabScanQuotaStore.dateKey) private var storedScanDate = ""
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var selectedImages: [UIImage] = []
     @State private var showFileImporter = false
@@ -17,12 +22,19 @@ struct TabImportView: View {
     @State private var recognitionTask: Task<Void, Never>?
     @State private var isClearingPickerForPDF = false
 
+    private var remainingFreeScans: Int {
+        _ = storedScanCount
+        _ = storedScanDate
+        return quotaStore.remaining(isPro: isSubscriber)
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
                 GuitarTheme.background.ignoresSafeArea()
                 ScrollView(showsIndicators: false) {
                     VStack(alignment: .leading, spacing: 18) {
+                        quotaBanner
                         sourceButtons
                         if !selectedImages.isEmpty {
                             thumbnailStrip
@@ -41,7 +53,7 @@ struct TabImportView: View {
                             runRecognition()
                         } label: {
                             ZStack {
-                                Text("Nhận dạng")
+                                Text(!isSubscriber && remainingFreeScans <= 0 ? "Mở khoá Sakura Pro để quét tiếp" : "Nhận dạng")
                                     .opacity(isRunning ? 0.25 : 1)
                                 if isRunning {
                                     ProgressView()
@@ -50,8 +62,8 @@ struct TabImportView: View {
                             }
                         }
                         .buttonStyle(GuitarButtonStyle())
-                        .disabled(selectedImages.isEmpty || isRunning)
-                        .opacity(selectedImages.isEmpty ? 0.45 : 1)
+                        .disabled((selectedImages.isEmpty && (isSubscriber || remainingFreeScans > 0)) || isRunning)
+                        .opacity((selectedImages.isEmpty && (isSubscriber || remainingFreeScans > 0)) ? 0.45 : 1)
                     }
                     .guitarReadablePage()
                 }
@@ -93,6 +105,73 @@ struct TabImportView: View {
         }
     }
 
+    private var quotaBanner: some View {
+        let outOfQuota = !isSubscriber && remainingFreeScans <= 0
+        return HStack(spacing: 10) {
+            SakuraIcon(
+                isSubscriber ? .crown : .scanTab,
+                size: 16,
+                color: isSubscriber ? GuitarTheme.starGold : (outOfQuota ? GuitarTheme.pink : GuitarTheme.primary)
+            )
+            .frame(width: 32, height: 32)
+            .background(
+                isSubscriber ? GuitarTheme.amberSoft : (outOfQuota ? GuitarTheme.roseSoft : GuitarTheme.mintSoft),
+                in: RoundedRectangle(cornerRadius: 9, style: .continuous)
+            )
+
+            VStack(alignment: .leading, spacing: 2) {
+                if isSubscriber {
+                    Text("Sakura Pro · Quét Ảnh & PDF TAB không giới hạn")
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.ink)
+                } else if outOfQuota {
+                    Text("Đã hết \(TabScanQuotaStore.freeDailyLimit)/\(TabScanQuotaStore.freeDailyLimit) lượt quét miễn phí hôm nay")
+                        .font(.system(.caption, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.pink)
+                    Text("Chỉ tính lượt khi nhận dạng thành công · Mở Sakura Pro để quét không giới hạn")
+                        .font(.system(.caption2, design: .rounded, weight: .medium))
+                        .foregroundStyle(GuitarTheme.muted)
+                } else {
+                    Text("Miễn phí hôm nay: Còn \(remainingFreeScans)/\(TabScanQuotaStore.freeDailyLimit) lượt quét")
+                        .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                        .foregroundStyle(GuitarTheme.ink)
+                    Text("Lượt lỗi hoặc huỷ không bị trừ · Sakura Pro quét không giới hạn")
+                        .font(.system(.caption2, design: .rounded, weight: .medium))
+                        .foregroundStyle(GuitarTheme.muted)
+                }
+            }
+
+            Spacer(minLength: 4)
+
+            if !isSubscriber, let onOpenPaywall {
+                Button {
+                    cancelRecognition()
+                    dismiss()
+                    onOpenPaywall()
+                } label: {
+                    HStack(spacing: 4) {
+                        SakuraIcon(.crown, size: 12, color: .white)
+                        Text("Mở Pro")
+                            .font(.system(.caption2, design: .rounded, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(GuitarTheme.primary, in: Capsule())
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(12)
+        .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(outOfQuota ? GuitarTheme.pink.opacity(0.55) : GuitarTheme.border, lineWidth: 1)
+        )
+    }
+
     private var sourceButtons: some View {
         HStack(spacing: 12) {
             PhotosPicker(
@@ -101,7 +180,7 @@ struct TabImportView: View {
                 matching: .images
             ) {
                 HStack(spacing: 8) {
-                    Image(systemName: "photo.on.rectangle")
+                    SakuraIcon(.cameraPhoto, size: 17, color: GuitarTheme.ink)
                     Text("Chọn ảnh (tối đa 4)")
                 }
                 .font(.subheadline.weight(.semibold))
@@ -115,7 +194,7 @@ struct TabImportView: View {
                 showFileImporter = true
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "doc.richtext")
+                    SakuraIcon(.tabStaff, size: 17, color: GuitarTheme.ink)
                     Text("Chọn PDF")
                 }
                 .font(.subheadline.weight(.semibold))
@@ -238,6 +317,18 @@ struct TabImportView: View {
     }
 
     private func runRecognition() {
+        guard quotaStore.canScan(isPro: isSubscriber) else {
+            cancelRecognition()
+            if let onOpenPaywall {
+                dismiss()
+                onOpenPaywall()
+            } else {
+                errorMessage = "Đã dùng hết \(TabScanQuotaStore.freeDailyLimit) lượt quét miễn phí hôm nay. Nâng cấp Sakura Pro để quét không giới hạn."
+            }
+            return
+        }
+        guard !selectedImages.isEmpty else { return }
+
         recognitionTask?.cancel()
         let images = selectedImages
         let chosenMode = mode
@@ -260,6 +351,7 @@ struct TabImportView: View {
                         overlayBoxes: result.overlayBoxes,
                         pageImages: result.pageImages
                     )
+                    quotaStore.recordSuccessfulScan(isPro: isSubscriber)
                     isRunning = false
                     recognitionTask = nil
                     onFinished(saved.id)

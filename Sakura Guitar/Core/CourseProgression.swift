@@ -1,5 +1,11 @@
 import Foundation
 
+private func localizedCourseProgressionText(_ vietnamese: String, _ english: String) -> String {
+    Locale.preferredLanguages.first?.lowercased().hasPrefix("vi") == true
+        ? vietnamese
+        : english
+}
+
 enum DifficultyTier: Int, CaseIterable, Codable, Hashable, Identifiable {
     case beginner = 0
     case elementary = 1
@@ -10,23 +16,23 @@ enum DifficultyTier: Int, CaseIterable, Codable, Hashable, Identifiable {
 
     var title: String {
         switch self {
-        case .beginner: "Cấp 1 · Nhập môn"
-        case .elementary: "Cấp 2 · Cơ bản"
-        case .intermediate: "Cấp 3 · Trung cấp"
-        case .advanced: "Cấp 4 · Nâng cao"
+        case .beginner: localizedCourseProgressionText("Cấp 1 · Nhập môn", "Level 1 · First steps")
+        case .elementary: localizedCourseProgressionText("Cấp 2 · Cơ bản", "Level 2 · Basics")
+        case .intermediate: localizedCourseProgressionText("Cấp 3 · Trung cấp", "Level 3 · Intermediate")
+        case .advanced: localizedCourseProgressionText("Cấp 4 · Nâng cao", "Level 4 · Advanced")
         }
     }
 
     var shortTitle: String {
-        "Cấp \(rawValue + 1)"
+        localizedCourseProgressionText("Cấp \(rawValue + 1)", "Level \(rawValue + 1)")
     }
 
     var subtitle: String {
         switch self {
-        case .beginner: "Làm quen đàn, chỉnh dây & hợp âm 2 ngón"
-        case .elementary: "Hợp âm mở C–G–D & nhịp quạt đầu tiên"
-        case .intermediate: "Fingerstyle p–i–m–a, điệu quạt & bài hát"
-        case .advanced: "Hợp âm chặn F/Bm, Đọc Tab/Sheet & Solo Lead"
+        case .beginner: localizedCourseProgressionText("Làm quen đàn, chỉnh dây & hợp âm 2 ngón", "Get to know your guitar, tune it and try two-finger chords")
+        case .elementary: localizedCourseProgressionText("Hợp âm mở C–G–D & nhịp quạt đầu tiên", "Open C, G and D chords and your first strum")
+        case .intermediate: localizedCourseProgressionText("Fingerstyle p–i–m–a, điệu quạt & bài hát", "Fingerpicking, strumming and songs")
+        case .advanced: localizedCourseProgressionText("Hợp âm chặn F/Bm, Đọc Tab/Sheet & Solo Lead", "F and Bm barre chords, TAB, notation and lead guitar")
         }
     }
 
@@ -53,11 +59,11 @@ enum SubExercise: Equatable, Hashable {
 
     var shortLabel: String {
         switch self {
-        case .hand3D: "Tay 3D"
-        case .theory: "Ghi nhớ"
-        case .drill: "Kiểm tra"
-        case .practice: "Chơi đàn"
-        case .spacedReview: "Ôn bài cũ"
+        case .hand3D: localizedCourseProgressionText("Tay 3D", "3D hand")
+        case .theory: localizedCourseProgressionText("Ghi nhớ", "Remember")
+        case .drill: localizedCourseProgressionText("Kiểm tra", "Quiz")
+        case .practice: localizedCourseProgressionText("Chơi đàn", "Play guitar")
+        case .spacedReview: localizedCourseProgressionText("Ôn bài cũ", "Review")
         }
     }
 }
@@ -141,9 +147,52 @@ struct StarProgressStore: Codable, Equatable {
     }
 }
 
+enum SakuraProCatalog {
+    static let monthlyID = "sakura_guitar_pro_monthly"
+    static let yearlyID = "sakura_guitar_pro_yearly"
+    static let allProductIDs: [String] = [monthlyID, yearlyID]
+
+    static let referenceMonthlyVND = 29_000.0
+    static let referenceYearlyVND = 290_000.0
+    static let referenceMonthlyPriceText = "29.000₫ / tháng"
+    static let referenceYearlyPriceText = "290.000₫ / năm"
+
+    static let manageSubscriptionsURLString = "https://apps.apple.com/account/subscriptions"
+    static let privacyPolicyURLString = "https://loc169434-design.github.io/piano-for-free-privacy/"
+
+    static func productID(forPlanKey key: String) -> String {
+        switch key {
+        case "month", "monthly", monthlyID:
+            return monthlyID
+        default:
+            return yearlyID
+        }
+    }
+
+    static func planKey(forProductID id: String) -> String {
+        switch id {
+        case monthlyID:
+            return "month"
+        default:
+            return "year"
+        }
+    }
+
+    static func computeYearlySavingsPercent(
+        monthlyAmount: Double = referenceMonthlyVND,
+        yearlyAmount: Double = referenceYearlyVND
+    ) -> Int {
+        let fullAnnual = monthlyAmount * 12.0
+        guard fullAnnual > 0, yearlyAmount > 0, yearlyAmount < fullAnnual else { return 17 }
+        let pct = Int((((fullAnnual - yearlyAmount) / fullAnnual) * 100.0).rounded())
+        return max(1, min(90, pct))
+    }
+}
+
 struct HeartsState: Codable, Equatable {
     static let maxFreeHearts = 5
-    static let regenIntervalSeconds: TimeInterval = 3 * 3600
+    static let regenInterval: TimeInterval = 30 * 60
+    static let regenIntervalSeconds: TimeInterval = regenInterval
     static let storageKey = "guitar.hearts.v1"
 
     var hearts: Int = Self.maxFreeHearts
@@ -163,6 +212,11 @@ struct HeartsState: Codable, Equatable {
             return
         }
         guard let anchor = lastRegenAnchor else {
+            lastRegenAnchor = now
+            return
+        }
+        if now < anchor {
+            // Clamp regeneration anchor if device clock rolled backwards.
             lastRegenAnchor = now
             return
         }
@@ -201,6 +255,22 @@ struct HeartsState: Codable, Equatable {
         return true
     }
 
+    /// Awards +1 heart (up to `maxFreeHearts = 5`) when a free learner completes a drill or theory item.
+    /// Preserves ongoing refill timer progress when still below 5 hearts, and clears anchor at 5/5.
+    @discardableResult
+    mutating func earnHeart(now: TimeInterval = Date().timeIntervalSince1970) -> Bool {
+        if isSubscriber { return false }
+        refreshRegeneration(now: now)
+        guard hearts < Self.maxFreeHearts else { return false }
+        hearts = min(Self.maxFreeHearts, hearts + 1)
+        if hearts >= Self.maxFreeHearts {
+            lastRegenAnchor = nil
+        } else if lastRegenAnchor == nil {
+            lastRegenAnchor = now
+        }
+        return true
+    }
+
     mutating func refillFull() {
         hearts = Self.maxFreeHearts
         lastRegenAnchor = nil
@@ -231,7 +301,10 @@ struct HeartsState: Codable, Equatable {
         let h = remaining / 3600
         let m = (remaining % 3600) / 60
         let s = remaining % 60
-        return String(format: "%02d:%02d:%02d", h, m, s)
+        if h > 0 {
+            return String(format: "%02d:%02d:%02d", h, m, s)
+        }
+        return String(format: "%02d:%02d", m, s)
     }
 
     static func load(from raw: String) -> HeartsState {
@@ -252,6 +325,91 @@ struct HeartsState: Codable, Equatable {
     }
 }
 
+/// Tracks daily free OMR photo/PDF TAB scan usage (`freeDailyLimit = 3` per calendar day).
+/// Clock-rollback safe (resets only when calendar date advances forward) and unlimited for Pro subscribers.
+/// Usage is recorded ONLY after a successful scan so errors or cancellations never consume allowance.
+final class TabScanQuotaStore {
+    static let freeDailyLimit = 3
+    static let dateKey = "guitar.tabScanQuota.date.v1"
+    static let countKey = "guitar.tabScanQuota.count.v1"
+
+    private let defaults: UserDefaults
+    private let timeZone: TimeZone
+    private let nowProvider: () -> Date
+
+    init(
+        defaults: UserDefaults = .standard,
+        timeZone: TimeZone = .current,
+        nowProvider: @escaping () -> Date = { Date() }
+    ) {
+        self.defaults = defaults
+        self.timeZone = timeZone
+        self.nowProvider = nowProvider
+    }
+
+    func dayStamp(for date: Date) -> String {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = timeZone
+        let comps = gregorian.dateComponents([.year, .month, .day], from: date)
+        let y = comps.year ?? 1970
+        let m = comps.month ?? 1
+        let d = comps.day ?? 1
+        return String(format: "%04d-%02d-%02d", y, m, d)
+    }
+
+    func usedToday(now: Date? = nil) -> Int {
+        let today = dayStamp(for: now ?? nowProvider())
+        guard let storedDate = defaults.string(forKey: Self.dateKey),
+              Self.isValidDayStamp(storedDate) else {
+            return 0
+        }
+        let storedCount = max(0, defaults.integer(forKey: Self.countKey))
+        // Reset only when calendar advances strictly forward; clock rollback preserves count.
+        return today > storedDate ? 0 : storedCount
+    }
+
+    func remaining(isPro: Bool, now: Date? = nil) -> Int {
+        if isPro { return Int.max }
+        return max(0, Self.freeDailyLimit - usedToday(now: now))
+    }
+
+    func canScan(isPro: Bool, now: Date? = nil) -> Bool {
+        isPro || remaining(isPro: false, now: now) > 0
+    }
+
+    @discardableResult
+    func recordSuccessfulScan(isPro: Bool = false, now: Date? = nil) -> Int {
+        if isPro { return usedToday(now: now) }
+        let currentNow = now ?? nowProvider()
+        let today = dayStamp(for: currentNow)
+        let next = usedToday(now: currentNow) + 1
+        let existingDate = defaults.string(forKey: Self.dateKey)
+        let dateToSave: String
+        if let existingDate, Self.isValidDayStamp(existingDate), today < existingDate {
+            dateToSave = existingDate
+        } else {
+            dateToSave = today
+        }
+        defaults.set(dateToSave, forKey: Self.dateKey)
+        defaults.set(next, forKey: Self.countKey)
+        return next
+    }
+
+    func resetForTesting() {
+        defaults.removeObject(forKey: Self.dateKey)
+        defaults.removeObject(forKey: Self.countKey)
+    }
+
+    private static func isValidDayStamp(_ text: String) -> Bool {
+        let bytes = Array(text.utf8)
+        guard bytes.count == 10, bytes[4] == 45, bytes[7] == 45 else { return false }
+        for (i, b) in bytes.enumerated() where i != 4 && i != 7 {
+            if b < 48 || b > 57 { return false }
+        }
+        return true
+    }
+}
+
 enum CourseProgression {
     private struct Blueprint {
         let tier: DifficultyTier
@@ -264,13 +422,13 @@ enum CourseProgression {
         let reviewIDs: [String]
     }
 
-    private static let blueprintsByUnit: [String: [Blueprint]] = [
+    private static var blueprintsByUnit: [String: [Blueprint]] { [
         "notes": [
             Blueprint(
                 tier: .beginner,
-                title: "Làm quen 6 dây buông",
-                subtitle: "Tên dây E–A–D–G–B–e & gảy đều tay phải",
-                handTitle: "Tư thế ôm đàn & 6 dây buông",
+                title: localizedCourseProgressionText("Làm quen 6 dây buông", "Meet the six open strings"),
+                subtitle: localizedCourseProgressionText("Tên dây E–A–D–G–B–e & gảy đều tay phải", "Learn E–A–D–G–B–e and pick evenly"),
+                handTitle: localizedCourseProgressionText("Tư thế ôm đàn & 6 dây buông", "Posture and open strings"),
                 chords: [],
                 handLessonID: "open-strings-01",
                 itemIDs: ["th-strings", "q-string-names", "open-strings-01"],
@@ -278,9 +436,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .beginner,
-                title: "Chuyển 6 dây nhịp đều",
-                subtitle: "Giữ phách ổn định khi đổi dây liên tiếp",
-                handTitle: "Giữ tay trái thả lỏng & đổi dây",
+                title: localizedCourseProgressionText("Chuyển 6 dây nhịp đều", "Switch strings in time"),
+                subtitle: localizedCourseProgressionText("Giữ phách ổn định khi đổi dây liên tiếp", "Keep a steady beat across all six strings"),
+                handTitle: localizedCourseProgressionText("Giữ tay trái thả lỏng & đổi dây", "Relax your fretting hand"),
                 chords: [],
                 handLessonID: "open-strings-02",
                 itemIDs: ["th-thumb-neck", "open-strings-02"],
@@ -288,9 +446,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .beginner,
-                title: "Luyện 4 ngón 1–2–3–4",
-                subtitle: "Đặt đầu ngón vuông góc sát thanh phím",
-                handTitle: "Mô phỏng 4 ngón phím 1–2–3–4",
+                title: localizedCourseProgressionText("Luyện 4 ngón 1–2–3–4", "Four-finger exercise"),
+                subtitle: localizedCourseProgressionText("Đặt đầu ngón vuông góc sát thanh phím", "Press with your fingertips just behind the fret"),
+                handTitle: localizedCourseProgressionText("Mô phỏng 4 ngón phím 1–2–3–4", "Fingers 1–2–3–4 in 3D"),
                 chords: [],
                 handLessonID: "fret-1234",
                 itemIDs: ["th-arch-no-mute", "th-frets", "fret-1234"],
@@ -298,9 +456,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .beginner,
-                title: "Nốt trên dây 1 & 2",
-                subtitle: "Đọc & bấm các nốt tự nhiên phím 0–3",
-                handTitle: "Đặt ngón trên dây 1 & dây 2",
+                title: localizedCourseProgressionText("Nốt trên dây 1 & 2", "Notes on strings 1 and 2"),
+                subtitle: localizedCourseProgressionText("Đọc & bấm các nốt tự nhiên phím 0–3", "Play natural notes on frets 0–3"),
+                handTitle: localizedCourseProgressionText("Đặt ngón trên dây 1 & dây 2", "Finger placement on strings 1 and 2"),
                 chords: [],
                 handLessonID: "notes-s1",
                 itemIDs: ["q-notes-s12", "notes-s1", "notes-s2"],
@@ -308,9 +466,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Bản đồ nốt phím 1–3",
-                subtitle: "Phản xạ nhanh nốt dây 3–4 & cần đàn",
-                handTitle: "Ôn vị trí nốt trên 4 dây đầu",
+                title: localizedCourseProgressionText("Bản đồ nốt phím 1–3", "Fret map · 1–3"),
+                subtitle: localizedCourseProgressionText("Phản xạ nhanh nốt dây 3–4 & cần đàn", "Find notes on strings 3 and 4"),
+                handTitle: localizedCourseProgressionText("Ôn vị trí nốt trên 4 dây đầu", "Review the first four strings"),
                 chords: ["Am", "C"],
                 handLessonID: "notes-s2",
                 itemIDs: ["q-notes-s34", "q-find-notes"],
@@ -320,9 +478,9 @@ enum CourseProgression {
         "chords": [
             Blueprint(
                 tier: .beginner,
-                title: "Hợp âm 2 ngón Em & Am",
-                subtitle: "Đọc sơ đồ & đặt ngón tay 3D chính xác",
-                handTitle: "Mô phỏng 3D hợp âm Em & Am",
+                title: localizedCourseProgressionText("Hợp âm 2 ngón Em & Am", "Em and Am chords"),
+                subtitle: localizedCourseProgressionText("Đọc sơ đồ & đặt ngón tay 3D chính xác", "Read a chord diagram and follow the 3D hand"),
+                handTitle: localizedCourseProgressionText("Mô phỏng 3D hợp âm Em & Am", "Em and Am in 3D"),
                 chords: ["Em", "Am"],
                 handLessonID: "chords-em-am",
                 itemIDs: ["th-chord-diagram", "q-chords-1", "chords-em-am"],
@@ -330,9 +488,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .beginner,
-                title: "Quạt nhịp 4/4 với Em – Am",
-                subtitle: "Chuyển tay đúng phách 1 không bị trễ",
-                handTitle: "Chuyển nhanh Em ↔ Am",
+                title: localizedCourseProgressionText("Quạt nhịp 4/4 với Em – Am", "Strum Em and Am in 4/4"),
+                subtitle: localizedCourseProgressionText("Chuyển tay đúng phách 1 không bị trễ", "Land the change on beat one"),
+                handTitle: localizedCourseProgressionText("Chuyển nhanh Em ↔ Am", "Quick changes · Em ↔ Am"),
                 chords: ["Em", "Am"],
                 handLessonID: "strum-em-am-quarters",
                 itemIDs: ["th-strum-wrist", "strum-em-am-quarters"],
@@ -340,9 +498,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Bộ hợp âm mở C – G – D",
-                subtitle: "3 hợp âm phổ biến nhất cho đệm hát",
-                handTitle: "Mô phỏng 3D hợp âm C, G & D",
+                title: localizedCourseProgressionText("Bộ hợp âm mở C – G – D", "Open chords · C, G and D"),
+                subtitle: localizedCourseProgressionText("3 hợp âm phổ biến nhất cho đệm hát", "Three chords for accompanying songs"),
+                handTitle: localizedCourseProgressionText("Mô phỏng 3D hợp âm C, G & D", "C, G and D in 3D"),
                 chords: ["C", "G", "D"],
                 handLessonID: "strum-g-d-em-c",
                 itemIDs: ["q-chords-2", "strum-c-g", "strum-g-d-em-c"],
@@ -350,9 +508,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Bí quyết Ngón trụ C–Am–Dm–G7",
-                subtitle: "Giữ ngón trỏ làm trụ đổi hợp âm nhanh gấp đôi",
-                handTitle: "Ngón trụ giữ nguyên khi đổi C ↔ Am ↔ G7",
+                title: localizedCourseProgressionText("Bí quyết Ngón trụ C–Am–Dm–G7", "Anchor fingers · C–Am–Dm–G7"),
+                subtitle: localizedCourseProgressionText("Giữ ngón trỏ làm trụ đổi hợp âm nhanh gấp đôi", "Keep your index finger down when possible"),
+                handTitle: localizedCourseProgressionText("Ngón trụ giữ nguyên khi đổi C ↔ Am ↔ G7", "Find the common finger in C, Am and G7"),
                 chords: ["C", "Am", "Dm", "G7"],
                 handLessonID: "chords-anchor-c-am-dm-g7",
                 itemIDs: ["th-anchor-fingers", "chords-anchor-c-am-dm-g7", "q-capo-anchor"],
@@ -360,9 +518,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Vòng hợp âm Am – Dm – E",
-                subtitle: "Mở rộng sang thế tay Am, Dm, E & A",
-                handTitle: "Thế tay hợp âm Am, Dm & E",
+                title: localizedCourseProgressionText("Vòng hợp âm Am – Dm – E", "Am–Dm–E progression"),
+                subtitle: localizedCourseProgressionText("Mở rộng sang thế tay Am, Dm, E & A", "Try Am, Dm, E and A shapes"),
+                handTitle: localizedCourseProgressionText("Thế tay hợp âm Am, Dm & E", "Am, Dm and E fingerings"),
                 chords: ["Am", "Dm", "E"],
                 handLessonID: "strum-am-dm-e",
                 itemIDs: ["q-chords-3", "q-chords-4", "strum-am-dm-e"],
@@ -370,9 +528,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Bước đầu Hợp âm chặn F",
-                subtitle: "Xoay nhẹ ngón trỏ chặn đều 6 dây",
-                handTitle: "Kỹ thuật chặn ngón trỏ hợp âm F",
+                title: localizedCourseProgressionText("Bước đầu Hợp âm chặn F", "Your first F barre"),
+                subtitle: localizedCourseProgressionText("Xoay nhẹ ngón trỏ chặn đều 6 dây", "Roll the index finger slightly across six strings"),
+                handTitle: localizedCourseProgressionText("Kỹ thuật chặn ngón trỏ hợp âm F", "Index placement for F"),
                 chords: ["F·chặn", "F"],
                 handLessonID: "strum-f-barre",
                 itemIDs: ["th-barre", "strum-f-barre"],
@@ -382,9 +540,9 @@ enum CourseProgression {
         "strum-styles": [
             Blueprint(
                 tier: .elementary,
-                title: "Điệu Pop & Ballad 4/4",
-                subtitle: "Quạt D–DU–UDU đều tay cho bài hát hiện đại",
-                handTitle: "Thế tay vòng G – D – Em – C",
+                title: localizedCourseProgressionText("Điệu Pop & Ballad 4/4", "Pop and ballad in 4/4"),
+                subtitle: localizedCourseProgressionText("Quạt D–DU–UDU đều tay cho bài hát hiện đại", "Play a steady D–DU–UDU strum"),
+                handTitle: localizedCourseProgressionText("Thế tay vòng G – D – Em – C", "G–D–Em–C shapes"),
                 chords: ["G", "D", "Em", "C"],
                 handLessonID: "strum-style-pop",
                 itemIDs: ["th-strum-pop-ballad", "strum-style-pop", "strum-style-ballad"],
@@ -392,9 +550,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Điệu Quạt Countdown Tết Tây",
-                subtitle: "Quạt Pop G–D–Em–C sôi động đêm đếm ngược Năm Mới",
-                handTitle: "Vòng hợp âm Countdown G – D – Em – C",
+                title: localizedCourseProgressionText("Điệu Quạt Countdown Tết Tây", "New Year countdown strum"),
+                subtitle: localizedCourseProgressionText("Quạt Pop G–D–Em–C sôi động đêm đếm ngược Năm Mới", "A lively G–D–Em–C pop pattern"),
+                handTitle: localizedCourseProgressionText("Vòng hợp âm Countdown G – D – Em – C", "Countdown chords · G–D–Em–C"),
                 chords: ["G", "D", "Em", "C"],
                 handLessonID: "strum-newyear-countdown",
                 itemIDs: ["strum-newyear-countdown"],
@@ -402,9 +560,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Kẹp Capo & Quạt Nhạc Tết",
-                subtitle: "Nâng tông theo giọng hát & quạt hội xuân rộn ràng",
-                handTitle: "Kẹp Capo & vòng C – G – Am – F đón Xuân",
+                title: localizedCourseProgressionText("Kẹp Capo & Quạt Nhạc Tết", "Capo and spring songs"),
+                subtitle: localizedCourseProgressionText("Nâng tông theo giọng hát & quạt hội xuân rộn ràng", "Match the key to your voice"),
+                handTitle: localizedCourseProgressionText("Kẹp Capo & vòng C – G – Am – F đón Xuân", "Capo shapes · C–G–Am–F"),
                 chords: ["C", "G", "Am", "F"],
                 handLessonID: "strum-tet-festival",
                 itemIDs: ["th-capo-transpose", "strum-tet-festival"],
@@ -413,8 +571,8 @@ enum CourseProgression {
             Blueprint(
                 tier: .elementary,
                 title: "Slow Rock 6/8 & Valse 3/4",
-                subtitle: "Nhấn phách bass đầu ô nhịp 3/4 và 6/8",
-                handTitle: "Chuyển hợp âm C – Am – F – G",
+                subtitle: localizedCourseProgressionText("Nhấn phách bass đầu ô nhịp 3/4 và 6/8", "Accent the bass in 3/4 and 6/8"),
+                handTitle: localizedCourseProgressionText("Chuyển hợp âm C – Am – F – G", "Changes · C–Am–F–G"),
                 chords: ["C", "Am", "F", "G"],
                 handLessonID: "strum-style-valse",
                 itemIDs: ["strum-style-slow-rock", "th-strum-valse-bolero", "strum-style-valse"],
@@ -422,9 +580,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .intermediate,
-                title: "Điệu Bolero Trữ Tình",
-                subtitle: "Bass dẫn kết hợp luyến xuống-lên đặc trưng",
-                handTitle: "Thế tay vòng Am – Dm – E7",
+                title: localizedCourseProgressionText("Điệu Bolero Trữ Tình", "Bolero"),
+                subtitle: localizedCourseProgressionText("Bass dẫn kết hợp luyến xuống-lên đặc trưng", "Lead with the bass, then brush down and up"),
+                handTitle: localizedCourseProgressionText("Thế tay vòng Am – Dm – E7", "Am–Dm–E7 shapes"),
                 chords: ["Am", "Dm", "E7"],
                 handLessonID: "strum-style-bolero",
                 itemIDs: ["strum-style-bolero"],
@@ -433,8 +591,8 @@ enum CourseProgression {
             Blueprint(
                 tier: .intermediate,
                 title: "Reggae & Bossa Nova",
-                subtitle: "Quạt phách nghịch & móc dây p+ima",
-                handTitle: "Hợp âm ngắt tiếng Reggae & Bossa",
+                subtitle: localizedCourseProgressionText("Quạt phách nghịch & móc dây p+ima", "Syncopation and p+ima picking"),
+                handTitle: localizedCourseProgressionText("Hợp âm ngắt tiếng Reggae & Bossa", "Muted reggae and bossa chords"),
                 chords: ["Am", "Dm", "G", "C"],
                 handLessonID: "strum-style-reggae",
                 itemIDs: ["th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova"],
@@ -443,8 +601,8 @@ enum CourseProgression {
             Blueprint(
                 tier: .intermediate,
                 title: "Rumba & Flamenco Rasgueado",
-                subtitle: "Tiết tấu 16 Tây Ban Nha & bung ngón nhanh",
-                handTitle: "Vòng hợp âm Tây Ban Nha Am–G–F–E",
+                subtitle: localizedCourseProgressionText("Tiết tấu 16 Tây Ban Nha & bung ngón nhanh", "Spanish sixteenths and quick finger rolls"),
+                handTitle: localizedCourseProgressionText("Vòng hợp âm Tây Ban Nha Am–G–F–E", "Spanish chords · Am–G–F–E"),
                 chords: ["Am", "G", "F", "E"],
                 handLessonID: "strum-style-rumba",
                 itemIDs: ["th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco"],
@@ -454,9 +612,9 @@ enum CourseProgression {
         "fingerstyle": [
             Blueprint(
                 tier: .intermediate,
-                title: "Rải dây p–i–m–a căn bản",
-                subtitle: "Kỹ thuật móc dây tirando & ép dây apoyando",
-                handTitle: "Thế tay rải dây p–i–m–a",
+                title: localizedCourseProgressionText("Rải dây p–i–m–a căn bản", "P–i–m–a basics"),
+                subtitle: localizedCourseProgressionText("Kỹ thuật móc dây tirando & ép dây apoyando", "Free strokes and rest strokes"),
+                handTitle: localizedCourseProgressionText("Thế tay rải dây p–i–m–a", "P–i–m–a finger placement"),
                 chords: ["Em", "C", "G"],
                 handLessonID: "fingerstyle-pima",
                 itemIDs: ["th-pima", "fingerstyle-pima", "th-classical-stroke"],
@@ -465,8 +623,8 @@ enum CourseProgression {
             Blueprint(
                 tier: .intermediate,
                 title: "Arpeggio C–Am–G–Em & Canon",
-                subtitle: "Chuyển hợp âm mượt trong tiếng đàn rải",
-                handTitle: "Đặt ngón rải C, Am, G, Em",
+                subtitle: localizedCourseProgressionText("Chuyển hợp âm mượt trong tiếng đàn rải", "Smooth arpeggio changes"),
+                handTitle: localizedCourseProgressionText("Đặt ngón rải C, Am, G, Em", "C, Am, G and Em fingerpicking"),
                 chords: ["C", "Am", "G", "Em"],
                 handLessonID: "fs-arpeggio-c-am-g-em",
                 itemIDs: ["fs-arpeggio-c-am-g-em", "song-pachelbel-canon"],
@@ -474,9 +632,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .intermediate,
-                title: "Ngũ cung & Dân ca Quan họ",
-                subtitle: "Gảy mềm mại Bèo Dạt Mây Trôi & Cây Trúc Xinh",
-                handTitle: "Thế tay ngũ cung C–Am–F–G dân ca Việt",
+                title: localizedCourseProgressionText("Ngũ cung & Dân ca Quan họ", "Pentatonic folk melodies"),
+                subtitle: localizedCourseProgressionText("Gảy mềm mại Bèo Dạt Mây Trôi & Cây Trúc Xinh", "Play Bèo Dạt Mây Trôi and Cây Trúc Xinh softly"),
+                handTitle: localizedCourseProgressionText("Thế tay ngũ cung C–Am–F–G dân ca Việt", "Vietnamese folk shapes · C–Am–F–G"),
                 chords: ["C", "Am", "F", "G"],
                 handLessonID: "song-beo-dat-may-troi",
                 itemIDs: ["fs-vn-pentatonic", "song-beo-dat-may-troi", "song-cay-truc-xinh"],
@@ -484,9 +642,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .intermediate,
-                title: "Bass giai điệu & Travis Picking",
-                subtitle: "Ngón cái p giữ bass luân phiên đều đặn",
-                handTitle: "Hợp âm Travis Picking C & G",
+                title: localizedCourseProgressionText("Bass giai điệu & Travis Picking", "Melody bass and Travis picking"),
+                subtitle: localizedCourseProgressionText("Ngón cái p giữ bass luân phiên đều đặn", "Keep an alternating thumb bass"),
+                handTitle: localizedCourseProgressionText("Hợp âm Travis Picking C & G", "C and G for Travis picking"),
                 chords: ["C", "G"],
                 handLessonID: "fs-travis-c-g",
                 itemIDs: ["fingerstyle-bass-melody", "th-travis", "fs-travis-c-g"],
@@ -494,9 +652,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .intermediate,
-                title: "Folk & Ballad cổ điển",
+                title: localizedCourseProgressionText("Folk & Ballad cổ điển", "Folk and classic ballads"),
                 subtitle: "House of the Rising Sun, Greensleeves & Scarborough Fair",
-                handTitle: "Thế tay rải Am–C–D–F",
+                handTitle: localizedCourseProgressionText("Thế tay rải Am–C–D–F", "Am–C–D–F arpeggios"),
                 chords: ["Am", "C", "D", "F"],
                 handLessonID: "song-rising-sun",
                 itemIDs: ["song-rising-sun", "song-greensleeves", "song-scarborough-fair"],
@@ -504,9 +662,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Bach & Beethoven kinh điển",
+                title: localizedCourseProgressionText("Bach & Beethoven kinh điển", "Bach and Beethoven"),
                 subtitle: "Londonderry Air, Minuet in G & Für Elise",
-                handTitle: "Thế tay giai điệu cổ điển",
+                handTitle: localizedCourseProgressionText("Thế tay giai điệu cổ điển", "Classical melody shapes"),
                 chords: ["Am", "G", "C", "E7"],
                 handLessonID: "song-fur-elise",
                 itemIDs: ["song-londonderry-air", "song-minuet-in-g", "song-fur-elise"],
@@ -514,9 +672,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Tárrega & Romance Tây Ban Nha",
-                subtitle: "Lágrima, Adelita & khúc Romance bất hủ",
-                handTitle: "Thế tay Lágrima & Adelita",
+                title: localizedCourseProgressionText("Tárrega & Romance Tây Ban Nha", "Tárrega and Spanish Romance"),
+                subtitle: localizedCourseProgressionText("Lágrima, Adelita & khúc Romance bất hủ", "Lágrima, Adelita and Romance"),
+                handTitle: localizedCourseProgressionText("Thế tay Lágrima & Adelita", "Lágrima and Adelita shapes"),
                 chords: ["G", "Em", "B7"],
                 handLessonID: "song-lagrima",
                 itemIDs: ["song-lagrima", "song-adelita", "song-romance-intro"],
@@ -526,9 +684,9 @@ enum CourseProgression {
         "reading": [
             Blueprint(
                 tier: .intermediate,
-                title: "Đọc Tab 6 dây Guitar",
-                subtitle: "Hiểu 6 dòng dây & vị trí phím trên cần đàn",
-                handTitle: "Đối chiếu Tab trên bàn tay 3D",
+                title: localizedCourseProgressionText("Đọc Tab 6 dây Guitar", "Read six-string TAB"),
+                subtitle: localizedCourseProgressionText("Hiểu 6 dòng dây & vị trí phím trên cần đàn", "Match the lines to strings and frets"),
+                handTitle: localizedCourseProgressionText("Đối chiếu Tab trên bàn tay 3D", "Match TAB to the 3D hand"),
                 chords: [],
                 handLessonID: "fret-1234",
                 itemIDs: ["th-tab", "q-tab-1"],
@@ -536,9 +694,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .intermediate,
-                title: "Trường độ & Đếm nhịp",
-                subtitle: "Nốt tròn, trắng, đen, đơn & giữ nhịp đều",
-                handTitle: "Giữ nhịp quạt 4 phách",
+                title: localizedCourseProgressionText("Trường độ & Đếm nhịp", "Note duration and counting"),
+                subtitle: localizedCourseProgressionText("Nốt tròn, trắng, đen, đơn & giữ nhịp đều", "Whole, half, quarter and eighth notes"),
+                handTitle: localizedCourseProgressionText("Giữ nhịp quạt 4 phách", "Strum four steady beats"),
                 chords: ["Em", "Am"],
                 handLessonID: "strum-em-am-quarters",
                 itemIDs: ["th-rhythm", "q-rhythm-1"],
@@ -546,9 +704,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Khuông nhạc & Khóa Sol",
-                subtitle: "Đọc nốt trên 5 dòng kẻ & chuyển sang Tab",
-                handTitle: "Vị trí nốt khuông nhạc phím 0–3",
+                title: localizedCourseProgressionText("Khuông nhạc & Khóa Sol", "Staff and treble clef"),
+                subtitle: localizedCourseProgressionText("Đọc nốt trên 5 dòng kẻ & chuyển sang Tab", "Read staff notes and find them on TAB"),
+                handTitle: localizedCourseProgressionText("Vị trí nốt khuông nhạc phím 0–3", "Staff notes on frets 0–3"),
                 chords: [],
                 handLessonID: "notes-s1",
                 itemIDs: ["th-staff", "q-staff-1", "q-staff-tab"],
@@ -556,9 +714,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Tổng hợp Đọc nhạc nâng cao",
-                subtitle: "Phối hợp Tab, cao độ, nhịp & hợp âm",
-                handTitle: "Ôn lại nốt & hợp âm tổng hợp",
+                title: localizedCourseProgressionText("Tổng hợp Đọc nhạc nâng cao", "Advanced sight-reading"),
+                subtitle: localizedCourseProgressionText("Phối hợp Tab, cao độ, nhịp & hợp âm", "Combine TAB, pitch, rhythm and chords"),
+                handTitle: localizedCourseProgressionText("Ôn lại nốt & hợp âm tổng hợp", "Review notes and chords"),
                 chords: ["C", "G", "D", "Am"],
                 handLessonID: "song-ode-to-joy",
                 itemIDs: ["q-final-mix"],
@@ -568,9 +726,9 @@ enum CourseProgression {
         "songs": [
             Blueprint(
                 tier: .elementary,
-                title: "Đêm Giao Thừa Tết Tây & Năm Mới",
-                subtitle: "Auld Lang Syne, Hành Khúc Năm Mới Radetzky & Pháo Hoa Giao Thừa",
-                handTitle: "Thế tay giai điệu Giao Thừa Tết Tây",
+                title: localizedCourseProgressionText("Đêm Giao Thừa Tết Tây & Năm Mới", "New Year melodies"),
+                subtitle: localizedCourseProgressionText("Auld Lang Syne, Hành Khúc Năm Mới Radetzky & Pháo Hoa Giao Thừa", "Auld Lang Syne, Radetzky March and New Year fireworks"),
+                handTitle: localizedCourseProgressionText("Thế tay giai điệu Giao Thừa Tết Tây", "New Year melody positions"),
                 chords: ["C", "G", "D", "Am"],
                 handLessonID: "song-radetzky-new-year",
                 itemIDs: ["song-auld-lang-syne", "song-radetzky-new-year", "song-handel-fireworks"],
@@ -578,9 +736,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Dân ca Quan họ & Bắc Bộ",
+                title: localizedCourseProgressionText("Dân ca Quan họ & Bắc Bộ", "Folk songs from northern Vietnam"),
                 subtitle: "Bèo Dạt Mây Trôi, Trống Cơm & Cây Trúc Xinh",
-                handTitle: "Thế tay ngũ cung Dân ca Bắc Bộ",
+                handTitle: localizedCourseProgressionText("Thế tay ngũ cung Dân ca Bắc Bộ", "Northern pentatonic patterns"),
                 chords: ["C", "Am", "Dm", "G"],
                 handLessonID: "song-beo-dat-may-troi",
                 itemIDs: ["song-beo-dat-may-troi", "song-trong-com", "song-cay-truc-xinh"],
@@ -588,9 +746,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Dân ca Nam Bộ & Hội Xuân",
+                title: localizedCourseProgressionText("Dân ca Nam Bộ & Hội Xuân", "Southern folk and spring festivals"),
                 subtitle: "Lý Cây Bông, Lý Ngựa Ô & Khúc Hội Xuân",
-                handTitle: "Thế tay rộn ràng Dân ca & Khúc Hội Xuân",
+                handTitle: localizedCourseProgressionText("Thế tay rộn ràng Dân ca & Khúc Hội Xuân", "Festival folk fingerings"),
                 chords: ["C", "G", "Am", "F"],
                 handLessonID: "song-tet-hoi-xuan",
                 itemIDs: ["song-ly-cay-bong", "song-ly-ngua-o", "song-tet-hoi-xuan"],
@@ -598,9 +756,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Giai điệu nhập môn",
+                title: localizedCourseProgressionText("Giai điệu nhập môn", "First melodies"),
                 subtitle: "Ode to Joy, Twinkle & Jingle Bells",
-                handTitle: "Đặt tay giai điệu đơn giản phím 0–3",
+                handTitle: localizedCourseProgressionText("Đặt tay giai điệu đơn giản phím 0–3", "Simple tunes on frets 0–3"),
                 chords: ["C", "G"],
                 handLessonID: "song-ode-to-joy",
                 itemIDs: ["song-ode-to-joy", "song-twinkle", "song-jingle-bells"],
@@ -608,9 +766,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Ca khúc lễ hội & Vũ khúc Xuân",
+                title: localizedCourseProgressionText("Ca khúc lễ hội & Vũ khúc Xuân", "Festive songs and spring dances"),
                 subtitle: "The First Noel, Happy Birthday & Valse Strauss",
-                handTitle: "Vị trí ngón tay thế bấm đầu & nhịp 3/4",
+                handTitle: localizedCourseProgressionText("Vị trí ngón tay thế bấm đầu & nhịp 3/4", "First position and 3/4 time"),
                 chords: ["G", "C", "D"],
                 handLessonID: "song-first-noel",
                 itemIDs: ["song-first-noel", "song-happy-birthday", "song-strauss-spring-waltz"],
@@ -618,9 +776,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .elementary,
-                title: "Ballad dịu êm & Thánh ca",
+                title: localizedCourseProgressionText("Ballad dịu êm & Thánh ca", "Ballads and hymns"),
                 subtitle: "Brahms' Lullaby, Amazing Grace & Silent Night",
-                handTitle: "Đệm & rải hợp âm G – C – D – A7",
+                handTitle: localizedCourseProgressionText("Đệm & rải hợp âm G – C – D – A7", "Strum and pick G, C, D and A7"),
                 chords: ["G", "C", "D", "A7"],
                 handLessonID: "song-amazing-grace",
                 itemIDs: ["song-brahms-lullaby", "song-amazing-grace", "song-silent-night"],
@@ -628,7 +786,7 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .intermediate,
-                title: "Canon & Dân ca Folk Mỹ",
+                title: localizedCourseProgressionText("Canon & Dân ca Folk Mỹ", "Canon and American folk"),
                 subtitle: "Canon in D & House of the Rising Sun",
                 handTitle: "Arpeggio Canon & Am–C–D–F",
                 chords: ["Am", "C", "D", "F"],
@@ -638,9 +796,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .intermediate,
-                title: "Dân ca Anh & Ireland",
+                title: localizedCourseProgressionText("Dân ca Anh & Ireland", "English and Irish folk"),
                 subtitle: "Greensleeves, Scarborough Fair & Londonderry Air",
-                handTitle: "Thế tay dân ca cổ điển",
+                handTitle: localizedCourseProgressionText("Thế tay dân ca cổ điển", "Classic folk fingerings"),
                 chords: ["Am", "G", "C", "Em"],
                 handLessonID: "song-greensleeves",
                 itemIDs: ["song-greensleeves", "song-scarborough-fair", "song-londonderry-air"],
@@ -648,9 +806,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Kiệt tác Vivaldi, Bach & Beethoven",
-                subtitle: "Mùa Xuân Vivaldi, Minuet in G & Für Elise",
-                handTitle: "Thế bấm Vivaldi, Minuet in G & Für Elise",
+                title: localizedCourseProgressionText("Kiệt tác Vivaldi, Bach & Beethoven", "Vivaldi, Bach and Beethoven"),
+                subtitle: localizedCourseProgressionText("Mùa Xuân Vivaldi, Minuet in G & Für Elise", "Spring, Minuet in G and Für Elise"),
+                handTitle: localizedCourseProgressionText("Thế bấm Vivaldi, Minuet in G & Für Elise", "Classical fingerings for three pieces"),
                 chords: ["G", "D", "Am", "E7"],
                 handLessonID: "song-fur-elise",
                 itemIDs: ["song-vivaldi-spring", "song-minuet-in-g", "song-fur-elise"],
@@ -658,9 +816,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Guitar cổ điển Tây Ban Nha",
+                title: localizedCourseProgressionText("Guitar cổ điển Tây Ban Nha", "Spanish classical guitar"),
                 subtitle: "Lágrima, Adelita & Romance",
-                handTitle: "Thế tay cổ điển Tây Ban Nha",
+                handTitle: localizedCourseProgressionText("Thế tay cổ điển Tây Ban Nha", "Spanish guitar fingerings"),
                 chords: ["Em", "B7", "G"],
                 handLessonID: "song-lagrima",
                 itemIDs: ["song-lagrima", "song-adelita", "song-romance-intro"],
@@ -670,9 +828,9 @@ enum CourseProgression {
         "lead-barre": [
             Blueprint(
                 tier: .advanced,
-                title: "Chinh phục F chặn",
-                subtitle: "Vòng Pop F·chặn – C – Am – G chắc tiếng",
-                handTitle: "Đặt ngón chặn phím 1 với F·chặn",
+                title: localizedCourseProgressionText("Chinh phục F chặn", "Master the F barre"),
+                subtitle: localizedCourseProgressionText("Vòng Pop F·chặn – C – Am – G chắc tiếng", "Clean changes · F–C–Am–G"),
+                handTitle: localizedCourseProgressionText("Đặt ngón chặn phím 1 với F·chặn", "Barre across fret one"),
                 chords: ["F·chặn", "C", "Am", "G"],
                 handLessonID: "barre-f-c-am-g",
                 itemIDs: ["th-barre-power", "barre-f-c-am-g"],
@@ -680,9 +838,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Bm phím 2 & Hợp âm mở rộng",
-                subtitle: "Làm chủ Bm, F#m, B7 & Cadd9",
-                handTitle: "Thế bấm Bm, F#m, B7 & Cadd9",
+                title: localizedCourseProgressionText("Bm phím 2 & Hợp âm mở rộng", "Bm and extended chords"),
+                subtitle: localizedCourseProgressionText("Làm chủ Bm, F#m, B7 & Cadd9", "Master Bm, F#m, B7 and Cadd9"),
+                handTitle: localizedCourseProgressionText("Thế bấm Bm, F#m, B7 & Cadd9", "Bm, F#m, B7 and Cadd9 shapes"),
                 chords: ["Bm", "F#m", "B7", "Cadd9"],
                 handLessonID: "barre-bm-g-d-a",
                 itemIDs: ["barre-bm-g-d-a", "q-barre-lead"],
@@ -690,9 +848,9 @@ enum CourseProgression {
             ),
             Blueprint(
                 tier: .advanced,
-                title: "Âm giai C Trưởng & Am Pentatonic",
-                subtitle: "Di chuyển ngón linh hoạt ở hộp phím 5",
-                handTitle: "Đặt tay hộp phím 5 Am Pentatonic",
+                title: localizedCourseProgressionText("Âm giai C Trưởng & Am Pentatonic", "C major and Am pentatonic"),
+                subtitle: localizedCourseProgressionText("Di chuyển ngón linh hoạt ở hộp phím 5", "Move freely around fifth position"),
+                handTitle: localizedCourseProgressionText("Đặt tay hộp phím 5 Am Pentatonic", "Am pentatonic in fifth position"),
                 chords: ["Am", "C"],
                 handLessonID: "scale-am-pentatonic",
                 itemIDs: ["th-pentatonic-box", "scale-am-pentatonic", "scale-c-major-open"],
@@ -701,15 +859,15 @@ enum CourseProgression {
             Blueprint(
                 tier: .advanced,
                 title: "Riff Blues & Solo Pentatonic",
-                subtitle: "Câu solo kết hợp nốt blue & bass A",
-                handTitle: "Thế tay Solo Blues phím 5–8",
+                subtitle: localizedCourseProgressionText("Câu solo kết hợp nốt blue & bass A", "Blue notes over an A bass"),
+                handTitle: localizedCourseProgressionText("Thế tay Solo Blues phím 5–8", "Blues solo on frets 5–8"),
                 chords: ["Am", "D", "E7"],
                 handLessonID: "lead-blues-riff",
                 itemIDs: ["lead-blues-riff"],
                 reviewIDs: ["scale-am-pentatonic", "scale-c-major-open", "barre-bm-g-d-a"]
             ),
         ],
-    ]
+    ] }
 
     static func subLessons(for unit: CourseUnit, in curriculum: Curriculum) -> [SubLesson] {
         if let blueprints = blueprintsByUnit[unit.id] {

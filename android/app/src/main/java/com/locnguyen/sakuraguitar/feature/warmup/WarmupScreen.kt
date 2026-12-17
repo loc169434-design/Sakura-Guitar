@@ -1,5 +1,7 @@
 package com.locnguyen.sakuraguitar.feature.warmup
 
+import com.locnguyen.sakuraguitar.ui.localized
+
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -93,6 +95,46 @@ import kotlin.math.roundToInt
 
 private const val FEEDBACK_HOLD_MS = 650L
 private val WARMUP_WEEKDAY_LABELS = listOf("D-6", "D-5", "D-4", "D-3", "D-2", "H.qua", "H.nay")
+
+internal fun localizedSkillLabel(skill: String): String = localized(
+    WarmupEngine.skillLabel(skill),
+    when (skill) {
+        "openStrings" -> "Six open strings"
+        "fretNotes" -> "Fretboard notes"
+        "tabReading" -> "TAB reading"
+        "sheetReading" -> "Staff reading"
+        "openChords" -> "Open chords"
+        "chordChanges" -> "Chord changes"
+        "barreChords" -> "Barre chords"
+        "strumming" -> "Rhythm and strumming"
+        "rhythm" -> "Note durations"
+        "fingerpicking" -> "Fingerpicking"
+        "melody" -> "Song melodies"
+        else -> skill
+    }
+)
+
+/** Translate answer labels for display while retaining the original quiz values. */
+internal fun localizedAnswerLabel(value: String): String {
+    val tab = Regex("""Dây (\d+) · phím (\d+)""").matchEntire(value)
+    val beats = Regex("""(\d+) phách""").matchEntire(value)
+    val english = when (value) {
+        "Chưa từng chơi" -> "Never played"
+        "Dưới 3 tháng" -> "Under 3 months"
+        "3–12 tháng" -> "3–12 months"
+        "Trên 1 năm" -> "Over 1 year"
+        "Nhiều hơn" -> "More"
+        "Chưa" -> "No"
+        "Có" -> "Yes"
+        "F·chặn" -> "F barre"
+        else -> when {
+            tab != null -> "String ${tab.groupValues[1]} · fret ${tab.groupValues[2]}"
+            beats != null -> if (beats.groupValues[1] == "1") "1 beat" else "${beats.groupValues[1]} beats"
+            else -> value
+        }
+    }
+    return localized(value, english)
+}
 
 data class WarmupCompletionPayload(
     val dailyResult: WarmupDailyResult,
@@ -518,13 +560,13 @@ fun WarmupScreen(
                     GuitarBackButton(onClick = onBack)
                     Column {
                         Text(
-                            text = "Ôn bài mỗi ngày (Spaced Review AI)",
+                            text = localized("Ôn bài mỗi ngày (Spaced Review AI)", "Daily Review (Spaced Review AI)"),
                             color = GuitarTheme.ink,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "Mục tiêu: Đúng ${uiState.requiredCorrect} câu (≥ 70%) để giữ lửa chuỗi ngày",
+                            text = localized("Mục tiêu: Đúng ${uiState.requiredCorrect} câu (≥ 70%) để giữ lửa chuỗi ngày", "Goal · Get ${uiState.requiredCorrect} answers right (≥ 70%) to keep your streak"),
                             color = GuitarTheme.inkSecondary,
                             fontSize = 11.sp
                         )
@@ -574,7 +616,7 @@ fun WarmupScreen(
                             tint = GuitarTheme.mint
                         )
                         Text(
-                            text = "${uiState.correctCount}/${uiState.requiredCorrect} · +${uiState.pointsEarned} đ",
+                            text = localized("${uiState.correctCount}/${uiState.requiredCorrect} · +${uiState.pointsEarned} đ", "${uiState.correctCount}/${uiState.requiredCorrect} · +${uiState.pointsEarned} pts"),
                             color = GuitarTheme.mint,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.ExtraBold
@@ -640,23 +682,23 @@ fun WarmupScreen(
                             )
                             Text(
                                 text = if (uiState.isPassed) {
-                                    "ĐẠT MỤC TIÊU ÔN TẬP HÔM NAY!"
+                                    localized("ĐẠT MỤC TIÊU ÔN TẬP HÔM NAY!", "DAILY REVIEW GOAL REACHED!")
                                 } else {
-                                    "HOÀN THÀNH LƯỢT ÔN NHANH"
+                                    localized("HOÀN THÀNH LƯỢT ÔN NHANH", "QUICK REVIEW COMPLETE")
                                 },
                                 color = if (uiState.isPassed) GuitarTheme.mint else GuitarTheme.gold,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = "Đúng ${uiState.correctCount}/${uiState.totalAnswered} câu (${uiState.accuracyPercent}%) · +${uiState.pointsEarned} điểm",
+                                text = localized("Đúng ${uiState.correctCount}/${uiState.totalAnswered} câu (${uiState.accuracyPercent}%) · +${uiState.pointsEarned} điểm", "${uiState.correctCount}/${uiState.totalAnswered} correct (${uiState.accuracyPercent}%) · +${uiState.pointsEarned} points"),
                                 color = GuitarTheme.ink,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.Black,
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Chuỗi hiện tại: $effStreak ngày (Kỷ lục: ${uiState.workingStreak.longestStreak} ngày)",
+                                text = localized("Chuỗi hiện tại: $effStreak ngày (Kỷ lục: ${uiState.workingStreak.longestStreak} ngày)", "Current streak: $effStreak days (Best: ${uiState.workingStreak.longestStreak} days)"),
                                 color = GuitarTheme.inkSecondary,
                                 fontSize = 12.sp
                             )
@@ -689,7 +731,8 @@ fun WarmupScreen(
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
-                                            text = WARMUP_WEEKDAY_LABELS.getOrElse(idx) { "" },
+                                            text = localized(WARMUP_WEEKDAY_LABELS.getOrElse(idx) { "" },
+                                                listOf("6d ago", "5d ago", "4d ago", "3d ago", "2d ago", "Yesterday", "Today").getOrElse(idx) { "" }),
                                             color = GuitarTheme.inkMuted,
                                             fontSize = 9.sp
                                         )
@@ -698,7 +741,7 @@ fun WarmupScreen(
                             }
 
                             GuitarTactileButton(
-                                text = "Ôn thêm một lượt nữa",
+                                text = localized("Ôn thêm một lượt nữa", "Review another round"),
                                 icon = Icons.Rounded.Refresh,
                                 color = GuitarTheme.teal,
                                 lipColor = Color(0xFF0F766E),
@@ -720,7 +763,7 @@ fun WarmupScreen(
                             )
 
                             GuitarTactileButton(
-                                text = "Về màn hình Học",
+                                text = localized("Về màn hình Học", "Back to Learn"),
                                 color = GuitarTheme.primary,
                                 lipColor = GuitarTheme.primaryLip,
                                 onClick = onBack,
@@ -756,7 +799,7 @@ fun WarmupScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = WarmupEngine.skillLabel(prompt.skill),
+                                        text = localizedSkillLabel(prompt.skill),
                                         color = GuitarTheme.teal,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -778,12 +821,12 @@ fun WarmupScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.VolumeUp,
-                                            contentDescription = "Nghe mẫu",
+                                            contentDescription = localized("Nghe mẫu", "Play reference"),
                                             tint = GuitarTheme.sky,
                                             modifier = Modifier.size(14.dp)
                                         )
                                         Text(
-                                            text = "Nghe",
+                                            text = localized("Nghe", "Listen"),
                                             color = GuitarTheme.sky,
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold
@@ -794,7 +837,7 @@ fun WarmupScreen(
                                 when (val content = prompt.content) {
                                     is WarmupPromptContent.TabToFret -> {
                                         Text(
-                                            text = "Chạm đúng dây & phím trên cần đàn cho nốt Tab này:",
+                                            text = localized("Chạm đúng dây & phím trên cần đàn cho nốt Tab này:", "Tap the string and fret shown in this TAB:"),
                                             color = GuitarTheme.ink,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
@@ -811,7 +854,7 @@ fun WarmupScreen(
 
                                     is WarmupPromptContent.NoteNameStaff -> {
                                         Text(
-                                            text = "Nốt trên khuông nhạc này tên là gì?",
+                                            text = localized("Nốt trên khuông nhạc này tên là gì?", "What note is shown on the staff?"),
                                             color = GuitarTheme.ink,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold
@@ -826,7 +869,7 @@ fun WarmupScreen(
 
                                     is WarmupPromptContent.NoteNameTab -> {
                                         Text(
-                                            text = "Vị trí Tab (Dây ${content.string}, Phím ${content.fret}) là nốt gì?",
+                                            text = localized("Vị trí Tab (Dây ${content.string}, Phím ${content.fret}) là nốt gì?", "What note is at string ${content.string}, fret ${content.fret}?"),
                                             color = GuitarTheme.ink,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
@@ -843,7 +886,7 @@ fun WarmupScreen(
 
                                     is WarmupPromptContent.ChordName -> {
                                         Text(
-                                            text = "Sơ đồ này là hợp âm nào?",
+                                            text = localized("Sơ đồ này là hợp âm nào?", "Which chord does this diagram show?"),
                                             color = GuitarTheme.ink,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold
@@ -860,7 +903,7 @@ fun WarmupScreen(
 
                                     is WarmupPromptContent.StrumPattern -> {
                                         Text(
-                                            text = "Chọn mẫu chiều quạt (↓/↑) khớp với tiết tấu này:",
+                                            text = localized("Chọn mẫu chiều quạt (↓/↑) khớp với tiết tấu này:", "Choose the strumming pattern (↓/↑) matching this rhythm:"),
                                             color = GuitarTheme.ink,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.Bold,
@@ -876,7 +919,7 @@ fun WarmupScreen(
                                 }
 
                                 Text(
-                                    text = "Xác suất nhớ AI dự đoán: ${(prompt.predictedRecall * 100.0).roundToInt()}%",
+                                    text = localized("Xác suất nhớ AI dự đoán: ${(prompt.predictedRecall * 100.0).roundToInt()}%", "AI predicted recall: ${(prompt.predictedRecall * 100.0).roundToInt()}%"),
                                     color = GuitarTheme.inkMuted,
                                     fontSize = 10.sp
                                 )
@@ -996,7 +1039,7 @@ fun WarmupScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
-                                                        text = label,
+                                                        text = localizedAnswerLabel(label),
                                                         color = GuitarTheme.ink,
                                                         fontSize = if (label.length > 6) 15.sp else 20.sp,
                                                         fontWeight = FontWeight.Black,
@@ -1072,7 +1115,7 @@ private fun WarmupFretTargetPickerCanvas(
 
         textPaint.color = GuitarTheme.inkMuted.toArgb()
         textPaint.textSize = 10.sp.toPx()
-        drawContext.canvas.nativeCanvas.drawText("Buông (0)", nutX * 0.5f, h - 4.dp.toPx(), textPaint)
+        drawContext.canvas.nativeCanvas.drawText(localized("Buông (0)", "Open (0)"), nutX * 0.5f, h - 4.dp.toPx(), textPaint)
 
         for (fret in 1..fretCols) {
             val fx = nutX + fret * fretStep
@@ -1083,7 +1126,7 @@ private fun WarmupFretTargetPickerCanvas(
                 strokeWidth = 2.dp.toPx()
             )
             drawContext.canvas.nativeCanvas.drawText(
-                "P$fret",
+                localized("P$fret", "F$fret"),
                 fx - fretStep * 0.5f,
                 h - 4.dp.toPx(),
                 textPaint

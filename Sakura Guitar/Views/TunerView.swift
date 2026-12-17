@@ -85,19 +85,19 @@ struct TunerView: View {
     private var status: (text: String, icon: SakuraIconName, color: Color) {
         if let offset {
             if abs(offset) <= 5 {
-                return ("Đã chuẩn", .check, GuitarTheme.primary)
+                return (String(localized: "Đã chuẩn"), .check, GuitarTheme.primary)
             }
             if offset < 0 {
                 let ccw = PegTurnDirection.isCounterClockwise(string: activeCoachString, direction: .tighten)
-                return ("Vặn căng", ccw ? .rotateCcw : .rotateCw, GuitarTheme.gold)
+                return (String(localized: "Vặn căng"), ccw ? .rotateCcw : .rotateCw, GuitarTheme.gold)
             }
             let ccw = PegTurnDirection.isCounterClockwise(string: activeCoachString, direction: .loosen)
-            return ("Nới dây", ccw ? .rotateCcw : .rotateCw, GuitarTheme.pink)
+            return (String(localized: "Nới dây"), ccw ? .rotateCcw : .rotateCw, GuitarTheme.pink)
         }
         if heardMIDI != nil, !autoMode, let targetMIDI {
-            return ("Gảy \(Pitch.letter(targetMIDI))", .tuner, GuitarTheme.muted)
+            return (String(localized: "Gảy \(Pitch.letter(targetMIDI))"), .tuner, GuitarTheme.muted)
         }
-        return ("Gảy dây", .tuner, GuitarTheme.muted)
+        return (String(localized: "Gảy dây"), .tuner, GuitarTheme.muted)
     }
 
     var body: some View {
@@ -329,7 +329,7 @@ struct TunerView: View {
             // Right: Tactile White Tuner Dial + Peg Coach + Controls + Presets
             VStack(spacing: isCompactHeight ? 8 : 12) {
                 HStack(spacing: 8) {
-                    Text(tuning.rawValue)
+                    Text(tuning == .standard ? String(localized: "Lên dây chuẩn") : NSLocalizedString(tuning.rawValue, comment: "Tuning"))
                         .font(.system(.subheadline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
                     Button {
@@ -378,7 +378,7 @@ struct TunerView: View {
                     HStack(spacing: 6) {
                         ForEach(Tuning.allCases) { preset in
                             SakuraFilterChip(
-                                title: preset.rawValue,
+                                title: preset == .standard ? String(localized: "Lên dây chuẩn") : NSLocalizedString(preset.rawValue, comment: "Tuning"),
                                 isSelected: tuning == preset,
                                 compact: isCompactHeight
                             ) {
@@ -600,7 +600,7 @@ struct TunerView: View {
     }
 
     private func pitchTraceCard(isCompactHeight: Bool) -> some View {
-        BentoCard("Cao độ 6 giây", icon: "waveform.path.ecg", tint: GuitarTheme.mint) {
+        BentoCard(String(localized: "Cao độ 6 giây"), icon: "waveform.path.ecg", tint: GuitarTheme.mint) {
             ZStack {
                 PitchTraceView(samples: pitchTrace)
                     .frame(height: isCompactHeight ? 88 : 112)
@@ -608,7 +608,7 @@ struct TunerView: View {
                 if pitchTrace.isEmpty {
                     HStack(spacing: 6) {
                         SakuraIcon(audio.error == nil ? .mic : .micOff, size: 13, color: GuitarTheme.inkSecondary)
-                        Text(audio.error == nil ? "Gảy dây để đo cao độ" : "Chưa có micro")
+                        Text(audio.error == nil ? String(localized: "Gảy dây để đo cao độ") : String(localized: "Chưa có micro"))
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(GuitarTheme.inkSecondary)
                     }
@@ -629,7 +629,7 @@ struct TunerView: View {
     }
 
     private var stringStatusCard: some View {
-        BentoCard("Trạng thái 6 dây", icon: "checkmark.circle.fill", tint: GuitarTheme.teal) {
+        BentoCard(String(localized: "Trạng thái 6 dây"), icon: "checkmark.circle.fill", tint: GuitarTheme.teal) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 3), spacing: 8) {
                 ForEach((1...6).reversed(), id: \.self) { string in
                     let midi = tuning.midi(for: string)

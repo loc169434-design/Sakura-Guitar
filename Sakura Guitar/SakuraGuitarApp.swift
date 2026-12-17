@@ -3,20 +3,29 @@ import SwiftUI
 import UIKit
 
 final class AppOrientationDelegate: NSObject, UIApplicationDelegate {
+    private static var supported: UIInterfaceOrientationMask = .portrait
+
     func application(
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        .landscape
+        UIDevice.current.userInterfaceIdiom == .pad ? .all : Self.supported
     }
 
-    static func enforceLandscape() {
+    static func update(allowPortrait: Bool) {
+        guard UIDevice.current.userInterfaceIdiom != .pad else { return }
+        let next: UIInterfaceOrientationMask = allowPortrait && UIDevice.current.userInterfaceIdiom == .phone
+            ? [.portrait, .landscape] : .landscape
+        let changed = supported != next
+        supported = next
         for scene in UIApplication.shared.connectedScenes {
             guard let windowScene = scene as? UIWindowScene else { continue }
             for window in windowScene.windows {
                 window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
             }
-            if !windowScene.interfaceOrientation.isLandscape {
+            if next.contains(.portrait), !windowScene.interfaceOrientation.isPortrait, changed || !UIDevice.current.orientation.isLandscape {
+                windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+            } else if !next.contains(.portrait), !windowScene.interfaceOrientation.isLandscape {
                 windowScene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape))
             }
         }
@@ -44,6 +53,7 @@ enum GuitarRoute: Hashable {
     case program
     case session
     case warmup
+    case rhythmPractice
     case scaleJam
     case chordTrainer
     case metronome
@@ -58,11 +68,11 @@ private enum GuitarTab: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .learn: "Học"
-        case .program: "Lộ trình"
-        case .library: "Bài hát"
-        case .studio: "Công cụ"
-        case .tune: "Lên dây"
+        case .learn: String(localized: "Học")
+        case .program: String(localized: "Lộ trình")
+        case .library: String(localized: "Bài hát")
+        case .studio: String(localized: "Công cụ")
+        case .tune: String(localized: "Lên dây")
         }
     }
 
@@ -91,6 +101,7 @@ struct GuitarRoot: View {
 
     @State private var audio = GuitarAudio()
     @State private var importedStore = ImportedTabStore()
+    private let tabScanQuota = TabScanQuotaStore()
     @State private var tab: GuitarTab
     @State private var path: [GuitarRoute] = []
     @State private var warmupSummary = WarmupStore.loadSummary()
@@ -104,6 +115,11 @@ struct GuitarRoot: View {
     @State private var showOnboarding = false
     @State private var setupLevel = 0
     @State private var demoPlanOverride: ProgramPlan?
+
+    private var permitsPortrait: Bool {
+        UIDevice.current.userInterfaceIdiom == .phone && tab == .learn && path.isEmpty &&
+            !showOnboarding && !showSettings && !showPaywall && !showProgramSetup && !showImport && !showDailyFlame
+    }
 
     init() {
         #if DEBUG
@@ -286,7 +302,17 @@ struct GuitarRoot: View {
             }
         }
         .sheet(isPresented: $showImport) {
-            TabImportView(store: importedStore) { id in
+            TabImportView(
+                store: importedStore,
+                isSubscriber: heartsState.isSubscriber,
+                quotaStore: tabScanQuota,
+                onOpenPaywall: {
+                    showImport = false
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                        showPaywall = true
+                    }
+                }
+            ) { id in
                 showImport = false
                 tab = .library
                 path.append(.imported(id))
@@ -306,9 +332,9 @@ struct GuitarRoot: View {
         }
         .onAppear {
             VoiceTutor.shared.bind(audio: audio)
-            AppOrientationDelegate.enforceLandscape()
+            AppOrientationDelegate.update(allowPortrait: permitsPortrait)
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) {
-                AppOrientationDelegate.enforceLandscape()
+                AppOrientationDelegate.update(allowPortrait: permitsPortrait)
             }
             ProgramReminders.clearExpired(plan: currentPlan)
             #if DEBUG
@@ -374,9 +400,20 @@ struct GuitarRoot: View {
                 stopAllAudio()
             }
             if value == .active {
-                AppOrientationDelegate.enforceLandscape()
+                AppOrientationDelegate.update(allowPortrait: permitsPortrait)
                 presentDailyFlameIfNeeded()
+                Task {
+                    let activePlan = await StoreKitManager.shared.currentActivePlanKey()
+                    syncStoreKitEntitlement(
+                        planKey: activePlan,
+                        allowRevoke: !StoreKitManager.shared.productsByID.isEmpty,
+                        isExplicitUpdate: false
+                    )
+                }
             }
+        }
+        .onChange(of: permitsPortrait) { _, allowed in
+            AppOrientationDelegate.update(allowPortrait: allowed)
         }
         .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
             if notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
@@ -470,8 +507,15 @@ struct GuitarRoot: View {
                     heartsState: heartsBinding,
                     starStore: starStoreBinding,
                     onMarkItemsCompleted: { ids in
+                        var earnedPracticeCredit = false
                         for itemID in ids {
                             markCompleted(itemID)
+                            if curriculum.drill(itemID) != nil || curriculum.theoryCard(itemID) != nil {
+                                earnedPracticeCredit = true
+                            }
+                        }
+                        if earnedPracticeCredit {
+                            awardHeartForCompletedPractice()
                         }
                     },
                     onOpenPaywall: {
@@ -499,6 +543,7 @@ struct GuitarRoot: View {
                     storedSkills = SkillStore.save(nextTracker)
                     if Double(correct) / Double(max(1, total)) >= 0.70 {
                         markCompleted(drill.id)
+                        awardHeartForCompletedPractice()
                     }
                 }
             }
@@ -507,6 +552,7 @@ struct GuitarRoot: View {
             if let curriculum, let card = curriculum.theoryCard(id) {
                 TheoryCardsView(card: card, chords: curriculum.chords) {
                     markCompleted(card.id)
+                    awardHeartForCompletedPractice()
                 }
             }
 
@@ -567,6 +613,9 @@ struct GuitarRoot: View {
                 )
             }
 
+        case .rhythmPractice:
+            RhythmPracticeView(audio: audio)
+
         case .scaleJam:
             ScaleJamView(curriculum: curriculum, audio: audio)
 
@@ -581,6 +630,9 @@ struct GuitarRoot: View {
                 var nextTracker = tracker
                 nextTracker.observe(skill: skill, correct: correct, total: total, guess: 0.25)
                 storedSkills = SkillStore.save(nextTracker)
+                if Double(correct) / Double(max(1, total)) >= 0.70 {
+                    awardHeartForCompletedPractice()
+                }
             }
 
         case .program:
@@ -610,15 +662,20 @@ struct GuitarRoot: View {
 
     private func completeSession(_ session: ProgramPlan.Session, results: [String: Double], curriculum: Curriculum) {
         var nextTracker = tracker
+        var earnedPracticeCredit = false
         for (itemID, score) in results {
             guard let item = curriculum.item(itemID) else { continue }
             switch item {
             case .theory(let card):
                 markCompleted(card.id)
+                earnedPracticeCredit = true
             case .drill(let drill):
                 let correct = Int((score * 8).rounded())
                 nextTracker.observe(skill: drill.skill, correct: correct, total: 8, guess: 0.25)
-                if score >= 0.7 { markCompleted(drill.id) }
+                if score >= 0.7 {
+                    markCompleted(drill.id)
+                    earnedPracticeCredit = true
+                }
             case .lesson(let lesson):
                 let total = max(1, lesson.noteCount)
                 let hits = Int((score * Double(total)).rounded())
@@ -627,6 +684,9 @@ struct GuitarRoot: View {
                 }
                 if score >= 0.7 { markCompleted(lesson.id) }
             }
+        }
+        if earnedPracticeCredit {
+            awardHeartForCompletedPractice()
         }
         storedSkills = SkillStore.save(nextTracker)
 
@@ -666,18 +726,77 @@ struct GuitarRoot: View {
     }
 
     private var topNavLayout: some View {
-        NavigationStack(path: $path) {
-            tabContent
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(GuitarTheme.background.ignoresSafeArea())
-                .safeAreaInset(edge: .top, spacing: 0) {
-                    if path.isEmpty { topNavigationBar }
-                }
-                .toolbar(.hidden, for: .navigationBar)
-                .navigationDestination(for: GuitarRoute.self) { route in
-                    routeDestination(route)
-                }
+        GeometryReader { layout in
+            let phonePortrait = UIDevice.current.userInterfaceIdiom == .phone &&
+                layout.size.width < 600 && layout.size.height > layout.size.width
+            NavigationStack(path: $path) {
+                tabContent
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background(GuitarTheme.background.ignoresSafeArea())
+                    .safeAreaInset(edge: .top, spacing: 0) {
+                        if path.isEmpty {
+                            if phonePortrait { phoneHeader } else { topNavigationBar }
+                        }
+                    }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        if path.isEmpty && phonePortrait { phoneNavigation }
+                    }
+                    .toolbar(.hidden, for: .navigationBar)
+                    .navigationDestination(for: GuitarRoute.self) { route in
+                        routeDestination(route)
+                    }
+            }
         }
+    }
+
+    private var phoneHeader: some View {
+        HStack(spacing: 10) {
+            SakuraIcon(.learn, size: 22, color: GuitarTheme.primary)
+                .frame(width: 38, height: 38)
+                .background(GuitarTheme.mintSoft, in: RoundedRectangle(cornerRadius: 12))
+            Text("Sakura Guitar")
+                .font(.headline.weight(.bold))
+                .foregroundStyle(GuitarTheme.ink)
+            Spacer()
+            Button {
+                stopAllAudio()
+                showSettings = true
+            } label: {
+                SakuraIcon(.settings, size: 19, color: GuitarTheme.ink)
+                    .frame(width: 44, height: 44)
+            }
+            .accessibilityLabel("Cài đặt")
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 6)
+        .background(GuitarTheme.surface)
+        .overlay(alignment: .bottom) { Rectangle().fill(GuitarTheme.border).frame(height: 1) }
+    }
+
+    private var phoneNavigation: some View {
+        HStack(spacing: 0) {
+            ForEach(GuitarTab.topNavTabs, id: \.self) { item in
+                let selected = tab == item
+                Button { select(item) } label: {
+                    VStack(spacing: 3) {
+                        SakuraIcon(item.sakuraIcon, size: 20, color: selected ? GuitarTheme.primary : GuitarTheme.muted)
+                        Text(item.title)
+                            .font(.caption2.weight(selected ? .bold : .medium))
+                            .foregroundStyle(selected ? GuitarTheme.primary : GuitarTheme.muted)
+                            .lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.title)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .padding(.horizontal, 8)
+        .padding(.top, 4)
+        .background(GuitarTheme.surface)
+        .overlay(alignment: .top) { Rectangle().fill(GuitarTheme.border).frame(height: 1) }
     }
 
     @ViewBuilder
@@ -687,6 +806,7 @@ struct GuitarRoot: View {
             LearnGuitarView(
                 curriculum: curriculum,
                 completed: completed,
+                audio: audio,
                 streakSummary: warmupSummary,
                 starStore: starStore,
                 heartsState: heartsState,
@@ -713,9 +833,22 @@ struct GuitarRoot: View {
                 }
             )
         case .library:
-            LibraryView(store: importedStore, open: openRoute) {
+            LibraryView(
+                store: importedStore,
+                isSubscriber: heartsState.isSubscriber,
+                quotaStore: tabScanQuota,
+                onOpenPaywall: {
+                    stopAllAudio()
+                    showPaywall = true
+                },
+                open: openRoute
+            ) {
                 stopAllAudio()
-                showImport = true
+                if tabScanQuota.canScan(isPro: heartsState.isSubscriber) {
+                    showImport = true
+                } else {
+                    showPaywall = true
+                }
             }
         case .studio:
             StudioHubView(
@@ -975,6 +1108,13 @@ struct GuitarRoot: View {
         storedCompleted = completed.union([id]).sorted().joined(separator: "|")
         WarmupStore.recordActivity()
         refreshWarmupSummary()
+    }
+
+    private func awardHeartForCompletedPractice() {
+        var updated = HeartsState.load(from: storedHearts)
+        if updated.earnHeart(now: Date().timeIntervalSince1970) {
+            storedHearts = updated.encoded()
+        }
     }
 
     #if DEBUG

@@ -966,7 +966,7 @@ fun CircleIconButton(
 fun GuitarBackButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    title: String = "Quay lại"
+    title: String = localized("Quay lại", "Back")
 ) {
     GuitarPillButton(
         text = title,
@@ -1045,7 +1045,7 @@ fun StarRow(
 ) {
     Row(
         modifier = modifier.semantics {
-            contentDescription = "$filled trên $total sao"
+            contentDescription = localized("$filled trên $total sao", "$filled of $total stars")
         },
         horizontalArrangement = Arrangement.spacedBy((size.value * 0.18f).coerceAtLeast(2f).dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1068,7 +1068,7 @@ fun PulsingPlayButton(
     size: Dp = 84.dp,
     icon: ImageVector = Icons.Rounded.PlayArrow,
     tint: Color = GuitarTheme.primary,
-    contentDescriptionText: String = "Chơi"
+    contentDescriptionText: String = localized("Chơi", "Play")
 ) {
     val reduceMotion = rememberReduceMotionEnabled()
     val pulseProgress = remember { Animatable(0f) }
@@ -1136,7 +1136,7 @@ fun PulsingPlayButton(
 
 @Composable
 fun TapHint(
-    text: String = "Bắt đầu",
+    text: String = localized("Bắt đầu", "Start"),
     modifier: Modifier = Modifier
 ) {
     val reduceMotion = rememberReduceMotionEnabled()
@@ -1186,10 +1186,10 @@ fun TapHint(
 fun FingerLegendRow(modifier: Modifier = Modifier) {
     val items = remember {
         listOf(
-            1 to "1 Trỏ",
-            2 to "2 Giữa",
-            3 to "3 Áp",
-            4 to "4 Út"
+            1 to localized("1 Trỏ", "1 Index"),
+            2 to localized("2 Giữa", "2 Middle"),
+            3 to localized("3 Áp", "3 Ring"),
+            4 to localized("4 Út", "4 Little")
         )
     }
     Row(
@@ -1244,7 +1244,7 @@ fun StreakFlameComposable(
         modifier = modifier
             .size(size)
             .semantics {
-                contentDescription = if (isLit) "Ngọn lửa đang cháy" else "Ngọn lửa chưa thắp"
+                contentDescription = if (isLit) localized("Ngọn lửa đang cháy", "Streak active") else localized("Ngọn lửa chưa thắp", "No active streak")
             }
     ) {
         val w = this.size.width

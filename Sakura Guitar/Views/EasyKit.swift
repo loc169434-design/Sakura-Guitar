@@ -153,11 +153,11 @@ struct EasyModeToggleButton: View {
     }
 
     private var currentLabel: String {
-        mode == .easy ? "Chế độ: Dễ" : "Chế độ: Tab"
+        mode == .easy ? String(localized: "Chế độ: Dễ") : String(localized: "Chế độ: Tab")
     }
 
     private var accessibilityText: String {
-        nextMode == .pro ? "Chuyển sang chế độ Tab" : "Chuyển sang chế độ Dễ"
+        nextMode == .pro ? String(localized: "Chuyển sang chế độ Tab") : String(localized: "Chuyển sang chế độ Dễ")
     }
 
     var body: some View {

@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 
 struct ChordTrainerView: View {
@@ -9,6 +10,8 @@ struct ChordTrainerView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @AppStorage("guitar.capoFret") private var capoFret: Int = 0
+    @AppStorage("guitar.tuning") private var tuning: Tuning = .standard
+    @AppStorage("guitar.referenceA4") private var referenceA4: Int = 440
     @AppStorage("guitar.chordVisualMode") private var chordVisualMode: String = "3d"
     @AppStorage("studio.chordTrainer.hand3D") private var showHand3D = true
     @AppStorage("studio.bestChordCPM.v1") private var overallBestCPM = 0
@@ -39,8 +42,9 @@ struct ChordTrainerView: View {
     @State private var remainingSeconds = 60.0
     @State private var switches = 0
     @State private var stepIndex = 0
-    @State private var startDate: Date = .now
-    @State private var lastSwitchDate: Date = .distantPast
+    @State private var roundStartedAt: TimeInterval = 0
+    @State private var isStartingMic = false
+    @State private var transitionGate = TrainerTransitionGate()
     @State private var records: [String: Int] = Self.loadRecords()
     @State private var pollTask: Task<Void, Never>?
 
@@ -198,15 +202,31 @@ struct ChordTrainerView: View {
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: audio.mode) { _, newMode in
-            if isRunning && useMic && newMode == .idle && audio.error == nil {
+        .onChange(of: audio.mode) { _, mode in
+            guard isRunning, useMic else { return }
+            if mode == .listening && isStartingMic {
+                beginClock()
+            } else if mode == .idle && (audio.error != nil || !isStartingMic) {
                 stopRound()
             }
         }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .background && isRunning {
-                stopRound()
+        .onChange(of: audio.analysisFrame) { _, frame in
+            guard isRunning, useMic, !isStartingMic,
+                  CACurrentMediaTime() < roundStartedAt + 60,
+                  let frame, CACurrentMediaTime() - frame.captureTime <= AttemptGate.maximumEvidenceDelay,
+                  let shape = currentShape else { return }
+            let frets = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
+            let target = ChordRecognizer.pitchClasses(frets: frets, tuning: tuning.pitches)
+            if let transition = transitionGate.evaluate(
+                sessionID: frame.sessionId, attackID: frame.attackId, attackTime: frame.attackTime,
+                captureTime: frame.captureTime, discontinuity: frame.discontinuity,
+                chroma: frame.chroma?.bins, target: target
+            ) {
+                advanceSwitch(playTone: false, count: transition == .switched)
             }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background && isRunning { stopRound() }
         }
         .onDisappear {
             stopRound()
@@ -221,7 +241,7 @@ struct ChordTrainerView: View {
             }
 
             VStack(alignment: .leading, spacing: 2) {
-                Text("Đổi hợp âm 60s")
+                Text(String(localized: "Đổi hợp âm 60s"))
                     .font(.system(isCompactHeight ? .headline : .title3, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
                     .lineLimit(1)
@@ -243,7 +263,7 @@ struct ChordTrainerView: View {
                     ForEach(presets) { preset in
                         SakuraFilterChip(
                             title: preset.title,
-                            badgeCount: records[preset.id],
+                            badgeCount: record(for: preset),
                             isSelected: selectedPresetID == preset.id,
                             compact: isCompactHeight
                         ) {
@@ -363,11 +383,6 @@ struct ChordTrainerView: View {
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                    .onTapGesture {
-                        if isRunning {
-                            advanceSwitch(playTone: !useMic)
-                        }
-                    }
                 }
                 .guitarCard(
                     padding: isCompactHeight ? 10 : 14,
@@ -510,11 +525,6 @@ struct ChordTrainerView: View {
             lipHeight: 3.5
         )
         .contentShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
-        .onTapGesture {
-            if highlight && isRunning {
-                advanceSwitch(playTone: !useMic)
-            }
-        }
     }
 
     @ViewBuilder
@@ -522,17 +532,19 @@ struct ChordTrainerView: View {
         let minH: CGFloat = isCompactHeight ? 50 : 58
         if isRunning {
             VStack(spacing: 8) {
-                Button {
-                    advanceSwitch(playTone: !useMic)
-                } label: {
-                    HStack(spacing: 7) {
-                        Text("Đổi sang \(nextTargetName)")
-                        SakuraIcon(.back, size: 15, color: .white)
-                            .scaleEffect(x: -1, y: 1)
+                if !useMic {
+                    Button {
+                        advanceSwitch(playTone: true)
+                    } label: {
+                        HStack(spacing: 7) {
+                            Text("Đổi sang \(nextTargetName)")
+                            SakuraIcon(.back, size: 15, color: .white)
+                                .scaleEffect(x: -1, y: 1)
+                        }
+                        .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
                     }
-                    .font(.system(isCompactHeight ? .subheadline : .headline, design: .rounded, weight: .bold))
+                    .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: minH))
 
                 Button("Dừng") {
                     stopRound()
@@ -585,88 +597,89 @@ struct ChordTrainerView: View {
 
     private func startRound() {
         pollTask?.cancel()
+        transitionGate.invalidate()
         if selectedPresetID == "custom" && customChordB == customChordA {
             customChordB = distinctPartner(for: customChordA)
         }
         finishedCount = nil
         switches = 0
         stepIndex = 0
-        remainingSeconds = 60.0
-        startDate = .now
-        lastSwitchDate = .distantPast
+        remainingSeconds = 60
         isRunning = true
+        isStartingMic = useMic
         if useMic {
             audio.listen(checkOverlap: false)
+            if audio.mode == .listening { beginClock() }
+            else if audio.mode == .idle && audio.error != nil { stopRound() }
         } else {
             audio.stop()
+            beginClock()
         }
+    }
+
+    private func beginClock() {
+        guard isRunning else { return }
+        isStartingMic = false
+        roundStartedAt = CACurrentMediaTime()
+        if useMic { transitionGate.begin(notBefore: roundStartedAt) }
+        pollTask?.cancel()
         pollTask = Task { @MainActor in
             while !Task.isCancelled && isRunning {
-                pollRoundTick()
+                remainingSeconds = max(0, 60 - (CACurrentMediaTime() - roundStartedAt))
+                if remainingSeconds <= 0 {
+                    completeRound()
+                    return
+                }
                 try? await Task.sleep(for: .milliseconds(80))
             }
         }
     }
 
-    private func pollRoundTick() {
-        guard isRunning else { return }
-        let elapsed = Date.now.timeIntervalSince(startDate)
-        let rem = max(0, 60.0 - elapsed)
-        remainingSeconds = rem
-        if rem <= 0 {
-            completeRound()
-            return
-        }
-        if useMic, let chroma = audio.chroma, let shape = currentShape {
-            let shiftedFrets = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
-            let targetPCs = ChordRecognizer.pitchClasses(frets: shiftedFrets)
-            if ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: targetPCs, threshold: 0.50).matched,
-               Date.now.timeIntervalSince(lastSwitchDate) >= 0.38 {
-                advanceSwitch(playTone: false)
-            }
-        }
-    }
-
-    private func advanceSwitch(playTone: Bool) {
+    private func advanceSwitch(playTone: Bool, count: Bool = true) {
         let previousFrets = currentShape?.frets
-        switches += 1
+        if isRunning && count { switches += 1 }
         stepIndex += 1
-        lastSwitchDate = .now
         if playTone, let shape = currentShape {
             let fromShifted = previousFrets.map { Hand3DPoseEngine.transposedFrets($0, capoFret: capoFret) }
             let toShifted = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
             let pcm = PracticeSound.chordWithSlide(
-                fromFrets: fromShifted,
-                toFrets: toShifted,
-                stroke: "d",
-                length: 0.75,
-                instrument: instrument,
-                seed: switches
+                fromFrets: fromShifted, toFrets: toShifted, tuning: tuning.pitches, stroke: "d",
+                length: 0.75, instrument: instrument, seed: switches, reference: referenceA4
             )
             audio.playSamples(pcm)
         }
+    }
+
+    private func recordKey(for preset: Preset) -> String {
+        TrainerTransitionGate.recordKey(chords: preset.id == "custom" ? activeChordNames : preset.chords)
+    }
+
+    private func record(for preset: Preset) -> Int? {
+        records[recordKey(for: preset)] ?? (preset.id == "custom" ? nil : records[preset.id])
     }
 
     private func completeRound() {
         pollTask?.cancel()
         pollTask = nil
         isRunning = false
+        isStartingMic = false
+        transitionGate.invalidate()
         audio.stop()
         finishedCount = switches
-        let currentBest = records[selectedPresetID] ?? 0
-        if switches > currentBest {
-            records[selectedPresetID] = switches
+        let key = recordKey(for: activePreset)
+        if switches > (record(for: activePreset) ?? 0) {
+            records[key] = switches
             Self.saveRecords(records)
         }
-        if switches > overallBestCPM {
-            overallBestCPM = switches
-        }
+        if switches > overallBestCPM { overallBestCPM = switches }
     }
 
     private func stopRound() {
         pollTask?.cancel()
         pollTask = nil
         isRunning = false
+        isStartingMic = false
+        transitionGate.invalidate()
         audio.stop()
     }
 

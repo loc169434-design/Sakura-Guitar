@@ -598,18 +598,6 @@ object WarmupEngine {
             }
         }
 
-        if (scoredDue.isEmpty()) {
-            val starterDefaults = listOf(
-                "chords-em-am",
-                "strum-tet-festival",
-                "song-beo-dat-may-troi",
-                "open-strings-01"
-            )
-            for (id in starterDefaults) {
-                curriculum.item(id)?.let { scoredDue.add(ScoredDue(id, it.title, 0.5)) }
-            }
-        }
-
         scoredDue.sortWith { a, b ->
             if (abs(a.urgency - b.urgency) > 1e-6) b.urgency.compareTo(a.urgency) else a.id.compareTo(b.id)
         }
@@ -621,7 +609,7 @@ object WarmupEngine {
             ?.let { skillLabel(it.key) }
 
         return DailyReviewOverview(
-            dueCount = maxOf(1, scoredDue.size),
+            dueCount = scoredDue.size,
             dueTitles = topTitles,
             newSpotlightTitle = newSpotlight,
             weakestSkillLabel = weakestSkill

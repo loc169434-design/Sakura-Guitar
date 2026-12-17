@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sakura Guitar</string>
-    <string name="permission_microphone_rationale">Hãy bật quyền Micro để Sakura Guitar đo cao độ, lên dây và chấm điểm tiếng đàn trực tiếp.</string>
-    <string name="accessibility_navigate_back">Quay lại</string>
-    <string name="accessibility_open_settings">Mở Cài đặt</string>
-    <string name="accessibility_open_paywall">Mở gói Sakura Guitar Pro</string>
+    <string name="permission_microphone_rationale">Allow microphone access to check pitch, tune your guitar and get feedback while playing.</string>
+    <string name="accessibility_navigate_back">Back</string>
+    <string name="accessibility_open_settings">Open settings</string>
+    <string name="accessibility_open_paywall">View Sakura Guitar Pro plans</string>
 </resources>

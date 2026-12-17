@@ -1,6 +1,6 @@
 # Content Licenses & Song Credits
 
-All newly added song arrangements in `Sakura Guitar/Resources/guitar-curriculum.json` are original arrangements created for **Sakura Guitar** of works verified to be in the public domain (composers deceased before 1926 or traditional folk melodies). Strumming style lessons use generic chord progressions only.
+Except for the three original studies listed below, all newly added song arrangements in `Sakura Guitar/Resources/guitar-curriculum.json` are original arrangements created for **Sakura Guitar** of works verified to be in the public domain (composers deceased before 1926 or traditional folk melodies). Strumming style lessons use generic chord progressions only.
 
 | id | title | composer | death year / traditional | licensing basis | arrangement | source |
 |---|---|---|---|---|---|---|
@@ -44,3 +44,10 @@ All 19 bundled real guitarist chord reference photographs (`Sakura Guitar/Assets
 - **© Elenaf — Wikimedia Commons (`CC BY-SA 3.0`)**:
   - `f` (`F` mini-barre): `File:FA con mini barrè - F with mini bar.JPG`
   - `cadd9` (`Cadd9`): `File:DOadd9 accordo chitarra - Cadd9 guitar chord.JPG`
+
+
+## Original works added for 2.0.2
+
+The eight-bar studies “First Light” (Nắng sớm), “Quiet River” (Dòng sông êm) and “Evening Star” (Sao chiều) were composed for this project. See the note sequences in `Tools/curriculum/build_curriculum.py` and the title metadata in the two catalogs. Their credit uses `original` and does not refer to a public-domain source.
+
+The 36-second promotional cue was composed separately in `Tools/store/score.py`. Only instrument 1 from the bundled sample bank is used, the FreePats [Spanish Classical Guitar](https://github.com/freepats/spanish-classical-guitar) nylon samples distributed under CC0. The video uses the existing application icon and actual Android captures. No downloaded commercial recording is included.

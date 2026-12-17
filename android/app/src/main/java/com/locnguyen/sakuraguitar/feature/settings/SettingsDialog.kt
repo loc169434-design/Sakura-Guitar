@@ -1,7 +1,11 @@
 package com.locnguyen.sakuraguitar.feature.settings
 
+import com.locnguyen.sakuraguitar.ui.localized
+import com.locnguyen.sakuraguitar.ui.SakuraIcon
+import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -11,6 +15,8 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,6 +70,8 @@ import com.locnguyen.sakuraguitar.core.model.Curriculum
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.GuitarLesson
 import com.locnguyen.sakuraguitar.core.model.GuitarUIMode
+import com.locnguyen.sakuraguitar.core.progression.BillingManager
+import com.locnguyen.sakuraguitar.core.progression.HeartsState
 import com.locnguyen.sakuraguitar.core.progression.TutorScript
 import com.locnguyen.sakuraguitar.di.SakuraGuitarContainer
 import com.locnguyen.sakuraguitar.ui.CircleIconButton
@@ -88,9 +96,14 @@ private const val STANDARD_A4_HZ = 440
 private const val MIN_TTS_RATE = 0.75f
 private const val MAX_TTS_RATE = 1.35f
 
-enum class SettingsTab(val label: String) {
-    PREFERENCES("Tuỳ chỉnh & Dữ liệu AI"),
-    SONG_CREDITS("Nguồn bài hát")
+enum class SettingsTab {
+    PREFERENCES,
+    SONG_CREDITS;
+
+    fun label(): String = when (this) {
+        PREFERENCES -> localized("Cài đặt", "Settings")
+        SONG_CREDITS -> localized("Tác giả", "Credits")
+    }
 }
 
 sealed interface SettingsIntent {
@@ -120,6 +133,7 @@ class SettingsViewModel : ViewModel() {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsDialog(
     container: SakuraGuitarContainer,
@@ -139,6 +153,8 @@ fun SettingsDialog(
     onAutoPromptWarmupChange: (Boolean) -> Unit,
     soundEngine: PracticeSoundEngine,
     onDismiss: () -> Unit,
+    heartsState: HeartsState = HeartsState(),
+    onOpenPaywall: () -> Unit = {},
     onStopVoiceTutor: () -> Unit = {},
     viewModel: SettingsViewModel = viewModel()
 ) {
@@ -186,7 +202,7 @@ fun SettingsDialog(
             }
             context.startActivity(chooser)
             viewModel.handleIntent(
-                SettingsIntent.SetExportFeedback("Đã mở chia sẻ tệp ${file.name}")
+                SettingsIntent.SetExportFeedback(localized("Đã mở chia sẻ tệp ${file.name}", "Shared ${file.name}"))
             )
         }.onFailure { err ->
             viewModel.handleIntent(
@@ -203,14 +219,15 @@ fun SettingsDialog(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black.copy(alpha = 0.42f))
-                .padding(horizontal = 24.dp, vertical = 14.dp),
+                .padding(horizontal = 10.dp, vertical = 12.dp),
             contentAlignment = Alignment.Center
         ) {
-            val isCompactHeight = maxHeight < 460.dp
+            val stacked = maxWidth < 600.dp
+            val isCompactHeight = maxHeight < 460.dp || stacked
 
             GuitarCard(
                 modifier = Modifier
-                    .fillMaxWidth(0.95f)
+                    .fillMaxWidth(if (stacked) 1f else 0.95f)
                     .fillMaxHeight(0.94f),
                 padding = if (isCompactHeight) 12.dp else 16.dp
             ) {
@@ -228,21 +245,8 @@ fun SettingsDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = null,
-                                tint = GuitarTheme.teal,
-                                modifier = Modifier.size(22.dp)
-                            )
-                            Text(
-                                text = "Cài đặt Sakura Guitar",
-                                color = GuitarTheme.ink,
-                                fontSize = 18.sp,
-                                fontWeight = FontWeight.Black
-                            )
-
                             GuitarPillButton(
-                                text = SettingsTab.PREFERENCES.label,
+                                text = SettingsTab.PREFERENCES.label(),
                                 isSelected = uiState.selectedTab == SettingsTab.PREFERENCES,
                                 accent = GuitarTheme.teal,
                                 onClick = {
@@ -251,8 +255,7 @@ fun SettingsDialog(
                             )
 
                             GuitarPillButton(
-                                text = "${SettingsTab.SONG_CREDITS.label} (${creditedLessons.size})",
-                                icon = Icons.Rounded.LibraryMusic,
+                                text = SettingsTab.SONG_CREDITS.label(),
                                 isSelected = uiState.selectedTab == SettingsTab.SONG_CREDITS,
                                 accent = GuitarTheme.gold,
                                 onClick = {
@@ -262,8 +265,8 @@ fun SettingsDialog(
                         }
 
                         CircleIconButton(
-                            icon = Icons.Rounded.Close,
-                            contentDescription = "Đóng cài đặt",
+                            sakuraIcon = SakuraIconName.Close,
+                            contentDescription = localized("Đóng cài đặt", "Close settings"),
                             size = 44.dp,
                             onClick = handleDismiss
                         )
@@ -271,29 +274,28 @@ fun SettingsDialog(
 
                     when (uiState.selectedTab) {
                         SettingsTab.PREFERENCES -> {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .weight(1f),
+                            FlowRow(
+                                modifier = Modifier.fillMaxWidth().weight(1f)
+                                    .then(if (stacked) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+                                maxItemsInEachRow = if (stacked) 1 else 2,
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
                                 horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
                                 // Left Column: UI Mode, Instrument, Reference A4, Warmup Prompt
                                 Column(
-                                    modifier = Modifier
-                                        .weight(0.50f)
-                                        .fillMaxHeight()
-                                        .verticalScroll(rememberScrollState()),
+                                    modifier = if (stacked) Modifier.fillMaxWidth()
+                                        else Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     // UI Mode
-                                    SettingSectionBox(title = "Chế độ hiển thị giao diện") {
+                                    SettingSectionBox(title = localized("Hiển thị", "Display mode")) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "Dễ (gọn gàng) hoặc Chuyên nghiệp (đầy đủ thông số)",
+                                                text = localized("Mức chi tiết", "Detail level"),
                                                 color = GuitarTheme.inkSecondary,
                                                 fontSize = 11.sp,
                                                 modifier = Modifier.weight(1f)
@@ -308,7 +310,7 @@ fun SettingsDialog(
                                     }
 
                                     // Instrument Sound
-                                    SettingSectionBox(title = "Âm sắc đàn mẫu (Studio Sample Bank)") {
+                                    SettingSectionBox(title = localized("Âm đàn", "Guitar sound")) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -326,8 +328,8 @@ fun SettingsDialog(
                                             )
 
                                             GuitarPillButton(
-                                                text = "Nghe thử",
-                                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                                text = localized("Nghe thử", "Preview"),
+                                                sakuraIcon = SakuraIconName.Speaker,
                                                 isSelected = false,
                                                 accent = GuitarTheme.sky,
                                                 onClick = {
@@ -339,7 +341,7 @@ fun SettingsDialog(
                                     }
 
                                     // Reference Pitch A4 (435..445 Hz)
-                                    SettingSectionBox(title = "Tần số chuẩn A4: $referenceA4Hz Hz") {
+                                    SettingSectionBox(title = localized("Tần số chuẩn A4: $referenceA4Hz Hz", "Concert pitch A4 · $referenceA4Hz Hz")) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -368,7 +370,7 @@ fun SettingsDialog(
                                                 )
                                             }
                                             GuitarPillButton(
-                                                text = "Chuẩn 440 Hz",
+                                                text = localized("440 Hz", "440 Hz"),
                                                 isSelected = referenceA4Hz == STANDARD_A4_HZ,
                                                 accent = GuitarTheme.mint,
                                                 onClick = { onReferenceA4Change(STANDARD_A4_HZ) }
@@ -377,14 +379,14 @@ fun SettingsDialog(
                                     }
 
                                     // Auto Warmup Toggle
-                                    SettingSectionBox(title = "Nhắc Ôn bài mỗi ngày") {
+                                    SettingSectionBox(title = localized("Ôn mỗi ngày", "Daily review")) {
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Text(
-                                                text = "Hiển thị thẻ gợi ý ôn tập thông minh đầu buổi",
+                                                text = localized("Hiển thị thẻ gợi ý ôn tập thông minh đầu buổi", "Show a review reminder when you start a session"),
                                                 color = GuitarTheme.inkSecondary,
                                                 fontSize = 11.sp,
                                                 modifier = Modifier.weight(1f)
@@ -400,16 +402,98 @@ fun SettingsDialog(
                                     }
                                 }
 
-                                // Right Column: Vietnamese TTS Voice Tutor + JSONL AI Training Bundle Exporter
+                                // Right Column: Sakura Pro & Policies + Vietnamese TTS Voice Tutor + JSONL AI Training Bundle Exporter
                                 Column(
-                                    modifier = Modifier
-                                        .weight(0.50f)
-                                        .fillMaxHeight()
-                                        .verticalScroll(rememberScrollState()),
+                                    modifier = if (stacked) Modifier.fillMaxWidth()
+                                        else Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()),
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
+                                    // Sakura Guitar Pro, Subscription Management & Privacy Policy
+                                    SettingSectionBox(title = localized("Sakura Guitar Pro & Chính sách", "Sakura Guitar Pro & Policies")) {
+                                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                SakuraIcon(
+                                                    name = SakuraIconName.Crown,
+                                                    size = 16.dp,
+                                                    tint = if (heartsState.isSubscriber) GuitarTheme.primary else GuitarTheme.amberDeep
+                                                )
+                                                Text(
+                                                    text = if (heartsState.isSubscriber) {
+                                                        localized(
+                                                            "Đang kích hoạt Sakura Pro (${heartsState.subscriptionPlan ?: "year"}) · ∞ Tim & Quét TAB vô hạn",
+                                                            "Sakura Pro active (${heartsState.subscriptionPlan ?: "year"}) · ∞ Hearts & TAB scans"
+                                                        )
+                                                    } else {
+                                                        localized(
+                                                            "Gói Miễn phí · 5 tim (30 phút/tim) · 3 lượt quét TAB/ngày",
+                                                            "Free plan · 5 hearts (30m refill) · 3 TAB scans/day"
+                                                        )
+                                                    },
+                                                    color = GuitarTheme.inkSecondary,
+                                                    fontSize = 11.5.sp,
+                                                    lineHeight = 15.sp
+                                                )
+                                            }
+                                            FlowRow(
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                GuitarPillButton(
+                                                    text = if (heartsState.isSubscriber) {
+                                                        localized("Xem gói Sakura Pro", "View Sakura Pro")
+                                                    } else {
+                                                        localized("Nâng cấp Sakura Pro", "Upgrade to Sakura Pro")
+                                                    },
+                                                    sakuraIcon = SakuraIconName.Crown,
+                                                    isSelected = !heartsState.isSubscriber,
+                                                    accent = GuitarTheme.primary,
+                                                    onClick = onOpenPaywall
+                                                )
+                                                GuitarPillButton(
+                                                    text = localized("Quản lý gói Google Play", "Manage subscription"),
+                                                    isSelected = false,
+                                                    accent = GuitarTheme.teal,
+                                                    onClick = {
+                                                        runCatching {
+                                                            val intent = Intent(
+                                                                Intent.ACTION_VIEW,
+                                                                Uri.parse(BillingManager.MANAGE_SUBSCRIPTIONS_URL)
+                                                            ).apply {
+                                                                if (context !is android.app.Activity) {
+                                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                }
+                                                            }
+                                                            context.startActivity(intent)
+                                                        }
+                                                    }
+                                                )
+                                                GuitarPillButton(
+                                                    text = localized("Chính sách bảo mật", "Privacy Policy"),
+                                                    isSelected = false,
+                                                    accent = GuitarTheme.sky,
+                                                    onClick = {
+                                                        runCatching {
+                                                            val intent = Intent(
+                                                                Intent.ACTION_VIEW,
+                                                                Uri.parse(BillingManager.PRIVACY_POLICY_URL)
+                                                            ).apply {
+                                                                if (context !is android.app.Activity) {
+                                                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                                }
+                                                            }
+                                                            context.startActivity(intent)
+                                                        }
+                                                    }
+                                                )
+                                            }
+                                        }
+                                    }
+
                                     // Vietnamese TTS Voice Tutor
-                                    SettingSectionBox(title = "Gia sư giọng nói Tiếng Việt (vi-VN TTS)") {
+                                    SettingSectionBox(title = localized("Hướng dẫn bằng giọng nói", "Voice coach")) {
                                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
@@ -427,7 +511,7 @@ fun SettingsDialog(
                                                         modifier = Modifier.size(18.dp)
                                                     )
                                                     Text(
-                                                        text = "Đọc lời hướng dẫn & cổ vũ khi tập",
+                                                        text = localized("Đọc hướng dẫn", "Read tips aloud"),
                                                         color = GuitarTheme.ink,
                                                         fontSize = 12.sp,
                                                         fontWeight = FontWeight.SemiBold
@@ -443,7 +527,7 @@ fun SettingsDialog(
                                             }
 
                                             Text(
-                                                text = String.format("Tốc độ giọng đọc: %.2fx", voiceTutorSpeechRate),
+                                                text = String.format(localized("Tốc độ giọng đọc: %.2fx", "Voice speed · %.2fx"), voiceTutorSpeechRate),
                                                 color = GuitarTheme.inkSecondary,
                                                 fontSize = 11.sp
                                             )
@@ -464,8 +548,8 @@ fun SettingsDialog(
                                             )
 
                                             GuitarPillButton(
-                                                text = "Nghe thử giọng Gia sư Tiếng Việt",
-                                                icon = Icons.AutoMirrored.Rounded.VolumeUp,
+                                                text = localized("Nghe thử", "Preview voice"),
+                                                sakuraIcon = SakuraIconName.Speaker,
                                                 isSelected = false,
                                                 accent = GuitarTheme.lavender,
                                                 onClick = {
@@ -480,17 +564,27 @@ fun SettingsDialog(
                                     }
 
                                     // Share JSONL AI Training Bundle
-                                    SettingSectionBox(title = "Dữ liệu Huấn luyện AI & Nhật ký JSONL") {
+                                    SettingSectionBox(title = localized("Quyền riêng tư", "Privacy")) {
+                                        Text(
+                                            localized(
+                                                "Micro dùng để lên dây và nhận xét khi tập. Âm thanh được phân tích trên thiết bị. Tiến độ, bài đã quét và nhật ký luyện tập được lưu trong ứng dụng. Bạn có thể chủ động xuất dữ liệu. Google Play xử lý giao dịch. Xóa dữ liệu ứng dụng trong Cài đặt Android để xóa bản lưu cục bộ.",
+                                                "Microphone input is analyzed on this device for tuning and practice feedback. The app stores progress, scanned exercises and practice logs locally. You can choose to export your data. Google Play handles purchases. Clear app storage in Android settings to remove local data."
+                                            ),
+                                            fontSize = 13.sp, color = GuitarTheme.inkSecondary
+                                        )
+                                    }
+
+                                    SettingSectionBox(title = localized("Dữ liệu luyện tập", "Practice data & logs")) {
                                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                             Text(
-                                                text = "Đã ghi nhận $reviewEventCount lượt phản xạ ôn tập cục bộ (100% riêng tư trên máy). Xuất tệp JSON/JSONL để huấn luyện lại mô hình Sakura Review AI.",
+                                                text = localized("$reviewEventCount lượt ôn đã lưu trên máy.", "$reviewEventCount reviews on this device."),
                                                 color = GuitarTheme.inkSecondary,
                                                 fontSize = 11.sp,
                                                 lineHeight = 15.sp
                                             )
 
                                             GuitarTactileButton(
-                                                text = "Chia sẻ gói AI Training Bundle (.json)",
+                                                text = localized("Chia sẻ dữ liệu (.json)", "Share training data (.json)"),
                                                 icon = Icons.Rounded.IosShare,
                                                 color = GuitarTheme.teal,
                                                 lipColor = Color(0xFF0F766E),
@@ -502,7 +596,7 @@ fun SettingsDialog(
                                                         shareExportedFile(
                                                             file = bundleFile,
                                                             mimeType = "application/json",
-                                                            chooserTitle = "Chia sẻ Sakura AI Training Bundle"
+                                                            chooserTitle = localized("Chia sẻ Sakura AI Training Bundle", "Share practice data")
                                                         )
                                                     }
                                                 },
@@ -510,7 +604,7 @@ fun SettingsDialog(
                                             )
 
                                             GuitarPillButton(
-                                                text = "Xuất nhật ký review-events.jsonl",
+                                                text = localized("Xuất nhật ký (.jsonl)", "Export review-events.jsonl"),
                                                 icon = Icons.Rounded.IosShare,
                                                 isSelected = false,
                                                 accent = GuitarTheme.sky,
@@ -522,7 +616,7 @@ fun SettingsDialog(
                                                         shareExportedFile(
                                                             file = jsonlFile,
                                                             mimeType = "application/jsonl",
-                                                            chooserTitle = "Chia sẻ review-events.jsonl"
+                                                            chooserTitle = localized("Chia sẻ review-events.jsonl", "Share review-events.jsonl")
                                                         )
                                                     }
                                                 }
@@ -634,7 +728,7 @@ private fun SongCreditsListComposable(
                         )
                         if (credit.year != null) {
                             Text(
-                                text = "NĂM ${credit.year}",
+                                text = localized("NĂM ${credit.year}", "YEAR ${credit.year}"),
                                 color = Color(0xFF92400E),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
@@ -664,7 +758,7 @@ private fun SongCreditsListComposable(
                 }
 
                 Text(
-                    text = "Phạm vi công cộng",
+                    text = localized("Phạm vi công cộng", "Public domain"),
                     color = GuitarTheme.mint,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -707,13 +801,13 @@ private fun SongCreditsListComposable(
                     verticalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
                     Text(
-                        text = "Ảnh mẫu thế tay hợp âm: © Alexander Mikhalenko & Elenaf (Wikimedia Commons · CC BY-SA 3.0)",
+                        text = localized("Ảnh mẫu thế tay hợp âm: © Alexander Mikhalenko & Elenaf (Wikimedia Commons · CC BY-SA 3.0)", "Chord photos © Alexander Mikhalenko & Elenaf (Wikimedia Commons · CC BY-SA 3.0)"),
                         color = GuitarTheme.ink,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "Bộ 19 ảnh chụp tay thật cho các hợp âm giáo trình được biên tập khung cần đàn 16:9 và cấp phép theo giấy phép Creative Commons Attribution-ShareAlike 3.0 Unported.",
+                        text = localized("Bộ 19 ảnh chụp tay thật cho các hợp âm giáo trình được biên tập khung cần đàn 16:9 và cấp phép theo giấy phép Creative Commons Attribution-ShareAlike 3.0 Unported.", "The 19 chord photos are cropped to 16:9 and licensed under Creative Commons Attribution-ShareAlike 3.0 Unported."),
                         color = GuitarTheme.inkSecondary,
                         fontSize = 11.sp,
                         lineHeight = 15.sp

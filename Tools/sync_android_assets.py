@@ -18,6 +18,7 @@ ANDROID_RES_DIR = ANDROID_MAIN_DIR / "res"
 
 RESOURCE_FILES = [
     "guitar-curriculum.json",
+    "guitar-curriculum-en.json",
     "guitar-hand-rig.json",
     "acoustic-guitar-bank.bin",
     "placement-model.json",

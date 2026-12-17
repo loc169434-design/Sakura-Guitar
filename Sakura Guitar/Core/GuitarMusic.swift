@@ -114,11 +114,48 @@ enum GuitarInstrument: String, CaseIterable, Identifiable {
     }
 }
 
+enum TabTechnique: String, Codable, CaseIterable {
+    case slide, hammerOn, pullOff, mute, slap
+
+    var isLegato: Bool { self == .slide || self == .hammerOn || self == .pullOff }
+
+    var label: String {
+        switch self {
+        case .slide: "Trượt"
+        case .hammerOn: "Hammer-on"
+        case .pullOff: "Pull-off"
+        case .mute: "Nốt câm"
+        case .slap: "Slap"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .slide: "/"
+        case .hammerOn: "H"
+        case .pullOff: "P"
+        case .mute: "x"
+        case .slap: "S"
+        }
+    }
+}
+
 struct GuitarNote: Codable, Equatable {
     let string: Int
     let fret: Int
     let finger: Int?
     let pluck: String?
+    let technique: TabTechnique?
+
+    init(string: Int, fret: Int, finger: Int? = nil, pluck: String? = nil, technique: TabTechnique? = nil) {
+        self.string = string
+        self.fret = fret
+        self.finger = finger
+        self.pluck = pluck
+        self.technique = technique
+    }
+
+    var isMuted: Bool { technique == .mute || pluck == "x" }
 
     func midi(in tuning: [Int]) -> Int { tuning[6 - string] + fret }
 }
@@ -246,33 +283,88 @@ struct GuitarLesson: Codable, Identifiable, Hashable {
     }
 
     var ticksPerBar: Int { ticksPerBeat * meter[0] * 4 / meter[1] }
-    var barCount: Int { max(1, ((events.map { $0.startTick + $0.durationTick }.max() ?? 1) - 1) / ticksPerBar + 1) }
+    var barCount: Int {
+        var end = 1
+        for event in events.reversed() {
+            if event.startTick + ticksPerBar <= end { break }
+            end = max(end, event.startTick + event.durationTick)
+        }
+        return max(1, (end - 1) / ticksPerBar + 1)
+    }
     var noteCount: Int { events.lazy.filter { $0.notes.count == 1 }.count }
 
     func ticks(in bar: Int) -> Range<Int> {
         (bar * ticksPerBar)..<((bar + 1) * ticksPerBar)
     }
 
+    static let maxBars = 200
+    static let maxEvents = 16_384
+
+    /// Events are sorted by start tick, including in a polyphonic v3 lesson.
+    func events(in bar: Int) -> ArraySlice<TabEvent> {
+        guard (0..<Self.maxBars).contains(bar) else { return [] }
+        let range = ticks(in: bar)
+        func lowerBound(_ tick: Int) -> Int {
+            var low = 0
+            var high = events.count
+            while low < high {
+                let mid = (low + high) / 2
+                if events[mid].startTick < tick { low = mid + 1 } else { high = mid }
+            }
+            return low
+        }
+        return events[lowerBound(range.lowerBound)..<lowerBound(range.upperBound)]
+    }
+
+    func event(atOrBefore tick: Int) -> TabEvent? {
+        var low = 0
+        var high = events.count
+        while low < high {
+            let mid = (low + high) / 2
+            if events[mid].startTick <= tick { low = mid + 1 } else { high = mid }
+        }
+        return low > 0 ? events[low - 1] : nil
+    }
+
     var isValid: Bool {
-        guard (1...2).contains(schemaVersion), !id.isEmpty, !title.isEmpty, (35...180).contains(tempo),
+        guard (1...3).contains(schemaVersion), !id.isEmpty, !title.isEmpty, (35...180).contains(tempo),
               (1...960).contains(ticksPerBeat), meter.count == 2, (1...12).contains(meter[0]),
               [2, 4, 8].contains(meter[1]), ticksPerBeat * 4 % meter[1] == 0,
               tuningMidiByStringFromSixToOne.count == 6,
               tuningMidiByStringFromSixToOne.allSatisfy({ (36...70).contains($0) }),
-              !events.isEmpty, events.count <= 1024 else { return false }
+              !events.isEmpty, events.count <= Self.maxEvents else { return false }
 
         var previousEnd = 0
+        var previousStart = -1
+        var lastNotes: [Int: (note: GuitarNote, end: Int)] = [:]
+        let maxTick = ticksPerBar * Self.maxBars
         for event in events {
-            guard event.startTick >= previousEnd, event.startTick < ticksPerBar * 64,
+            guard event.startTick > previousStart, event.startTick < maxTick,
+                  schemaVersion >= 3 || event.startTick >= previousEnd,
                   event.durationTick > 0, event.durationTick <= ticksPerBar,
-                  event.startTick + event.durationTick <= ticksPerBar * 64,
+                  event.startTick + event.durationTick <= maxTick,
                   (event.stroke.map { ["d", "u"].contains($0) } ?? true),
                   !event.notes.isEmpty, Set(event.notes.map(\.string)).count == event.notes.count,
                   event.notes.allSatisfy({ note in
                       (1...6).contains(note.string) && (0...24).contains(note.fret) &&
                           (note.finger.map { (1...4).contains($0) } ?? true) &&
-                          (note.pluck.map { ["p", "i", "m", "a"].contains($0) } ?? true)
+                          (note.pluck.map { ["p", "i", "m", "a"].contains($0) } ?? true) &&
+                          (schemaVersion >= 3 || note.technique == nil)
                   }) else { return false }
+            if schemaVersion >= 3 {
+                for note in event.notes {
+                    let previous = lastNotes[note.string]
+                    if let previous, previous.end > event.startTick { return false }
+                    if let technique = note.technique, technique.isLegato {
+                        guard let previous, previous.end == event.startTick, !previous.note.isMuted,
+                              note.fret != previous.note.fret,
+                              technique != .hammerOn || note.fret > previous.note.fret,
+                              technique != .pullOff || note.fret < previous.note.fret else { return false }
+                    }
+                    lastNotes[note.string] = (note, event.startTick + event.durationTick)
+                }
+            }
+            previousStart = event.startTick
             previousEnd = event.startTick + event.durationTick
         }
         return true
@@ -288,7 +380,7 @@ struct LessonCatalog {
 
     static func load(from data: Data) throws -> Self {
         guard let document = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let schema = document["schemaVersion"] as? Int, (1...2).contains(schema),
+              let schema = document["schemaVersion"] as? Int, (1...3).contains(schema),
               let records = document["lessons"] as? [Any] else { throw CocoaError(.fileReadCorruptFile) }
         var lessons: [GuitarLesson] = []
         var invalid: [String] = []

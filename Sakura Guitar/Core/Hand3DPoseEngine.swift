@@ -213,6 +213,10 @@ enum Hand3DPoseEngine {
     static func transposedChordName(_ chordName: String, capoFret: Int) -> String {
         let shift = max(0, min(12, capoFret))
         guard shift > 0, !chordName.isEmpty else { return chordName }
+        let parts = chordName.split(separator: "/", maxSplits: 1)
+        if parts.count == 2 {
+            return parts.map { transposedChordName(String($0), capoFret: shift) }.joined(separator: "/")
+        }
         let clean = chordName.replacingOccurrences(of: "·chặn", with: "")
         let chars = Array(clean)
         guard !chars.isEmpty else { return chordName }
@@ -322,7 +326,14 @@ enum Hand3DPoseEngine {
     }
 
     static func chordDisplayName(_ name: String) -> String {
-        vietnameseChordNames[name] ?? name
+        if Locale.preferredLanguages.first?.hasPrefix("vi") == true {
+            return vietnameseChordNames[name] ?? name
+        }
+        return ["Em":"E minor", "E":"E major", "Am":"A minor", "A":"A major", "C":"C major",
+                "G":"G major", "D":"D major", "Dm":"D minor", "E7":"E dominant 7", "A7":"A dominant 7",
+                "D7":"D dominant 7", "G7":"G dominant 7", "F":"F major", "F·chặn":"F major barre",
+                "Bm":"B minor barre", "Cadd9":"C add 9", "B7":"B dominant 7", "F#m":"F sharp minor",
+                "Am7":"A minor 7"][name] ?? name
     }
 
     static func pose(for chord: ChordShape) -> Hand3DPose {

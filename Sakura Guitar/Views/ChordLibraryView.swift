@@ -8,7 +8,9 @@ struct ChordLibraryView: View {
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
     @State private var selected: ChordShape?
     @State private var previousSelectedFrets: [Int?]?
-    @State private var capoFret: Int = 0
+    @AppStorage("guitar.capoFret") private var capoFret = 0
+    @AppStorage("guitar.referenceA4") private var reference = 440
+    @AppStorage("guitar.tuning") private var tuning: Tuning = .standard
     @State private var sheetChord: ChordShape?
     @State private var containerWidth: CGFloat = 0
 
@@ -49,14 +51,14 @@ struct ChordLibraryView: View {
             VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 14) {
                 HStack(spacing: 12) {
                     GuitarBackButton()
-                    Text("Thư viện hợp âm")
+                    Text(String(localized: "Thư viện hợp âm"))
                         .font(.system(isCompactHeight ? .title3 : .title, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
                         .lineLimit(1)
                     Spacer(minLength: 8)
                     HStack(spacing: 5) {
                         SakuraIcon(.chordGrid, size: 13, color: GuitarTheme.chipInactiveText)
-                        Text("\(chords.count) hợp âm")
+                        Text(String(localized: "\(chords.count) hợp âm"))
                             .font(.caption.weight(.bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.chipInactiveText)
                     }
@@ -74,11 +76,11 @@ struct ChordLibraryView: View {
                                     let prevFrets = previousSelectedFrets
                                     selected = shape
                                     previousSelectedFrets = shape.frets
-                                    playChord(shape, fromFrets: prevFrets, capoFret: capoFret, audio: audio, instrument: instrument)
+                                    playChord(shape, fromFrets: prevFrets, capoFret: capoFret, audio: audio, instrument: instrument, tuning: tuning, reference: reference)
                                 } label: {
                                     let card = RoundedRectangle(cornerRadius: 18, style: .continuous)
                                     VStack(spacing: 6) {
-                                        Text(shape.name)
+                                        Text(NSLocalizedString(shape.name, comment: "Chord"))
                                             .font(.system(.headline, design: .rounded, weight: .bold))
                                             .foregroundStyle(isSelected ? GuitarTheme.primary : GuitarTheme.ink)
                                         ChordDiagramView(shape: shape, size: diagramSize)
@@ -185,7 +187,7 @@ struct ChordLibraryView: View {
                                     if let midi = entry.midi {
                                         let samples = PracticeSound.guitar(
                                             midi: midi,
-                                            reference: 440,
+                                            reference: reference,
                                             length: 1.05,
                                             instrument: instrument
                                         )
@@ -218,12 +220,12 @@ struct ChordLibraryView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .disabled(!playable)
-                                .accessibilityLabel(playable ? "Dây \(entry.string), nốt \(entry.note)" : "Dây \(entry.string), không gảy")
+                .accessibilityLabel(playable ? String(localized: "Dây \(entry.string), nốt \(entry.note)") : String(localized: "Dây \(entry.string), không gảy"))
                             }
                         }
 
                         Button {
-                            playChord(shape, capoFret: capoFret, audio: audio, instrument: instrument)
+                            playChord(shape, capoFret: capoFret, audio: audio, instrument: instrument, tuning: tuning, reference: reference)
                         } label: {
                             HStack(spacing: 7) {
                                 SakuraIcon(.speaker, size: 15, color: .white)
@@ -240,11 +242,11 @@ struct ChordLibraryView: View {
     }
 
     private func chordStringTiles(for shape: ChordShape, capoFret: Int = 0) -> [ChordStringTile] {
-        let tuning = Tuning.standard.pitches
+        let pitches = tuning.pitches
         let shift = max(0, min(12, capoFret))
         return (1...6).reversed().map { string in
             if let fret = shape.frets[6 - string] {
-                let midi = tuning[6 - string] + fret + shift
+                let midi = pitches[6 - string] + fret + shift
                 return ChordStringTile(
                     string: string,
                     note: Pitch.letter(midi),
@@ -269,17 +271,21 @@ private func playChord(
     fromFrets: [Int?]? = nil,
     capoFret: Int = 0,
     audio: GuitarAudio,
-    instrument: GuitarInstrument
+    instrument: GuitarInstrument,
+    tuning: Tuning,
+    reference: Int
 ) {
     let shiftedFrom = fromFrets.map { Hand3DPoseEngine.transposedFrets($0, capoFret: capoFret) }
     let shiftedTo = Hand3DPoseEngine.transposedFrets(shape.frets, capoFret: capoFret)
     let samples = PracticeSound.chordWithSlide(
         fromFrets: shiftedFrom,
         toFrets: shiftedTo,
+        tuning: tuning.pitches,
         stroke: "d",
         length: 1.45,
         instrument: instrument,
-        seed: shape.name.hashValue
+        seed: shape.name.hashValue,
+        reference: reference
     )
     guard !samples.isEmpty else { return }
     audio.playSamples(samples)
@@ -289,13 +295,16 @@ private struct ChordDetailSheet: View {
     let shape: ChordShape
     let audio: GuitarAudio
     let instrument: GuitarInstrument
+    @AppStorage("guitar.capoFret") private var capoFret = 0
+    @AppStorage("guitar.referenceA4") private var reference = 440
+    @AppStorage("guitar.tuning") private var tuning: Tuning = .standard
 
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         VStack(spacing: 18) {
             HStack {
-                Text(shape.name)
+                Text(NSLocalizedString(shape.name, comment: "Chord"))
                     .font(.system(.largeTitle, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
                 Spacer()
@@ -303,13 +312,13 @@ private struct ChordDetailSheet: View {
                     SakuraIcon(.close, size: 16, color: GuitarTheme.ink)
                 }
                 .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 44))
-                .accessibilityLabel("Đóng")
+                .accessibilityLabel(String(localized: "Đóng"))
             }
 
             ChordDiagramView(shape: shape, size: 170)
 
             Button {
-                playChord(shape, audio: audio, instrument: instrument)
+                playChord(shape, capoFret: capoFret, audio: audio, instrument: instrument, tuning: tuning, reference: reference)
             } label: {
                 HStack(spacing: 7) {
                     SakuraIcon(.speaker, size: 15, color: .white)

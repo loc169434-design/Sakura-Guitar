@@ -3040,6 +3040,1317 @@
     },
     {
       "schemaVersion": 2,
+      "id": "melody-first-light",
+      "title": "Nắng sớm",
+      "track": "Luyện ngón",
+      "detail": "",
+      "coaching": "Gảy nhẹ, giữ nhịp đều; câu sau mở rộng mô-típ rồi khép lại trên Mi.",
+      "tempo": 68,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 4080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 8400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 10800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 1,
+              "finger": 1
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "melody",
+        "tabReading"
+      ],
+      "stage": 4,
+      "credit": {
+        "composer": "Sakura Guitar",
+        "arranger": "Sakura Guitar",
+        "artist": "Sakura Guitar",
+        "license": "original",
+        "source": "Tools/curriculum/build_curriculum.py",
+        "eraNote": "Sáng tác gốc cho Sakura Guitar."
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "melody-quiet-river",
+      "title": "Dòng sông êm",
+      "track": "Luyện ngón",
+      "detail": "",
+      "coaching": "Giữ tiếng đàn mềm; mô-típ đi lên rồi trở lại theo các câu biến tấu nhẹ.",
+      "tempo": 66,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 1200,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 3120,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 4560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 8880,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 10320,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 11760,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "melody",
+        "tabReading"
+      ],
+      "stage": 4,
+      "credit": {
+        "composer": "Sakura Guitar",
+        "arranger": "Sakura Guitar",
+        "artist": "Sakura Guitar",
+        "license": "original",
+        "source": "Tools/curriculum/build_curriculum.py",
+        "eraNote": "Sáng tác gốc cho Sakura Guitar."
+      }
+    },
+    {
+      "schemaVersion": 2,
+      "id": "melody-evening-star",
+      "title": "Sao chiều",
+      "track": "Luyện ngón",
+      "detail": "",
+      "coaching": "Để giai điệu ngân thoáng; câu giữa lên cao rồi trở về nốt kết êm.",
+      "tempo": 64,
+      "ticksPerBeat": 480,
+      "meter": [
+        4,
+        4
+      ],
+      "tuningMidiByStringFromSixToOne": [
+        40,
+        45,
+        50,
+        55,
+        59,
+        64
+      ],
+      "events": [
+        {
+          "startTick": 0,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 720,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 1440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 1920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 2400,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 2640,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 2880,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 3360,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 3840,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 4320,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 4800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 5040,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 5280,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 5760,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 6240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 6480,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 6720,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 7200,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 7680,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 7920,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 8160,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 8640,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 9120,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 9600,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 10080,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 10560,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 10800,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 11040,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 11520,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 12000,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 12240,
+          "durationTick": 240,
+          "notes": [
+            {
+              "string": 1,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 12480,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 3,
+              "finger": 3
+            }
+          ]
+        },
+        {
+          "startTick": 12960,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 2,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 13440,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        },
+        {
+          "startTick": 13920,
+          "durationTick": 480,
+          "notes": [
+            {
+              "string": 3,
+              "fret": 0
+            }
+          ]
+        },
+        {
+          "startTick": 14400,
+          "durationTick": 960,
+          "notes": [
+            {
+              "string": 4,
+              "fret": 2,
+              "finger": 2
+            }
+          ]
+        }
+      ],
+      "unit": "songs",
+      "skills": [
+        "melody",
+        "tabReading"
+      ],
+      "stage": 4,
+      "credit": {
+        "composer": "Sakura Guitar",
+        "arranger": "Sakura Guitar",
+        "artist": "Sakura Guitar",
+        "license": "original",
+        "source": "Tools/curriculum/build_curriculum.py",
+        "eraNote": "Sáng tác gốc cho Sakura Guitar."
+      }
+    },
+    {
+      "schemaVersion": 2,
       "id": "strum-c-g",
       "title": "C và G",
       "track": "Hợp âm",
@@ -49203,6 +50514,9 @@
         "q-tab-1",
         "th-rhythm",
         "q-rhythm-1",
+        "melody-first-light",
+        "melody-quiet-river",
+        "melody-evening-star",
         "th-staff",
         "q-staff-1",
         "q-staff-tab",
@@ -49243,7 +50557,10 @@
         "song-fur-elise",
         "song-lagrima",
         "song-adelita",
-        "song-romance-intro"
+        "song-romance-intro",
+        "melody-first-light",
+        "melody-quiet-river",
+        "melody-evening-star"
       ]
     },
     {
@@ -49320,7 +50637,10 @@
         "th-tab",
         "q-tab-1",
         "q-notes-s34",
-        "song-ode-to-joy"
+        "song-ode-to-joy",
+        "melody-first-light",
+        "melody-quiet-river",
+        "melody-evening-star"
       ]
     },
     {

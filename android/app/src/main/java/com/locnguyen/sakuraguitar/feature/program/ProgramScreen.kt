@@ -1,5 +1,7 @@
 package com.locnguyen.sakuraguitar.feature.program
 
+import com.locnguyen.sakuraguitar.ui.localized
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -54,6 +56,7 @@ import com.locnguyen.sakuraguitar.core.progression.SkillTracker
 import com.locnguyen.sakuraguitar.core.progression.StreakState
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.feature.studio.AchievementBadgeCard
+import com.locnguyen.sakuraguitar.feature.warmup.localizedSkillLabel
 import com.locnguyen.sakuraguitar.ui.GuitarBackButton
 import com.locnguyen.sakuraguitar.ui.GuitarCard
 import com.locnguyen.sakuraguitar.ui.GuitarNotice
@@ -213,13 +216,13 @@ fun ProgramScreen(
                     GuitarBackButton(onClick = onBack)
                     Column {
                         Text(
-                            text = "Lộ trình ${plan.length} ngày · ${DifficultyTier.fromLevel(plan.level).title}",
+                            text = localized("Lộ trình ${plan.length} ngày · ${DifficultyTier.fromLevel(plan.level).title}", "${plan.length}-day plan · ${DifficultyTier.fromLevel(plan.level).title}"),
                             color = GuitarTheme.ink,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "${plan.minutes} phút/buổi · Đã xong ${plan.completedDays.size} ngày · Giai đoạn $currentStageIdx/12",
+                            text = localized("${plan.minutes} phút/buổi · Đã xong ${plan.completedDays.size} ngày · Giai đoạn $currentStageIdx/12", "${plan.minutes} min/session · ${plan.completedDays.size} days completed · Stage $currentStageIdx/12"),
                             color = GuitarTheme.inkSecondary,
                             fontSize = 11.sp
                         )
@@ -228,13 +231,13 @@ fun ProgramScreen(
 
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     GuitarPillButton(
-                        text = "Kiểm tra xếp lớp",
+                        text = localized("Kiểm tra xếp lớp", "Placement test"),
                         isSelected = false,
                         accent = GuitarTheme.sky,
                         onClick = onOpenPlacementTest
                     )
                     GuitarPillButton(
-                        text = if (uiState.shouldShowConfigEditor) "Lưu lịch tập" else "Chỉnh lịch tập",
+                        text = if (uiState.shouldShowConfigEditor) localized("Lưu lịch tập", "Save schedule") else localized("Chỉnh lịch tập", "Edit schedule"),
                         icon = Icons.Rounded.Tune,
                         isSelected = uiState.shouldShowConfigEditor,
                         accent = GuitarTheme.teal,
@@ -262,10 +265,10 @@ fun ProgramScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Thời lượng:", color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(localized("Thời lượng:", "Duration"), color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             PROGRAM_LENGTH_OPTIONS.forEach { len ->
                                 GuitarPillButton(
-                                    text = "$len ngày",
+                                    text = localized("$len ngày", "$len days"),
                                     isSelected = plan.length == len,
                                     accent = GuitarTheme.teal,
                                     onClick = {
@@ -274,10 +277,10 @@ fun ProgramScreen(
                                 )
                             }
 
-                            Text("Mỗi buổi:", color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(localized("Mỗi buổi:", "Per session"), color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             SESSION_MINUTE_OPTIONS.forEach { mins ->
                                 GuitarPillButton(
-                                    text = "$mins phút",
+                                    text = localized("$mins phút", "$mins min"),
                                     isSelected = plan.minutes == mins,
                                     accent = GuitarTheme.gold,
                                     onClick = {
@@ -286,7 +289,7 @@ fun ProgramScreen(
                                 )
                             }
 
-                            Text("Cấp bắt đầu:", color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(localized("Cấp bắt đầu:", "Starting level"), color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             DifficultyTier.entries.forEach { tier ->
                                 GuitarPillButton(
                                     text = tier.shortTitle,
@@ -306,10 +309,18 @@ fun ProgramScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text("Ngày tập trong tuần:", color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                            Text(localized("Ngày tập trong tuần:", "Practice days"), color = GuitarTheme.inkSecondary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                             WEEKDAY_OPTIONS.forEach { (wd, label) ->
                                 GuitarPillButton(
-                                    text = label,
+                                    text = localized(label, when (wd) {
+                                        2 -> "Mon"
+                                        3 -> "Tue"
+                                        4 -> "Wed"
+                                        5 -> "Thu"
+                                        6 -> "Fri"
+                                        7 -> "Sat"
+                                        else -> "Sun"
+                                    }),
                                     isSelected = plan.weekdays.contains(wd),
                                     accent = GuitarTheme.primary,
                                     onClick = {
@@ -339,7 +350,7 @@ fun ProgramScreen(
                 ) {
                     if (behindSessions > 0) {
                         GuitarNotice(
-                            text = "Bạn đang chậm $behindSessions buổi so với lịch — Sakura AI đã tự động gộp bài ôn bù nhẹ nhàng cho hôm nay.",
+                            text = localized("Bạn đang chậm $behindSessions buổi so với lịch — Sakura AI đã tự động gộp bài ôn bù nhẹ nhàng cho hôm nay.", "You are $behindSessions sessions behind schedule. Sakura AI has combined a gentle review for today."),
                             accent = GuitarTheme.gold
                         )
                     }
@@ -351,7 +362,7 @@ fun ProgramScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
-                                text = "BUỔI TẬP HÔM NAY (NGÀY ${currentDayOffset + 1}/${plan.length})",
+                                text = localized("BUỔI TẬP HÔM NAY (NGÀY ${currentDayOffset + 1}/${plan.length})", "TODAY’S PRACTICE (DAY ${currentDayOffset + 1}/${plan.length})"),
                                 color = GuitarTheme.teal,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -359,7 +370,7 @@ fun ProgramScreen(
 
                             if (todaySession == null) {
                                 Text(
-                                    text = "Chúc mừng! Bạn đã hoàn thành toàn bộ giáo trình trong lộ trình.",
+                                    text = localized("Chúc mừng! Bạn đã hoàn thành toàn bộ giáo trình trong lộ trình.", "Congratulations! You have completed every lesson in your plan."),
                                     color = GuitarTheme.ink,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.Bold
@@ -368,9 +379,9 @@ fun ProgramScreen(
                                 todaySession.items.forEach { itemId ->
                                     val item = curriculum.item(itemId)
                                     val roleBadge = when (itemId) {
-                                        todaySession.remedialItem -> "Ôn củng cố" to GuitarTheme.gold
-                                        todaySession.reviewItem -> "Ôn nhắc lại" to GuitarTheme.sky
-                                        else -> "Bài mới" to GuitarTheme.mint
+                                        todaySession.remedialItem -> localized("Ôn củng cố", "Reinforcement") to GuitarTheme.gold
+                                        todaySession.reviewItem -> localized("Ôn nhắc lại", "Review") to GuitarTheme.sky
+                                        else -> localized("Bài mới", "New lesson") to GuitarTheme.mint
                                     }
                                     Row(
                                         modifier = Modifier
@@ -402,14 +413,14 @@ fun ProgramScreen(
                                         }
                                         Icon(
                                             imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = "Tập ngay",
+                                            contentDescription = localized("Tập ngay", "Practice now"),
                                             tint = GuitarTheme.primary
                                         )
                                     }
                                 }
 
                                 GuitarTactileButton(
-                                    text = "Hoàn thành buổi tập hôm nay",
+                                    text = localized("Hoàn thành buổi tập hôm nay", "Complete today’s practice"),
                                     icon = Icons.Rounded.Check,
                                     color = GuitarTheme.primary,
                                     lipColor = GuitarTheme.primaryLip,
@@ -446,7 +457,7 @@ fun ProgramScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Lịch nhiệt độ 4 tuần gần nhất",
+                                    text = localized("Lịch nhiệt độ 4 tuần gần nhất", "Activity over the last 4 weeks"),
                                     color = GuitarTheme.ink,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -503,7 +514,7 @@ fun ProgramScreen(
                     ) {
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Độ thuần thục 11 kỹ năng Guitar",
+                                text = localized("Độ thuần thục 11 kỹ năng Guitar", "Mastery of 11 guitar skills"),
                                 color = GuitarTheme.ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -522,7 +533,7 @@ fun ProgramScreen(
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = WarmupEngine.skillLabel(sk),
+                                        text = localizedSkillLabel(sk),
                                         color = GuitarTheme.inkSecondary,
                                         fontSize = 11.sp,
                                         modifier = Modifier.width(114.dp),
@@ -560,7 +571,7 @@ fun ProgramScreen(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "12 Chặng Học Tập Từ Cơ Bản Đến Biểu Diễn",
+                        text = localized("12 Chặng Học Tập Từ Cơ Bản Đến Biểu Diễn", "12 Stages from First Steps to Performance"),
                         color = GuitarTheme.ink,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -600,7 +611,7 @@ fun ProgramScreen(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
                                         Text(
-                                            text = "Chặng ${stage.index}: ${stage.title}",
+                                            text = localized("Chặng ${stage.index}: ${stage.title}", "Stage ${stage.index}: ${stage.title}"),
                                             color = GuitarTheme.ink,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.ExtraBold,
@@ -609,7 +620,7 @@ fun ProgramScreen(
                                         )
                                         if (isCurrent) {
                                             Text(
-                                                text = "Đang học",
+                                                text = localized("Đang học", "In progress"),
                                                 color = GuitarTheme.teal,
                                                 fontSize = 9.sp,
                                                 fontWeight = FontWeight.ExtraBold,
@@ -621,7 +632,7 @@ fun ProgramScreen(
                                         }
                                     }
                                     Text(
-                                        text = stage.skills.joinToString(" · ") { WarmupEngine.skillLabel(it) },
+                                        text = stage.skills.joinToString(" · ") { localizedSkillLabel(it) },
                                         color = GuitarTheme.inkMuted,
                                         fontSize = 10.sp,
                                         maxLines = 1,

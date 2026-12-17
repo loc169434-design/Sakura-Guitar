@@ -8,7 +8,6 @@ struct ScaleJamView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage("guitar.instrument") private var instrument: GuitarInstrument = .acoustic
-    @AppStorage("guitar.referenceA4") private var reference = 440
 
     @State private var rootPitchClass = 9
     @State private var scale: ScaleKind = .minorPentatonic
@@ -19,7 +18,6 @@ struct ScaleJamView: View {
     @State private var isPlayingJam = false
     @State private var isReloadingJam = false
     @State private var jamStartDate: Date = .now
-    @State private var lastTappedNote: ScaleNotePosition?
 
     private var isWide: Bool {
         GuitarTheme.isWide(horizontalSizeClass)
@@ -35,8 +33,7 @@ struct ScaleJamView: View {
 
     private var fretHighlights: [FretHighlight] {
         positions.map { pos in
-            let isTapped = lastTappedNote?.id == pos.id
-            let bg: Color = isTapped ? GuitarTheme.pink : (pos.isRoot ? GuitarTheme.tangerine : GuitarTheme.primary)
+            let bg: Color = pos.isRoot ? GuitarTheme.tangerine : GuitarTheme.primary
             return FretHighlight(
                 string: pos.string,
                 fret: pos.fret,
@@ -200,15 +197,12 @@ struct ScaleJamView: View {
                 frets: 0...12,
                 highlights: fretHighlights,
                 rowHeight: 44
-            ) { string, fret in
-                pluckNote(string: string, fret: fret)
-            }
+            )
 
             HStack(spacing: 12) {
                 legendDot(color: GuitarTheme.tangerine, label: "Chủ âm")
                 legendDot(color: GuitarTheme.primary, label: "Âm giai")
                 Spacer(minLength: 4)
-                tappedNoteText
             }
         }
         .guitarCard(padding: isCompactHeight ? 8 : 16, radius: 20)
@@ -250,7 +244,10 @@ struct ScaleJamView: View {
                     jamTempo = Double(currentPreset.defaultTempo)
                     if isPlayingJam { startJamLoop() }
                 } label: {
-                    Label("Khớp âm giai", systemImage: "wand.and.stars")
+                    HStack(spacing: 6) {
+                        SakuraIcon(.sparkles, size: 13, color: .white)
+                        Text("Khớp âm giai")
+                    }
                         .font(.caption.weight(.bold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
@@ -309,7 +306,10 @@ struct ScaleJamView: View {
                         startJamLoop()
                     }
                 } label: {
-                    Label(isPlayingJam ? "Dừng" : "Chơi Jam", systemImage: isPlayingJam ? "stop.fill" : "play.fill")
+                    HStack(spacing: 6) {
+                        SakuraIcon(isPlayingJam ? .pause : .play, size: 15, color: .white)
+                        Text(isPlayingJam ? "Dừng" : "Nghe nhạc đệm")
+                    }
                         .lineLimit(1)
                         .fixedSize(horizontal: true, vertical: false)
                 }
@@ -329,41 +329,11 @@ struct ScaleJamView: View {
         .guitarCard(padding: isCompactHeight ? 8 : 14, radius: 20)
     }
 
-    @ViewBuilder
-    private var tappedNoteText: some View {
-        if let tapped = lastTappedNote {
-            Text("\(tapped.noteName) · Bậc \(tapped.degreeLabel.isEmpty ? "—" : tapped.degreeLabel) · Dây \(tapped.string) Phím \(tapped.fret)")
-                .font(.caption.weight(.bold).monospacedDigit())
-                .foregroundStyle(GuitarTheme.pink)
-                .lineLimit(1)
-        } else {
-            Text("Chạm phím bất kỳ để nghe đàn")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(GuitarTheme.muted)
-                .lineLimit(1)
-        }
-    }
-
     private func legendDot(color: Color, label: String) -> some View {
         HStack(spacing: 5) {
             Circle().fill(color).frame(width: 9, height: 9)
             Text(label).font(.caption2.weight(.semibold)).foregroundStyle(GuitarTheme.muted)
         }
-    }
-
-    private func pluckNote(string: Int, fret: Int) {
-        let midi = Tuning.standard.midi(for: string) + fret
-        let semitone = ((midi - rootPitchClass) % 12 + 12) % 12
-        lastTappedNote = ScaleNotePosition(
-            string: string,
-            fret: fret,
-            midi: midi,
-            isRoot: semitone == 0,
-            noteName: Pitch.letter(midi),
-            degreeLabel: scale.degreeLabels[semitone] ?? ""
-        )
-        let samples = PracticeSound.guitar(midi: midi, reference: reference, length: 1.5, instrument: instrument)
-        audio.playOverlaySamples(samples)
     }
 
     private func startJamLoop() {

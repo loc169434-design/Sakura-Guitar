@@ -22,12 +22,15 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +49,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontFamily
@@ -60,6 +66,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.locnguyen.sakuraguitar.core.model.ChordShape
 import com.locnguyen.sakuraguitar.core.model.GuitarLesson
+import com.locnguyen.sakuraguitar.core.model.GuitarNote
+import com.locnguyen.sakuraguitar.core.model.TabTechnique
 import com.locnguyen.sakuraguitar.core.model.TabEvent
 import com.locnguyen.sakuraguitar.core.progression.LessonArtwork
 import com.locnguyen.sakuraguitar.core.progression.LessonCoverStyle
@@ -1830,41 +1838,83 @@ fun TabAndStaffPreviewComposable(
     barIndex: Int = 0,
     showStaff: Boolean = false,
     highlightedTick: Int? = null,
+    scrollThrough: Boolean = false,
     onSelectEvent: ((TabEvent) -> Unit)? = null
+) {
+    val height = if (showStaff) 136.dp else 166.dp
+    val shape = RoundedCornerShape(14.dp)
+    val frame = modifier.fillMaxWidth().height(height).clip(shape)
+        .background(GuitarTheme.ivoryPaper).border(1.dp, GuitarTheme.border, shape)
+    if (scrollThrough && !showStaff) {
+        val state = rememberLazyListState()
+        val density = LocalDensity.current
+        val focusBar = ((highlightedTick?.div(lesson.ticksPerBar)) ?: barIndex)
+            .coerceIn(0, lesson.barCount - 1)
+        LaunchedEffect(lesson.id, focusBar, highlightedTick) {
+            val offset = if (highlightedTick == null) 0 else {
+                val width = scoreBarWidth(lesson, focusBar)
+                val fraction = (highlightedTick - focusBar * lesson.ticksPerBar).toFloat() / lesson.ticksPerBar
+                with(density) {
+                    (42.dp + 18.dp + (width - 46.dp - 42.dp) * fraction).roundToPx() -
+                        state.layoutInfo.viewportSize.width / 2
+                }.coerceAtLeast(0)
+            }
+            state.scrollToItem(focusBar, offset)
+        }
+        LazyRow(modifier = frame, state = state) {
+            items(count = lesson.barCount, key = { it }) { index ->
+                TabAndStaffBarComposable(
+                    lesson, index, showStaff, highlightedTick, onSelectEvent,
+                    Modifier.width(scoreBarWidth(lesson, index)).fillMaxHeight()
+                )
+            }
+        }
+    } else {
+        val scroll = rememberScrollState()
+        val width = scoreBarWidth(lesson, barIndex)
+        val density = LocalDensity.current
+        LaunchedEffect(lesson.id, barIndex, highlightedTick) {
+            if (highlightedTick != null && highlightedTick in lesson.ticksInBar(barIndex)) {
+                val fraction = (highlightedTick - barIndex * lesson.ticksPerBar).toFloat() / lesson.ticksPerBar
+                val target = with(density) { (width * fraction).roundToPx() }
+                scroll.scrollTo((target - scroll.viewportSize / 2).coerceAtLeast(0))
+            }
+        }
+        Box(frame.horizontalScroll(scroll)) {
+            TabAndStaffBarComposable(
+                lesson, barIndex, showStaff, highlightedTick, onSelectEvent,
+                Modifier.width(width).fillMaxHeight()
+            )
+        }
+    }
+}
+
+private fun scoreBarWidth(lesson: GuitarLesson, bar: Int): Dp {
+    val events = lesson.eventsInBar(bar)
+    val gap = events.zipWithNext { a, b -> b.startTick - a.startTick }
+        .minOrNull()?.coerceAtLeast(1) ?: lesson.ticksPerBeat
+    return max(300f, 92f + 44f * lesson.ticksPerBar / gap).coerceAtMost(2400f).dp
+}
+
+@Composable
+private fun TabAndStaffBarComposable(
+    lesson: GuitarLesson,
+    barIndex: Int,
+    showStaff: Boolean,
+    highlightedTick: Int?,
+    onSelectEvent: ((TabEvent) -> Unit)?,
+    modifier: Modifier
 ) {
     val meterTop = lesson.meter.getOrElse(0) { 4 }.coerceAtLeast(1)
     val meterBottom = lesson.meter.getOrElse(1) { 4 }.coerceAtLeast(1)
     val ticksPerBar = (lesson.ticksPerBeat * meterTop * 4) / meterBottom
     val barStart = barIndex * ticksPerBar
-    val barEnd = barStart + ticksPerBar
     val barEvents = remember(lesson, barIndex) {
-        lesson.events.filter { it.startTick in barStart until barEnd }
+        lesson.eventsInBar(barIndex)
     }
     val textMeasurer = rememberTextMeasurer()
-    val viewHeight = if (showStaff) 136.dp else 148.dp
-
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .height(viewHeight)
-            .clip(RoundedCornerShape(14.dp))
-            .background(GuitarTheme.ivoryPaper)
-            .border(1.2.dp, GuitarTheme.border, RoundedCornerShape(14.dp))
-            .horizontalScroll(rememberScrollState())
-    ) {
-        val canvasMinWidth = max(320, barEvents.size * 52 + 80).dp
-        Canvas(
-            modifier = Modifier
-                .width(canvasMinWidth)
-                .fillMaxHeight()
-                .then(
-                    if (onSelectEvent != null && barEvents.isNotEmpty()) {
-                        Modifier.clickable { onSelectEvent(barEvents.first()) }
-                    } else {
-                        Modifier
-                    }
-                )
-        ) {
+    Box(modifier = modifier) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
             val labelW = if (showStaff) 56.dp.toPx() else 42.dp.toPx()
             val cellPx = 36.dp.toPx()
             val lastX = max(labelW + cellPx, size.width - 10.dp.toPx())
@@ -1874,6 +1924,11 @@ fun TabAndStaffPreviewComposable(
             if (!showStaff) {
                 val topY = 26.dp.toPx()
                 val spacing = ((size.height - topY - 14.dp.toPx()) / 5f).coerceAtLeast(14.dp.toPx())
+                val number = textMeasurer.measure(
+                    text = "${barIndex + 1}",
+                    style = TextStyle(fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = GuitarTheme.muted)
+                )
+                drawText(number, topLeft = Offset(8.dp.toPx(), 2.dp.toPx()))
 
                 for (s in 1..6) {
                     val y = topY + (s - 1) * spacing
@@ -1910,6 +1965,32 @@ fun TabAndStaffPreviewComposable(
                     )
                 }
 
+                val previous = mutableMapOf<Int, Pair<TabEvent, GuitarNote>>()
+                for (event in barEvents) {
+                    for (note in event.notes) {
+                        val technique = note.technique
+                        val source = previous[note.string]
+                        if (technique?.isLegato == true && source != null) {
+                            val x1 = noteStartX + (source.first.startTick - barStart).toFloat() / ticksPerBar * noteSpan + 8.dp.toPx()
+                            val x2 = noteStartX + (event.startTick - barStart).toFloat() / ticksPerBar * noteSpan - 8.dp.toPx()
+                            val y = topY + (note.string - 1) * spacing
+                            if (x2 > x1) {
+                                if (technique == TabTechnique.SLIDE) {
+                                    val direction = if (note.fret > source.second.fret) 1f else -1f
+                                    drawLine(GuitarTheme.teal, Offset(x1, y + 4.dp.toPx() * direction),
+                                        Offset(x2, y - 4.dp.toPx() * direction), strokeWidth = 1.2.dp.toPx())
+                                } else {
+                                    val path = Path().apply {
+                                        moveTo(x1, y - 4.dp.toPx())
+                                        quadraticTo((x1 + x2) / 2, y - 13.dp.toPx(), x2, y - 4.dp.toPx())
+                                    }
+                                    drawPath(path, GuitarTheme.teal, style = Stroke(width = 1.2.dp.toPx()))
+                                }
+                            }
+                        }
+                        previous[note.string] = event to note
+                    }
+                }
                 barEvents.forEach { ev ->
                     val progress = ((ev.startTick - barStart).toFloat() / ticksPerBar.coerceAtLeast(1).toFloat())
                         .coerceIn(0f, 1f)
@@ -1931,7 +2012,7 @@ fun TabAndStaffPreviewComposable(
                     ev.notes.forEach { note ->
                         val s = note.string.coerceIn(1, 6)
                         val y = topY + (s - 1) * spacing
-                        val fretStr = if (note.pluck == "x") "x" else note.fret.toString()
+                        val fretStr = if (note.isMuted) "x" else note.fret.toString()
                         val fretLayout = textMeasurer.measure(
                             text = fretStr,
                             style = TextStyle(
@@ -1959,6 +2040,26 @@ fun TabAndStaffPreviewComposable(
                                 y - fretLayout.size.height * 0.5f
                             )
                         )
+                        val markings = listOfNotNull(
+                            note.technique?.takeUnless { note.isMuted }?.symbol,
+                            note.pluck?.takeUnless { it == "x" }
+                        )
+                        markings.forEachIndexed { index, mark ->
+                            val markLayout = textMeasurer.measure(
+                                text = mark,
+                                style = TextStyle(
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = GuitarTheme.teal
+                                )
+                            )
+                            val yOffset = if (markings.size == 1) 0f else (index - 0.5f) * 11.dp.toPx()
+                            drawText(
+                                markLayout,
+                                topLeft = Offset(x + 10.dp.toPx(), y + yOffset - markLayout.size.height * 0.5f)
+                            )
+                        }
                     }
                 }
             } else {
@@ -2007,7 +2108,7 @@ fun TabAndStaffPreviewComposable(
                     val headColor = if (isSelected) GuitarTheme.primary else GuitarTheme.ink
 
                     val soundingMidis = ev.notes
-                        .filter { it.pluck != "x" }
+                        .filterNot { it.isMuted }
                         .map { note ->
                             val s = note.string.coerceIn(1, 6)
                             val openMidi = lesson.tuningMidiByStringFromSixToOne.getOrElse(6 - s) {
@@ -2093,6 +2194,24 @@ fun TabAndStaffPreviewComposable(
                     }
                 }
             }
+        }
+        // Each event has its own accessible touch target over the drawing.
+        val labelWidth = if (showStaff) 56.dp else 42.dp
+        val span = (scoreBarWidth(lesson, barIndex) - 10.dp - 36.dp - labelWidth).coerceAtLeast(1.dp)
+        barEvents.forEach { event ->
+            val progress = (event.startTick - barStart).toFloat() / ticksPerBar
+            val center = labelWidth + 18.dp + span * progress
+            val description = event.notes.joinToString(". ") { note ->
+                val fret = if (note.isMuted) "nốt câm" else "phím ${note.fret}"
+                val technique = note.technique?.let { ", ${it.label}" } ?: ""
+                val pluck = note.pluck?.takeUnless { it == "x" }?.let { ", ngón gảy $it" } ?: ""
+                "Dây ${note.string}, $fret$technique$pluck"
+            }
+            Box(
+                Modifier.offset(x = center - 22.dp).width(44.dp).fillMaxHeight()
+                    .semantics { contentDescription = description }
+                    .then(if (onSelectEvent == null) Modifier else Modifier.clickable { onSelectEvent(event) })
+            )
         }
     }
 }

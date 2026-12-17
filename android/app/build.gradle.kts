@@ -18,14 +18,14 @@ val releaseStoreFile = releaseStorePath?.let { File(it) }?.takeIf { it.isFile }
 
 android {
     namespace = "com.locnguyen.sakuraguitar"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.locnguyen.sakuraguitar"
         minSdk = 26
-        targetSdk = 35
-        versionCode = 20
-        versionName = "2.0.0"
+        targetSdk = 36
+        versionCode = 22
+        versionName = "2.0.2"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -116,7 +116,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
-    implementation("com.android.billingclient:billing-ktx:7.1.1")
+    implementation("com.android.billingclient:billing-ktx:8.0.0")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")

@@ -30,6 +30,9 @@ struct GuitarCoreChecks {
         precondition(romanceFirstNotes.contains { $0.string == 6 && $0.fret == 0 })
         precondition(romanceFirstNotes.contains { $0.string == 1 && $0.fret == 7 })
 
+        try TabTechniqueChecks.run(curriculum)
+        CapturePipelineChecks.run()
+        RhythmPracticeChecks.run()
         try checkCatalog(data, expectedCount: curriculum.lessons.count)
         checkPitch()
         checkInstruments()
@@ -56,7 +59,8 @@ struct GuitarCoreChecks {
         CourseProgressionTests.run(curriculum, rawCurriculumData: data)
         Hand3DTests.run(curriculum)
         checkLiveTutor(curriculum)
-        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d, livetutor")
+        checkMonetizationAndQuotaParity()
+        print("PASS: curriculum, catalog, tuner, instruments, quiz, skills, fretmapper, playalong, placement, program, tabomr, coach, model integration, score timing, audio mix, highway3d, audiodsp, studio, lessonart, progression, hand3d, livetutor, monetization")
     }
 
     private static func checkCatalog(_ data: Data, expectedCount: Int) throws {
@@ -271,13 +275,70 @@ struct GuitarCoreChecks {
         let waitMissed = waitScorer.advance(to: 100.0)
         precondition(waitMissed.isEmpty && waitScorer.results.isEmpty)
 
-        // Chord via onset counts as hit
+        // Chords require pitch evidence from the attack.
         let chordTrack = PlayTrack(lesson: chordLesson)
         var chordScorer = PlayAlongScorer(track: chordTrack)
         let firstChordBeat = chordTrack.notes[0].beat
         let ct0 = chordScorer.songTime(forBeat: firstChordBeat)
-        let chordHit = chordScorer.input(time: ct0 + 0.02, midi: nil, isOnset: true)
+        precondition(chordScorer.input(time: ct0 + 0.02, midi: nil, isOnset: true) == nil)
+        let firstChord = chordTrack.notes[0]
+        precondition(chordScorer.input(time: ct0 + 0.02, midi: firstChord.midi, isOnset: true) == nil)
+        let chordHit = chordScorer.demoInput(for: firstChord, time: ct0 + 0.02)
         precondition(chordHit != nil && chordHit!.hitNoteIDs.count > 1 && chordHit!.grade == .perfect)
+        var melodyScorer = PlayAlongScorer(track: track, waitMode: true)
+        precondition(melodyScorer.input(time: t0, midi: n0.midi, isOnset: false) == nil)
+        checkAttemptGates()
+    }
+
+    private static func checkAttemptGates() {
+        func bins(_ pcs: Set<Int>) -> [Float] { (0..<12).map { pcs.contains($0) ? 1 : 0 } }
+        let c: Set<Int> = [0, 4, 7]
+        let am: Set<Int> = [9, 0, 4]
+        precondition(!AttemptGate.hasChordEvidence(chroma: nil, pitchClasses: c))
+        precondition(!AttemptGate.hasChordEvidence(chroma: bins([0]), pitchClasses: c))
+        precondition(AttemptGate.hasChordEvidence(chroma: bins(c), pitchClasses: c))
+        var gate = AttemptGate()
+        gate.begin(notBefore: 10)
+        precondition(!gate.canEvaluate(sessionID: 1, attackID: 1, attackTime: 9.9, captureTime: 10.1, discontinuity: false))
+        precondition(gate.canEvaluate(sessionID: 1, attackID: 1, attackTime: 10.1, captureTime: 10.2, discontinuity: false))
+        gate.consume(attackID: 1)
+        precondition(!gate.canEvaluate(sessionID: 1, attackID: 1, attackTime: 10.1, captureTime: 10.3, discontinuity: false))
+        precondition(!gate.canEvaluate(sessionID: 2, attackID: 2, attackTime: 10.4, captureTime: 10.5, discontinuity: false))
+        precondition(!gate.canEvaluate(sessionID: 1, attackID: 2, attackTime: 10.4, captureTime: 10.8, discontinuity: false))
+        gate.invalidate()
+        precondition(!gate.canEvaluate(sessionID: 1, attackID: 3, attackTime: 11, captureTime: 11.1, discontinuity: false))
+        precondition(LiveTutorEngine.hasTimingDrift(-115))
+        precondition(!LiveTutorEngine.hasTimingDrift(-110))
+        precondition(!LiveTutorEngine.hasTimingDrift(130))
+        precondition(LiveTutorEngine.hasTimingDrift(135))
+        var trainer = TrainerTransitionGate()
+        trainer.begin(notBefore: 0)
+        func transition(_ id: Int64, _ pcs: Set<Int>) -> TrainerTransition? {
+            let time = Double(id) * 0.2
+            return trainer.evaluate(sessionID: 1, attackID: id, attackTime: time, captureTime: time + 0.08,
+                                    discontinuity: false, chroma: bins(pcs), target: pcs)
+        }
+        precondition(transition(1, c) == .established)
+        precondition(transition(1, am) == nil)
+        for i in 2...11 {
+            let target = i % 2 == 0 ? am : c
+            precondition(transition(Int64(i), target) == .switched)
+            precondition(transition(Int64(i), target) == nil)
+        }
+        // Repeated chord in progression (previous == target, e.g. C -> C -> G) must allow a fresh attackID
+        // while still blocking duplicate evaluation of the same attackID and rejecting unswitched chroma for a new chord.
+        let g: Set<Int> = [7, 11, 2]
+        precondition(transition(12, c) == .switched)
+        precondition(transition(12, c) == nil)
+        precondition(
+            trainer.evaluate(
+                sessionID: 1, attackID: 13, attackTime: 2.6, captureTime: 2.68,
+                discontinuity: false, chroma: bins(c), target: g
+            ) == nil
+        )
+        precondition(transition(14, g) == .switched)
+        precondition(TrainerTransitionGate.recordKey(chords: ["C", "Am"]) == TrainerTransitionGate.recordKey(chords: ["Am", "C"]))
+        precondition(TrainerTransitionGate.recordKey(chords: ["C", "G"]) != TrainerTransitionGate.recordKey(chords: ["C", "Am"]))
     }
 
     private static func checkPlacementModel() throws {
@@ -444,5 +505,109 @@ struct GuitarCoreChecks {
         precondition(assembled.lesson.events[1].notes[0].fret == 12 && assembled.lesson.events[1].notes[0].string == 2)
         precondition(assembled.annotations.count == 4 && assembled.annotations.filter(\.isMuted).count == 1)
         precondition(assembled.lesson.isValid)
+    }
+
+    private static func checkMonetizationAndQuotaParity() {
+        // 1. Negative frame / latency offset wrapping on GuitarPracticeClock.stepAt
+        let boleroClock = GuitarPracticePattern.bolero.clock(bpm: 120)
+        precondition(boleroClock.frames == 88_200 && boleroClock.steps == 8)
+        precondition(boleroClock.stepAt(-1) == 7)
+        precondition(boleroClock.stepAt(-11_025) == 7)
+        precondition(boleroClock.stepAt(-88_200) == 0)
+        precondition(boleroClock.stepAt(-88_201) == 7)
+        precondition(boleroClock.step(atElapsed: -0.05) == 7)
+
+        // 2. 30-minute (1800s) HeartsState regeneration, MM:SS countdown, and earnHeart()
+        precondition(HeartsState.regenInterval == 1_800 && HeartsState.regenIntervalSeconds == 1_800)
+        var hearts = HeartsState()
+        let t0: TimeInterval = 1_734_400_000
+        precondition(!hearts.earnHeart(now: t0), "Cannot earn heart above 5/5 cap")
+        for _ in 0..<3 {
+            precondition(hearts.consumeHeart(now: t0))
+        }
+        precondition(hearts.hearts == 2)
+        precondition(hearts.nextHeartCountdownText(now: t0 + 10) == "29:50")
+        precondition(hearts.nextHeartCountdownText(now: t0 + 900) == "15:00")
+
+        // Completing a drill/theory halfway through refill awards +1 heart immediately AND preserves refill anchor
+        precondition(hearts.earnHeart(now: t0 + 900))
+        precondition(hearts.hearts == 3)
+        precondition(hearts.nextHeartCountdownText(now: t0 + 900) == "15:00")
+
+        // Remaining 15 minutes completes the natural +1 regeneration -> 4/5 hearts
+        hearts.refreshRegeneration(now: t0 + 1_800)
+        precondition(hearts.hearts == 4)
+
+        // Earning the 5th heart clears the regen anchor & countdown
+        precondition(hearts.earnHeart(now: t0 + 1_800))
+        precondition(hearts.hearts == 5 && hearts.lastRegenAnchor == nil)
+        precondition(hearts.nextHeartCountdownText(now: t0 + 1_800) == nil)
+        precondition(!hearts.earnHeart(now: t0 + 1_800))
+
+        // Clock-rollback safety on HeartsState
+        precondition(hearts.consumeHeart(now: t0 + 2_000) && hearts.hearts == 4)
+        hearts.refreshRegeneration(now: t0 + 1_000)
+        precondition(hearts.lastRegenAnchor == t0 + 1_000)
+        hearts.refreshRegeneration(now: t0 + 2_800)
+        precondition(hearts.hearts == 5)
+
+        // 3. TabScanQuotaStore: 3/day free limit, clock-rollback safety, and Pro unlimited bypass
+        precondition(TabScanQuotaStore.freeDailyLimit == 3)
+        let suiteName = "sakura.checks.tabquota.\(UUID().uuidString)"
+        guard let suite = UserDefaults(suiteName: suiteName) else {
+            preconditionFailure("Failed to create isolated UserDefaults suite")
+        }
+        defer { suite.removePersistentDomain(forName: suiteName) }
+
+        let utc = TimeZone(secondsFromGMT: 0)!
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = utc
+        let day1 = cal.date(from: DateComponents(year: 2026, month: 12, day: 17, hour: 12))!
+        let day0Rollback = cal.date(from: DateComponents(year: 2026, month: 12, day: 16, hour: 12))!
+        let day2 = cal.date(from: DateComponents(year: 2026, month: 12, day: 18, hour: 8))!
+
+        let quota = TabScanQuotaStore(defaults: suite, timeZone: utc, nowProvider: { day1 })
+        precondition(quota.usedToday(now: day1) == 0)
+        precondition(quota.remaining(isPro: false, now: day1) == 3)
+        precondition(quota.canScan(isPro: false, now: day1))
+
+        precondition(quota.recordSuccessfulScan(isPro: false, now: day1) == 1)
+        precondition(quota.recordSuccessfulScan(isPro: false, now: day1) == 2)
+        precondition(quota.remaining(isPro: false, now: day1) == 1 && quota.canScan(isPro: false, now: day1))
+        precondition(quota.recordSuccessfulScan(isPro: false, now: day1) == 3)
+        precondition(quota.remaining(isPro: false, now: day1) == 0 && !quota.canScan(isPro: false, now: day1))
+
+        // Clock rollback does NOT reset exhausted daily quota
+        precondition(quota.usedToday(now: day0Rollback) == 3)
+        precondition(!quota.canScan(isPro: false, now: day0Rollback))
+
+        // Pro subscribers bypass daily quota completely
+        precondition(quota.canScan(isPro: true, now: day1))
+        precondition(quota.remaining(isPro: true, now: day1) == Int.max)
+
+        // Advancing forward to next calendar day resets free allowance back to 3/3
+        precondition(quota.usedToday(now: day2) == 0)
+        precondition(quota.remaining(isPro: false, now: day2) == 3 && quota.canScan(isPro: false, now: day2))
+
+        // 4. StoreKitManager / SakuraProCatalog 2-SKU parity (29.000₫/month & 290.000₫/year, 17% savings)
+        precondition(SakuraProCatalog.monthlyID == "sakura_guitar_pro_monthly")
+        precondition(SakuraProCatalog.yearlyID == "sakura_guitar_pro_yearly")
+        precondition(SakuraProCatalog.allProductIDs == ["sakura_guitar_pro_monthly", "sakura_guitar_pro_yearly"])
+        precondition(SakuraProCatalog.productID(forPlanKey: "month") == "sakura_guitar_pro_monthly")
+        precondition(SakuraProCatalog.productID(forPlanKey: "year") == "sakura_guitar_pro_yearly")
+        precondition(SakuraProCatalog.planKey(forProductID: "sakura_guitar_pro_monthly") == "month")
+        precondition(SakuraProCatalog.planKey(forProductID: "sakura_guitar_pro_yearly") == "year")
+        precondition(SakuraProCatalog.computeYearlySavingsPercent() == 17)
+        precondition(SakuraProCatalog.privacyPolicyURLString == "https://loc169434-design.github.io/piano-for-free-privacy/")
+
+        if let storeKitSource = try? String(contentsOfFile: "Sakura Guitar/Views/Subscription/StoreKitManager.swift", encoding: .utf8),
+           let paywallSource = try? String(contentsOfFile: "Sakura Guitar/Views/Subscription/SubscriptionPaywallSheet.swift", encoding: .utf8) {
+            precondition(storeKitSource.contains("SakuraProCatalog.monthlyID") && storeKitSource.contains("SakuraProCatalog.yearlyID"))
+            precondition(!storeKitSource.contains("lifetime") && !storeKitSource.contains("vn.sakuraguitar"))
+            precondition(!paywallSource.contains("999.000") && !paywallSource.contains("499.000") && !paywallSource.contains("79.000"))
+            precondition(!paywallSource.contains("❤️"), "Paywall must use SakuraIcon vectors with zero raw heart emojis")
+        } else {
+            preconditionFailure("Expected StoreKitManager.swift and SubscriptionPaywallSheet.swift on disk")
+        }
     }
 }

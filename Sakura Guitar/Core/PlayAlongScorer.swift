@@ -43,12 +43,12 @@ struct PlayTrack: Equatable {
             let beats = Double(event.durationTick) / tpb
             maxBeat = max(maxBeat, beat + beats)
 
-            let isChordGroup = event.notes.count > 1
+            let isChordGroup = event.notes.filter { !$0.isMuted }.count > 1
             let groupID = isChordGroup ? eventIdx : nil
             var groupNoteIDs: [Int] = []
             var pitchClasses: Set<Int> = []
 
-            for note in event.notes {
+            for note in event.notes where !note.isMuted {
                 let midi = note.midi(in: lesson.tuningMidiByStringFromSixToOne)
                 let playNote = PlayNote(
                     id: nextID,
@@ -272,15 +272,17 @@ struct PlayAlongScorer {
         midi: Int?,
         isOnset: Bool,
         chroma: [Float]? = nil,
-        strumDirection: StrumDirection? = nil
+        strumDirection: StrumDirection? = nil,
+        synthetic: Bool = false
     ) -> (hitNoteIDs: [Int], grade: HitGrade)? {
+        guard isOnset, time.isFinite else { return nil }
         var visitedChords: Set<Int> = []
         let shift = max(0, min(12, capoFret))
 
         for note in track.notes where results[note.id] == nil {
             let targetTime = songTime(forBeat: note.beat)
-            if targetTime - 0.15 > time { break }
-            guard time >= targetTime - 0.15 && time <= targetTime + 0.25 else { continue }
+            if targetTime - 0.15 > time + 1e-9 { break }
+            guard time + 1e-9 >= targetTime - 0.15 && time <= targetTime + 0.25 + 1e-9 else { continue }
 
             let dt = abs(time - targetTime)
             let offsetMs = (time - targetTime) * 1000.0
@@ -289,20 +291,8 @@ struct PlayAlongScorer {
             if let chordID = note.chordID {
                 guard !visitedChords.contains(chordID), let group = track.chords[chordID] else { continue }
                 visitedChords.insert(chordID)
-                guard isOnset else { continue }
                 let expectedPCs = Hand3DPoseEngine.transposedPitchClasses(group.pitchClasses, capoFret: shift)
-                if let chroma {
-                    let chromaMatches = ChordRecognizer.matches(
-                        chroma: chroma,
-                        pitchClasses: expectedPCs,
-                        threshold: 0.48
-                    ).matched
-                    let midiMatches = midi.map { expectedPCs.contains(($0 % 12 + 12) % 12) } ?? false
-                    guard chromaMatches || midiMatches else { continue }
-                } else if let midi {
-                    let pc = (midi % 12 + 12) % 12
-                    guard expectedPCs.contains(pc) else { continue }
-                }
+                guard synthetic || AttemptGate.hasChordEvidence(chroma: chroma, pitchClasses: expectedPCs) else { continue }
                 if let expectedStroke = group.stroke?.lowercased(),
                    (expectedStroke == "d" || expectedStroke == "u"),
                    let strumDirection, strumDirection != .unknown {
@@ -331,6 +321,23 @@ struct PlayAlongScorer {
             }
         }
         return nil
+    }
+
+    /// Demo events carry their own synthetic evidence and never use microphone state.
+    @discardableResult
+    mutating func demoInput(for note: PlayNote, time: Double) -> (hitNoteIDs: [Int], grade: HitGrade)? {
+        let shift = max(0, min(12, capoFret))
+        let group = note.chordID.flatMap { track.chords[$0] }
+        var chroma: [Float]?
+        if let group {
+            var bins = [Float](repeating: 0, count: 12)
+            for pc in Hand3DPoseEngine.transposedPitchClasses(group.pitchClasses, capoFret: shift) {
+                bins[pc] = 1
+            }
+            chroma = bins
+        }
+        return input(time: time, midi: note.midi + shift, isOnset: true, chroma: chroma,
+                     strumDirection: StrumDirection.fromStroke(group?.stroke ?? note.stroke), synthetic: true)
     }
 
     @discardableResult

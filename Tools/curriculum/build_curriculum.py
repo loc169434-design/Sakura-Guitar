@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Generate Sakura Guitar's v2 curriculum JSON from compact lesson/theory/quiz definitions."""
+"""Generate Sakura Guitar's curriculum JSON from compact lesson/theory/quiz definitions."""
+import argparse
 import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 LEGACY_PATH = ROOT / "Tools" / "curriculum" / "legacy-lessons.json"
 OUT_PATH = ROOT / "Sakura Guitar" / "Resources" / "guitar-curriculum.json"
+OUT_EN_PATH = ROOT / "Sakura Guitar" / "Resources" / "guitar-curriculum-en.json"
 
 STANDARD_TUNING = [40, 45, 50, 55, 59, 64]
 TICKS_PER_BEAT = 480
@@ -456,7 +458,8 @@ def make_lesson(
 
 
 def validate_lesson(lesson: dict) -> None:
-    assert lesson["schemaVersion"] in (1, 2)
+    version = lesson["schemaVersion"]
+    assert version in (1, 2, 3)
     assert lesson["id"] and lesson["title"]
     assert 35 <= lesson["tempo"] <= 180
     tpb = lesson["ticksPerBeat"]
@@ -467,13 +470,16 @@ def validate_lesson(lesson: dict) -> None:
     tpbar = tpb * meter[0] * 4 // meter[1]
     assert len(lesson["tuningMidiByStringFromSixToOne"]) == 6
     events = lesson["events"]
-    assert 1 <= len(events) <= 1024
+    assert 1 <= len(events) <= 16384
     prev_end = 0
+    prev_start = -1
+    last_notes = {}
     for ev in events:
-        assert ev["startTick"] >= prev_end
-        assert ev["startTick"] < tpbar * 64
+        assert prev_start < ev["startTick"] < tpbar * 200
+        if version < 3:
+            assert ev["startTick"] >= prev_end
         assert 0 < ev["durationTick"] <= tpbar
-        assert ev["startTick"] + ev["durationTick"] <= tpbar * 64
+        assert ev["startTick"] + ev["durationTick"] <= tpbar * 200
         if "stroke" in ev and ev["stroke"] is not None:
             assert ev["stroke"] in ("d", "u")
         notes = ev["notes"]
@@ -484,7 +490,39 @@ def validate_lesson(lesson: dict) -> None:
                 assert 1 <= n["finger"] <= 4
             if "pluck" in n and n["pluck"] is not None:
                 assert n["pluck"] in ("p", "i", "m", "a")
+            technique = n.get("technique")
+            assert technique is None or (version >= 3 and technique in
+                                         ("slide", "hammerOn", "pullOff", "mute", "slap"))
+            if version >= 3:
+                previous = last_notes.get(n["string"])
+                if previous is not None:
+                    assert previous[1] <= ev["startTick"]
+                if technique in ("slide", "hammerOn", "pullOff"):
+                    assert previous is not None and previous[1] == ev["startTick"]
+                    source = previous[0]
+                    assert source.get("technique") != "mute"
+                    assert n["fret"] != source["fret"]
+                    if technique == "hammerOn":
+                        assert n["fret"] > source["fret"]
+                    if technique == "pullOff":
+                        assert n["fret"] < source["fret"]
+                last_notes[n["string"]] = (n, ev["startTick"] + ev["durationTick"])
+        prev_start = ev["startTick"]
         prev_end = ev["startTick"] + ev["durationTick"]
+
+
+def promote_tab_v3(lessons: list[dict]) -> None:
+    """Keep musical pitches and right-hand fingering while adding blues articulations."""
+    for lesson in lessons:
+        lesson["schemaVersion"] = 3
+        if lesson["id"] != "lead-blues-riff":
+            continue
+        for tick, technique in ((480, "hammerOn"), (720, "slide"),
+                                (960, "pullOff"), (1200, "pullOff")):
+            event = next(e for e in lesson["events"] if e["startTick"] == tick)
+            next(n for n in event["notes"] if n["string"] == 3)["technique"] = technique
+    for lesson in lessons:
+        validate_lesson(lesson)
 
 
 def build_lessons() -> list[dict]:
@@ -535,6 +573,36 @@ def build_lessons() -> list[dict]:
                 "E4/4 E4/4 F4/4 G4/4 | G4/4 F4/4 E4/4 D4/4 | C4/4 C4/4 D4/4 E4/4 | D4/4. C4/8 C4/2",
                 [4, 4],
             ),
+        ),
+        make_lesson(
+            "melody-first-light", "Nắng sớm", "Luyện ngón", "songs", ["melody", "tabReading"], 4, 68, [4, 4],
+            "Gảy nhẹ, giữ nhịp đều; câu sau mở rộng mô-típ rồi khép lại trên Mi.",
+            melody_events(
+                "E3/4 G3/8 A3/8 B3/4 G3/4 | A3/4 C4/4 B3/8 A3/8 G3/4 | "
+                "E3/8 G3/8 B3/4 D4/4 B3/4 | A3/4 B3/8 C4/8 B3/4 G3/4 | "
+                "G3/4 A3/8 B3/8 D4/4 C4/4 | B3/4 A3/4 G3/8 E3/8 G3/4 | "
+                "A3/8 B3/8 C4/4 B3/4 A3/4 | G3/4 E3/4 E3/2", [4, 4]),
+            credit={"composer": "Sakura Guitar", "arranger": "Sakura Guitar", "artist": "Sakura Guitar", "license": "original", "source": "Tools/curriculum/build_curriculum.py", "eraNote": "Sáng tác gốc cho Sakura Guitar."},
+        ),
+        make_lesson(
+            "melody-quiet-river", "Dòng sông êm", "Luyện ngón", "songs", ["melody", "tabReading"], 4, 66, [4, 4],
+            "Giữ tiếng đàn mềm; mô-típ đi lên rồi trở lại theo các câu biến tấu nhẹ.",
+            melody_events(
+                "E3/4 G3/4 A3/8 B3/8 A3/4 | G3/4 E3/4 G3/8 A3/8 B3/4 | "
+                "D4/4 B3/8 A3/8 G3/4 E3/4 | A3/4 G3/8 E3/8 G3/4 A3/4 | "
+                "B3/4 D4/4 E4/8 D4/8 B3/4 | A3/4 B3/8 A3/8 G3/4 E3/4 | "
+                "G3/8 A3/8 B3/4 A3/4 G3/4 | E3/4 G3/4 E3/2", [4, 4]),
+            credit={"composer": "Sakura Guitar", "arranger": "Sakura Guitar", "artist": "Sakura Guitar", "license": "original", "source": "Tools/curriculum/build_curriculum.py", "eraNote": "Sáng tác gốc cho Sakura Guitar."},
+        ),
+        make_lesson(
+            "melody-evening-star", "Sao chiều", "Luyện ngón", "songs", ["melody", "tabReading"], 4, 64, [4, 4],
+            "Để giai điệu ngân thoáng; câu giữa lên cao rồi trở về nốt kết êm.",
+            melody_events(
+                "G3/4 B3/8 D4/8 E4/4 D4/4 | B3/4 A3/8 G3/8 A3/4 B3/4 | "
+                "D4/4 E4/4 G4/8 E4/8 D4/4 | B3/4 D4/8 B3/8 A3/4 G3/4 | "
+                "G3/8 A3/8 B3/4 D4/4 E4/4 | D4/4 B3/4 A3/8 G3/8 A3/4 | "
+                "B3/4 D4/8 E4/8 D4/4 B3/4 | A3/4 G3/4 E3/2", [4, 4]),
+            credit={"composer": "Sakura Guitar", "arranger": "Sakura Guitar", "artist": "Sakura Guitar", "license": "original", "source": "Tools/curriculum/build_curriculum.py", "eraNote": "Sáng tác gốc cho Sakura Guitar."},
         ),
         make_lesson(
             "strum-c-g", "C và G", "Hợp âm", "chords", ["openChords", "chordChanges"], 5, 66, [4, 4],
@@ -1807,6 +1875,7 @@ def build_units() -> list[dict]:
             "color": "lavender",
             "items": [
                 "th-tab", "q-tab-1", "th-rhythm", "q-rhythm-1",
+                "melody-first-light", "melody-quiet-river", "melody-evening-star",
                 "th-staff", "q-staff-1", "q-staff-tab", "q-final-mix",
             ],
         },
@@ -1827,6 +1896,7 @@ def build_units() -> list[dict]:
                 "song-amazing-grace", "song-silent-night",
                 "song-londonderry-air", "song-minuet-in-g",
                 "song-fur-elise", "song-lagrima", "song-adelita", "song-romance-intro",
+                "melody-first-light", "melody-quiet-river", "melody-evening-star",
             ],
         },
         {
@@ -1847,7 +1917,7 @@ def build_stages() -> list[dict]:
         {"index": 1, "title": "Làm quen", "skills": ["openStrings"], "items": ["th-strings", "q-string-names", "open-strings-01", "th-thumb-neck", "open-strings-02"]},
         {"index": 2, "title": "Tay trái", "skills": ["fretNotes", "melody"], "items": ["th-frets", "th-arch-no-mute", "fret-1234", "q-notes-s12", "notes-s1", "notes-s2"]},
         {"index": 3, "title": "Hợp âm đầu", "skills": ["openChords", "strumming"], "items": ["th-chord-diagram", "q-chords-1", "chords-em-am", "th-strum-wrist", "strum-em-am-quarters"]},
-        {"index": 4, "title": "Đọc tab", "skills": ["tabReading", "melody"], "items": ["th-tab", "q-tab-1", "q-notes-s34", "song-ode-to-joy"]},
+        {"index": 4, "title": "Đọc tab", "skills": ["tabReading", "melody"], "items": ["th-tab", "q-tab-1", "q-notes-s34", "song-ode-to-joy", "melody-first-light", "melody-quiet-river", "melody-evening-star"]},
         {"index": 5, "title": "C · G · D & Ngón trụ", "skills": ["openChords", "chordChanges", "strumming"], "items": ["q-chords-2", "strum-c-g", "strum-g-d-em-c", "th-anchor-fingers", "chords-anchor-c-am-dm-g7", "q-capo-anchor", "th-strum-pop-ballad", "strum-style-pop"]},
         {"index": 6, "title": "Nhịp & Hội Xuân", "skills": ["rhythm", "melody", "strumming"], "items": ["th-rhythm", "q-rhythm-1", "th-capo-transpose", "strum-newyear-countdown", "strum-tet-festival", "song-auld-lang-syne", "song-radetzky-new-year", "song-tet-hoi-xuan", "song-ly-cay-bong", "song-twinkle", "song-jingle-bells", "song-first-noel"]},
         {"index": 7, "title": "Fingerstyle & Dân ca", "skills": ["fingerpicking", "melody"], "items": ["th-pima", "fingerstyle-pima", "th-classical-stroke", "fs-arpeggio-c-am-g-em", "fs-vn-pentatonic", "song-handel-fireworks", "song-trong-com", "song-pachelbel-canon"]},
@@ -1912,8 +1982,14 @@ def build_placement() -> dict:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--schema-version", type=int, choices=(2, 3), default=2)
+    parser.add_argument("--output", type=Path, default=OUT_PATH)
+    args = parser.parse_args()
     chords = build_chords()
     lessons = build_lessons()
+    if args.schema_version == 3:
+        promote_tab_v3(lessons)
     theory = build_theory()
     drills = build_drills()
     units = build_units()
@@ -1932,7 +2008,7 @@ def main() -> None:
             assert item_id in id_set, f"Missing stage item {item_id}"
 
     doc = {
-        "schemaVersion": 2,
+        "schemaVersion": args.schema_version,
         "chords": chords,
         "lessons": lessons,
         "theory": theory,
@@ -1941,8 +2017,30 @@ def main() -> None:
         "stages": stages,
         "placement": placement,
     }
-    OUT_PATH.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Wrote {OUT_PATH}: {len(lessons)} lessons, {len(theory)} theory, {len(drills)} drills, {len(chords)} chords")
+    args.output.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    english = json.loads(OUT_EN_PATH.read_text(encoding="utf-8"))
+    english["lessons"].update({
+        "melody-first-light": {
+            "title": "First Light",
+            "detail": "An original eight-bar melody that develops a rising motif and returns to E.",
+            "coaching": "Pluck softly, keep the pulse steady, and let the final E ring.",
+            "credit": {"eraNote": "Original composition for Sakura Guitar."},
+        },
+        "melody-quiet-river": {
+            "title": "Quiet River",
+            "detail": "An original eight-bar melody with gentle variations on a flowing motif.",
+            "coaching": "Keep a slow pulse, connect the phrases, and let the last E ring.",
+            "credit": {"eraNote": "Original composition for Sakura Guitar."},
+        },
+        "melody-evening-star": {
+            "title": "Evening Star",
+            "detail": "An original eight-bar melody that rises to a high point before settling on E.",
+            "coaching": "Relax your fretting hand, shape the rise, and let the final E ring.",
+            "credit": {"eraNote": "Original composition for Sakura Guitar."},
+        },
+    })
+    OUT_EN_PATH.write_text(json.dumps(english, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(f"Wrote {args.output}: {len(lessons)} lessons, {len(theory)} theory, {len(drills)} drills, {len(chords)} chords")
 
 
 if __name__ == "__main__":

@@ -1,12 +1,12 @@
 package com.locnguyen.sakuraguitar.feature.studio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +44,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,7 +71,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 private const val MAX_SCALE_FRET = 12
@@ -96,7 +94,6 @@ sealed interface ScaleJamIntent {
     data object ToggleJamPlayback : ScaleJamIntent
     data object StopJamPlayback : ScaleJamIntent
     data object AdvanceJamChordBar : ScaleJamIntent
-    data class HighlightTappedNote(val noteId: String?) : ScaleJamIntent
 }
 
 data class ScaleJamUiState(
@@ -108,7 +105,6 @@ data class ScaleJamUiState(
     val jamTempoBpm: Int = 96,
     val isJamPlaying: Boolean = false,
     val activeChordBarIndex: Int = 0,
-    val lastTappedNoteId: String? = null
 )
 
 class ScaleJamViewModel : ViewModel() {
@@ -178,9 +174,7 @@ class ScaleJamViewModel : ViewModel() {
                 }
             }
 
-            is ScaleJamIntent.HighlightTappedNote -> {
-                _uiState.update { it.copy(lastTappedNoteId = intent.noteId) }
-            }
+
         }
     }
 }
@@ -306,7 +300,7 @@ fun ScaleJamScreen(
                 SimpleSegmentedToggle(
                     options = listOf(false, true),
                     selected = uiState.shouldShowDegrees,
-                    labelFor = { if (it) "Bậc" else "Tên nốt" },
+                    labelFor = { if (it) localized("Bậc", "Degrees") else localized("Tên nốt", "Notes") },
                     onSelect = { viewModel.handleIntent(ScaleJamIntent.SetShowDegrees(it)) }
                 )
             }
@@ -328,38 +322,21 @@ fun ScaleJamScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Âm giai ${Pitch.NAMES[uiState.rootPitchClass]} ${uiState.scaleKind.title} · Chạm nốt bất kỳ để gảy solo",
+                            text = localized("Âm giai ${Pitch.NAMES[uiState.rootPitchClass]} ${uiState.scaleKind.title} · Tập trên đàn thật", "${Pitch.NAMES[uiState.rootPitchClass]} ${uiState.scaleKind.title} · Practice on your guitar"),
                             color = GuitarTheme.ink,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "Đỏ cam = Nốt gốc (${Pitch.NAMES[uiState.rootPitchClass]}) · Xanh ngọc = Nốt âm giai",
+                            text = localized("Đỏ cam = Nốt gốc (${Pitch.NAMES[uiState.rootPitchClass]}) · Xanh ngọc = Nốt âm giai", "Coral = root (${Pitch.NAMES[uiState.rootPitchClass]}) · Teal = scale tones"),
                             color = GuitarTheme.inkMuted,
                             fontSize = 11.sp
                         )
                     }
 
-                    InteractiveScaleFretboardCanvas(
+                    ScaleFretboardCanvas(
                         positions = scalePositions,
                         shouldShowDegrees = uiState.shouldShowDegrees,
-                        highlightedNoteId = uiState.lastTappedNoteId,
-                        onPluckNote = { pos ->
-                            viewModel.handleIntent(ScaleJamIntent.HighlightTappedNote(pos.id))
-                            if (uiState.isJamPlaying) {
-                                soundEngine.playOverlayNote(
-                                    string = pos.string,
-                                    fret = pos.fret,
-                                    instrument = instrument
-                                )
-                            } else {
-                                soundEngine.playNote(
-                                    string = pos.string,
-                                    fret = pos.fret,
-                                    instrument = instrument
-                                )
-                            }
-                        },
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f)
@@ -392,7 +369,7 @@ fun ScaleJamScreen(
                         }
 
                         GuitarPillButton(
-                            text = "Khớp âm giai",
+                            text = localized("Khớp âm giai", "In scale"),
                             icon = Icons.Rounded.AutoFixHigh,
                             isSelected = false,
                             accent = GuitarTheme.gold,
@@ -482,7 +459,7 @@ fun ScaleJamScreen(
                         )
 
                         GuitarTactileButton(
-                            text = if (uiState.isJamPlaying) "Dừng Jam" else "Chơi Jam",
+                            text = if (uiState.isJamPlaying) localized("Dừng Jam", "Stop jam") else localized("Chơi Jam", "Start jam"),
                             icon = if (uiState.isJamPlaying) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                             color = if (uiState.isJamPlaying) GuitarTheme.coralRose else GuitarTheme.primary,
                             lipColor = if (uiState.isJamPlaying) Color(0xFFBE123C) else GuitarTheme.primaryLip,
@@ -496,14 +473,11 @@ fun ScaleJamScreen(
 }
 
 @Composable
-private fun InteractiveScaleFretboardCanvas(
+private fun ScaleFretboardCanvas(
     positions: List<ScaleNotePosition>,
     shouldShowDegrees: Boolean,
-    highlightedNoteId: String?,
-    onPluckNote: (ScaleNotePosition) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var hitTargets by remember { mutableStateOf<List<Pair<ScaleNotePosition, Offset>>>(emptyList()) }
     val labelPaint = remember {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create("sans-serif", Typeface.BOLD)
@@ -517,18 +491,7 @@ private fun InteractiveScaleFretboardCanvas(
         }
     }
 
-    Canvas(
-        modifier = modifier.pointerInput(positions) {
-            detectTapGestures { tap ->
-                val closest = hitTargets.minByOrNull { (_, pt) ->
-                    hypot(tap.x - pt.x, tap.y - pt.y)
-                }
-                if (closest != null && hypot(tap.x - closest.second.x, tap.y - closest.second.y) <= 42f) {
-                    onPluckNote(closest.first)
-                }
-            }
-        }
-    ) {
+    Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val openColWidth = w * 0.065f
@@ -615,7 +578,6 @@ private fun InteractiveScaleFretboardCanvas(
         // Scale Note Circles
         val dotRadius = (minOf(fretStep * 0.34f, boardHeight / 14.5f)).coerceIn(8.dp.toPx(), 15.dp.toPx())
         labelPaint.textSize = (dotRadius * 0.98f).coerceAtLeast(9.sp.toPx())
-        val targets = ArrayList<Pair<ScaleNotePosition, Offset>>(positions.size)
 
         for (pos in positions) {
             val y = stringYs[(pos.string - 1).coerceIn(0, 5)]
@@ -625,21 +587,8 @@ private fun InteractiveScaleFretboardCanvas(
                 nutX + (pos.fret - 0.5f) * fretStep
             }
             val center = Offset(x, y)
-            targets.add(pos to center)
 
-            val isTapped = pos.id == highlightedNoteId
-            val fill = when {
-                isTapped -> GuitarTheme.gold
-                pos.isRoot -> GuitarTheme.coralRose
-                else -> GuitarTheme.teal
-            }
-            if (isTapped) {
-                drawCircle(
-                    color = GuitarTheme.gold.copy(alpha = 0.35f),
-                    radius = dotRadius + 4.dp.toPx(),
-                    center = center
-                )
-            }
+            val fill = if (pos.isRoot) GuitarTheme.coralRose else GuitarTheme.teal
             drawCircle(color = fill, radius = dotRadius, center = center)
             drawCircle(color = Color.White, radius = dotRadius, center = center, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.5.dp.toPx()))
 
@@ -648,6 +597,5 @@ private fun InteractiveScaleFretboardCanvas(
             val textY = center.y - (labelPaint.descent() + labelPaint.ascent()) * 0.5f
             drawContext.canvas.nativeCanvas.drawText(label, center.x, textY, labelPaint)
         }
-        hitTargets = targets
     }
 }

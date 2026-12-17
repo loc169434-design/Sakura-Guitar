@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.gl3d
 
+import com.locnguyen.sakuraguitar.ui.localized
 import android.graphics.Paint
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
@@ -509,9 +510,9 @@ fun Highway3DCanvas(
             val groupKey = note.chordId ?: (-10_000 - note.id)
             if (emittedChordJudgements.add(groupKey)) {
                 val (label, pillTint) = when (grade) {
-                    HitGrade.PERFECT -> "Tuyệt!" to GuitarTheme.mint
-                    HitGrade.GOOD -> "Tốt!" to GuitarTheme.oceanBlue
-                    HitGrade.MISS -> "Trượt" to GuitarTheme.coralRose
+                    HitGrade.PERFECT -> localized("Tuyệt!", "Perfect!") to GuitarTheme.mint
+                    HitGrade.GOOD -> localized("Tốt!", "Good!") to GuitarTheme.oceanBlue
+                    HitGrade.MISS -> localized("Trượt", "Miss") to GuitarTheme.coralRose
                 }
                 judgements.add(
                     HighwayJudgement(
@@ -974,7 +975,7 @@ private fun DrawScope.drawBeatAndBarLines(
         if (isBar) {
             val barNumber = beatIdx / bpb + 1
             drawContext.canvas.nativeCanvas.drawText(
-                "Ô nhịp $barNumber",
+                localized("Ô nhịp $barNumber", "Bar $barNumber"),
                 xTop + 5f * d,
                 labelCenterY - barTextShift,
                 paints.barPaint

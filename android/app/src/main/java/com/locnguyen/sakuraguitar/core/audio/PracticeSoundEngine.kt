@@ -670,6 +670,14 @@ object PracticeSound {
         val tones = hashMapOf<Int, FloatArray>()
         var previousFrettedGrip: List<Int?>? = null
         val shift = capoFret.coerceIn(0, 12)
+        val stringOnsets = Array(6) { mutableListOf<Int>() }
+        for (event in lesson.events) {
+            for (note in event.notes) if (note.string in 1..6) {
+                stringOnsets[note.string - 1].add(event.startTick)
+            }
+        }
+        val onsetCursor = IntArray(6)
+        val mutedSound = RhythmPractice.mute()
 
         fun mix(sound: FloatArray, start: Int, duration: Int, gain: Float) {
             val count = minOf(sound.size, duration, samples.size - start)
@@ -702,13 +710,16 @@ object PracticeSound {
                 }
 
                 for (note in event.notes) {
-                    val midi = note.midi(lesson.tuningMidiByStringFromSixToOne) + shift
-                    val tone = tones.getOrPut(midi) {
-                        guitar(midi, safeRef, 1.8, instrument, sampleBank)
+                    val stringIndex = note.string - 1
+                    while (onsetCursor[stringIndex] < stringOnsets[stringIndex].size &&
+                        stringOnsets[stringIndex][onsetCursor[stringIndex]] <= event.startTick) {
+                        onsetCursor[stringIndex]++
                     }
-                    val nextTick = lesson.events.firstOrNull { later ->
-                        later.startTick > event.startTick && later.notes.any { it.string == note.string }
-                    }?.startTick ?: (window.last + 1)
+                    val nextTick = stringOnsets[stringIndex].getOrNull(onsetCursor[stringIndex]) ?: (window.last + 1)
+                    val tone = if (note.isMuted) mutedSound else {
+                        val midi = note.midi(lesson.tuningMidiByStringFromSixToOne) + shift
+                        tones.getOrPut(midi) { guitar(midi, safeRef, 1.8, instrument, sampleBank) }
+                    }
                     val strumOffset = if (event.chord == null) {
                         0
                     } else {
@@ -717,12 +728,16 @@ object PracticeSound {
                     }
                     val endTick = if (lesson.isFingerstyle) nextTick else event.startTick + event.durationTick
                     val duration = ((endTick - event.startTick).toDouble() * framesPerTick).toInt() - strumOffset
+                    val gain = 0.64f / sqrt(maxOf(1, event.notes.size).toFloat())
                     mix(
                         sound = tone,
                         start = start + strumOffset,
                         duration = duration,
-                        gain = 0.64f / sqrt(maxOf(1, event.notes.size).toFloat())
+                        gain = gain
                     )
+                    if (note.technique == com.locnguyen.sakuraguitar.core.model.TabTechnique.SLAP) {
+                        mix(mutedSound, start + strumOffset, duration, gain * 0.45f)
+                    }
                 }
             }
         }
@@ -791,7 +806,7 @@ object PracticeSound {
     private fun fretsListForEvent(event: TabEvent, capoShift: Int): List<Int?> {
         val frets = MutableList<Int?>(6) { null }
         for (note in event.notes) {
-            if (note.string in 1..6) {
+            if (note.string in 1..6 && !note.isMuted) {
                 frets[6 - note.string] = note.fret + capoShift
             }
         }
@@ -819,6 +834,10 @@ class PracticeSoundEngine(context: Context? = null) {
     private var activeTrack: AudioTrack? = null
     private var playbackJob: Job? = null
     private val overlayTracks = ArrayDeque<AudioTrack>()
+
+    fun playbackFrames(): Long = synchronized(trackLock) {
+        activeTrack?.playbackHeadPosition?.toLong()?.and(0xffffffffL) ?: 0L
+    }
 
     var defaultInstrument: GuitarInstrument = GuitarInstrument.ACOUSTIC
     var referenceA4: Int = 440
@@ -859,29 +878,6 @@ class PracticeSoundEngine(context: Context? = null) {
         val idx = (6 - string).coerceIn(0, tuning.lastIndex)
         val midi = tuning[idx] + fret + capoFret.coerceAtLeast(0)
         playNote(midi = midi, reference = reference, length = length, instrument = instrument)
-    }
-
-    fun playOverlayNote(
-        string: Int,
-        fret: Int,
-        capoFret: Int = 0,
-        reference: Int = referenceA4,
-        length: Double = 1.15,
-        instrument: GuitarInstrument = defaultInstrument,
-        tuning: List<Int> = GuitarTuning.STANDARD.pitches
-    ) {
-        val idx = (6 - string).coerceIn(0, tuning.lastIndex)
-        val midi = tuning[idx] + fret + capoFret.coerceAtLeast(0)
-        scope.launch {
-            val raw = PracticeSound.guitar(
-                midi = midi,
-                reference = reference.coerceIn(435, 445),
-                length = length,
-                instrument = instrument,
-                sampleBank = sampleBank
-            )
-            playOverlaySamplesInternal(PracticeSound.applySmallRoomReverb(raw))
-        }
     }
 
     fun playOverlayChord(
@@ -1237,14 +1233,14 @@ class PracticeSoundEngine(context: Context? = null) {
             track.play()
             _isPlaying.value = true
             val chunkShorts = 2048
-            do {
+            playback@ do {
                 var cursor = 0
                 while (cursor < pcm16.size) {
                     val current = synchronized(trackLock) { activeTrack }
                     if (current !== track) return
                     val toWrite = minOf(chunkShorts, pcm16.size - cursor)
                     val written = track.write(pcm16, cursor, toWrite)
-                    if (written <= 0) break
+                    if (written <= 0) break@playback
                     cursor += written
                     if (timeline != null) {
                         val posSec = cursor.toDouble() / PracticeSound.SAMPLE_RATE
@@ -1294,26 +1290,21 @@ class PracticeSoundEngine(context: Context? = null) {
                 .build()
         }.getOrNull() ?: return
 
-        var evicted: AudioTrack? = null
-        synchronized(overlayLock) {
-            if (overlayTracks.size >= MAX_OVERLAY_TRACKS) {
-                evicted = overlayTracks.removeFirst()
-            }
-            overlayTracks.addLast(track)
-        }
-        evicted?.let { safeReleaseTrack(it) }
-
-        track.write(pcm16, 0, pcm16.size)
-        track.play()
-
-        val durationMs = ((pcm16.size.toDouble() / PracticeSound.SAMPLE_RATE) * 1000.0).toLong()
-        delay(durationMs + 40L)
-
-        val shouldRelease = synchronized(overlayLock) {
-            overlayTracks.remove(track)
-        }
-        if (shouldRelease) {
+        if (track.write(pcm16, 0, pcm16.size) != pcm16.size) {
             safeReleaseTrack(track)
+            return
+        }
+        val evicted = synchronized(overlayLock) {
+            val old = if (overlayTracks.size >= MAX_OVERLAY_TRACKS) overlayTracks.removeFirst() else null
+            overlayTracks.addLast(track)
+            track.play()
+            old
+        }
+        evicted?.let(::safeReleaseTrack)
+        try {
+            delay(pcm16.size * 1000L / PracticeSound.SAMPLE_RATE_INT + 40L)
+        } finally {
+            if (synchronized(overlayLock) { overlayTracks.remove(track) }) safeReleaseTrack(track)
         }
     }
 

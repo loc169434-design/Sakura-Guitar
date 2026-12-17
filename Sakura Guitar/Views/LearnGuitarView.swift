@@ -1,8 +1,10 @@
 import SwiftUI
+import UserNotifications
 
 struct LearnGuitarView: View {
     let curriculum: Curriculum?
     let completed: Set<String>
+    let audio: GuitarAudio
     var streakSummary: WarmupSummary? = nil
     var starStore: StarProgressStore = StarProgressStore()
     var heartsState: HeartsState = HeartsState()
@@ -95,8 +97,28 @@ struct LearnGuitarView: View {
             let contentWidth = max(320, min(GuitarTheme.canvasMaxWidth, geo.size.width - hPad * 2))
             let leftWidth = isCompactHeight
                 ? min(302, max(246, contentWidth * 0.36))
-                : min(410, max(320, contentWidth * 0.37))
+                : min(410, max(258, contentWidth * 0.37))
 
+            if geo.size.width < 620 && !isCompactHeight {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 12) {
+                        QuickTunerView(audio: audio)
+                        focalSubLessonCard(isCompactHeight: false)
+                        PracticePlanCard(summary: streakSummary ?? WarmupStore.loadSummary(), open: onOpenStreak)
+                        shortcuts(isCompactHeight: true)
+                        difficultyTierBar(isCompactHeight: false)
+                        LazyVGrid(columns: chapterGridColumns(contentWidth: contentWidth), spacing: 12) {
+                            ForEach(filteredUnits, id: \.id) { unit in
+                                chapterCard(unit: unit, index: unitIndex(unit), compact: false)
+                            }
+                            if selectedTier == nil, let chords = curriculum?.chords, !chords.isEmpty {
+                                chordLibraryChapterCard(chordsCount: chords.count, compact: false)
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                }
+            } else {
             HStack(alignment: .top, spacing: isCompactHeight ? 14 : 22) {
                 leftFocalColumn(isCompactHeight: isCompactHeight)
                     .frame(width: leftWidth)
@@ -108,6 +130,7 @@ struct LearnGuitarView: View {
             .padding(.horizontal, hPad)
             .padding(.vertical, vPad)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            }
         }
         .foregroundStyle(GuitarTheme.ink)
         .background(GuitarTheme.background.ignoresSafeArea())
@@ -117,47 +140,14 @@ struct LearnGuitarView: View {
     // MARK: - Left Zone: Focal Lesson Card + 3 Clean Monochrome Pills + Daily Streak
 
     private func leftFocalColumn(isCompactHeight: Bool) -> some View {
-        let overview = WarmupStore.dailyOverview(curriculum: curriculum, completed: completed)
         let summary = streakSummary ?? WarmupStore.loadSummary()
-        let reviewTitle: String = if summary.passedToday {
-            "Ôn thêm"
-        } else if let due = overview?.dueCount {
-            "Ôn (\(due))"
-        } else {
-            "Ôn tập"
-        }
-
         return ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: isCompactHeight ? 8 : 12) {
                 focalSubLessonCard(isCompactHeight: isCompactHeight)
+                QuickTunerView(audio: audio)
 
-                HStack(spacing: 8) {
-                    quickShortcutPill(
-                        title: reviewTitle,
-                        icon: .refresh,
-                        isCompactHeight: isCompactHeight
-                    ) {
-                        open(.warmup)
-                    }
-
-                    quickShortcutPill(
-                        title: "Lộ trình",
-                        icon: .calendarPlan,
-                        isCompactHeight: isCompactHeight
-                    ) {
-                        open(.program)
-                    }
-
-                    quickShortcutPill(
-                        title: "Trình độ",
-                        icon: .targetFront,
-                        isCompactHeight: isCompactHeight
-                    ) {
-                        open(.placement)
-                    }
-                }
-
-                todaySummaryCard(overview: overview, summary: summary, isCompactHeight: isCompactHeight)
+                PracticePlanCard(summary: summary, open: onOpenStreak)
+                shortcuts(isCompactHeight: isCompactHeight)
             }
             .padding(.bottom, isCompactHeight ? 6 : 2)
         }
@@ -220,74 +210,12 @@ struct LearnGuitarView: View {
         .guitarCard(padding: isCompactHeight ? 11 : 15, radius: 22)
     }
 
-    private func todaySummaryCard(overview: WarmupEngine.DailyReviewOverview?, summary: WarmupSummary, isCompactHeight: Bool = false) -> some View {
+    private func shortcuts(isCompactHeight: Bool) -> some View {
         HStack(spacing: 8) {
-            Button(action: onOpenStreak) {
-                HStack(spacing: 8) {
-                    ZStack {
-                        Circle()
-                            .fill(summary.activeToday ? GuitarTheme.amberSoft : GuitarTheme.surfaceMuted)
-                            .frame(width: isCompactHeight ? 28 : 32, height: isCompactHeight ? 28 : 32)
-                        SakuraIcon(
-                            .flame,
-                            size: isCompactHeight ? 15 : 17,
-                            color: summary.activeToday ? GuitarTheme.starGold : GuitarTheme.inkSecondary
-                        )
-                    }
-
-                    HStack(spacing: 5) {
-                        Text(summary.passedToday ? "Đã ôn hôm nay" : "\(summary.streakDays) ngày")
-                            .font(.system(isCompactHeight ? .caption : .subheadline, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(GuitarTheme.ink)
-                            .lineLimit(1)
-                            .fixedSize(horizontal: true, vertical: false)
-
-                        if summary.passedToday {
-                            SakuraIcon(.check, size: 13, color: GuitarTheme.primary)
-                        }
-                    }
-                }
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(summary.passedToday ? "Đã ôn hôm nay, chuỗi \(summary.streakDays) ngày" : "Chuỗi \(summary.streakDays) ngày")
-
-            if !isCompactHeight, let weak = overview?.weakestSkillLabel {
-                HStack(spacing: 4) {
-                    SakuraIcon(.sparkles, size: 11, color: GuitarTheme.chipInactiveText)
-                    Text(weak)
-                        .font(.system(size: 10.5, weight: .semibold, design: .rounded))
-                        .lineLimit(1)
-                }
-                .foregroundStyle(GuitarTheme.chipInactiveText)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(GuitarTheme.surfaceMuted, in: Capsule())
-            }
-
-            Spacer(minLength: 4)
-
-            Button {
-                open(.warmup)
-            } label: {
-                HStack(spacing: 5) {
-                    Text("Ôn")
-                    SakuraIcon(.back, size: 12, color: summary.passedToday ? GuitarTheme.ink : .white)
-                        .scaleEffect(x: -1, y: 1)
-                }
-                .font(.system(.caption, design: .rounded, weight: .bold))
-                .foregroundStyle(summary.passedToday ? GuitarTheme.ink : .white)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 7)
-                .background(summary.passedToday ? GuitarTheme.surfaceMuted : GuitarTheme.chipActive, in: Capsule())
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Vào ôn bài mỗi ngày")
+            quickShortcutPill(title: String(localized: "Ôn tập"), icon: .refresh, isCompactHeight: isCompactHeight) { open(.warmup) }
+            quickShortcutPill(title: String(localized: "Lộ trình"), icon: .calendarPlan, isCompactHeight: isCompactHeight) { open(.program) }
+            quickShortcutPill(title: String(localized: "Trình độ"), icon: .targetFront, isCompactHeight: isCompactHeight) { open(.placement) }
         }
-        .guitarCard(padding: isCompactHeight ? 8 : 11, radius: 18)
     }
 
     private func quickShortcutPill(
@@ -384,7 +312,7 @@ struct LearnGuitarView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 7) {
                 SakuraFilterChip(
-                    title: "Tất cả",
+                    title: String(localized: "Tất cả"),
                     isSelected: selectedTier == nil,
                     compact: isCompactHeight
                 ) {
@@ -421,7 +349,7 @@ struct LearnGuitarView: View {
     }
 
     private func chapterGridColumns(contentWidth: CGFloat) -> [GridItem] {
-        let cols = contentWidth < 900 ? 2 : 3
+        let cols = contentWidth < 1100 ? 2 : 3
         return Array(repeating: GridItem(.flexible(), spacing: 14, alignment: .top), count: cols)
     }
 
@@ -438,7 +366,7 @@ struct LearnGuitarView: View {
                 ZStack(alignment: .topLeading) {
                     LessonArtView(
                         spec: LessonArtwork.coverSpec(forUnit: unit.id),
-                        height: compact ? 104 : 138,
+                        height: compact ? 104 : (UIDevice.current.userInterfaceIdiom == .pad ? 176 : 124),
                         cornerRadius: 14,
                         tint: coverTint,
                         fallbackIcon: unit.icon
@@ -459,7 +387,7 @@ struct LearnGuitarView: View {
                     Text(unit.title)
                         .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold))
                         .foregroundStyle(GuitarTheme.ink)
-                        .lineLimit(1)
+                        .lineLimit(2).minimumScaleFactor(0.86)
 
                     Spacer(minLength: 4)
 
@@ -499,7 +427,7 @@ struct LearnGuitarView: View {
                 ZStack(alignment: .topLeading) {
                     LessonArtView(
                         spec: LessonArtwork.coverSpec(forUnit: "chord-library"),
-                        height: compact ? 104 : 138,
+                        height: compact ? 104 : (UIDevice.current.userInterfaceIdiom == .pad ? 176 : 124),
                         cornerRadius: 14,
                         tint: GuitarTheme.teal,
                         fallbackIcon: "square.grid.3x3.fill"
@@ -570,10 +498,90 @@ struct LearnGuitarView: View {
 extension DifficultyTier {
     var cleanName: String {
         switch self {
-        case .beginner: "Nhập môn"
-        case .elementary: "Cơ bản"
-        case .intermediate: "Trung cấp"
-        case .advanced: "Nâng cao"
+        case .beginner: String(localized: "Nhập môn")
+        case .elementary: String(localized: "Cơ bản")
+        case .intermediate: String(localized: "Trung cấp")
+        case .advanced: String(localized: "Nâng cao")
         }
+    }
+}
+
+private struct PracticePlanCard: View {
+    let summary: WarmupSummary
+    let open: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage("practice.dailyReminder.v1") private var minutes = -1
+    @State private var editing = false
+    @State private var failed = false
+    @State private var chosen = Date.now
+    @State private var lit = false
+    private let identifier = "practice.dailyReminder.v1"
+    private var vi: Bool { Locale.preferredLanguages.first?.hasPrefix("vi") == true }
+    private var time: Date {
+        let value = minutes < 0 ? 1140 : minutes
+        return Calendar.current.date(bySettingHour: value / 60, minute: value % 60, second: 0, of: .now) ?? .now
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: open) {
+                HStack(spacing: 7) {
+                    SakuraIcon(.flame, size: 21, color: summary.activeToday || summary.streakDays > 0 ? GuitarTheme.starGold : GuitarTheme.inkSecondary)
+                        .scaleEffect(lit || reduceMotion || !summary.activeToday ? 1 : 0.72)
+                    Text(vi ? "\(summary.streakDays) ngày" : (summary.streakDays == 1 ? "1 day" : "\(summary.streakDays) days"))
+                        .contentTransition(.numericText())
+                    if summary.activeToday { SakuraIcon(.check, size: 13, color: GuitarTheme.primary) }
+                }.padding(.horizontal, 8).frame(minHeight: 44).contentShape(Rectangle())
+            }
+            Spacer(minLength: 0)
+            Button {
+                chosen = time
+                editing = true
+            } label: {
+                HStack(spacing: 7) {
+                    SakuraIcon(.calendarPlan, size: 17, color: GuitarTheme.primary)
+                    Text(minutes < 0 ? (vi ? "Nhắc tập" : "Remind me") : time.formatted(date: .omitted, time: .shortened))
+                }.foregroundStyle(GuitarTheme.primary).padding(.horizontal, 13).frame(minHeight: 46)
+                    .background(GuitarTheme.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
+            }
+        }
+        .font(.system(.subheadline, design: .rounded, weight: .bold)).buttonStyle(.plain)
+        .guitarCard(padding: 6, radius: 17)
+        .onAppear { withAnimation(reduceMotion ? nil : .spring(duration: 0.52, bounce: 0.42)) { lit = true } }
+        .sheet(isPresented: $editing) {
+            VStack(spacing: 10) {
+                Text(vi ? "Nhắc tập mỗi ngày" : "Daily practice").font(.headline)
+                DatePicker("", selection: $chosen, displayedComponents: .hourAndMinute)
+                    .datePickerStyle(.wheel).labelsHidden()
+                Button(vi ? "Lưu" : "Save") { Task { await schedule() } }
+                    .buttonStyle(GuitarButtonStyle(primary: true, minHeight: 48, radius: 14))
+                if minutes >= 0 {
+                    Button(vi ? "Tắt nhắc tập" : "Turn off reminder", role: .destructive) {
+                        UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [identifier])
+                        minutes = -1
+                        editing = false
+                    }.frame(minHeight: 44)
+                }
+            }.padding(20).presentationDetents([.height(430), .large])
+            .alert(vi ? "Không thể đặt nhắc tập. Hãy kiểm tra quyền thông báo." : "Couldn’t schedule practice. Check notification permissions.", isPresented: $failed) {
+                Button("OK") { }
+            }
+        }
+    }
+
+    @MainActor private func schedule() async {
+        let center = UNUserNotificationCenter.current()
+        do {
+            guard try await center.requestAuthorization(options: [.alert, .sound]) else { failed = true; return }
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: chosen)
+            let content = UNMutableNotificationContent()
+            content.title = "Sakura Guitar"
+            content.body = vi ? "Đến giờ tập đàn rồi." : "Time to practise guitar."
+            content.sound = .default
+            try await center.add(UNNotificationRequest(identifier: identifier, content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: true)))
+            minutes = (parts.hour ?? 0) * 60 + (parts.minute ?? 0)
+            editing = false
+        } catch { failed = true }
     }
 }

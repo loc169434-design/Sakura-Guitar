@@ -44,6 +44,7 @@ struct PlacementTestView: View {
 
     // Mic tracking
     @State private var micTaken = false
+    @State private var placementAttempts = AttemptGate()
     @State private var targetIdx = 0
     @State private var streak = 0
     @State private var timerProgress: Double = 0
@@ -135,19 +136,31 @@ struct PlacementTestView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onDisappear {
             taskToken = UUID()
+            placementAttempts.invalidate()
             audio.stop()
         }
-        .onChange(of: audio.reading) { _, reading in
-            handleReading(reading)
-        }
-        .onChange(of: audio.onsets) { _, _ in
-            handleOnset()
-        }
-        .onChange(of: audio.chroma?.bins ?? []) { _, _ in
-            if case .micStrum = phase,
-               let onsetTime = audio.lastOnsetTime,
-               CACurrentMediaTime() - onsetTime <= 0.28 {
-                tryRecordChordStrum(at: onsetTime)
+        .onChange(of: audio.analysisFrame) { _, frame in
+            guard let frame, let attackID = frame.attackId, let attackTime = frame.attackTime,
+                  CACurrentMediaTime() - frame.captureTime <= AttemptGate.maximumEvidenceDelay,
+                  placementAttempts.canEvaluate(sessionID: frame.sessionId, attackID: attackID,
+                      attackTime: attackTime, captureTime: frame.captureTime,
+                      discontinuity: frame.discontinuity) else { return }
+            switch phase {
+            case .micOpen, .micFretted:
+                handleReading(frame.reading, attackID: attackID)
+            case .micMelody:
+                let elapsed = max(0, attackTime - melodyStartTime)
+                let midi = frame.reading.map { Pitch.midi($0.frequency, reference: frame.referenceA4) }
+                if melodyScorer?.input(time: elapsed, midi: midi, isOnset: true) != nil {
+                    placementAttempts.consume(attackID: attackID)
+                    micTaken = true
+                }
+            case .micStrum:
+                // This part measures rhythm. PlayAlong separately requires chord evidence.
+                placementAttempts.consume(attackID: attackID)
+                recordRhythmAttack(at: attackTime)
+            default:
+                break
             }
         }
         .confirmationDialog("Thoát bài kiểm tra trình độ?", isPresented: $showExitConfirm, titleVisibility: .visible) {
@@ -696,6 +709,7 @@ struct PlacementTestView: View {
     // MARK: - Mic Task Runners
 
     private func startMicOpen() {
+        placementAttempts.begin(notBefore: CACurrentMediaTime())
         phase = .micOpen
         targetIdx = 0
         streak = 0
@@ -720,6 +734,7 @@ struct PlacementTestView: View {
     }
 
     private func startMicFretted() {
+        placementAttempts.begin(notBefore: CACurrentMediaTime())
         phase = .micFretted
         targetIdx = 0
         streak = 0
@@ -761,6 +776,7 @@ struct PlacementTestView: View {
         let scorer = PlayAlongScorer(track: PlayTrack(lesson: lesson))
         melodyScorer = scorer
         melodyStartTime = CACurrentMediaTime()
+        placementAttempts.begin(notBefore: melodyStartTime)
         if audio.mode != .listening { audio.listen() }
 
         let token = UUID()
@@ -770,7 +786,7 @@ struct PlacementTestView: View {
             while taskToken == token {
                 let elapsed = CACurrentMediaTime() - melodyStartTime
                 melodyBeat = elapsed * Double(task.tempo) / 60.0
-                _ = melodyScorer?.advance(to: elapsed)
+                _ = melodyScorer?.advance(to: elapsed - AttemptGate.maximumEvidenceDelay)
                 if elapsed >= totalDuration || melodyScorer?.isFinished == true {
                     if let s = melodyScorer {
                         melodyHits = s.summary.perfect + s.summary.good
@@ -785,6 +801,7 @@ struct PlacementTestView: View {
     }
 
     private func startMicStrum() {
+        placementAttempts.begin(notBefore: CACurrentMediaTime())
         phase = .micStrum
         strumOnsets.removeAll()
         strumSuccess = false
@@ -816,7 +833,7 @@ struct PlacementTestView: View {
         }
     }
 
-    private func handleReading(_ reading: PitchReading?) {
+    private func handleReading(_ reading: PitchReading?, attackID: Int64) {
         guard let reading else {
             streak = 0
             return
@@ -831,6 +848,7 @@ struct PlacementTestView: View {
             if Pitch.midi(reading.frequency, reference: ref) == targetMidi && cents <= 50 {
                 streak += 1
                 if streak >= 3 {
+                    placementAttempts.consume(attackID: attackID)
                     micTaken = true
                     openHits += 1
                     streak = 0
@@ -854,6 +872,7 @@ struct PlacementTestView: View {
             if Pitch.midi(reading.frequency, reference: ref) == targetMidi && cents <= 50 {
                 streak += 1
                 if streak >= 3 {
+                    placementAttempts.consume(attackID: attackID)
                     micTaken = true
                     frettedHits += 1
                     streak = 0
@@ -869,36 +888,14 @@ struct PlacementTestView: View {
                 streak = 0
             }
 
-        case .micMelody:
-            let elapsed = max(0, CACurrentMediaTime() - melodyStartTime - 0.06)
-            if let hit = melodyScorer?.input(time: elapsed, midi: Pitch.midi(reading.frequency, reference: ref), isOnset: false),
-               (hit.grade == .perfect || hit.grade == .good) {
-                micTaken = true
-            }
-
         default:
             break
         }
     }
 
-    private func tryRecordChordStrum(at onsetTime: TimeInterval) {
-        guard let chroma = audio.chroma else { return }
-        let targetShapes = curriculum.placement.micTasks.strum.chords.compactMap { name in
-            curriculum.chords.first(where: { $0.name == name })
-        }
-        guard !targetShapes.isEmpty else { return }
-        let matchesChord = targetShapes.contains { shape in
-            let pcs = ChordRecognizer.pitchClasses(frets: shape.frets)
-            return ChordRecognizer.matches(chroma: chroma.bins, pitchClasses: pcs, threshold: 0.45).matched
-        }
-        guard matchesChord else { return }
-
-        if let last = strumOnsets.last {
-            guard onsetTime - last >= 0.85 else { return }
-            strumOnsets.append(onsetTime)
-        } else {
-            strumOnsets.append(onsetTime)
-        }
+    private func recordRhythmAttack(at onsetTime: TimeInterval) {
+        if let last = strumOnsets.last, onsetTime - last < 0.85 { return }
+        strumOnsets.append(onsetTime)
         micTaken = true
         if strumOnsets.count >= 2 && !strumSuccess {
             strumSuccess = true
@@ -906,28 +903,9 @@ struct PlacementTestView: View {
         }
     }
 
-    private func handleOnset() {
-        let ref = safeReferenceA4
-        switch phase {
-        case .micMelody:
-            let elapsed = max(0, (audio.lastOnsetTime ?? CACurrentMediaTime()) - melodyStartTime - 0.06)
-            let midi = audio.reading.map { Pitch.midi($0.frequency, reference: ref) }
-            if let hit = melodyScorer?.input(time: elapsed, midi: midi, isOnset: true),
-               (hit.grade == .perfect || hit.grade == .good) {
-                micTaken = true
-            }
-
-        case .micStrum:
-            let now = audio.lastOnsetTime ?? CACurrentMediaTime()
-            tryRecordChordStrum(at: now)
-
-        default:
-            break
-        }
-    }
-
     private func finalizeResult() {
         taskToken = UUID()
+        placementAttempts.invalidate()
         audio.stop()
 
         let meanTime = responseTimes.isEmpty ? 5.0 : responseTimes.reduce(0, +) / Double(responseTimes.count)

@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.feature.studio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -89,16 +90,16 @@ enum class MetronomeMeter(
 }
 
 enum class MetronomeSubdivision(val label: String, val multiplier: Int) {
-    SINGLE("♩ Đơn", 1),
-    EIGHTH("♪ Đôi", 2),
-    TRIPLET("3 Liên ba", 3),
-    SIXTEENTH("♬ Chùm 4", 4)
+    SINGLE(localized("♩ Đơn", "♩ Quarter"), 1),
+    EIGHTH(localized("♪ Đôi", "♪ Eighth"), 2),
+    TRIPLET(localized("3 Liên ba", "3 Triplets"), 3),
+    SIXTEENTH(localized("♬ Chùm 4", "♬ Sixteenth"), 4)
 }
 
 enum class AutoSpeedUpOption(val label: String, val bpmStepPerFourBars: Int) {
-    OFF("Tắt", 0),
-    PLUS_TWO("+2 BPM / 4 ô", 2),
-    PLUS_FIVE("+5 BPM / 4 ô", 5)
+    OFF(localized("Tắt", "Off"), 0),
+    PLUS_TWO(localized("+2 BPM / 4 ô", "+2 BPM / 4 bars"), 2),
+    PLUS_FIVE(localized("+5 BPM / 4 ô", "+5 BPM / 4 bars"), 5)
 }
 
 sealed interface MetronomeIntent {
@@ -128,12 +129,12 @@ data class MetronomeUiState(
 ) {
     val italianTempoMarking: String
         get() = when {
-            tempoBpm < 60 -> "Largo · Rất chậm"
-            tempoBpm < 76 -> "Adagio · Thong thả"
-            tempoBpm < 108 -> "Andante · Vừa phải"
-            tempoBpm < 120 -> "Moderato · Nhịp nhàng"
+            tempoBpm < 60 -> localized("Largo · Rất chậm", "Largo · Very slow")
+            tempoBpm < 76 -> localized("Adagio · Thong thả", "Adagio · Slow")
+            tempoBpm < 108 -> localized("Andante · Vừa phải", "Andante · Walking pace")
+            tempoBpm < 120 -> localized("Moderato · Nhịp nhàng", "Moderato · Moderate")
             tempoBpm < 156 -> "Allegro · Nhanh vui"
-            else -> "Presto · Rất nhanh"
+            else -> localized("Presto · Rất nhanh", "Presto · Very fast")
         }
 }
 
@@ -319,13 +320,13 @@ fun MetronomeScreen(
                     GuitarBackButton(onClick = onBack)
                     Column {
                         Text(
-                            text = "Máy đếm nhịp (Metronome)",
+                            text = localized("Máy đếm nhịp (Metronome)", "Metronome"),
                             color = GuitarTheme.ink,
                             fontSize = 17.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         Text(
-                            text = "${uiState.italianTempoMarking} · Giữ nhịp đều cổ tay & ngón gảy",
+                            text = localized("${uiState.italianTempoMarking} · Giữ nhịp đều cổ tay & ngón gảy", "${uiState.italianTempoMarking} · Keep a steady pulse"),
                             color = GuitarTheme.inkSecondary,
                             fontSize = 11.sp
                         )
@@ -333,7 +334,7 @@ fun MetronomeScreen(
                 }
 
                 GuitarPillButton(
-                    text = "Chạm theo nhịp",
+                    text = localized("Chạm theo nhịp", "Tap tempo"),
                     icon = Icons.Rounded.TouchApp,
                     isSelected = false,
                     accent = GuitarTheme.gold,
@@ -475,7 +476,7 @@ fun MetronomeScreen(
                         )
 
                         GuitarTactileButton(
-                            text = if (uiState.isRunning) "Dừng nhịp" else "Bắt đầu đếm nhịp",
+                            text = if (uiState.isRunning) localized("Dừng nhịp", "Stop") else localized("Bắt đầu đếm nhịp", "Start metronome"),
                             icon = if (uiState.isRunning) Icons.Rounded.Stop else Icons.Rounded.PlayArrow,
                             color = if (uiState.isRunning) GuitarTheme.coralRose else GuitarTheme.primary,
                             lipColor = if (uiState.isRunning) Color(0xFFBE123C) else GuitarTheme.primaryLip,
@@ -501,7 +502,7 @@ fun MetronomeScreen(
                         // Meter & Accent First Beat
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Số chỉ nhịp & Phách mạnh",
+                                text = localized("Số chỉ nhịp & Phách mạnh", "Time signature & accents"),
                                 color = GuitarTheme.ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -523,7 +524,7 @@ fun MetronomeScreen(
                                     )
                                 }
                                 GuitarPillButton(
-                                    text = "Nhấn 1",
+                                    text = localized("Nhấn 1", "Accent 1"),
                                     isSelected = uiState.shouldAccentFirstBeat,
                                     accent = GuitarTheme.gold,
                                     onClick = {
@@ -538,7 +539,7 @@ fun MetronomeScreen(
                         // Subdivisions
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "Chia nhỏ phách (Subdivision)",
+                                text = localized("Chia nhỏ phách (Subdivision)", "Subdivision"),
                                 color = GuitarTheme.ink,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -575,7 +576,7 @@ fun MetronomeScreen(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "Tự động tăng tốc độ (Speed Trainer)",
+                                    text = localized("Tự động tăng tốc độ (Speed Trainer)", "Speed trainer"),
                                     color = GuitarTheme.ink,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.ExtraBold
@@ -600,7 +601,7 @@ fun MetronomeScreen(
                             }
                             if (uiState.autoSpeedUp != AutoSpeedUpOption.OFF) {
                                 Text(
-                                    text = "Đã đếm ${uiState.completedBars} ô nhịp · Cứ mỗi 4 ô nhịp tự tăng +${uiState.autoSpeedUp.bpmStepPerFourBars} BPM",
+                                    text = localized("Đã đếm ${uiState.completedBars} ô nhịp · Cứ mỗi 4 ô nhịp tự tăng +${uiState.autoSpeedUp.bpmStepPerFourBars} BPM", "${uiState.completedBars} bars · +${uiState.autoSpeedUp.bpmStepPerFourBars} BPM every 4 bars"),
                                     color = GuitarTheme.lavender,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
@@ -620,7 +621,7 @@ fun MetronomeScreen(
                                 .padding(10.dp)
                         ) {
                             Text(
-                                text = "Mẹo tập quạt chả: Đặt 70 BPM với chia đôi '♪ Đôi' — quạt XUỐNG vào tiếng phách chính và quạt LÊN vào tiếng phách phụ.",
+                                text = localized("Mẹo tập quạt chả: Đặt 70 BPM với chia đôi '♪ Đôi' — quạt XUỐNG vào tiếng phách chính và quạt LÊN vào tiếng phách phụ.", "Try 70 BPM with eighth notes. Strum down on each beat and up on the offbeat."),
                                 color = GuitarTheme.inkSecondary,
                                 fontSize = 11.sp,
                                 lineHeight = 15.sp

@@ -126,12 +126,12 @@ data class PlayTrack(
                 val beats = event.durationTick.toDouble() / tpb
                 maxBeat = maxOf(maxBeat, beat + beats)
 
-                val isChordGroup = event.notes.size > 1
+                val isChordGroup = event.notes.count { !it.isMuted } > 1
                 val groupId = if (isChordGroup) eventIdx else null
                 val groupNoteIds = mutableListOf<Int>()
                 val pitchClasses = linkedSetOf<Int>()
 
-                for (note in event.notes) {
+                for (note in event.notes.filterNot { it.isMuted }) {
                     val midi = note.midi(lesson.tuningMidiByStringFromSixToOne)
                     val playNote = PlayNote(
                         id = nextId,
@@ -296,16 +296,18 @@ class PlayAlongScorer(
         midi: Int?,
         isOnset: Boolean,
         chroma: List<Float>? = null,
-        strumDirection: StrumDirection? = null
+        strumDirection: StrumDirection? = null,
+        synthetic: Boolean = false
     ): PlayAlongHitOutcome? {
+        if (!isOnset || !time.isFinite()) return null
         val visitedChords = hashSetOf<Int>()
         val shift = capoFret.coerceIn(0, 12)
 
         for (note in track.notes) {
             if (mutableResults.containsKey(note.id)) continue
             val targetTime = songTimeForBeat(note.beat)
-            if (targetTime - 0.15 > time) break
-            if (time < targetTime - 0.15 || time > targetTime + 0.25) continue
+            if (targetTime - 0.15 > time + 1e-9) break
+            if (time + 1e-9 < targetTime - 0.15 || time > targetTime + 0.25 + 1e-9) continue
 
             val dt = abs(time - targetTime)
             val offsetMs = (time - targetTime) * 1000.0
@@ -315,22 +317,8 @@ class PlayAlongScorer(
             if (chordId != null) {
                 if (!visitedChords.add(chordId)) continue
                 val group = track.chords[chordId] ?: continue
-                if (!isOnset) continue
                 val expectedPcs = Hand3DPoseEngine.transposedPitchClasses(group.pitchClasses, capoFret = shift)
-                if (chroma != null) {
-                    val chromaMatches = ChordRecognizer.matches(
-                        chroma = chroma,
-                        pitchClasses = expectedPcs,
-                        threshold = 0.48f
-                    ).matched
-                    val midiMatches = midi?.let { expectedPcs.contains(((it % 12) + 12) % 12) } ?: false
-                    if (!chromaMatches && !midiMatches) continue
-                } else if (midi != null) {
-                    val pc = ((midi % 12) + 12) % 12
-                    if (!expectedPcs.contains(pc)) continue
-                } else {
-                    continue
-                }
+                if (!synthetic && !AttemptGate.hasChordEvidence(chroma, expectedPcs)) continue
 
                 val expectedStroke = group.stroke?.lowercase()
                 if (expectedStroke == "d" || expectedStroke == "u") {
@@ -365,6 +353,19 @@ class PlayAlongScorer(
             }
         }
         return null
+    }
+
+    /** Demo events carry synthetic evidence and never use microphone state. */
+    fun demoInput(note: PlayNote, time: Double): PlayAlongHitOutcome? {
+        val shift = capoFret.coerceIn(0, 12)
+        val group = note.chordId?.let { track.chords[it] }
+        val bins = group?.let {
+            val chroma = MutableList(12) { 0f }
+            Hand3DPoseEngine.transposedPitchClasses(it.pitchClasses, capoFret = shift)
+                .forEach { pc -> chroma[pc] = 1f }
+            chroma
+        }
+        return input(time, note.midi + shift, true, bins, StrumDirection.fromStroke(group?.stroke ?: note.stroke), synthetic = true)
     }
 
     fun advance(toTime: Double): List<PlayNote> {

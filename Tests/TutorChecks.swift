@@ -3,6 +3,8 @@ import Foundation
 enum TutorChecks {
     static func run() {
         let seeds = -5..<20
+        let vi = Locale.preferredLanguages.first?.hasPrefix("vi") == true
+        let pattern = vi ? "xuống, xuống, lên, lên, xuống, lên" : "down, down, up, up, down, up"
 
         // 1. All lines non-empty & no back-to-back repeats over consecutive seeds
         for seed in seeds {
@@ -46,7 +48,7 @@ enum TutorChecks {
         }
 
         // Streak milestones mention streak number
-        precondition(TutorScript.correct(streak: 3, seed: 0).contains("3") || TutorScript.correct(streak: 3, seed: 0).lowercased().contains("ba"))
+        precondition(TutorScript.correct(streak: 3, seed: 0).contains("3") || TutorScript.correct(streak: 3, seed: 0).lowercased().contains(vi ? "ba" : "three"))
         precondition(TutorScript.correct(streak: 5, seed: 0).contains("5"))
         precondition(TutorScript.correct(streak: 10, seed: 0).contains("10"))
 
@@ -69,11 +71,11 @@ enum TutorChecks {
             style: "pop",
             strokes: ["d", "d", "u", "u", "d", "u"],
             seed: 0
-        ).contains("xuống, xuống, lên, lên, xuống, lên"))
+        ).contains(pattern))
 
         // 2. strumCount mapping
-        precondition(TutorScript.strumCount(strokes: ["d", "d", "u", "u", "d", "u"]) == "xuống, xuống, lên, lên, xuống, lên")
-        precondition(TutorScript.strumCount(strokes: ["D", "U"]) == "xuống, lên")
+        precondition(TutorScript.strumCount(strokes: ["d", "d", "u", "u", "d", "u"]) == pattern)
+        precondition(TutorScript.strumCount(strokes: ["D", "U"]) == (vi ? "xuống, lên" : "down, up"))
         precondition(TutorScript.strumCount(strokes: []).isEmpty)
 
         // 3. Every style key has a non-empty one-line explanation

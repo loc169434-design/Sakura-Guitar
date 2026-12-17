@@ -580,7 +580,7 @@ struct GuitarBackButton: View {
     let title: String
     let action: (() -> Void)?
 
-    init(_ title: String = "Quay lại", action: (() -> Void)? = nil) {
+    init(_ title: String = String(localized: "Quay lại"), action: (() -> Void)? = nil) {
         self.title = title
         self.action = action
     }

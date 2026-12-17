@@ -57,13 +57,14 @@ struct LessonPracticeView: View {
     private var activeEvent: TabEvent? {
         if let coach, lesson.events.indices.contains(coach.eventIndex) { return lesson.events[coach.eventIndex] }
         if let tick = audio.tick {
-            return lesson.events.last { $0.startTick <= tick && tick < $0.startTick + $0.durationTick }
+            guard let event = lesson.event(atOrBefore: tick), tick < event.startTick + event.durationTick else { return nil }
+            return event
         }
         return lesson.events.first { $0.startTick == selectedTick }
     }
 
     private var previewEvent: TabEvent? {
-        activeEvent ?? lesson.events.first { lesson.ticks(in: bar).contains($0.startTick) } ?? lesson.events.first
+        activeEvent ?? lesson.events(in: bar).first ?? lesson.events.first
     }
 
     var body: some View {
@@ -733,9 +734,11 @@ struct LessonPracticeView: View {
                         .accessibilityLabel("Ô nhịp tiếp theo")
                     Spacer()
                 }
-                GuitarScoreView(lesson: lesson, bar: bar, notation: notation, highlightedTick: scoreHighlight) { event in
+                GuitarScoreView(lesson: lesson, bar: bar, notation: notation, highlightedTick: scoreHighlight,
+                                scrollThrough: true) { event in
                     guard !playing, coach == nil else { return }
                     selectedTick = event.id
+                    bar = event.startTick / lesson.ticksPerBar
                 }
             }
         } trailing: {
@@ -763,7 +766,7 @@ struct LessonPracticeView: View {
         return BentoCard("Các ô nhịp", icon: "rectangle.grid.1x2", tint: GuitarTheme.teal) {
             LazyVGrid(columns: thumbColumns, spacing: 8) {
                 ForEach(0..<lesson.barCount, id: \.self) { barIndex in
-                    let barEvents = lesson.events.filter { lesson.ticks(in: barIndex).contains($0.startTick) }
+                    let barEvents = Array(lesson.events(in: barIndex))
                     let chordNames = Array(Set(barEvents.compactMap(\.chord))).sorted()
                     let isSelected = barIndex == bar
                     Button {

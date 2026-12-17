@@ -18,9 +18,7 @@ final class VoiceTutor {
         return min(0.6, max(0.4, stored))
     }
 
-    var hasVietnameseVoice: Bool {
-        Self.resolveVietnameseVoice() != nil
-    }
+    var hasTutorVoice: Bool { Self.resolveTutorVoice() != nil }
 
     private(set) var isSpeaking = false
 
@@ -62,6 +60,8 @@ final class VoiceTutor {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
 
+        guard let voice = Self.resolveTutorVoice() else { return }
+
         configureAudioSessionIfNeeded()
 
         if interrupt, synthesizer.isSpeaking || isSpeaking {
@@ -69,7 +69,7 @@ final class VoiceTutor {
         }
 
         let utterance = AVSpeechUtterance(string: trimmed)
-        utterance.voice = Self.resolveVietnameseVoice()
+        utterance.voice = voice
         utterance.rate = Float(rate)
         utterance.pitchMultiplier = 1.0
         currentUtterance = utterance
@@ -119,24 +119,31 @@ final class VoiceTutor {
         try? session.setActive(false, options: .notifyOthersOnDeactivation)
     }
 
-    private static func resolveVietnameseVoice() -> AVSpeechSynthesisVoice? {
-        let viVoices = AVSpeechSynthesisVoice.speechVoices().filter {
-            $0.language.lowercased().hasPrefix("vi")
+    private static func resolveTutorVoice() -> AVSpeechSynthesisVoice? {
+        let language = Locale.preferredLanguages.first?
+            .split(separator: "-")
+            .first
+            .map(String.init)?
+            .lowercased()
+        if language == "vi" {
+            return bestVoice(prefix: "vi")
         }
-        if let best = viVoices.max(by: { lhs, rhs in
-            if lhs.quality.rawValue != rhs.quality.rawValue {
-                return lhs.quality.rawValue < rhs.quality.rawValue
+        return bestVoice(prefix: "en")
+    }
+
+    private static func bestVoice(prefix: String) -> AVSpeechSynthesisVoice? {
+        AVSpeechSynthesisVoice.speechVoices()
+            .filter { $0.language.lowercased().hasPrefix(prefix) }
+            .max { lhs, rhs in
+                if lhs.quality.rawValue != rhs.quality.rawValue {
+                    return lhs.quality.rawValue < rhs.quality.rawValue
+                }
+                let preferredCode = prefix == "vi" ? "vi-VN" : "en-US"
+                let lhsExact = lhs.language.caseInsensitiveCompare(preferredCode) == .orderedSame
+                let rhsExact = rhs.language.caseInsensitiveCompare(preferredCode) == .orderedSame
+                if lhsExact != rhsExact { return !lhsExact && rhsExact }
+                return lhs.name > rhs.name
             }
-            let lhsExact = lhs.language.caseInsensitiveCompare("vi-VN") == .orderedSame
-            let rhsExact = rhs.language.caseInsensitiveCompare("vi-VN") == .orderedSame
-            if lhsExact != rhsExact {
-                return !lhsExact && rhsExact
-            }
-            return lhs.name > rhs.name
-        }) {
-            return best
-        }
-        return AVSpeechSynthesisVoice(language: "vi-VN")
     }
 }
 

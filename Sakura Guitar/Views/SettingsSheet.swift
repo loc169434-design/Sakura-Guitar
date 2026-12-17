@@ -87,9 +87,9 @@ struct SettingsSheet: View {
                     .disabled(!voiceEnabled)
                     .listRowBackground(GuitarTheme.surface)
 
-                    if !VoiceTutor.shared.hasVietnameseVoice {
+                    if !VoiceTutor.shared.hasTutorVoice {
                         GuitarNotice(
-                            message: "Thiết bị chưa cài giọng tiếng Việt; đang dùng giọng mặc định.",
+                            message: String(localized: "Chưa có giọng đọc ngoại tuyến. Bạn vẫn có thể xem hướng dẫn."),
                             icon: "exclamationmark.triangle"
                         )
                         .listRowBackground(GuitarTheme.surface)

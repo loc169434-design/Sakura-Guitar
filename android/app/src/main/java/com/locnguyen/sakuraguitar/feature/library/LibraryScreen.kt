@@ -1,5 +1,8 @@
 package com.locnguyen.sakuraguitar.feature.library
 
+import com.locnguyen.sakuraguitar.ui.localized
+import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -32,6 +36,8 @@ import androidx.compose.material.icons.rounded.Clear
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,12 +45,17 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,8 +68,10 @@ import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.GuitarLesson
 import com.locnguyen.sakuraguitar.core.progression.LessonArtwork
 import com.locnguyen.sakuraguitar.core.progression.LessonCoverStyle
+import com.locnguyen.sakuraguitar.core.progression.TabScanQuotaStore
 import com.locnguyen.sakuraguitar.ui.ComposerAssetPortrait
 import com.locnguyen.sakuraguitar.ui.GuitarCard
+import com.locnguyen.sakuraguitar.ui.GuitarBackButton
 import com.locnguyen.sakuraguitar.ui.GuitarPillButton
 import com.locnguyen.sakuraguitar.ui.GuitarTactileButton
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
@@ -91,12 +104,21 @@ private val NEW_YEAR_TET_AND_VIET_FOLK_IDS = setOf(
     "strum-tet-festival"
 )
 
-enum class LibraryFilterChip(val key: String, val title: String) {
-    ALL("all", "Tất cả"),
-    NEW_YEAR_TET_FOLK("tet", "Năm mới · Tết & Dân ca"),
-    STRUM_STYLES("strum", "Điệu quạt"),
-    FINGERSTYLE("fingerstyle", "Fingerstyle"),
-    SCANNED("scanned", "Đã quét")
+enum class LibraryFilterChip(val key: String) {
+    ALL("all"),
+    NEW_YEAR_TET_FOLK("tet"),
+    STRUM_STYLES("strum"),
+    FINGERSTYLE("fingerstyle"),
+    SCANNED("scanned");
+
+    val title: String
+        get() = when (this) {
+            ALL -> localized("Tất cả", "All")
+            NEW_YEAR_TET_FOLK -> localized("Năm mới · Tết & Dân ca", "New Year & folk")
+            STRUM_STYLES -> localized("Điệu quạt", "Strumming")
+            FINGERSTYLE -> "Fingerstyle"
+            SCANNED -> localized("Đã quét", "Scanned")
+        }
 }
 
 data class ArtistFilterItem(
@@ -186,13 +208,39 @@ fun LibraryScreen(
     soundEngine: PracticeSoundEngine,
     instrument: GuitarInstrument,
     initialFilterKey: String? = null,
+    isSubscriber: Boolean = false,
+    tabScanQuotaStore: TabScanQuotaStore? = null,
+    onOpenPaywall: () -> Unit = {},
     onOpenScanner: () -> Unit,
     onDeleteScanned: (String) -> Unit,
     onPlayLesson: (String) -> Unit,
     onPracticeLesson: (GuitarLesson) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
+    val effectiveQuotaStore = remember(tabScanQuotaStore, context) {
+        tabScanQuotaStore ?: TabScanQuotaStore(context)
+    }
+    val remainingScansToday = effectiveQuotaStore.remaining(isPro = isSubscriber)
+    val scanQuotaBadgeText = if (isSubscriber) {
+        "Pro ∞"
+    } else {
+        localized(
+            "Còn $remainingScansToday/${TabScanQuotaStore.FREE_DAILY_LIMIT} lượt hôm nay",
+            "$remainingScansToday/${TabScanQuotaStore.FREE_DAILY_LIMIT} left today"
+        )
+    }
+    val handleScanTabRequest: () -> Unit = {
+        soundEngine.stop()
+        if (effectiveQuotaStore.canScan(isPro = isSubscriber)) {
+            onOpenScanner()
+        } else {
+            onOpenPaywall()
+        }
+    }
+
     val viewModel = remember(initialFilterKey) { LibraryViewModel(initialFilterKey) }
+    val orientation = LocalConfiguration.current.orientation
     val uiState by viewModel.uiState.collectAsState()
 
     DisposableEffect(Unit) {
@@ -314,6 +362,13 @@ fun LibraryScreen(
         }
     }
 
+    var showPhoneDetail by remember { mutableStateOf(false) }
+    fun closePhoneDetail() {
+        soundEngine.stop()
+        viewModel.handleIntent(LibraryIntent.SetPreviewPlayingId(null))
+        showPhoneDetail = false
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -322,7 +377,91 @@ fun LibraryScreen(
         val containerMaxWidth = maxWidth
         val isCompactHeight = maxHeight < GuitarTheme.COMPACT_LANDSCAPE_HEIGHT_DP.dp
         val isMasterDetail = containerMaxWidth >= 800.dp
+        val isPhonePortrait = containerMaxWidth < 600.dp && orientation == Configuration.ORIENTATION_PORTRAIT
+        LaunchedEffect(isPhonePortrait) {
+            if (!isPhonePortrait) showPhoneDetail = false
+        }
+        BackHandler(enabled = isPhonePortrait && showPhoneDetail) { closePhoneDetail() }
 
+        if (isPhonePortrait) {
+            Column(
+                modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (showPhoneDetail && selectedLesson != null) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        GuitarBackButton(onClick = { closePhoneDetail() })
+                        if (scannedLessons.any { it.id == selectedLesson.id }) {
+                            Box(
+                                modifier = Modifier.size(44.dp).clip(CircleShape)
+                                    .clickable {
+                                        onDeleteScanned(selectedLesson.id)
+                                        closePhoneDetail()
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.DeleteOutline, contentDescription = localized("Xoá bản quét", "Delete scan"),
+                                    tint = GuitarTheme.pink, modifier = Modifier.size(20.dp))
+                            }
+                        }
+                    }
+                    LibraryDetailColumn(
+                        lesson = selectedLesson,
+                        isScanned = scannedLessons.any { it.id == selectedLesson.id },
+                        showStaff = uiState.shouldShowStaffNotation,
+                        isPreviewPlaying = uiState.previewPlayingLessonId == selectedLesson.id,
+                        isCompactHeight = true,
+                        isPhonePortrait = true,
+                        onToggleNotation = { viewModel.handleIntent(LibraryIntent.SetShowStaffNotation(it)) },
+                        onToggleAudioPreview = { lesson ->
+                            if (uiState.previewPlayingLessonId == lesson.id) {
+                                soundEngine.stop()
+                                viewModel.handleIntent(LibraryIntent.SetPreviewPlayingId(null))
+                            } else {
+                                soundEngine.playLessonPreview(lesson = lesson, instrument = instrument)
+                                viewModel.handleIntent(LibraryIntent.SetPreviewPlayingId(lesson.id))
+                            }
+                        },
+                        onPractice = { soundEngine.stop(); onPracticeLesson(it) },
+                        onPlayNow = { soundEngine.stop(); onPlayLesson(it.id) },
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    )
+                } else {
+                    LibraryPhoneHeader(
+                        uiState = uiState,
+                        artistFilters = artistFilters,
+                        scanQuotaBadge = scanQuotaBadgeText,
+                        onSelectFilter = {
+                            soundEngine.stop()
+                            viewModel.handleIntent(LibraryIntent.SelectFilter(it))
+                        },
+                        onSearchChange = { viewModel.handleIntent(LibraryIntent.UpdateSearchQuery(it)) },
+                        onSelectArtist = { viewModel.handleIntent(LibraryIntent.SelectArtist(it)) },
+                        onOpenScanner = handleScanTabRequest
+                    )
+                    LibraryPhoneList(
+                        lessons = allVisible.distinctBy { it.id },
+                        scanQuotaBadge = scanQuotaBadgeText,
+                        onTap = { lesson ->
+                            soundEngine.stop()
+                            viewModel.handleIntent(LibraryIntent.SelectLesson(lesson.id))
+                            showPhoneDetail = true
+                        },
+                        onClear = {
+                            viewModel.handleIntent(LibraryIntent.UpdateSearchQuery(""))
+                            viewModel.handleIntent(LibraryIntent.SelectArtist(null))
+                            viewModel.handleIntent(LibraryIntent.SelectFilter(LibraryFilterChip.ALL))
+                        },
+                        onOpenScanner = handleScanTabRequest,
+                        modifier = Modifier.fillMaxWidth().weight(1f)
+                    )
+                }
+            }
+        } else {
         Column(
             modifier = Modifier
                 .widthIn(max = GuitarTheme.CANVAS_MAX_WIDTH_DP.dp)
@@ -333,6 +472,7 @@ fun LibraryScreen(
             LibraryHeaderBar(
                 uiState = uiState,
                 artistFilters = artistFilters,
+                scanQuotaBadge = scanQuotaBadgeText,
                 isWide = containerMaxWidth >= 720.dp,
                 isCompactHeight = isCompactHeight,
                 onSelectFilter = {
@@ -341,10 +481,7 @@ fun LibraryScreen(
                 },
                 onSearchChange = { viewModel.handleIntent(LibraryIntent.UpdateSearchQuery(it)) },
                 onSelectArtist = { viewModel.handleIntent(LibraryIntent.SelectArtist(it)) },
-                onOpenScanner = {
-                    soundEngine.stop()
-                    onOpenScanner()
-                }
+                onOpenScanner = handleScanTabRequest
             )
 
             if (isMasterDetail) {
@@ -363,7 +500,8 @@ fun LibraryScreen(
                         visibleSongs = visibleSongs,
                         visibleStrums = visibleStrums,
                         selectedLessonId = selectedLesson?.id,
-                        onOpenScanner = onOpenScanner,
+                        scanQuotaBadge = scanQuotaBadgeText,
+                        onOpenScanner = handleScanTabRequest,
                         onDeleteScanned = onDeleteScanned,
                         onClearFilters = {
                             viewModel.handleIntent(LibraryIntent.UpdateSearchQuery(""))
@@ -425,7 +563,8 @@ fun LibraryScreen(
                     visibleSongs = visibleSongs,
                     visibleStrums = visibleStrums,
                     selectedLessonId = null,
-                    onOpenScanner = onOpenScanner,
+                    scanQuotaBadge = scanQuotaBadgeText,
+                    onOpenScanner = handleScanTabRequest,
                     onDeleteScanned = onDeleteScanned,
                     onClearFilters = {
                         viewModel.handleIntent(LibraryIntent.UpdateSearchQuery(""))
@@ -446,6 +585,156 @@ fun LibraryScreen(
                 )
             }
         }
+        }
+    }
+}
+
+@Composable
+private fun LibraryPhoneHeader(
+    uiState: LibraryUiState,
+    artistFilters: List<ArtistFilterItem>,
+    scanQuotaBadge: String,
+    onSelectFilter: (LibraryFilterChip) -> Unit,
+    onSearchChange: (String) -> Unit,
+    onSelectArtist: (String?) -> Unit,
+    onOpenScanner: () -> Unit
+) {
+    var showArtists by remember { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                localized("Thư viện", "Library"), modifier = Modifier.weight(1f),
+                color = GuitarTheme.ink, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold
+            )
+            GuitarPillButton(
+                text = localized("Quét Tab", "Scan TAB"),
+                sakuraIcon = SakuraIconName.ScanTab,
+                badgeText = scanQuotaBadge,
+                onClick = onOpenScanner
+            )
+        }
+        LibrarySearchPill(
+            query = uiState.searchQuery, onQueryChange = onSearchChange,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            LibraryFilterChip.entries.forEach { chip ->
+                GuitarPillButton(
+                    text = chip.title, isSelected = uiState.filter == chip,
+                    activeTint = GuitarTheme.slateActive, onClick = { onSelectFilter(chip) }
+                )
+            }
+            if (artistFilters.isNotEmpty()) {
+                Box {
+                    GuitarPillButton(
+                        text = localized("Nghệ sĩ", "Artists"), isSelected = uiState.selectedArtist != null,
+                        onClick = { showArtists = true }
+                    )
+                    DropdownMenu(expanded = showArtists, onDismissRequest = { showArtists = false }) {
+                        DropdownMenuItem(
+                            text = { Text(localized("Tất cả nghệ sĩ", "All artists")) },
+                            onClick = {
+                                if (uiState.selectedArtist != null) onSelectArtist(null)
+                                showArtists = false
+                            }
+                        )
+                        artistFilters.forEach { artist ->
+                            DropdownMenuItem(
+                                text = { Text(artist.artist, fontWeight = if (uiState.selectedArtist == artist.artist) FontWeight.Bold else FontWeight.Normal) },
+                                onClick = { onSelectArtist(artist.artist); showArtists = false }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (uiState.selectedArtist != null) {
+            Text(
+                text = uiState.selectedArtist, color = GuitarTheme.inkSecondary,
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.clickable { onSelectArtist(uiState.selectedArtist) }.padding(vertical = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun LibraryPhoneList(
+    lessons: List<GuitarLesson>,
+    scanQuotaBadge: String,
+    onTap: (GuitarLesson) -> Unit,
+    onClear: () -> Unit,
+    onOpenScanner: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    if (lessons.isEmpty()) {
+        Column(
+            modifier = modifier.padding(top = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(localized("Không tìm thấy bài phù hợp", "No matches"), color = GuitarTheme.inkSecondary)
+            GuitarPillButton(text = localized("Xoá bộ lọc", "Clear filters"), onClick = onClear)
+            GuitarPillButton(
+                text = localized("Quét Tab", "Scan TAB"),
+                sakuraIcon = SakuraIconName.ScanTab,
+                badgeText = scanQuotaBadge,
+                onClick = onOpenScanner
+            )
+        }
+    } else {
+        LazyColumn(
+            modifier = modifier,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(bottom = 12.dp)
+        ) {
+            items(lessons, key = { it.id }) { lesson ->
+                GuitarCard(
+                    modifier = Modifier.fillMaxWidth(), padding = 10.dp, radius = 15.dp,
+                    onClick = { onTap(lesson) }
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        if (lesson.credit != null) {
+                            ComposerAssetPortrait(
+                                assetName = portraitAssetForLesson(lesson),
+                                modifier = Modifier.size(48.dp).clip(RoundedCornerShape(10.dp))
+                                    .border(1.dp, GuitarTheme.border, RoundedCornerShape(10.dp))
+                            )
+                        } else {
+                            LessonArtComposable(
+                                spec = LessonArtwork.coverSpecForLesson(lesson), height = 48.dp,
+                                cornerRadius = 10.dp, tint = GuitarTheme.teal, modifier = Modifier.width(58.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(
+                                lesson.title, color = GuitarTheme.ink, fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                lessonSubtitleLine(lesson), color = GuitarTheme.inkMuted, fontSize = 12.sp,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        SakuraIcon(
+                            SakuraIconName.Back, modifier = Modifier.rotate(180f),
+                            size = 16.dp, tint = GuitarTheme.inkMuted
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -453,6 +742,7 @@ fun LibraryScreen(
 private fun LibraryHeaderBar(
     uiState: LibraryUiState,
     artistFilters: List<ArtistFilterItem>,
+    scanQuotaBadge: String,
     isWide: Boolean,
     isCompactHeight: Boolean,
     onSelectFilter: (LibraryFilterChip) -> Unit,
@@ -501,8 +791,9 @@ private fun LibraryHeaderBar(
                 )
 
                 GuitarPillButton(
-                    text = "Quét Tab",
+                    text = localized("Quét Tab", "Scan TAB"),
                     sakuraIcon = SakuraIconName.ScanTab,
+                    badgeText = scanQuotaBadge,
                     isSelected = true,
                     activeTint = GuitarTheme.primary,
                     minHeight = 44.dp,
@@ -532,8 +823,9 @@ private fun LibraryHeaderBar(
                     }
                 }
                 GuitarPillButton(
-                    text = "Quét Tab",
+                    text = localized("Quét Tab", "Scan TAB"),
                     sakuraIcon = SakuraIconName.ScanTab,
+                    badgeText = scanQuotaBadge,
                     isSelected = true,
                     activeTint = GuitarTheme.primary,
                     minHeight = 44.dp,
@@ -555,7 +847,7 @@ private fun LibraryHeaderBar(
             ) {
                 item(key = "artist_label") {
                     Text(
-                        text = "Nghệ sĩ",
+                        text = localized("Nghệ sĩ", "Artist"),
                         style = MaterialTheme.typography.labelSmall,
                         color = GuitarTheme.muted,
                         modifier = Modifier.padding(end = 4.dp)
@@ -582,7 +874,7 @@ private fun LibraryHeaderBar(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Tất cả nghệ sĩ",
+                            text = localized("Tất cả nghệ sĩ", "All artists"),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             color = if (allActive) Color.White else GuitarTheme.slateInactiveFg
@@ -674,7 +966,7 @@ private fun LibrarySearchPill(
         ) {
             if (query.isEmpty()) {
                 Text(
-                    text = "Tìm bài hát, nghệ sĩ...",
+                    text = localized("Tìm bài hát, nghệ sĩ...", "Find a song or artist…"),
                     fontSize = 11.5.sp,
                     color = GuitarTheme.muted,
                     maxLines = 1,
@@ -697,7 +989,7 @@ private fun LibrarySearchPill(
         if (query.isNotEmpty()) {
             Icon(
                 imageVector = Icons.Rounded.Clear,
-                contentDescription = "Xoá tìm kiếm",
+                contentDescription = localized("Xoá tìm kiếm", "Clear search"),
                 tint = GuitarTheme.muted,
                 modifier = Modifier
                     .size(16.dp)
@@ -714,6 +1006,7 @@ private fun LibraryMasterListColumn(
     visibleSongs: List<GuitarLesson>,
     visibleStrums: List<GuitarLesson>,
     selectedLessonId: String?,
+    scanQuotaBadge: String,
     onOpenScanner: () -> Unit,
     onDeleteScanned: (String) -> Unit,
     onClearFilters: () -> Unit,
@@ -728,7 +1021,7 @@ private fun LibraryMasterListColumn(
         // Scanned Tabs Section
         if (visibleScanned.isNotEmpty()) {
             SectionHeader(
-                title = "Đã quét",
+                title = localized("Đã quét", "Scanned"),
                 sakuraIcon = SakuraIconName.ScanTab
             ) {
                 Text(
@@ -740,7 +1033,7 @@ private fun LibraryMasterListColumn(
             TwoColumnLessonGrid(
                 lessons = visibleScanned,
                 selectedLessonId = selectedLessonId,
-                badgeProvider = { "TAB ĐÃ QUÉT" to GuitarTheme.mint },
+                badgeProvider = { localized("TAB ĐÃ QUÉT", "SCANNED TAB") to GuitarTheme.mint },
                 onTapCard = onTapCard,
                 onPlayNow = onPlayNow,
                 onDelete = onDeleteScanned
@@ -750,11 +1043,11 @@ private fun LibraryMasterListColumn(
         // Credited Songs Section
         if (visibleSongs.isNotEmpty()) {
             SectionHeader(
-                title = "Bài hát",
+                title = localized("Bài hát", "Songs"),
                 sakuraIcon = SakuraIconName.Songs
             ) {
                 Text(
-                    text = "${visibleSongs.size} bài",
+                    text = localized("${visibleSongs.size} bài", "${visibleSongs.size} songs"),
                     style = MaterialTheme.typography.labelMedium,
                     color = GuitarTheme.muted
                 )
@@ -766,7 +1059,7 @@ private fun LibraryMasterListColumn(
                     if (song.track.equals("fingerstyle", ignoreCase = true)) {
                         "Fingerstyle" to GuitarTheme.slateInactiveFg
                     } else {
-                        "Giai điệu" to GuitarTheme.slateInactiveFg
+                        localized("Giai điệu", "Melody") to GuitarTheme.slateInactiveFg
                     }
                 },
                 onTapCard = onTapCard,
@@ -777,11 +1070,11 @@ private fun LibraryMasterListColumn(
         // Strumming Styles Section
         if (visibleStrums.isNotEmpty()) {
             SectionHeader(
-                title = "Điệu quạt",
+                title = localized("Điệu quạt", "Strumming"),
                 sakuraIcon = SakuraIconName.Guitar
             ) {
                 Text(
-                    text = "${visibleStrums.size} điệu",
+                    text = localized("${visibleStrums.size} điệu", "${visibleStrums.size} patterns"),
                     style = MaterialTheme.typography.labelMedium,
                     color = GuitarTheme.muted
                 )
@@ -821,12 +1114,17 @@ private fun LibraryMasterListColumn(
                             )
                         }
                         Text(
-                            text = "Ảnh / PDF → Tab 6 dây",
+                            text = localized("Ảnh / PDF → Tab 6 dây", "Photo / PDF → six-string TAB"),
                             style = MaterialTheme.typography.titleSmall,
                             color = GuitarTheme.ink
                         )
+                        Text(
+                            text = scanQuotaBadge,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GuitarTheme.inkSecondary
+                        )
                         GuitarTactileButton(
-                            text = "Quét Tab",
+                            text = localized("Quét Tab", "Scan TAB"),
                             sakuraIcon = SakuraIconName.ScanTab,
                             minHeight = 44.dp,
                             onClick = onOpenScanner
@@ -841,12 +1139,12 @@ private fun LibraryMasterListColumn(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "Không tìm thấy bài phù hợp",
+                            text = localized("Không tìm thấy bài phù hợp", "No matches"),
                             style = MaterialTheme.typography.titleSmall,
                             color = GuitarTheme.ink
                         )
                         GuitarTactileButton(
-                            text = "Xoá bộ lọc",
+                            text = localized("Xoá bộ lọc", "Clear filters"),
                             isPrimary = false,
                             minHeight = 44.dp,
                             onClick = onClearFilters
@@ -971,7 +1269,7 @@ private fun LibrarySongCard(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.DeleteOutline,
-                        contentDescription = "Xoá bản quét",
+                        contentDescription = localized("Xoá bản quét", "Delete scan"),
                         tint = GuitarTheme.pink,
                         modifier = Modifier.size(19.dp)
                     )
@@ -988,26 +1286,30 @@ private fun LibrarySongCard(
         ) {
             Text(
                 text = badge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = tint,
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .background(GuitarTheme.surfaceMuted, RoundedCornerShape(50))
                     .padding(horizontal = 8.dp, vertical = 2.5.dp)
             )
             Text(
                 text = "${lesson.tempo} BPM",
+                maxLines = 1,
                 style = MaterialTheme.typography.labelSmall,
                 color = GuitarTheme.muted
             )
             Spacer(modifier = Modifier.weight(1f))
             Row(
                 modifier = Modifier
-                    .defaultMinSize(minHeight = 36.dp)
+                    .defaultMinSize(minWidth = 56.dp, minHeight = 40.dp)
                     .clip(RoundedCornerShape(50))
                     .background(GuitarTheme.primary, RoundedCornerShape(50))
                     .clickable(onClick = onPlayNow)
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -1017,7 +1319,8 @@ private fun LibrarySongCard(
                     size = 12.dp
                 )
                 Text(
-                    text = "Chơi",
+                    text = localized("Tập", "Practice"),
+                    maxLines = 1,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = Color.White
@@ -1034,6 +1337,7 @@ private fun LibraryDetailColumn(
     showStaff: Boolean,
     isPreviewPlaying: Boolean,
     isCompactHeight: Boolean,
+    isPhonePortrait: Boolean = false,
     onToggleNotation: (Boolean) -> Unit,
     onToggleAudioPreview: (GuitarLesson) -> Unit,
     onPractice: (GuitarLesson) -> Unit,
@@ -1050,7 +1354,7 @@ private fun LibraryDetailColumn(
         if (lesson == null) {
             GuitarCard(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Chọn một bài hát",
+                    text = localized("Chọn một bài hát", "Choose a song"),
                     style = MaterialTheme.typography.titleMedium,
                     color = GuitarTheme.muted
                 )
@@ -1099,11 +1403,11 @@ private fun LibraryDetailColumn(
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 val trackColor = GuitarTheme.trackColor(lesson.track)
                                 DetailBadgePill(
-                                    text = if (lesson.track.equals("fingerstyle", true)) "Fingerstyle" else "Giai điệu",
+                                    text = if (lesson.track.equals("fingerstyle", true)) "Fingerstyle" else localized("Giai điệu", "Melody"),
                                     fill = trackColor.copy(alpha = 0.14f),
                                     textColor = trackColor
                                 )
-                                DetailBadgePill("$barCount ô", GuitarTheme.raised, GuitarTheme.muted)
+                                DetailBadgePill(localized("$barCount ô", "$barCount bars"), GuitarTheme.raised, GuitarTheme.muted)
                             }
                             Text(
                                 text = lesson.title,
@@ -1146,7 +1450,7 @@ private fun LibraryDetailColumn(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "${lesson.tempo} BPM · $barCount ô",
+                            text = localized("${lesson.tempo} BPM · $barCount ô", "${lesson.tempo} BPM · $barCount bars"),
                             style = MaterialTheme.typography.labelSmall,
                             color = GuitarTheme.muted
                         )
@@ -1155,7 +1459,7 @@ private fun LibraryDetailColumn(
                     if (isScanned || lesson.style != null) {
                         Spacer(modifier = Modifier.height(4.dp))
                         if (isScanned) {
-                            DetailBadgePill("TAB ĐÃ QUÉT", GuitarTheme.mintSoft, GuitarTheme.mint)
+                            DetailBadgePill(localized("TAB ĐÃ QUÉT", "SCANNED TAB"), GuitarTheme.mintSoft, GuitarTheme.mint)
                         } else if (lesson.style != null) {
                             DetailBadgePill(
                                 strumStyleLabel(lesson.style),
@@ -1175,12 +1479,12 @@ private fun LibraryDetailColumn(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Ô nhịp 1",
+                        text = localized("Ô nhịp 1", "Bar 1"),
                         style = MaterialTheme.typography.labelMedium,
                         color = GuitarTheme.muted
                     )
                     SimpleSegmentedToggle(
-                        options = listOf("Tab", "Khuông"),
+                        options = listOf("Tab", localized("Khuông", "Staff")),
                         icons = listOf(SakuraIconName.ChordGrid, SakuraIconName.TabStaff),
                         selectedIndex = if (showStaff) 1 else 0,
                         onSelect = { idx -> onToggleNotation(idx == 1) }
@@ -1207,12 +1511,38 @@ private fun LibraryDetailColumn(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                Row(
+                if (isPhonePortrait) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            GuitarTactileButton(
+                                text = if (isPreviewPlaying) localized("Dừng", "Stop") else localized("Nghe", "Listen"),
+                                sakuraIcon = if (isPreviewPlaying) SakuraIconName.Pause else SakuraIconName.Speaker,
+                                isPrimary = false, minHeight = 44.dp,
+                                onClick = { onToggleAudioPreview(lesson) }, modifier = Modifier.weight(1f)
+                            )
+                            GuitarTactileButton(
+                                text = localized("Luyện", "Practice"), sakuraIcon = SakuraIconName.Hand3d,
+                                isPrimary = false, minHeight = 44.dp,
+                                onClick = { onPractice(lesson) }, modifier = Modifier.weight(1f)
+                            )
+                        }
+                        GuitarTactileButton(
+                            text = localized("Tập ngay", "Start practice"), sakuraIcon = SakuraIconName.Play,
+                            minHeight = 44.dp, onClick = { onPlayNow(lesson) }, modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                } else Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     GuitarTactileButton(
-                        text = if (isPreviewPlaying) "Dừng" else "Nghe",
+                        text = if (isPreviewPlaying) localized("Dừng", "Stop") else localized("Nghe", "Listen"),
                         sakuraIcon = if (isPreviewPlaying) SakuraIconName.Pause else SakuraIconName.Speaker,
                         isPrimary = false,
                         minHeight = 44.dp,
@@ -1220,7 +1550,7 @@ private fun LibraryDetailColumn(
                         modifier = Modifier.weight(0.85f)
                     )
                     GuitarTactileButton(
-                        text = "Luyện",
+                        text = localized("Luyện", "Practice"),
                         sakuraIcon = SakuraIconName.Hand3d,
                         isPrimary = false,
                         minHeight = 44.dp,
@@ -1228,7 +1558,7 @@ private fun LibraryDetailColumn(
                         modifier = Modifier.weight(0.85f)
                     )
                     GuitarTactileButton(
-                        text = "Chơi ngay",
+                        text = localized("Tập ngay", "Start practice"),
                         sakuraIcon = SakuraIconName.Play,
                         minHeight = 44.dp,
                         onClick = { onPlayNow(lesson) },
@@ -1291,7 +1621,7 @@ private fun strumStyleLabel(style: String?): String {
         "bossa" -> "Bossa Nova"
         "rumba" -> "Rumba"
         "flamenco" -> "Flamenco"
-        else -> "Điệu quạt"
+        else -> localized("Điệu quạt", "Strumming")
     }
 }
 

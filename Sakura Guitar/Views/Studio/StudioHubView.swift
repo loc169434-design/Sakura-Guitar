@@ -58,8 +58,8 @@ struct StudioHubView: View {
         return LazyVGrid(columns: cols, spacing: spacing) {
             toolCard(
                 toolID: "chordTrainer",
-                title: "Đổi hợp âm 60s",
-                subtitle: "60s · Tay 3D",
+                title: String(localized: "Đổi hợp âm 60s"),
+                subtitle: String(localized: "60s · Tay 3D"),
                 sakuraIcon: .chordGrid,
                 fallbackIcon: "arrow.left.arrow.right.circle.fill",
                 tint: GuitarTheme.primary,
@@ -71,7 +71,7 @@ struct StudioHubView: View {
 
             toolCard(
                 toolID: "metronome",
-                title: "Máy đếm nhịp",
+                title: String(localized: "Máy đếm nhịp"),
                 subtitle: "30–220 BPM",
                 sakuraIcon: .metronome,
                 fallbackIcon: "metronome.fill",
@@ -84,12 +84,12 @@ struct StudioHubView: View {
 
             toolCard(
                 toolID: "scaleJam",
-                title: "Cần đàn & Jam",
-                subtitle: "Ngũ cung · Jam",
+                title: String(localized: "Âm giai"),
+                subtitle: String(localized: "Nhạc đệm"),
                 sakuraIcon: .guitar,
                 fallbackIcon: "guitars.fill",
                 tint: GuitarTheme.tangerine,
-                badge: "12 phím",
+                badge: String(localized: "12 phím"),
                 isCompactHeight: isCompactHeight
             ) {
                 open(.scaleJam)
@@ -97,8 +97,8 @@ struct StudioHubView: View {
 
             toolCard(
                 toolID: "earTrainer",
-                title: "Luyện tai nghe",
-                subtitle: "Nghe & Đoán",
+                title: String(localized: "Luyện tai nghe"),
+                subtitle: String(localized: "Nghe & Đoán"),
                 sakuraIcon: .ear,
                 fallbackIcon: "ear.fill",
                 tint: GuitarTheme.pink,
@@ -107,6 +107,9 @@ struct StudioHubView: View {
             ) {
                 open(.earTrainer)
             }
+            toolCard(toolID: "rhythm", title: String(localized: "Nhịp & ngón"), subtitle: String(localized: "6 điệu"),
+                     sakuraIcon: .metronome, fallbackIcon: "metronome.fill", tint: GuitarTheme.primary,
+                     badge: nil, isCompactHeight: isCompactHeight) { open(.rhythmPractice) }
         }
     }
 
@@ -227,7 +230,7 @@ struct StudioHubView: View {
         let activeDaysCount = history.filter(\.active).count
         let maxPts = max(60, history.map(\.points).max() ?? 60)
 
-        return BentoCard("7 ngày & Điểm cần ôn", icon: "sparkles", tint: GuitarTheme.teal, padding: isCompactHeight ? 12 : 16) {
+        return BentoCard(String(localized: "7 ngày & Điểm cần ôn"), icon: "sparkles", tint: GuitarTheme.teal, padding: isCompactHeight ? 12 : 16) {
             HStack(alignment: .top, spacing: isCompactHeight ? 12 : 18) {
                 VStack(alignment: .leading, spacing: 10) {
                     HStack {
@@ -261,7 +264,7 @@ struct StudioHubView: View {
                     } label: {
                         HStack(spacing: 6) {
                             SakuraIcon(.refresh, size: 14, color: .white)
-                            Text(warmupSummary.passedToday ? "Ôn thêm" : "Ôn hôm nay")
+                            Text(warmupSummary.passedToday ? String(localized: "Ôn thêm") : String(localized: "Ôn hôm nay"))
                             SakuraIcon(.back, size: 12, color: .white)
                                 .scaleEffect(x: -1, y: 1)
                         }
@@ -280,7 +283,7 @@ struct StudioHubView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     ForEach(spots) { spot in
                         HStack(spacing: 8) {
-                            Text(spot.title)
+                            Text(NSLocalizedString(spot.title, comment: "Review"))
                                 .font(.system(.caption, design: .rounded, weight: .semibold))
                                 .foregroundStyle(GuitarTheme.ink)
                                 .lineLimit(1)
@@ -334,6 +337,7 @@ struct StudioHubView: View {
 
     private func shortWeekday(for date: Date) -> String {
         let wd = Calendar.current.component(.weekday, from: date)
+        if Locale.preferredLanguages.first?.hasPrefix("vi") != true { return ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][wd - 1] }
         switch wd {
         case 1: return "CN"
         case 2: return "T2"
@@ -347,7 +351,7 @@ struct StudioHubView: View {
 
     private func achievementsStrip(isCompactHeight: Bool) -> some View {
         let unlockedCount = badges.filter(\.unlocked).count
-        return BentoCard("Thành tích", icon: "trophy.fill", tint: GuitarTheme.starGold, padding: isCompactHeight ? 12 : 16) {
+        return BentoCard(String(localized: "Thành tích"), icon: "trophy.fill", tint: GuitarTheme.starGold, padding: isCompactHeight ? 12 : 16) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 10) {
                     ForEach(badges) { badge in
@@ -361,11 +365,11 @@ struct StudioHubView: View {
                                 .overlay(Circle().stroke(badge.unlocked ? .clear : GuitarTheme.border, lineWidth: 1))
 
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(badge.title)
+                                Text(NSLocalizedString(badge.title, comment: "Badge"))
                                     .font(.system(.caption, design: .rounded, weight: .bold))
                                     .foregroundStyle(badge.unlocked ? GuitarTheme.ink : GuitarTheme.muted)
                                     .lineLimit(1)
-                                Text(badge.unlocked ? "Đã mở" : badge.progressText)
+                                Text(badge.unlocked ? String(localized: "Đã mở") : badge.progressText)
                                     .font(.caption2.weight(.bold).monospacedDigit())
                                     .foregroundStyle(badge.unlocked ? GuitarTheme.mint : GuitarTheme.muted)
                                     .lineLimit(1)
@@ -409,7 +413,7 @@ struct AchievementsShelfCard: View {
 
     var body: some View {
         let unlockedCount = badges.filter(\.unlocked).count
-        return BentoCard("Thành tích", icon: "trophy.fill", tint: GuitarTheme.starGold) {
+        return BentoCard(String(localized: "Thành tích"), icon: "trophy.fill", tint: GuitarTheme.starGold) {
             LazyVGrid(columns: columns, spacing: 12) {
                 ForEach(badges) { badge in
                     let tint = badgeColor(badge.tintName)
@@ -422,7 +426,7 @@ struct AchievementsShelfCard: View {
                                 .background(badge.unlocked ? tint : GuitarTheme.surface, in: Circle())
                                 .overlay(Circle().stroke(badge.unlocked ? .clear : GuitarTheme.border, lineWidth: 1))
                             Spacer()
-                            Text(badge.unlocked ? "Đã mở" : badge.progressText)
+                            Text(badge.unlocked ? String(localized: "Đã mở") : badge.progressText)
                                 .font(.caption2.weight(.bold).monospacedDigit())
                                 .foregroundStyle(badge.unlocked ? .white : GuitarTheme.muted)
                                 .padding(.horizontal, 8)
@@ -431,12 +435,12 @@ struct AchievementsShelfCard: View {
                                 .lineLimit(1)
                         }
 
-                        Text(badge.title)
+                        Text(NSLocalizedString(badge.title, comment: "Badge"))
                             .font(.system(.subheadline, design: .rounded, weight: .bold))
                             .foregroundStyle(badge.unlocked ? GuitarTheme.ink : GuitarTheme.muted)
                             .lineLimit(1)
 
-                        Text(badge.subtitle)
+                        Text(NSLocalizedString(badge.subtitle, comment: "Badge subtitle"))
                             .font(.caption2)
                             .foregroundStyle(GuitarTheme.muted)
                             .lineLimit(2)

@@ -4,6 +4,7 @@ import UIKit
 struct SubscriptionPaywallSheet: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.openURL) private var openURL
 
     let heartsState: HeartsState
     let onActivatePro: (String) -> Void
@@ -17,16 +18,34 @@ struct SubscriptionPaywallSheet: View {
     private struct PlanOption: Identifiable {
         let id: String
         let title: String
-        let price: String
+        let fallbackPrice: String
         let subtitle: String
         let badge: String?
     }
 
-    private let plans: [PlanOption] = [
-        PlanOption(id: "month", title: "Gói Tháng", price: "79.000đ", subtitle: "Gia hạn hàng tháng", badge: nil),
-        PlanOption(id: "year", title: "Gói Năm", price: "499.000đ", subtitle: "Chỉ ~41.500đ / tháng", badge: "Tiết kiệm 47%"),
-        PlanOption(id: "lifetime", title: "Trọn đời", price: "999.000đ", subtitle: "Thanh toán 1 lần · Dùng mãi mãi", badge: "Ưu đãi")
-    ]
+    private var planOptions: [PlanOption] {
+        let savings = storeKit.computeYearlySavingsPercent()
+        let yearlyTrial = storeKit.introTrialBadge(forPlanKey: "year")
+        let monthlyTrial = storeKit.introTrialBadge(forPlanKey: "month")
+        return [
+            PlanOption(
+                id: "year",
+                title: "Gói Năm",
+                fallbackPrice: SakuraProCatalog.referenceYearlyPriceText,
+                subtitle: yearlyTrial.map { "\($0) · Chỉ ~24.100₫/tháng (Tặng 2 tháng)" }
+                    ?? "Tiết kiệm nhất · Chỉ ~24.100₫/tháng (Tặng 2 tháng)",
+                badge: "Tiết kiệm nhất · Giảm \(savings)%"
+            ),
+            PlanOption(
+                id: "month",
+                title: "Gói Tháng",
+                fallbackPrice: SakuraProCatalog.referenceMonthlyPriceText,
+                subtitle: monthlyTrial.map { "\($0) · Gia hạn hàng tháng" }
+                    ?? "Gia hạn hàng tháng · Huỷ bất cứ lúc nào",
+                badge: monthlyTrial
+            )
+        ]
+    }
 
     var body: some View {
         let compact = verticalSizeClass == .compact
@@ -38,21 +57,32 @@ struct SubscriptionPaywallSheet: View {
             let countdown = refreshed.nextHeartCountdownText(now: now)
             let outOfHearts = !refreshed.isSubscriber && refreshed.hearts <= 0
 
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(spacing: compact ? 10 : 16) {
-                    headerRow(refreshed: refreshed, outOfHearts: outOfHearts, countdown: countdown, compact: compact)
+            GeometryReader { proxy in
+                let wideTwoColumn = proxy.size.width >= 680
 
-                    HStack(alignment: .top, spacing: compact ? 14 : 20) {
-                        benefitsColumn(compact: compact)
-                            .frame(maxWidth: .infinity)
+                ScrollView(.vertical, showsIndicators: false) {
+                    VStack(spacing: compact ? 10 : 16) {
+                        headerRow(refreshed: refreshed, outOfHearts: outOfHearts, countdown: countdown, compact: compact)
 
-                        plansColumn(refreshed: refreshed, compact: compact)
-                            .frame(maxWidth: .infinity)
+                        if wideTwoColumn {
+                            HStack(alignment: .top, spacing: compact ? 14 : 20) {
+                                comparisonAndBenefitsColumn(compact: compact)
+                                    .frame(maxWidth: .infinity)
+
+                                plansColumn(refreshed: refreshed, compact: compact)
+                                    .frame(maxWidth: .infinity)
+                            }
+                        } else {
+                            VStack(spacing: 14) {
+                                plansColumn(refreshed: refreshed, compact: compact)
+                                comparisonAndBenefitsColumn(compact: compact)
+                            }
+                        }
                     }
+                    .padding(compact ? 14 : 22)
+                    .frame(maxWidth: 1060, alignment: .top)
+                    .frame(maxWidth: .infinity)
                 }
-                .padding(compact ? 14 : 24)
-                .frame(maxWidth: 1020, alignment: .top)
-                .frame(maxWidth: .infinity)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(GuitarTheme.background.ignoresSafeArea())
@@ -68,7 +98,7 @@ struct SubscriptionPaywallSheet: View {
         }
     }
 
-    // MARK: - Header
+    // MARK: - Header (100% Vector SakuraIcon, Zero Raw Emojis)
 
     private func headerRow(
         refreshed: HeartsState,
@@ -77,38 +107,55 @@ struct SubscriptionPaywallSheet: View {
         compact: Bool
     ) -> some View {
         HStack(spacing: 12) {
-            Image(systemName: refreshed.isSubscriber ? "crown.fill" : (outOfHearts ? "heart.slash.fill" : "heart.fill"))
-                .font(.system(size: compact ? 18 : 22, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
-                .background(
-                    refreshed.isSubscriber ? GuitarTheme.gold : GuitarTheme.pink,
-                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            ZStack {
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .fill(refreshed.isSubscriber ? GuitarTheme.starGold : GuitarTheme.pink)
+                    .frame(width: compact ? 40 : 48, height: compact ? 40 : 48)
+                SakuraIcon(
+                    refreshed.isSubscriber ? .crown : (outOfHearts ? .heart : .heartFilled),
+                    size: compact ? 20 : 24,
+                    color: .white
                 )
+            }
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 if refreshed.isSubscriber {
-                    Text("Sakura Guitar Pro đã kích hoạt (❤️∞)")
-                        .font(.system(compact ? .headline : .title2, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.mint)
-                    Text("Bạn đang học không giới hạn mạng và mở khoá toàn bộ 4 cấp độ.")
+                    HStack(spacing: 8) {
+                        Text("Sakura Guitar Pro đã kích hoạt")
+                            .font(.system(compact ? .headline : .title2, design: .rounded, weight: .bold))
+                            .foregroundStyle(GuitarTheme.mint)
+
+                        HStack(spacing: 4) {
+                            SakuraIcon(.heartFilled, size: 11, color: GuitarTheme.primary)
+                            Text("Vô hạn ∞")
+                                .font(.system(.caption2, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.primary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(GuitarTheme.mintSoft, in: Capsule())
+                    }
+                    Text("Tim học bài không giới hạn, quét Ảnh/PDF TAB không giới hạn và mở toàn bộ 4 cấp độ.")
                         .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .medium))
                         .foregroundStyle(GuitarTheme.muted)
                 } else if outOfHearts {
                     HStack(spacing: 8) {
-                        Text("Hết mạng rồi! (0/5 ❤️)")
+                        Text("Hết tim học bài (0/\(HeartsState.maxFreeHearts))")
                             .font(.system(compact ? .headline : .title2, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.pink)
                         if let countdown {
-                            Text("Hồi +1 ❤️ sau \(countdown)")
-                                .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
-                                .foregroundStyle(GuitarTheme.gold)
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 3)
-                                .background(GuitarTheme.starGold.opacity(0.24), in: Capsule())
+                            HStack(spacing: 4) {
+                                SakuraIcon(.heartFilled, size: 11, color: GuitarTheme.gold)
+                                Text("+1 sau \(countdown)")
+                                    .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                                    .foregroundStyle(GuitarTheme.gold)
+                            }
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 3)
+                            .background(GuitarTheme.amberSoft, in: Capsule())
                         }
                     }
-                    Text("Nâng cấp Sakura Pro để học liên tục không giới hạn!")
+                    Text("Hồi +1 tim mỗi 30 phút, tập Drill nhận +1 tim, hoặc mở khoá Sakura Pro không giới hạn.")
                         .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .medium))
                         .foregroundStyle(GuitarTheme.muted)
                 } else {
@@ -116,16 +163,23 @@ struct SubscriptionPaywallSheet: View {
                         Text("Sakura Guitar Pro")
                             .font(.system(compact ? .headline : .title2, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.ink)
-                        Text("Hiện có \(refreshed.hearts)/5 ❤️")
-                            .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(GuitarTheme.pink)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 3)
-                            .background(GuitarTheme.pink.opacity(0.12), in: Capsule())
+
+                        HStack(spacing: 4) {
+                            SakuraIcon(.heartFilled, size: 11, color: GuitarTheme.pink)
+                            Text("\(refreshed.hearts)/\(HeartsState.maxFreeHearts) tim")
+                                .font(.system(.caption, design: .rounded, weight: .bold).monospacedDigit())
+                                .foregroundStyle(GuitarTheme.pink)
+                        }
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 3)
+                        .background(GuitarTheme.roseSoft, in: Capsule())
                     }
-                    Text(countdown.map { "Hồi +1 ❤️ sau \($0) · Hoặc mở khoá mạng vô hạn" } ?? "Mở khoá mạng vô hạn & bàn tay 3D toàn diện")
-                        .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .medium))
-                        .foregroundStyle(GuitarTheme.muted)
+                    Text(
+                        countdown.map { "Hồi +1 tim sau \($0) · Mở khoá tim vô hạn & quét TAB không giới hạn" }
+                            ?? "Mở khoá tim vô hạn, quét Ảnh/PDF TAB không giới hạn & Bàn tay 3D toàn diện"
+                    )
+                    .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .medium))
+                    .foregroundStyle(GuitarTheme.muted)
                 }
             }
 
@@ -134,59 +188,125 @@ struct SubscriptionPaywallSheet: View {
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "xmark")
-                    .font(.system(.subheadline, design: .rounded, weight: .bold))
+                SakuraIcon(.close, size: 16, color: GuitarTheme.ink)
             }
             .buttonStyle(CircleIconButtonStyle(fill: GuitarTheme.surface, foreground: GuitarTheme.ink, size: 44))
             .accessibilityLabel("Đóng")
         }
     }
 
-    // MARK: - Left Column: 4 Benefits
+    // MARK: - Left Column: Free vs Sakura Pro Comparison + Key Highlights
 
-    private func benefitsColumn(compact: Bool) -> some View {
-        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
-            Text("QUYỀN LỢI SAKURA PRO")
-                .font(.system(.caption2, design: .rounded, weight: .bold))
-                .foregroundStyle(GuitarTheme.mint)
-                .padding(.horizontal, 9)
-                .padding(.vertical, 4)
-                .background(GuitarTheme.mintSoft, in: Capsule())
+    private func comparisonAndBenefitsColumn(compact: Bool) -> some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 11) {
+            HStack {
+                Text("SO SÁNH MIỄN PHÍ & SAKURA PRO")
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.mint)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(GuitarTheme.mintSoft, in: Capsule())
 
-            benefitRow(
-                icon: "heart.fill",
-                tint: GuitarTheme.pink,
-                title: "Mạng vô hạn (❤️∞)",
-                subtitle: "Sai không lo mất tim hay bị ngắt mạch học",
-                compact: compact
+                Spacer(minLength: 4)
+            }
+
+            VStack(spacing: 0) {
+                // Table header
+                HStack(spacing: 8) {
+                    Text("Tính năng")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.inkSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+
+                    Text("Miễn phí")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                        .foregroundStyle(GuitarTheme.inkSecondary)
+                        .frame(width: compact ? 92 : 108, alignment: .center)
+
+                    HStack(spacing: 3) {
+                        SakuraIcon(.crown, size: 11, color: GuitarTheme.starGold)
+                        Text("Pro")
+                            .font(.system(.caption2, design: .rounded, weight: .heavy))
+                            .foregroundStyle(GuitarTheme.primary)
+                    }
+                    .frame(width: compact ? 88 : 102, alignment: .center)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(GuitarTheme.surfaceMuted)
+
+                Divider().overlay(GuitarTheme.border)
+
+                comparisonRow(
+                    icon: .tuner,
+                    tint: GuitarTheme.teal,
+                    feature: "Tuner 6 dây & Điệu quạt",
+                    freeText: "Đầy đủ",
+                    freeHasCheck: true,
+                    proText: "Đầy đủ",
+                    proHasCheck: true,
+                    compact: compact
+                )
+
+                Divider().overlay(GuitarTheme.border)
+
+                comparisonRow(
+                    icon: .heartFilled,
+                    tint: GuitarTheme.pink,
+                    feature: "Tim học bài",
+                    freeText: "5 tim (30p/tim, tập Drill +1)",
+                    freeHasCheck: false,
+                    proText: "Vô hạn ∞",
+                    proHasCheck: true,
+                    compact: compact
+                )
+
+                Divider().overlay(GuitarTheme.border)
+
+                comparisonRow(
+                    icon: .scanTab,
+                    tint: GuitarTheme.primary,
+                    feature: "Quét Ảnh/PDF TAB",
+                    freeText: "3 lượt/ngày",
+                    freeHasCheck: false,
+                    proText: "Không giới hạn",
+                    proHasCheck: true,
+                    compact: compact
+                )
+
+                Divider().overlay(GuitarTheme.border)
+
+                comparisonRow(
+                    icon: .hand3d,
+                    tint: GuitarTheme.starGold,
+                    feature: "Tay 3D 360° & 4 Cấp độ",
+                    freeText: "Cơ bản",
+                    freeHasCheck: false,
+                    proText: "Toàn diện",
+                    proHasCheck: true,
+                    compact: compact
+                )
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .stroke(GuitarTheme.border, lineWidth: 1)
             )
-            benefitRow(
-                icon: "hand.raised.fill",
-                tint: GuitarTheme.teal,
-                title: "Mô phỏng Bàn tay 3D 360°",
-                subtitle: "Xoay mọi góc & xem đặt từng ngón 1–2–3–4",
-                compact: compact
-            )
-            benefitRow(
-                icon: "star.fill",
-                tint: GuitarTheme.gold,
-                title: "Trọn bộ 4 Cấp độ & Ôn mỗi ngày",
-                subtitle: "Lộ trình Nhập môn tới Lead & 27 bài Dân ca, Nhạc Tết, Cổ điển",
-                compact: compact
-            )
-            benefitRow(
-                icon: "checkmark.shield.fill",
-                tint: GuitarTheme.mint,
-                title: "100% Không quảng cáo",
-                subtitle: "Trải nghiệm học đàn tập trung, mượt mà",
-                compact: compact
-            )
+
+            HStack(spacing: 8) {
+                SakuraIcon(.sparkles, size: 14, color: GuitarTheme.primary)
+                Text("100% Không quảng cáo · Nhận dạng hợp âm & gia sư AI hoạt động Offline ngay trên máy.")
+                    .font(.system(.caption2, design: .rounded, weight: .medium))
+                    .foregroundStyle(GuitarTheme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.top, 2)
 
             #if DEBUG
             if onDeactivateProForTesting != nil || onRefillHeartsForTesting != nil {
                 HStack(spacing: 8) {
                     if let onRefillHeartsForTesting, !heartsState.isSubscriber {
-                        Button("Debug: +5 ❤️") {
+                        Button("Debug: +5 Tim") {
                             onRefillHeartsForTesting()
                             dismiss()
                         }
@@ -214,64 +334,135 @@ struct SubscriptionPaywallSheet: View {
         .guitarCard(padding: compact ? 12 : 16, radius: 20)
     }
 
-    private func benefitRow(
-        icon: String,
+    private func comparisonRow(
+        icon: SakuraIconName,
         tint: Color,
-        title: String,
-        subtitle: String,
+        feature: String,
+        freeText: String,
+        freeHasCheck: Bool,
+        proText: String,
+        proHasCheck: Bool,
         compact: Bool
     ) -> some View {
-        HStack(alignment: .center, spacing: 10) {
-            Image(systemName: icon)
-                .font(.system(size: compact ? 14 : 16, weight: .bold))
-                .foregroundStyle(.white)
-                .frame(width: compact ? 32 : 38, height: compact ? 32 : 38)
-                .background(tint, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        HStack(spacing: 8) {
+            HStack(spacing: 7) {
+                SakuraIcon(icon, size: 13, color: tint)
+                    .frame(width: 24, height: 24)
+                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text(title)
-                    .font(.system(compact ? .caption : .subheadline, design: .rounded, weight: .bold))
+                Text(feature)
+                    .font(.system(compact ? .caption2 : .caption, design: .rounded, weight: .bold))
                     .foregroundStyle(GuitarTheme.ink)
-                Text(subtitle)
-                    .font(.system(compact ? .caption2 : .caption, design: .rounded, weight: .medium))
-                    .foregroundStyle(GuitarTheme.muted)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 3) {
+                if freeHasCheck {
+                    SakuraIcon(.check, size: 11, color: GuitarTheme.primary)
+                }
+                Text(freeText)
+                    .font(.system(size: compact ? 10.5 : 11, weight: .medium, design: .rounded))
+                    .foregroundStyle(GuitarTheme.inkSecondary)
+                    .multilineTextAlignment(.center)
                     .lineLimit(2)
             }
+            .frame(width: compact ? 92 : 108, alignment: .center)
+
+            HStack(spacing: 3) {
+                if proHasCheck {
+                    SakuraIcon(.check, size: 11, color: GuitarTheme.primary)
+                }
+                Text(proText)
+                    .font(.system(size: compact ? 10.5 : 11, weight: .bold, design: .rounded))
+                    .foregroundStyle(GuitarTheme.primary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+            }
+            .padding(.vertical, 3)
+            .padding(.horizontal, 5)
+            .frame(width: compact ? 88 : 102, alignment: .center)
+            .background(GuitarTheme.mintSoft.opacity(0.65), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
+        .padding(.horizontal, 10)
+        .padding(.vertical, compact ? 7 : 9)
+        .background(GuitarTheme.surface)
     }
 
-    // MARK: - Right Column: 3 Tactile Plans + CTA
+    // MARK: - Right Column: 2 Subscription Plans (Yearly 290k + Monthly 29k) + CTA + Compliance Links
 
     private func plansColumn(refreshed: HeartsState, compact: Bool) -> some View {
         VStack(alignment: .leading, spacing: compact ? 8 : 11) {
-            ForEach(plans) { plan in
+            HStack {
+                Text("CHỌN GÓI SAKURA PRO")
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.chipInactiveText)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, 4)
+                    .background(GuitarTheme.surfaceMuted, in: Capsule())
+
+                Spacer(minLength: 4)
+
+                if storeKit.productsByID.isEmpty {
+                    Button {
+                        Task { await storeKit.loadProducts() }
+                    } label: {
+                        HStack(spacing: 4) {
+                            if storeKit.isLoadingProducts {
+                                ProgressView().controlSize(.mini)
+                            } else {
+                                SakuraIcon(.refresh, size: 11, color: GuitarTheme.teal)
+                            }
+                            Text("Tải lại giá App Store")
+                                .font(.system(.caption2, design: .rounded, weight: .bold))
+                                .foregroundStyle(GuitarTheme.teal)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(GuitarTheme.surface, in: Capsule())
+                        .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(storeKit.isLoadingProducts)
+                }
+            }
+
+            ForEach(planOptions) { plan in
                 let isSelected = selectedPlan == plan.id
                 Button {
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
                     selectedPlan = plan.id
                 } label: {
                     HStack(spacing: 10) {
-                        Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
-                            .font(.system(size: compact ? 18 : 21, weight: .bold))
-                            .foregroundStyle(isSelected ? GuitarTheme.primary : GuitarTheme.lip)
+                        ZStack {
+                            Circle()
+                                .stroke(isSelected ? GuitarTheme.primary : GuitarTheme.lip, lineWidth: 2)
+                                .frame(width: 22, height: 22)
+                            if isSelected {
+                                Circle()
+                                    .fill(GuitarTheme.primary)
+                                    .frame(width: 22, height: 22)
+                                SakuraIcon(.check, size: 11, color: .white)
+                            }
+                        }
 
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: 3) {
                             HStack(spacing: 6) {
                                 Text(plan.title)
                                     .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold))
                                     .foregroundStyle(GuitarTheme.ink)
                                     .lineLimit(1)
-                                    .fixedSize(horizontal: true, vertical: false)
+
                                 if let badge = plan.badge {
                                     Text(badge)
                                         .font(.system(size: 10, weight: .bold, design: .rounded))
                                         .foregroundStyle(plan.id == "year" ? .white : GuitarTheme.gold)
                                         .lineLimit(1)
-                                        .fixedSize(horizontal: true, vertical: false)
                                         .padding(.horizontal, 7)
                                         .padding(.vertical, 2)
                                         .background(
-                                            plan.id == "year" ? GuitarTheme.tangerine : GuitarTheme.starGold.opacity(0.24),
+                                            plan.id == "year" ? GuitarTheme.primary : GuitarTheme.amberSoft,
                                             in: Capsule()
                                         )
                                 }
@@ -279,36 +470,39 @@ struct SubscriptionPaywallSheet: View {
                             Text(plan.subtitle)
                                 .font(.caption2.weight(.medium))
                                 .foregroundStyle(GuitarTheme.muted)
-                                .lineLimit(1)
+                                .lineLimit(2)
                         }
 
                         Spacer(minLength: 4)
 
-                        Text(storeKit.displayPrice(forPlanKey: plan.id, fallback: plan.price))
-                            .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .bold).monospacedDigit())
-                            .foregroundStyle(GuitarTheme.ink)
+                        Text(storeKit.displayPrice(forPlanKey: plan.id, fallback: plan.fallbackPrice))
+                            .font(.system(compact ? .subheadline : .headline, design: .rounded, weight: .heavy).monospacedDigit())
+                            .foregroundStyle(isSelected ? GuitarTheme.primaryDeep : GuitarTheme.ink)
                             .lineLimit(1)
                             .fixedSize(horizontal: true, vertical: false)
                     }
                     .guitarCard(
-                        padding: compact ? 10 : 13,
+                        padding: compact ? 11 : 14,
                         radius: 16,
-                        fill: isSelected ? GuitarTheme.mintSoft.opacity(0.45) : GuitarTheme.surface,
+                        fill: isSelected ? GuitarTheme.mintSoft.opacity(0.50) : GuitarTheme.surface,
                         border: isSelected ? GuitarTheme.primary : GuitarTheme.border,
                         lip: isSelected ? GuitarTheme.primaryDeep : GuitarTheme.lip,
-                        lipHeight: 3
+                        lipHeight: 0
                     )
                 }
-                .buttonStyle(TactileCardButtonStyle(radius: 16, lipDepth: 3))
+                .buttonStyle(TactileCardButtonStyle(radius: 16, lipDepth: 0))
             }
 
             if unlockedBanner || refreshed.isSubscriber {
                 Button {
                     dismiss()
                 } label: {
-                    Text("Tiếp tục học ngay ▶")
+                    HStack(spacing: 7) {
+                        Text("Tiếp tục học ngay")
+                        SakuraIcon(.play, size: 13, color: .white)
+                    }
                 }
-                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 44 : 54, radius: 15))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 46 : 52, radius: 15))
             } else {
                 Button {
                     Task {
@@ -339,14 +533,20 @@ struct SubscriptionPaywallSheet: View {
                         if storeKit.isPurchasing {
                             ProgressView()
                                 .tint(.white)
+                        } else {
+                            SakuraIcon(.crown, size: 16, color: .white)
                         }
-                        Text(storeKit.isPurchasing ? "Đang xử lý App Store..." : "Đăng ký Sakura Pro — Mở khoá ❤️∞")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.82)
+                        Text(
+                            storeKit.isPurchasing
+                                ? "Đang xử lý App Store..."
+                                : "Đăng ký Sakura Pro — Mở khoá Không Giới Hạn"
+                        )
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.82)
                     }
                 }
                 .disabled(storeKit.isPurchasing || storeKit.isRestoring)
-                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 44 : 54, radius: 15))
+                .buttonStyle(GuitarButtonStyle(primary: true, minHeight: compact ? 46 : 52, radius: 15))
             }
 
             if let msg = storeKit.statusMessage {
@@ -357,46 +557,115 @@ struct SubscriptionPaywallSheet: View {
                     .frame(maxWidth: .infinity, alignment: .center)
             }
 
-            HStack(spacing: 16) {
-                Spacer()
-                Button {
-                    Task {
-                        if let restoredPlan = await storeKit.restorePurchases() {
-                            UINotificationFeedbackGenerator().notificationOccurred(.success)
-                            onActivatePro(restoredPlan)
-                            unlockedBanner = true
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        if storeKit.isRestoring {
-                            ProgressView().controlSize(.mini)
-                        }
-                        Text("Khôi phục giao dịch đã mua")
-                    }
-                    .font(.system(.caption, design: .rounded, weight: .bold))
-                    .foregroundStyle(GuitarTheme.teal)
-                    .padding(.horizontal, 4)
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                }
-                .disabled(storeKit.isPurchasing || storeKit.isRestoring)
+            Text("Gói tự động gia hạn (29.000₫/tháng hoặc 290.000₫/năm) qua tài khoản Apple ID trừ khi bạn huỷ ít nhất 24 giờ trước khi kết thúc chu kỳ hiện tại.")
+                .font(.system(size: 10.5, weight: .regular, design: .rounded))
+                .foregroundStyle(GuitarTheme.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
 
-                Text("·")
-                    .foregroundStyle(GuitarTheme.muted)
-
-                Button {
-                    dismiss()
-                } label: {
-                    Text("Để sau")
-                        .font(.system(.caption, design: .rounded, weight: .bold))
-                        .foregroundStyle(GuitarTheme.muted)
-                        .padding(.horizontal, 6)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
+            // Compliance Footer Links: Restore, Manage Subscription, Privacy Policy, Dismiss
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    Spacer(minLength: 0)
+                    restoreButton
+                    dotSeparator
+                    manageSubscriptionButton
+                    dotSeparator
+                    privacyPolicyButton
+                    dotSeparator
+                    laterButton
+                    Spacer(minLength: 0)
                 }
-                Spacer()
+
+                VStack(spacing: 2) {
+                    HStack(spacing: 12) {
+                        restoreButton
+                        dotSeparator
+                        manageSubscriptionButton
+                    }
+                    HStack(spacing: 12) {
+                        privacyPolicyButton
+                        dotSeparator
+                        laterButton
+                    }
+                }
+                .frame(maxWidth: .infinity)
             }
         }
+    }
+
+    private var dotSeparator: some View {
+        Text("·")
+            .font(.caption.weight(.bold))
+            .foregroundStyle(GuitarTheme.muted)
+    }
+
+    private var restoreButton: some View {
+        Button {
+            Task {
+                if let restoredPlan = await storeKit.restorePurchases() {
+                    UINotificationFeedbackGenerator().notificationOccurred(.success)
+                    onActivatePro(restoredPlan)
+                    unlockedBanner = true
+                }
+            }
+        } label: {
+            HStack(spacing: 4) {
+                if storeKit.isRestoring {
+                    ProgressView().controlSize(.mini)
+                }
+                Text("Khôi phục")
+            }
+            .font(.system(.caption2, design: .rounded, weight: .bold))
+            .foregroundStyle(GuitarTheme.teal)
+            .padding(.horizontal, 4)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(storeKit.isPurchasing || storeKit.isRestoring)
+    }
+
+    private var manageSubscriptionButton: some View {
+        Button {
+            Task { await storeKit.openManageSubscriptions() }
+        } label: {
+            Text("Quản lý gói")
+                .font(.system(.caption2, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.inkSecondary)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var privacyPolicyButton: some View {
+        Button {
+            openURL(StoreKitManager.privacyPolicyURL)
+        } label: {
+            Text("Quyền riêng tư")
+                .font(.system(.caption2, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.inkSecondary)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var laterButton: some View {
+        Button {
+            dismiss()
+        } label: {
+            Text("Để sau")
+                .font(.system(.caption2, design: .rounded, weight: .bold))
+                .foregroundStyle(GuitarTheme.muted)
+                .padding(.horizontal, 4)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

@@ -1,12 +1,10 @@
 package com.locnguyen.sakuraguitar.feature.sublesson
 
-import android.Manifest
+import com.locnguyen.sakuraguitar.ui.localized
+
 import android.app.Activity
-import android.content.pm.PackageManager
 import android.graphics.Paint as NativePaint
 import android.graphics.Typeface
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Canvas
@@ -72,7 +70,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
 import com.locnguyen.sakuraguitar.MainActivity
 import com.locnguyen.sakuraguitar.core.audio.GuitarAudioEngine
@@ -103,6 +100,7 @@ import com.locnguyen.sakuraguitar.core.progression.SubLesson
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.feature.navigation.VietnameseVoiceTutor
 import com.locnguyen.sakuraguitar.feature.playalong.PlayAlongScreen
+import com.locnguyen.sakuraguitar.feature.warmup.localizedAnswerLabel
 import com.locnguyen.sakuraguitar.gl3d.Hand3DCoachComposable
 import com.locnguyen.sakuraguitar.ui.ChordDiagramComposable
 import com.locnguyen.sakuraguitar.ui.FretHighlightUi
@@ -143,10 +141,10 @@ private fun exerciseStepIcon(exercise: SubExercise): SakuraIconName {
 
 private fun compactTierLabel(tier: DifficultyTier): String {
     return when (tier) {
-        DifficultyTier.BEGINNER -> "Nhập môn"
-        DifficultyTier.ELEMENTARY -> "Cơ bản"
-        DifficultyTier.INTERMEDIATE -> "Trung cấp"
-        DifficultyTier.ADVANCED -> "Nâng cao"
+        DifficultyTier.BEGINNER -> localized("Nhập môn", "First steps")
+        DifficultyTier.ELEMENTARY -> localized("Cơ bản", "Basics")
+        DifficultyTier.INTERMEDIATE -> localized("Trung cấp", "Intermediate")
+        DifficultyTier.ADVANCED -> localized("Nâng cao", "Advanced")
     }
 }
 
@@ -386,20 +384,8 @@ fun SubLessonRunnerScreen(
     val uiState by viewModel.uiState.collectAsState()
     val isReduceMotionEnabled = rememberReduceMotionEnabled()
 
-    val micPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { _ -> }
-
-    LaunchedEffect(subLesson.id) {
-        val granted = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-        }
-    }
-
+    // A lesson may be read without a microphone. Each listening exercise asks
+    // for access when the learner explicitly starts its microphone check.
     var heartOffsetDp by remember { mutableStateOf(0.dp) }
     LaunchedEffect(uiState.shouldShakeHeart, isReduceMotionEnabled) {
         if (uiState.shouldShakeHeart) {
@@ -586,7 +572,7 @@ fun SubLessonRunnerScreen(
                                     )
                                 } else {
                                     FallbackStepStage(
-                                        title = "Kiến thức nền",
+                                        title = localized("Kiến thức nền", "Theory"),
                                         subtitle = subLesson.subtitle,
                                         onContinue = {
                                             viewModel.handleIntent(
@@ -611,7 +597,7 @@ fun SubLessonRunnerScreen(
                                         )
                                     }
                                     EmbeddedQuizStageComposable(
-                                        badgeTitle = "Bước ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Kiểm tra nhanh",
+                                        badgeTitle = localized("Bước ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Kiểm tra nhanh", "Step ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Quick quiz"),
                                         badgeIcon = SakuraIconName.Quiz,
                                         questions = questions,
                                         maxFret = drill.params.maxFret ?: 4,
@@ -636,7 +622,7 @@ fun SubLessonRunnerScreen(
                                     )
                                 } else {
                                     FallbackStepStage(
-                                        title = "Kiểm tra nhanh",
+                                        title = localized("Kiểm tra nhanh", "Quick quiz"),
                                         subtitle = subLesson.subtitle,
                                         onContinue = {
                                             viewModel.handleIntent(
@@ -699,7 +685,7 @@ fun SubLessonRunnerScreen(
                                     )
                                 } else {
                                     FallbackStepStage(
-                                        title = "Thực hành đàn",
+                                        title = localized("Thực hành đàn", "Guitar practice"),
                                         subtitle = subLesson.subtitle,
                                         onContinue = {
                                             viewModel.handleIntent(
@@ -721,7 +707,7 @@ fun SubLessonRunnerScreen(
                                     )
                                 }
                                 EmbeddedQuizStageComposable(
-                                    badgeTitle = "Bước ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Ôn bài cũ & Củng cố",
+                                    badgeTitle = localized("Bước ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Ôn bài cũ & Củng cố", "Step ${uiState.stepIndex + 1}/${subLesson.exercises.size} · Review"),
                                     badgeIcon = SakuraIconName.Refresh,
                                     questions = reviewQuestions,
                                     maxFret = 5,
@@ -1020,7 +1006,9 @@ private fun Hand3DStepStage(
             padding = if (isCompact) 10.dp else 16.dp,
             radius = 20.dp
         ) {
-            val chordDisplayTitle = activeChordShape?.let { Hand3DPoseEngine.chordDisplayName(it.name) }
+            val chordDisplayTitle = activeChordShape?.let {
+                localized(Hand3DPoseEngine.chordDisplayName(it.name), curriculum.chordDisplayName(it.name))
+            }
                 ?: activePose?.title
                 ?: title
 
@@ -1042,7 +1030,7 @@ private fun Hand3DStepStage(
                             val isSelected = idx == clampedIndex
                             val isChordVerified = idx in verifiedChordIndices
                             GuitarPillButton(
-                                text = pose.chordName ?: "${idx + 1}",
+                                text = pose.chordName?.let(::localizedAnswerLabel) ?: "${idx + 1}",
                                 isSelected = isSelected || isChordVerified,
                                 activeTint = if (isChordVerified && !isSelected) {
                                     GuitarTheme.primary
@@ -1090,7 +1078,7 @@ private fun Hand3DStepStage(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = activeChordShape.name,
+                            text = localizedAnswerLabel(activeChordShape.name),
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
                             color = Color.White
@@ -1206,7 +1194,7 @@ private fun Hand3DStepStage(
                         size = 13.dp
                     )
                     Text(
-                        text = "Chuẩn trên đàn thật",
+                        text = localized("Chuẩn trên đàn thật", "Verify on your guitar"),
                         style = MaterialTheme.typography.labelSmall,
                         color = GuitarTheme.mint
                     )
@@ -1215,7 +1203,7 @@ private fun Hand3DStepStage(
             }
 
             GuitarTactileButton(
-                text = "Tiếp tục →",
+                text = localized("Tiếp tục →", "Continue →"),
                 onClick = onContinue,
                 modifier = Modifier.fillMaxWidth(),
                 minHeight = if (isCompact) 44.dp else 52.dp,
@@ -1370,7 +1358,7 @@ private fun TheoryStepStage(
             ) {
                 if (hand3DChordNames != null) {
                     SimpleSegmentedToggle(
-                        options = listOf("Tay 3D", "Sơ đồ"),
+                        options = listOf(localized("Tay 3D", "3D hand"), localized("Sơ đồ", "Diagram")),
                         icons = listOf(SakuraIconName.Hand3d, SakuraIconName.ChordGrid),
                         selectedIndex = if (showHand3D) 0 else 1,
                         onSelect = { showHand3D = (it == 0) }
@@ -1454,7 +1442,7 @@ private fun TheoryStepStage(
                 ) {
                     if (page > 0) {
                         GuitarTactileButton(
-                            text = "← Slide trước",
+                            text = localized("← Slide trước", "← Previous slide"),
                             isPrimary = false,
                             onClick = { page -= 1 },
                             modifier = Modifier.weight(0.42f),
@@ -1463,7 +1451,7 @@ private fun TheoryStepStage(
                         )
                     }
                     GuitarTactileButton(
-                        text = if (isLast) "Hiểu rồi" else "Tiếp theo →",
+                        text = if (isLast) localized("Hiểu rồi", "Got it") else localized("Tiếp theo →", "Next →"),
                         trailingSakuraIcon = if (isLast) SakuraIconName.Check else null,
                         onClick = {
                             if (!isLast) {
@@ -1530,7 +1518,7 @@ private fun TheoryDiagramVisual(
                         tint = GuitarTheme.mint,
                         modifier = Modifier.size(40.dp)
                     )
-                    Text("Quạt xuống", style = MaterialTheme.typography.labelMedium, color = GuitarTheme.mint)
+                    Text(localized("Quạt xuống", "Downstroke"), style = MaterialTheme.typography.labelMedium, color = GuitarTheme.mint)
                 }
                 Column(
                     modifier = Modifier
@@ -1544,7 +1532,7 @@ private fun TheoryDiagramVisual(
                         tint = GuitarTheme.pink,
                         modifier = Modifier.size(40.dp)
                     )
-                    Text("Quạt lên", style = MaterialTheme.typography.labelMedium, color = GuitarTheme.pink)
+                    Text(localized("Quạt lên", "Upstroke"), style = MaterialTheme.typography.labelMedium, color = GuitarTheme.pink)
                 }
             }
         }
@@ -1663,7 +1651,7 @@ private fun ArchTunnelComparisonPanel(
                 tint = accent
             )
             Text(
-                text = if (isCorrect) "Vòm chữ C · Thoáng" else "Ngón bẹt · Tịt D1",
+                text = if (isCorrect) localized("Vòm chữ C · Thoáng", "C-shaped fingers · Clear") else localized("Ngón bẹt · Tịt D1", "Flat finger · String 1 muted"),
                 fontSize = if (isCompact) 10.5.sp else 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = accent,
@@ -1838,21 +1826,21 @@ private fun ThumbNeckPivotVisual(isCompact: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(if (isCompact) 10.dp else 14.dp)
         ) {
             ThumbNeckPanel(
-                title = "Hợp âm mở · Giữa cần",
+                title = localized("Hợp âm mở · Giữa cần", "Open chord · Mid-neck"),
                 isBarre = false,
                 isCompact = isCompact,
                 modifier = Modifier.weight(1f)
             )
             ThumbNeckPanel(
-                title = "Hợp âm chặn · Hạ thấp",
+                title = localized("Hợp âm chặn · Hạ thấp", "Barre chord · Lower position"),
                 isBarre = true,
                 isCompact = isCompact,
                 modifier = Modifier.weight(1f)
             )
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TechniqueMicroBadge(text = "Điểm tựa đối lực", color = GuitarTheme.primary)
-            TechniqueMicroBadge(text = "Không gồng lòng bàn tay", color = GuitarTheme.teal)
+            TechniqueMicroBadge(text = localized("Điểm tựa đối lực", "Thumb support"), color = GuitarTheme.primary)
+            TechniqueMicroBadge(text = localized("Không gồng lòng bàn tay", "Relax the palm"), color = GuitarTheme.teal)
         }
     }
 }
@@ -2049,7 +2037,7 @@ private fun WristStrumArcVisual(isCompact: Boolean) {
 
                     stringLabelPaint.color = (if (isMutedBass) GuitarTheme.pink else GuitarTheme.inkSecondary).toArgb()
                     drawContext.canvas.nativeCanvas.drawText(
-                        if (isMutedBass) "D6 ×" else "D$stringNum",
+                        if (isMutedBass) localized("D6 ×", "S6 ×") else localized("D$stringNum", "S$stringNum"),
                         leftX * 0.52f,
                         y + 3.5.dp.toPx(),
                         stringLabelPaint
@@ -2118,9 +2106,9 @@ private fun WristStrumArcVisual(isCompact: Boolean) {
         }
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TechniqueMicroBadge(text = "Quạt từ D5 → D1", color = GuitarTheme.primary)
-            TechniqueMicroBadge(text = "Né D6 (×)", color = GuitarTheme.pink)
-            TechniqueMicroBadge(text = "Cổ tay mềm ↓ ↑", color = GuitarTheme.teal)
+            TechniqueMicroBadge(text = localized("Quạt từ D5 → D1", "Strum from string 5 to 1"), color = GuitarTheme.primary)
+            TechniqueMicroBadge(text = localized("Né D6 (×)", "Avoid string 6 (×)"), color = GuitarTheme.pink)
+            TechniqueMicroBadge(text = localized("Cổ tay mềm ↓ ↑", "Relax the wrist ↓ ↑"), color = GuitarTheme.teal)
         }
     }
 }
@@ -2188,7 +2176,7 @@ private fun PracticeStepStage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 SimpleSegmentedToggle(
-                    options = listOf("Tay 3D", if (chords.isEmpty()) "Bản Tab" else "Hợp âm gỗ"),
+                    options = listOf(localized("Tay 3D", "3D hand"), if (chords.isEmpty()) localized("Bản Tab", "TAB") else localized("Hợp âm gỗ", "Chord diagram")),
                     icons = listOf(
                         SakuraIconName.Hand3d,
                         if (chords.isEmpty()) SakuraIconName.TabStaff else SakuraIconName.ChordGrid
@@ -2198,7 +2186,7 @@ private fun PracticeStepStage(
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 Text(
-                    text = "$barCount ô · ${lesson.tempo} BPM",
+                    text = localized("$barCount ô · ${lesson.tempo} BPM", "$barCount bars · ${lesson.tempo} BPM"),
                     style = MaterialTheme.typography.labelSmall,
                     color = GuitarTheme.muted
                 )
@@ -2318,7 +2306,7 @@ private fun PracticeStepStage(
 
             if (barCount > 2) {
                 SimpleSegmentedToggle(
-                    options = listOf("Từng câu 2 ô", "Cả bài"),
+                    options = listOf(localized("Từng câu 2 ô", "Two-bar phrases"), localized("Cả bài", "Full lesson")),
                     icons = listOf(SakuraIconName.TargetFront, SakuraIconName.Songs),
                     selectedIndex = if (isGuidedPhraseMode) 0 else 1,
                     onSelect = { idx -> onSelectGuidedMode(idx == 0) }
@@ -2328,9 +2316,9 @@ private fun PracticeStepStage(
 
             GuitarTactileButton(
                 text = if (barCount > 2 && isGuidedPhraseMode) {
-                    "TẬP TỪNG CÂU 3D"
+                    localized("TẬP TỪNG CÂU 3D", "PRACTICE PHRASES")
                 } else {
-                    "VÀO CHƠI ĐÀN 3D"
+                    localized("VÀO CHƠI ĐÀN 3D", "START PRACTICE")
                 },
                 sakuraIcon = SakuraIconName.Play,
                 onClick = onLaunchPlayAlong,
@@ -2346,7 +2334,7 @@ private fun PracticeStepStage(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 GuitarTactileButton(
-                    text = if (isPreviewPlaying) "Dừng" else "Nghe mẫu",
+                    text = if (isPreviewPlaying) localized("Dừng", "Stop") else localized("Nghe mẫu", "Play reference"),
                     sakuraIcon = if (isPreviewPlaying) SakuraIconName.Pause else SakuraIconName.Speaker,
                     isPrimary = false,
                     onClick = onTogglePreview,
@@ -2355,7 +2343,7 @@ private fun PracticeStepStage(
                     radius = 14.dp
                 )
                 GuitarTactileButton(
-                    text = "Tự đánh dấu",
+                    text = localized("Tự đánh dấu", "Mark as practiced"),
                     sakuraIcon = SakuraIconName.Check,
                     isPrimary = false,
                     onClick = onSelfComplete,
@@ -2441,11 +2429,11 @@ fun EmbeddedQuizStageComposable(
                 correctCount += 1
             }
             lostLastHeartOnCurrentAttempt = false
-            voiceTutor?.say("Chính xác!", interrupt = true)
+            voiceTutor?.say(localized("Chính xác!", "Correct!"), interrupt = true)
             true
         } else {
             penalizedQuestionIndices = penalizedQuestionIndices + index
-            voiceTutor?.say("Chưa đúng, thử nhìn kỹ lại nhé!", interrupt = true)
+            voiceTutor?.say(localized("Chưa đúng, thử nhìn kỹ lại nhé!", "Not quite. Take another look!"), interrupt = true)
             val stillHasHearts = onMistake()
             lostLastHeartOnCurrentAttempt = !stillHasHearts
             if (!stillHasHearts) {
@@ -2577,19 +2565,19 @@ fun EmbeddedQuizStageComposable(
                         )
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Đã hết tim (0/${HeartsState.MAX_FREE_HEARTS})",
+                                text = localized("Đã hết tim (0/${HeartsState.MAX_FREE_HEARTS})", "No hearts left (0/${HeartsState.MAX_FREE_HEARTS})"),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = GuitarTheme.pink,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Mở Sakura Pro hoặc nạp tim để trả lời tiếp",
+                                text = localized("Mở Sakura Pro hoặc nạp tim để trả lời tiếp", "Get Sakura Pro or refill hearts to continue"),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = GuitarTheme.inkSecondary
                             )
                         }
                         GuitarPillButton(
-                            text = "Nạp tim / Pro",
+                            text = localized("Nạp tim / Pro", "Refill / Pro"),
                             isSelected = true,
                             activeTint = GuitarTheme.pink,
                             minHeight = 44.dp,
@@ -2623,7 +2611,7 @@ fun EmbeddedQuizStageComposable(
                         radius = 22.dp
                     ) {
                         Text(
-                            text = "Chạm đúng dây & phím trên cần đàn",
+                            text = localized("Chạm đúng dây & phím trên cần đàn", "Tap the correct string and fret"),
                             style = MaterialTheme.typography.labelLarge,
                             color = GuitarTheme.muted
                         )
@@ -2727,7 +2715,7 @@ fun QuizPromptVisualComposable(
                 color = GuitarTheme.mint
             )
             Text(
-                text = "Dây ${prompt.string}",
+                text = localized("Dây ${prompt.string}", "String ${prompt.string}"),
                 style = MaterialTheme.typography.titleSmall,
                 color = Color.White,
                 modifier = Modifier
@@ -2785,15 +2773,15 @@ fun QuizPromptVisualComposable(
 
 private fun quizPromptHeadline(kind: QuizKind): String {
     return when (kind) {
-        QuizKind.STRING_NAME -> "Dây số mấy?"
-        QuizKind.FRET_NOTE -> "Nốt gì đây?"
-        QuizKind.NOTE_TO_FRET -> "Chạm đúng phím"
-        QuizKind.TAB_READ -> "Vị trí nào?"
-        QuizKind.STAFF_NOTE -> "Nốt gì?"
-        QuizKind.STAFF_TO_TAB -> "Bấm phím nào?"
-        QuizKind.CHORD_NAME -> "Hợp âm gì?"
-        QuizKind.RHYTHM_COUNT -> "Bao nhiêu phách?"
-        QuizKind.MIXED -> "Chọn đáp án"
+        QuizKind.STRING_NAME -> localized("Dây số mấy?", "Which string?")
+        QuizKind.FRET_NOTE -> localized("Nốt gì đây?", "What note is this?")
+        QuizKind.NOTE_TO_FRET -> localized("Chạm đúng phím", "Tap the correct fret")
+        QuizKind.TAB_READ -> localized("Vị trí nào?", "Which position?")
+        QuizKind.STAFF_NOTE -> localized("Nốt gì?", "What note?")
+        QuizKind.STAFF_TO_TAB -> localized("Bấm phím nào?", "Which fret?")
+        QuizKind.CHORD_NAME -> localized("Hợp âm gì?", "Which chord?")
+        QuizKind.RHYTHM_COUNT -> localized("Bao nhiêu phách?", "How many beats?")
+        QuizKind.MIXED -> localized("Chọn đáp án", "Choose an answer")
     }
 }
 
@@ -2809,10 +2797,10 @@ private fun SubLessonVictoryCard(
 ) {
     val totalStars = remember(starStore, curriculum) { starStore.totalStars(curriculum) }
     val headline = when (uiState.earnedStars) {
-        3 -> "Xuất sắc! 3 Sao Vàng!"
-        2 -> "Tuyệt vời! 2 Sao!"
-        1 -> "Hoàn thành! 1 Sao!"
-        else -> "Cố thêm chút nữa để lấy 1 sao!"
+        3 -> localized("Xuất sắc! 3 Sao Vàng!", "Excellent! 3 stars!")
+        2 -> localized("Tuyệt vời! 2 Sao!", "Great! 2 stars!")
+        1 -> localized("Hoàn thành! 1 Sao!", "Complete! 1 star!")
+        else -> localized("Cố thêm chút nữa để lấy 1 sao!", "Try again to earn a star!")
     }
 
     val isReduceMotionEnabled = rememberReduceMotionEnabled()
@@ -2904,7 +2892,7 @@ private fun SubLessonVictoryCard(
                             tint = GuitarTheme.gold
                         )
                         Text(
-                            text = "${totalStars.earned}/${totalStars.max} sao",
+                            text = localized("${totalStars.earned}/${totalStars.max} sao", "${totalStars.earned}/${totalStars.max} stars"),
                             style = MaterialTheme.typography.titleSmall,
                             color = GuitarTheme.amberDeep
                         )
@@ -2954,7 +2942,7 @@ private fun SubLessonVictoryCard(
                 if (hasHand3DStep) {
                     VictorySummaryRow(
                         sakuraIcon = SakuraIconName.Hand3d,
-                        title = "Mô phỏng Tay 3D",
+                        title = localized("Mô phỏng Tay 3D", "3D hand guide"),
                         status = if (uiState.isHand3DCompleted) "OK" else "—",
                         showCheckIcon = uiState.isHand3DCompleted
                     )
@@ -2962,27 +2950,27 @@ private fun SubLessonVictoryCard(
                 if (drillAcc != null) {
                     VictorySummaryRow(
                         sakuraIcon = SakuraIconName.Quiz,
-                        title = "Kiểm tra nhanh",
+                        title = localized("Kiểm tra nhanh", "Quick quiz"),
                         status = "${(drillAcc * 100.0).toInt()}%"
                     )
                 }
                 if (practiceAcc != null) {
                     VictorySummaryRow(
                         sakuraIcon = SakuraIconName.Guitar,
-                        title = "Thực hành đàn",
+                        title = localized("Thực hành đàn", "Guitar practice"),
                         status = "${(practiceAcc * 100.0).toInt()}%"
                     )
                 }
                 if (reviewAcc != null) {
                     VictorySummaryRow(
                         sakuraIcon = SakuraIconName.Refresh,
-                        title = "Ôn bài cũ & mới",
+                        title = localized("Ôn bài cũ & mới", "Review and practice"),
                         status = "${(reviewAcc * 100.0).toInt()}%"
                     )
                 }
                 if (uiState.earnedStars == 0) {
                     Text(
-                        text = "Cần đạt từ 60% trở lên để mở 1 sao và hoàn thành bài học.",
+                        text = localized("Cần đạt từ 60% trở lên để mở 1 sao và hoàn thành bài học.", "Score at least 60% to earn one star and complete the lesson."),
                         style = MaterialTheme.typography.bodySmall,
                         color = GuitarTheme.pink
                     )
@@ -2993,7 +2981,7 @@ private fun SubLessonVictoryCard(
 
             if (uiState.earnedStars == 0) {
                 GuitarTactileButton(
-                    text = "Chơi lại lấy 3 sao",
+                    text = localized("Chơi lại lấy 3 sao", "Replay for 3 stars"),
                     sakuraIcon = SakuraIconName.Refresh,
                     isPrimary = true,
                     onClick = onReplay,
@@ -3005,7 +2993,7 @@ private fun SubLessonVictoryCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GuitarTactileButton(
-                    text = "Bài tiếp theo",
+                    text = localized("Bài tiếp theo", "Next lesson"),
                     trailingSakuraIcon = SakuraIconName.Play,
                     isPrimary = false,
                     onClick = onNextSubLesson,
@@ -3015,7 +3003,7 @@ private fun SubLessonVictoryCard(
                 )
             } else {
                 GuitarTactileButton(
-                    text = "Bài tiếp theo",
+                    text = localized("Bài tiếp theo", "Next lesson"),
                     trailingSakuraIcon = SakuraIconName.Play,
                     onClick = onNextSubLesson,
                     modifier = Modifier.fillMaxWidth(),
@@ -3026,7 +3014,7 @@ private fun SubLessonVictoryCard(
                 Spacer(modifier = Modifier.height(8.dp))
 
                 GuitarTactileButton(
-                    text = "Chơi lại lấy 3 sao",
+                    text = localized("Chơi lại lấy 3 sao", "Replay for 3 stars"),
                     sakuraIcon = SakuraIconName.Refresh,
                     isPrimary = false,
                     onClick = onReplay,
@@ -3111,7 +3099,7 @@ private fun FallbackStepStage(
             Text(text = subtitle, style = MaterialTheme.typography.bodyMedium, color = GuitarTheme.muted)
             Spacer(modifier = Modifier.height(16.dp))
             GuitarTactileButton(
-                text = "Tiếp tục →",
+                text = localized("Tiếp tục →", "Continue →"),
                 onClick = onContinue,
                 modifier = Modifier.width(240.dp)
             )

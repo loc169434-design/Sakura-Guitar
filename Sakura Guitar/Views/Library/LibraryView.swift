@@ -7,11 +7,11 @@ private enum LibraryFilter: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .all: "Tất cả"
-        case .vietFolkTet: "Năm mới · Tết & Dân ca"
-        case .strumStyles: "Điệu quạt"
+        case .all: String(localized: "Tất cả")
+        case .vietFolkTet: String(localized: "Năm mới · Tết & Dân ca")
+        case .strumStyles: String(localized: "Điệu quạt")
         case .fingerstyle: "Fingerstyle"
-        case .imported: "Đã quét"
+        case .imported: String(localized: "Đã quét")
         }
     }
 }
@@ -23,8 +23,14 @@ private enum LibrarySelection: Equatable, Hashable {
 
 struct LibraryView: View {
     let store: ImportedTabStore
+    var isSubscriber: Bool = false
+    var quotaStore: TabScanQuotaStore = TabScanQuotaStore()
+    var onOpenPaywall: (() -> Void)? = nil
     let open: (GuitarRoute) -> Void
     let onImport: () -> Void
+
+    @AppStorage(TabScanQuotaStore.countKey) private var storedScanCount = 0
+    @AppStorage(TabScanQuotaStore.dateKey) private var storedScanDate = ""
 
     private static var initialFilter: LibraryFilter {
         #if DEBUG
@@ -297,11 +303,22 @@ struct LibraryView: View {
     }
 
     private func scanTabButton(compact: Bool) -> some View {
-        Button(action: onImport) {
+        let _ = storedScanCount
+        let _ = storedScanDate
+        let remaining = quotaStore.remaining(isPro: isSubscriber)
+        return Button(action: onImport) {
             HStack(spacing: 6) {
                 SakuraIcon(.scanTab, size: 15, color: .white)
                 Text("Quét Tab")
                     .font(.system(.caption, design: .rounded, weight: .bold))
+                if !isSubscriber {
+                    Text("\(remaining)/\(TabScanQuotaStore.freeDailyLimit)")
+                        .font(.system(size: 10, weight: .heavy, design: .rounded).monospacedDigit())
+                        .foregroundStyle(remaining > 0 ? GuitarTheme.primaryDeep : GuitarTheme.pink)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1.5)
+                        .background(Color.white.opacity(0.92), in: Capsule())
+                }
             }
             .foregroundStyle(.white)
             .padding(.horizontal, compact ? 12 : 15)
@@ -318,7 +335,11 @@ struct LibraryView: View {
         }
         .buttonStyle(.plain)
         .fixedSize(horizontal: true, vertical: false)
-        .accessibilityLabel("Quét Tab từ Ảnh hoặc PDF")
+        .accessibilityLabel(
+            isSubscriber
+                ? "Quét Tab từ Ảnh hoặc PDF không giới hạn"
+                : "Quét Tab từ Ảnh hoặc PDF, còn \(remaining) trên \(TabScanQuotaStore.freeDailyLimit) lượt hôm nay"
+        )
     }
 
     private func searchPill(compact: Bool) -> some View {
@@ -465,7 +486,7 @@ struct LibraryView: View {
 
                 if filter == .all || filter == .imported {
                     if !visibleImported.isEmpty {
-                        SectionHeader("Đã quét", icon: "doc.text.image", tint: GuitarTheme.mint) {
+                        SectionHeader(String(localized: "Đã quét"), icon: "doc.text.image", tint: GuitarTheme.mint) {
                             Text("\(visibleImported.count)")
                                 .font(.caption.weight(.bold).monospacedDigit())
                                 .foregroundStyle(GuitarTheme.muted)
@@ -495,7 +516,7 @@ struct LibraryView: View {
                 }
 
                 if !visibleSongs.isEmpty {
-                    SectionHeader("Bài hát", icon: "music.note", tint: GuitarTheme.gold) {
+                    SectionHeader(String(localized: "Bài hát"), icon: "music.note", tint: GuitarTheme.gold) {
                         Text("\(visibleSongs.count) bài")
                             .font(.caption.weight(.bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.muted)
@@ -505,7 +526,7 @@ struct LibraryView: View {
                         ForEach(visibleSongs) { song in
                             songCard(
                                 song,
-                                badge: song.track == .fingerstyle ? "Fingerstyle" : "Giai điệu",
+                                badge: song.track == .fingerstyle ? "Fingerstyle" : String(localized: "Giai điệu"),
                                 tint: song.track == .fingerstyle ? GuitarTheme.pink : GuitarTheme.gold,
                                 isSelected: false,
                                 onTapCard: { open(.lesson(song.id)) },
@@ -516,7 +537,7 @@ struct LibraryView: View {
                 }
 
                 if !visibleStrums.isEmpty {
-                    SectionHeader("Điệu quạt", icon: "guitars.fill", tint: GuitarTheme.teal) {
+                    SectionHeader(String(localized: "Điệu quạt"), icon: "guitars.fill", tint: GuitarTheme.teal) {
                         Text("\(visibleStrums.count) điệu")
                             .font(.caption.weight(.bold).monospacedDigit())
                             .foregroundStyle(GuitarTheme.muted)
@@ -559,7 +580,7 @@ struct LibraryView: View {
                     }
 
                     if !visibleImported.isEmpty {
-                        SectionHeader("Đã quét", icon: "doc.text.image", tint: GuitarTheme.mint) {
+                        SectionHeader(String(localized: "Đã quét"), icon: "doc.text.image", tint: GuitarTheme.mint) {
                             Text("\(visibleImported.count)")
                                 .font(.caption.weight(.bold).monospacedDigit())
                                 .foregroundStyle(GuitarTheme.muted)
@@ -588,7 +609,7 @@ struct LibraryView: View {
                     }
 
                     if !visibleSongs.isEmpty {
-                        SectionHeader("Bài hát", icon: "music.note", tint: GuitarTheme.gold) {
+                        SectionHeader(String(localized: "Bài hát"), icon: "music.note", tint: GuitarTheme.gold) {
                             Text("\(visibleSongs.count)")
                                 .font(.caption.weight(.bold).monospacedDigit())
                                 .foregroundStyle(GuitarTheme.muted)
@@ -598,7 +619,7 @@ struct LibraryView: View {
                                 let isSelected = selection == .lesson(song.id)
                                 songCard(
                                     song,
-                                    badge: song.track == .fingerstyle ? "Fingerstyle" : "Giai điệu",
+                                    badge: song.track == .fingerstyle ? "Fingerstyle" : String(localized: "Giai điệu"),
                                     tint: song.track == .fingerstyle ? GuitarTheme.pink : GuitarTheme.gold,
                                     isSelected: isSelected,
                                     onTapCard: { selection = .lesson(song.id) },
@@ -609,7 +630,7 @@ struct LibraryView: View {
                     }
 
                     if !visibleStrums.isEmpty {
-                        SectionHeader("Điệu quạt", icon: "guitars.fill", tint: GuitarTheme.teal) {
+                        SectionHeader(String(localized: "Điệu quạt"), icon: "guitars.fill", tint: GuitarTheme.teal) {
                             Text("\(visibleStrums.count)")
                                 .font(.caption.weight(.bold).monospacedDigit())
                                 .foregroundStyle(GuitarTheme.muted)
@@ -909,12 +930,12 @@ struct LibraryView: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack(spacing: 6) {
                                 badgePill(
-                                    lesson.track.rawValue,
+                                    NSLocalizedString(lesson.track.rawValue, comment: "Track"),
                                     fill: GuitarTheme.surfaceMuted,
                                     text: GuitarTheme.chipInactiveText
                                 )
                                 badgePill(
-                                    "\(lesson.barCount) ô",
+                                    String(localized: "\(lesson.barCount) ô"),
                                     fill: GuitarTheme.surfaceMuted,
                                     text: GuitarTheme.inkSecondary
                                 )
@@ -970,7 +991,7 @@ struct LibraryView: View {
 
                 VStack(alignment: .leading, spacing: 8) {
                     HStack {
-                        Text(previewBars.count > 1 ? "Ô nhịp 1–\(previewBars.count)" : "Ô nhịp 1")
+                        Text(previewBars.count > 1 ? String(localized: "Ô nhịp 1–\(previewBars.count)") : String(localized: "Ô nhịp 1"))
                             .font(.system(.caption, design: .rounded, weight: .bold))
                             .foregroundStyle(GuitarTheme.inkSecondary)
                         Spacer()
@@ -979,7 +1000,7 @@ struct LibraryView: View {
                             options: GuitarNotation.allCases.map { item in
                                 SakuraSegmentOption(
                                     value: item,
-                                    title: item == .tab ? "Tab" : "Khuông",
+                                    title: item == .tab ? "Tab" : String(localized: "Khuông"),
                                     icon: item == .tab ? .tabStaff : .songs
                                 )
                             },
@@ -1210,7 +1231,7 @@ struct LibraryView: View {
         case "bossa": "Bossa Nova"
         case "rumba": "Rumba"
         case "flamenco": "Flamenco"
-        default: "Điệu quạt"
+        default: String(localized: "Điệu quạt")
         }
     }
 
@@ -1238,6 +1259,11 @@ struct LibraryView: View {
 
     private func handleDroppedData(_ items: [Data]) -> Bool {
         guard let first = items.first else { return false }
+        guard quotaStore.canScan(isPro: isSubscriber) else {
+            dropError = nil
+            onOpenPaywall?()
+            return false
+        }
         dropError = nil
         isDropImporting = true
 
@@ -1260,6 +1286,7 @@ struct LibraryView: View {
                         overlayBoxes: result.overlayBoxes,
                         pageImages: result.pageImages
                     )
+                    quotaStore.recordSuccessfulScan(isPro: isSubscriber)
                     isDropImporting = false
                     filter = .all
                     selection = .imported(saved.id)

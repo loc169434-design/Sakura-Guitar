@@ -13,6 +13,10 @@ import com.locnguyen.sakuraguitar.core.model.DifficultyTier
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
 import com.locnguyen.sakuraguitar.core.model.Pitch
+import com.locnguyen.sakuraguitar.core.progression.AttemptGate
+import com.locnguyen.sakuraguitar.core.progression.BillingManager
+import com.locnguyen.sakuraguitar.core.progression.TrainerTransition
+import com.locnguyen.sakuraguitar.core.progression.TrainerTransitionGate
 import com.locnguyen.sakuraguitar.core.progression.CourseProgression
 import com.locnguyen.sakuraguitar.core.progression.EarTrainerEngine
 import com.locnguyen.sakuraguitar.core.progression.EarTrainingMode
@@ -32,6 +36,7 @@ import com.locnguyen.sakuraguitar.core.progression.SkillTracker
 import com.locnguyen.sakuraguitar.core.progression.StarProgressStore
 import com.locnguyen.sakuraguitar.core.progression.SubExercise
 import com.locnguyen.sakuraguitar.core.progression.TabOmrScanner
+import com.locnguyen.sakuraguitar.core.progression.TabScanQuotaStore
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.core.progression.WarmupItemStats
 import com.locnguyen.sakuraguitar.gl3d.GuitarHandRigAsset
@@ -88,7 +93,7 @@ class CoreParityTest {
     }
 
     @Test
-    fun curriculum_loadFromSyncedJson_parsesAll29SongsChordsUnitsAndPortraits() {
+    fun curriculum_loadFromSyncedJson_parsesSongsChordsUnitsAndPortraits() {
         assertEquals(2, curriculum.schemaVersion)
         assertTrue("Expected zero invalid lessons, got ${curriculum.invalidLessonIds}", curriculum.invalidLessonIds.isEmpty())
         assertEquals(18, curriculum.chords.size)
@@ -116,7 +121,9 @@ class CoreParityTest {
         }
 
         val creditedSongs = curriculum.lessons.filter { it.credit != null }
-        assertEquals("Expected 29 credited public-domain songs", 29, creditedSongs.size)
+        assertEquals(29, creditedSongs.count { it.credit?.license != "original" })
+        assertEquals(setOf("melody-first-light", "melody-quiet-river", "melody-evening-star"),
+            creditedSongs.filter { it.credit?.license == "original" }.map { it.id }.toSet())
 
         val composersDir = File(assetsDir, "composers")
         for (assetName in LessonArtwork.ALL_COMPOSER_ASSETS) {
@@ -240,7 +247,10 @@ class CoreParityTest {
         val anchors = Hand3DPoseEngine.anchorFingers(from = cShape, to = amShape)
         assertTrue(anchors.any { it.finger == 1 && it.string == 2 && it.fromFret == 1 })
         val coaching = Hand3DPoseEngine.anchorCoachingText(from = cShape, to = amShape)
-        assertEquals("Ngón trụ: Giữ nguyên Ngón 1 (D2·P1) & Ngón 2 (D4·P2)", coaching)
+        assertEquals(com.locnguyen.sakuraguitar.ui.localized(
+            "Ngón trụ: Giữ nguyên Ngón 1 (D2·P1) & Ngón 2 (D4·P2)",
+            "Anchor fingers: Hold Finger 1 (S2·F1) & Finger 2 (S4·F2)"
+        ), coaching)
 
         val fBarre = curriculum.chord("F·chặn")!!
         val fPose = Hand3DPoseEngine.poseForChord(fBarre)
@@ -250,6 +260,9 @@ class CoreParityTest {
         assertEquals("D", Hand3DPoseEngine.transposedChordName("C", capoFret = 2))
         assertEquals("Bm", Hand3DPoseEngine.transposedChordName("Am", capoFret = 2))
         assertEquals("G", Hand3DPoseEngine.transposedChordName("F·chặn", capoFret = 2))
+        assertEquals("A/C#", Hand3DPoseEngine.transposedChordName("G/B", capoFret = 2))
+        assertEquals("A7/C#", Hand3DPoseEngine.transposedChordName("G7/B", capoFret = 2))
+        assertEquals("D6/9", Hand3DPoseEngine.transposedChordName("C6/9", capoFret = 2))
         assertEquals(
             listOf(null, 5, 4, 2, 3, 2),
             Hand3DPoseEngine.transposedFrets(cShape.frets, capoFret = 2)
@@ -264,8 +277,8 @@ class CoreParityTest {
     fun courseProgressionStarsHeartsAndScorer_handleCapoAndLifecycleCleanly() {
         val allSubs = CourseProgression.allSubLessons(curriculum)
         assertTrue("Expected >= 38 sub-lessons across 7 units, got ${allSubs.size}", allSubs.size >= 38)
-        assertTrue(allSubs.any { it.title.contains("Tết Tây") })
-        assertTrue(allSubs.any { it.title.contains("Countdown") })
+        assertTrue(allSubs.any { it.title.contains("Tết Tây") || it.title.contains("New Year") })
+        assertTrue(allSubs.any { it.title.contains("Countdown", ignoreCase = true) })
 
         var stars = StarProgressStore()
         val firstSubId = allSubs.first().id
@@ -275,11 +288,12 @@ class CoreParityTest {
         assertEquals(3, decodedStars.starsFor(firstSubId))
 
         var hearts = HeartsState()
+        assertEquals(1_800.0, HeartsState.REGEN_INTERVAL_SECONDS, 1e-6)
         val t0 = 1_000_000.0
         val (afterMistake, ok) = hearts.consumeHeart(t0)
         assertTrue(ok)
         assertEquals(4, afterMistake.hearts)
-        val regenerated = afterMistake.refreshed(t0 + HeartsState.REGEN_INTERVAL_SECONDS + 5.0)
+        val regenerated = afterMistake.refreshed(t0 + 1_800.0 + 5.0)
         assertEquals(5, regenerated.hearts)
 
         hearts = afterMistake.activatePro("year")
@@ -443,7 +457,7 @@ class CoreParityTest {
 
         val songsUnit = curriculum.units.first { it.id == "songs" }
         val songSubLessons = CourseProgression.subLessons(songsUnit, curriculum)
-        assertEquals(10, songSubLessons.size)
+        assertEquals(11, songSubLessons.size)
 
         val practicedLessonIds = songSubLessons
             .flatMap { it.exercises }
@@ -1112,6 +1126,188 @@ class CoreParityTest {
                 cardId in beginnerTheoryIds
             )
         }
+    }
+
+    @Test
+    fun attackEvidenceAndTrainerTransitions_matchParityContracts() {
+        fun bins(pcs: Set<Int>) = List(12) { if (it in pcs) 1f else 0f }
+        val c = setOf(0, 4, 7)
+        val am = setOf(9, 0, 4)
+        assertFalse(AttemptGate.hasChordEvidence(null, c))
+        assertFalse(AttemptGate.hasChordEvidence(bins(setOf(0)), c))
+        assertTrue(AttemptGate.hasChordEvidence(bins(c), c))
+        val gate = AttemptGate()
+        gate.begin(10.0)
+        assertFalse(gate.canEvaluate(1, 1, 9.9, 10.1, false))
+        assertTrue(gate.canEvaluate(1, 1, 10.1, 10.2, false))
+        gate.consume(1)
+        assertFalse(gate.canEvaluate(1, 1, 10.1, 10.3, false))
+        assertFalse(gate.canEvaluate(2, 2, 10.4, 10.5, false))
+        assertFalse(gate.canEvaluate(1, 2, 10.4, 10.8, false))
+        gate.invalidate()
+        assertFalse(gate.canEvaluate(1, 3, 11.0, 11.1, false))
+        val trainer = TrainerTransitionGate()
+        trainer.begin(0.0)
+        fun transition(id: Long, pcs: Set<Int>): TrainerTransition? {
+            val time = id * 0.2
+            return trainer.evaluate(1, id, time, time + 0.08, false, bins(pcs), pcs)
+        }
+        assertEquals(TrainerTransition.ESTABLISHED, transition(1, c))
+        assertNull(transition(1, am))
+        for (id in 2L..11L) {
+            val target = if (id % 2L == 0L) am else c
+            assertEquals(TrainerTransition.SWITCHED, transition(id, target))
+            assertNull(transition(id, target))
+        }
+        assertEquals(TrainerTransitionGate.recordKey(listOf("C", "Am")), TrainerTransitionGate.recordKey(listOf("Am", "C")))
+        assertTrue(TrainerTransitionGate.recordKey(listOf("C", "G")) != TrainerTransitionGate.recordKey(listOf("C", "Am")))
+    }
+
+    @Test
+    fun heartsState_thirtyMinuteRegenEarnHeartAndCountdownFormat_handlesAllEdgeCases() {
+        assertEquals(30, HeartsState.REGEN_MINUTES)
+        assertEquals(1_800.0, HeartsState.REGEN_INTERVAL_SECONDS, 1e-6)
+
+        val t0 = 2_000_000.0
+        val initial = HeartsState()
+        assertNull(initial.nextHeartCountdownText(t0))
+
+        // Consume 2 hearts (5 -> 4 -> 3)
+        val (h4, ok1) = initial.consumeHeart(t0)
+        assertTrue(ok1)
+        assertEquals(4, h4.hearts)
+        assertEquals("30:00", h4.nextHeartCountdownText(t0))
+
+        val (h3, ok2) = h4.consumeHeart(t0 + 65.0)
+        assertTrue(ok2)
+        assertEquals(3, h3.hearts)
+        // Ongoing anchor from first heart loss at t0 is preserved (65s elapsed -> 28:55 left)
+        assertEquals("28:55", h3.nextHeartCountdownText(t0 + 65.0))
+        assertEquals("00:01", h3.nextHeartCountdownText(t0 + 1_799.0))
+
+        // Earn +1 heart at t0 + 720s (12 min in): 3 -> 4, preserving ongoing regen anchor t0!
+        val (earned4, didEarn1) = h3.earnHeart(t0 + 720.0)
+        assertTrue(didEarn1)
+        assertEquals(4, earned4.hearts)
+        assertEquals(t0, earned4.lastRegenAnchorEpochSec!!, 1e-6)
+        assertEquals("18:00", earned4.nextHeartCountdownText(t0 + 720.0))
+
+        // Earn +1 heart to reach MAX_FREE_HEARTS = 5: clears regen anchor and countdown
+        val (earned5, didEarn2) = earned4.earnHeart(t0 + 800.0)
+        assertTrue(didEarn2)
+        assertEquals(5, earned5.hearts)
+        assertNull(earned5.lastRegenAnchorEpochSec)
+        assertNull(earned5.nextHeartCountdownText(t0 + 800.0))
+
+        // Earning while already at 5/5 or while Pro subscriber is a no-op
+        val (still5, didEarn3) = earned5.earnHeart(t0 + 900.0)
+        assertFalse(didEarn3)
+        assertEquals(5, still5.hearts)
+
+        val proState = h3.activatePro("year")
+        val (proAfterEarn, didEarnPro) = proState.earnHeart(t0 + 900.0)
+        assertFalse(didEarnPro)
+        assertTrue(proAfterEarn.isSubscriber)
+        assertNull(proAfterEarn.nextHeartCountdownText(t0 + 900.0))
+
+        // Clock rollback on HeartsState clamps anchor to rolled-back timestamp so countdown <= 30:00
+        val rolledBack = h3.refreshed(t0 - 5_000.0)
+        assertEquals(t0 - 5_000.0, rolledBack.lastRegenAnchorEpochSec!!, 1e-6)
+        assertEquals("30:00", rolledBack.nextHeartCountdownText(t0 - 5_000.0))
+    }
+
+    @Test
+    fun tabScanQuotaStore_threePerDayClockRollbackAndProBypass_enforcesDailyQuotaDeterministically() {
+        var currentDay = LocalDate.of(2026, 12, 17)
+        val quota = TabScanQuotaStore.inMemory { currentDay }
+
+        assertEquals(3, TabScanQuotaStore.FREE_DAILY_LIMIT)
+        assertEquals(0, quota.usedToday())
+        assertEquals(3, quota.remaining(isPro = false))
+        assertTrue(quota.canScan(isPro = false))
+
+        assertEquals(1, quota.recordSuccessfulScan())
+        assertEquals(2, quota.remaining(isPro = false))
+        assertTrue(quota.canScan(isPro = false))
+
+        assertEquals(2, quota.recordSuccessfulScan())
+        assertEquals(1, quota.remaining(isPro = false))
+        assertTrue(quota.canScan(isPro = false))
+
+        assertEquals(3, quota.recordSuccessfulScan())
+        assertEquals(3, quota.usedToday())
+        assertEquals(0, quota.remaining(isPro = false))
+        assertFalse(quota.canScan(isPro = false))
+
+        // Pro subscribers bypass daily limit completely
+        assertTrue(quota.canScan(isPro = true))
+        assertEquals(Int.MAX_VALUE, quota.remaining(isPro = true))
+
+        // Clock rollback to yesterday must NOT reset used count or allow free bypass
+        currentDay = LocalDate.of(2026, 12, 16)
+        assertEquals(3, quota.usedToday())
+        assertEquals(0, quota.remaining(isPro = false))
+        assertFalse(quota.canScan(isPro = false))
+        quota.recordSuccessfulScan()
+        // Advancing back to 2026-12-17 still preserves high-water date
+        currentDay = LocalDate.of(2026, 12, 17)
+        assertEquals(4, quota.usedToday())
+        assertFalse(quota.canScan(isPro = false))
+
+        // Advancing to next calendar day (2026-12-18) cleanly resets quota to 3/3
+        currentDay = LocalDate.of(2026, 12, 18)
+        assertEquals(0, quota.usedToday())
+        assertEquals(3, quota.remaining(isPro = false))
+        assertTrue(quota.canScan(isPro = false))
+    }
+
+    @Test
+    fun billingManager_twoSkuMappingSavingsMathAndOfflineGrace_matchesGooglePlayReleaseContract() {
+        assertEquals("sakura_guitar_pro_monthly", BillingManager.MONTHLY_PRODUCT_ID)
+        assertEquals("sakura_guitar_pro_yearly", BillingManager.YEARLY_PRODUCT_ID)
+        assertEquals(
+            listOf("sakura_guitar_pro_monthly", "sakura_guitar_pro_yearly"),
+            BillingManager.ALL_PRODUCT_IDS
+        )
+        assertEquals("https://play.google.com/store/account/subscriptions", BillingManager.MANAGE_SUBSCRIPTIONS_URL)
+        assertEquals("https://loc169434-design.github.io/piano-for-free-privacy/", BillingManager.PRIVACY_POLICY_URL)
+
+        assertEquals(BillingManager.MONTHLY_PRODUCT_ID, BillingManager.productIdForPlanKey("month"))
+        assertEquals(BillingManager.MONTHLY_PRODUCT_ID, BillingManager.productIdForPlanKey("monthly"))
+        assertEquals(BillingManager.YEARLY_PRODUCT_ID, BillingManager.productIdForPlanKey("year"))
+        assertEquals(BillingManager.YEARLY_PRODUCT_ID, BillingManager.productIdForPlanKey("yearly"))
+        assertEquals("month", BillingManager.planKeyForProductId(BillingManager.MONTHLY_PRODUCT_ID))
+        assertEquals("year", BillingManager.planKeyForProductId(BillingManager.YEARLY_PRODUCT_ID))
+
+        // 29,000 VND * 12 = 348,000 VND vs 290,000 VND -> 16.67% -> rounds to 17%
+        assertEquals(
+            17,
+            BillingManager.computeYearlySavingsPercent(
+                monthlyMicros = 29_000_000_000L,
+                yearlyMicros = 290_000_000_000L,
+                monthlyCurrency = "VND",
+                yearlyCurrency = "VND"
+            )
+        )
+        // Currency mismatch, non-positive micros, or non-discounted yearly return null
+        assertNull(
+            BillingManager.computeYearlySavingsPercent(
+                monthlyMicros = 29_000_000_000L,
+                yearlyMicros = 290_000_000_000L,
+                monthlyCurrency = "VND",
+                yearlyCurrency = "USD"
+            )
+        )
+        assertNull(BillingManager.computeYearlySavingsPercent(0L, 290_000_000_000L, "VND", "VND"))
+        assertNull(BillingManager.computeYearlySavingsPercent(29_000_000_000L, 360_000_000_000L, "VND", "VND"))
+
+        // 7-day offline entitlement grace window
+        val verifiedAt = 1_700_000_000_000L
+        assertTrue(BillingManager.isOfflineGraceValid(verifiedAt, verifiedAt))
+        assertTrue(BillingManager.isOfflineGraceValid(verifiedAt, verifiedAt + 3L * 24L * 3600_000L))
+        assertTrue(BillingManager.isOfflineGraceValid(verifiedAt, verifiedAt + BillingManager.OFFLINE_GRACE_MS))
+        assertFalse(BillingManager.isOfflineGraceValid(verifiedAt, verifiedAt + BillingManager.OFFLINE_GRACE_MS + 1L))
+        assertFalse(BillingManager.isOfflineGraceValid(verifiedAt, verifiedAt - 24L * 3600_000L))
     }
 
     private fun assertUnitQuat(q: FloatArray, label: String) {

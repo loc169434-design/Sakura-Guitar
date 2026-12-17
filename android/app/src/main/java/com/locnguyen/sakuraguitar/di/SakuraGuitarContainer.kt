@@ -30,9 +30,19 @@ class SakuraGuitarContainer(context: Context) {
     val sharedPreferences: SharedPreferences
         get() = prefs
 
-    val curriculum: Curriculum by lazy {
-        Curriculum.loadFromAssets(appContext)
-    }
+    @Volatile
+    private var cachedCurriculum: Pair<String, Curriculum>? = null
+
+    val curriculum: Curriculum
+        get() {
+            val language = appContext.resources.configuration.locales[0]?.toLanguageTag()
+                ?: java.util.Locale.getDefault().toLanguageTag()
+            cachedCurriculum?.takeIf { it.first == language }?.let { return it.second }
+            return synchronized(this) {
+                cachedCurriculum?.takeIf { it.first == language }?.second
+                    ?: Curriculum.loadFromAssets(appContext).also { cachedCurriculum = language to it }
+            }
+        }
 
     val sampleBank: AcousticSampleBank? by lazy {
         AcousticSampleBank.loadFromAssets(appContext)

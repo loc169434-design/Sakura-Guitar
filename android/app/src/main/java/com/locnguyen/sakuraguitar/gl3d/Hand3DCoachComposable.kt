@@ -78,6 +78,7 @@ import com.locnguyen.sakuraguitar.core.model.Hand3DPose
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
 import com.locnguyen.sakuraguitar.core.model.Pitch
 import com.locnguyen.sakuraguitar.core.model.StringPluckState
+import com.locnguyen.sakuraguitar.ui.localized
 import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import com.locnguyen.sakuraguitar.ui.SakuraIcon
 import com.locnguyen.sakuraguitar.ui.SakuraIconName
@@ -127,10 +128,10 @@ private fun circledFingerSymbol(finger: Int): String {
 
 private fun cameraPresetShortChipLabel(preset: Hand3DCameraPreset): String {
     return when (preset) {
-        Hand3DCameraPreset.PLAYER_POV -> "Góc nhìn"
-        Hand3DCameraPreset.SIDE_3D -> "Nghiêng"
-        Hand3DCameraPreset.TUNNEL_ARCH -> "Vòm"
-        Hand3DCameraPreset.FRONT -> "Thẳng"
+        Hand3DCameraPreset.PLAYER_POV -> localized("Góc nhìn", "View")
+        Hand3DCameraPreset.SIDE_3D -> localized("Nghiêng", "Side")
+        Hand3DCameraPreset.TUNNEL_ARCH -> localized("Vòm", "Arch")
+        Hand3DCameraPreset.FRONT -> localized("Thẳng", "Front")
     }
 }
 
@@ -170,6 +171,7 @@ fun Hand3DCoachComposable(
     instrument: GuitarInstrument,
     capoFret: Int,
     onCapoChange: (Int) -> Unit,
+    tuningPitches: List<Int> = GuitarTuning.STANDARD.pitches,
     compact: Boolean = false,
     minimalOverlay: Boolean = false,
     externalPoseIndex: Int? = null,
@@ -191,7 +193,7 @@ fun Hand3DCoachComposable(
 
     val safePoses = remember(poses) {
         poses.ifEmpty {
-            listOf(Hand3DPoseEngine.poseForNotes(emptyList(), title = "Thế bấm tay trái"))
+            listOf(Hand3DPoseEngine.poseForNotes(emptyList(), title = localized("Thế bấm tay trái", "Left-hand fingering")))
         }
     }
 
@@ -238,6 +240,23 @@ fun Hand3DCoachComposable(
         }
     }
 
+    val isDemoAutoOrbit = remember(context, minimalOverlay) {
+        !minimalOverlay &&
+            ((context as? Activity)?.intent?.getBooleanExtra(MainActivity.EXTRA_DEMO_AUTOPLAY, false) == true)
+    }
+
+    LaunchedEffect(isDemoAutoOrbit, chordVisualMode) {
+        if (!isDemoAutoOrbit || chordVisualMode == CHORD_VISUAL_MODE_PHOTO) return@LaunchedEffect
+        val startNs = System.nanoTime()
+        while (isActive) {
+            val t = (System.nanoTime() - startNs) / 1_000_000_000.0
+            val dx = (2.6 * kotlin.math.cos(t * 1.15)).toFloat()
+            val dy = (0.65 * kotlin.math.sin(t * 0.85)).toFloat()
+            glSurfaceViewRef?.sceneRenderer?.applyOrbitDelta(dx, dy)
+            delay(16L)
+        }
+    }
+
     val clampedCapo = capoFret.coerceIn(MIN_CAPO_FRET, MAX_CAPO_FRET)
     val resolvedPoseIndex = (externalPoseIndex ?: selectedPoseIndex)
         .coerceIn(0, safePoses.lastIndex)
@@ -253,6 +272,8 @@ fun Hand3DCoachComposable(
     val isShowingRealPhoto = hasChordPhotoOption && chordVisualMode == CHORD_VISUAL_MODE_PHOTO
 
     val latestCurrentPose by rememberUpdatedState(currentPose)
+    val safeTuningPitches = if (tuningPitches.size >= 6) tuningPitches.take(6) else GuitarTuning.STANDARD.pitches
+    val latestTuning by rememberUpdatedState(safeTuningPitches)
     val latestCapo by rememberUpdatedState(clampedCapo)
     val latestAllChords by rememberUpdatedState(allChords)
     val latestResolvedPoseIndex by rememberUpdatedState(resolvedPoseIndex)
@@ -366,6 +387,7 @@ fun Hand3DCoachComposable(
                     reading = currentReading,
                     allChords = latestAllChords,
                     detectedStroke = currentChroma?.detectedStroke,
+                    tuning = latestTuning,
                     referenceA4 = currentReferenceA4Hz()
                 )
                 micMatchScore = outcome.score.toDouble()
@@ -378,7 +400,7 @@ fun Hand3DCoachComposable(
                 }
             } else if (currentChroma != null) {
                 val shiftedFrets = Hand3DPoseEngine.transposedFrets(baseFrets, shift)
-                val targetPcs = ChordRecognizer.pitchClasses(shiftedFrets)
+                val targetPcs = ChordRecognizer.pitchClasses(shiftedFrets, latestTuning)
                 val evaluation = ChordRecognizer.matches(
                     chroma = currentChroma.bins,
                     pitchClasses = targetPcs,
@@ -393,7 +415,7 @@ fun Hand3DCoachComposable(
             val (firstString, firstShiftedFret) = activeFrets.first()
             val relativeTargetFret = (firstShiftedFret - shift).coerceAtLeast(0)
             val expectedFinger = (pose.stringStates.getOrNull(6 - firstString) as? StringPluckState.Fretted)?.finger
-            val tuningPitches = GuitarTuning.STANDARD.pitches
+            val tuningPitches = latestTuning
             val targetMidi = tuningPitches[(6 - firstString).coerceIn(0, 5)] + firstShiftedFret
             val targetHz = Pitch.frequency(targetMidi, reference = currentReferenceA4Hz())
             val centsOff = abs(Pitch.cents(currentReading.frequency, from = targetHz))
@@ -485,7 +507,7 @@ fun Hand3DCoachComposable(
     }
 
     fun playSingleStepNote(step: FingerPlacementStep) {
-        val tuningPitches = GuitarTuning.STANDARD.pitches
+        val tuningPitches = latestTuning
         val idx = 6 - step.string
         if (idx !in tuningPitches.indices) return
         val effectiveFret = step.fret + clampedCapo
@@ -499,6 +521,7 @@ fun Hand3DCoachComposable(
             soundEngine.playChordWithSlide(
                 fromFrets = prevFrets,
                 toFrets = toFrets,
+                tuning = latestTuning,
                 stroke = "d",
                 length = 1.0,
                 instrument = instrument,
@@ -524,6 +547,7 @@ fun Hand3DCoachComposable(
         )
         soundEngine.playChord(
             frets = shifted,
+            tuning = latestTuning,
             stroke = "d",
             length = 1.5,
             instrument = instrument
@@ -556,6 +580,7 @@ fun Hand3DCoachComposable(
         soundEngine.playChordWithSlide(
             fromFrets = oldFrets,
             toFrets = newFrets,
+            tuning = latestTuning,
             stroke = "d",
             length = 1.5,
             instrument = instrument,
@@ -774,7 +799,7 @@ fun Hand3DCoachComposable(
                 if (!minimalOverlay && chordVisualMode == CHORD_VISUAL_MODE_PHOTO && activeChordPhotoBitmap != null) {
                     Image(
                         bitmap = activeChordPhotoBitmap,
-                        contentDescription = "${currentPose.title} · Ảnh tay thật",
+                        contentDescription = localized("${currentPose.title} · Ảnh tay thật", "${currentPose.title} · Hand photo"),
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1051,7 +1076,7 @@ fun Hand3DCoachComposable(
 
                             if (currentPose.steps.isNotEmpty()) {
                                 val seqShape = RoundedCornerShape(50)
-                                val seqLabel = if (isPlayingSequence) "Dừng" else "Từng ngón"
+                                val seqLabel = if (isPlayingSequence) localized("Dừng", "Stop") else localized("Từng ngón", "Finger steps")
                                 Row(
                                     modifier = Modifier
                                         .shadow(2.dp, seqShape)
@@ -1129,7 +1154,7 @@ private fun ChordVisualModeSwitcher(
             onClick = { onSelectMode(CHORD_VISUAL_MODE_3D) }
         )
         VisualModePillOption(
-            label = "Ảnh",
+            label = localized("Ảnh", "Photo"),
             sakuraIcon = SakuraIconName.CameraPhoto,
             isSelected = isPhotoSelected,
             onClick = { onSelectMode(CHORD_VISUAL_MODE_PHOTO) }
@@ -1247,9 +1272,9 @@ private fun LiveMicVerifyActionPill(
     }
     val micFg = if (isMicChecking || isMicVerified) Color.White else GuitarTheme.ink
     val micLabel = when {
-        isMicVerified -> "Chuẩn"
-        isMicChecking -> "Đang nghe..."
-        else -> "Thử đàn"
+        isMicVerified -> localized("Chuẩn", "Verified")
+        isMicChecking -> localized("Đang nghe...", "Listening...")
+        else -> localized("Thử đàn", "Check playing")
     }
     Row(
         modifier = Modifier
@@ -1312,7 +1337,7 @@ private fun StrumPreviewActionPill(
             size = if (isTight) 14.dp else 15.dp
         )
         Text(
-            text = "Nghe",
+            text = localized("Nghe", "Listen"),
             fontSize = if (isTight) 11.sp else 12.sp,
             fontWeight = FontWeight.Bold,
             color = GuitarTheme.ink,
@@ -1427,7 +1452,7 @@ private fun CapoDropdownPill(
         ) {
             SakuraIcon(
                 name = SakuraIconName.Capo,
-                contentDescription = if (isActive) "Đang kẹp Capo phím $capoFret" else "Chọn phím kẹp Capo",
+                contentDescription = if (isActive) localized("Đang kẹp Capo phím $capoFret", "Capo at fret $capoFret") else localized("Chọn phím kẹp Capo", "Choose capo fret"),
                 tint = fgColor,
                 size = 13.dp
             )
@@ -1457,7 +1482,7 @@ private fun CapoDropdownPill(
             DropdownMenuItem(
                 text = {
                     Text(
-                        text = "Không kẹp Capo (Phím 0)",
+                        text = localized("Không kẹp Capo (Phím 0)", "No capo (fret 0)"),
                         fontSize = 13.sp,
                         fontWeight = if (capoFret == 0) FontWeight.Bold else FontWeight.Medium,
                         color = GuitarTheme.ink
@@ -1478,12 +1503,12 @@ private fun CapoDropdownPill(
                 val hint = if (chordName != null) {
                     " · $chordName → ${Hand3DPoseEngine.transposedChordName(chordName, fret)}"
                 } else {
-                    " (+$fret bán âm)"
+                    localized(" (+$fret bán âm)", " (+$fret semitones)")
                 }
                 DropdownMenuItem(
                     text = {
                         Text(
-                            text = "Kẹp Capo Phím $fret$hint",
+                            text = localized("Kẹp Capo Phím $fret$hint", "Capo fret $fret$hint"),
                             fontSize = 13.sp,
                             fontWeight = if (capoFret == fret) FontWeight.Bold else FontWeight.Medium,
                             color = GuitarTheme.ink
@@ -1532,7 +1557,7 @@ private fun ColorBandTogglePill(
     ) {
         SakuraIcon(
             name = SakuraIconName.PaletteBand,
-            contentDescription = if (shouldShowColorBands) "Ẩn đai màu ngón tay" else "Hiện đai màu ngón tay",
+            contentDescription = if (shouldShowColorBands) localized("Ẩn đai màu ngón tay", "Hide finger colors") else localized("Hiện đai màu ngón tay", "Show finger colors"),
             tint = fg,
             size = 14.dp
         )
@@ -1662,9 +1687,9 @@ private fun MicStatusBanner(
         )
         Text(
             text = when {
-                isMicVerified -> "Chuẩn $targetTitle · Dây vang sạch"
+                isMicVerified -> localized("Chuẩn $targetTitle · Dây vang sạch", "Verified $targetTitle · Clean strings")
                 diagnosis != null -> diagnosis.badgeText
-                else -> "Đang nghe $targetTitle... ($pct%)"
+                else -> localized("Đang nghe $targetTitle... ($pct%)", "Listening to $targetTitle... ($pct%)")
             },
             fontSize = if (isTight) 10.5.sp else 11.5.sp,
             fontWeight = FontWeight.Bold,
@@ -1711,7 +1736,7 @@ private fun LiveStringVerificationDots(
                     dotBg = GuitarTheme.pink
                     dotFg = Color.White
                     dotBorder = GuitarTheme.pink
-                    labelText = if (isTight) "$stringNum" else "D$stringNum"
+                    labelText = if (isTight) "$stringNum" else localized("D$stringNum", "S$stringNum")
                 }
                 isMutedInShape -> {
                     dotBg = GuitarTheme.surfaceMuted
@@ -1723,13 +1748,13 @@ private fun LiveStringVerificationDots(
                     dotBg = GuitarTheme.mint
                     dotFg = Color.White
                     dotBorder = GuitarTheme.mint
-                    labelText = if (isTight) "$stringNum" else "D$stringNum"
+                    labelText = if (isTight) "$stringNum" else localized("D$stringNum", "S$stringNum")
                 }
                 else -> {
                     dotBg = GuitarTheme.surfaceSubtle
                     dotFg = GuitarTheme.inkSecondary
                     dotBorder = GuitarTheme.border
-                    labelText = if (isTight) "$stringNum" else "D$stringNum"
+                    labelText = if (isTight) "$stringNum" else localized("D$stringNum", "S$stringNum")
                 }
             }
 
@@ -1785,9 +1810,9 @@ private fun StepInstructionBar(
             val range = step.barreRange
             val symbol = circledFingerSymbol(step.finger)
             val stepLabel = if (step.isBarre && range != null) {
-                "$symbol Chặn D${range.last}–D${range.first} · P${step.fret}"
+                localized("$symbol Chặn D${range.last}–D${range.first} · P${step.fret}", "$symbol Barre S${range.last}–S${range.first} · F${step.fret}")
             } else {
-                "$symbol D${step.string}·P${step.fret}"
+                localized("$symbol D${step.string}·P${step.fret}", "$symbol S${step.string}·F${step.fret}")
             }
 
             Row(

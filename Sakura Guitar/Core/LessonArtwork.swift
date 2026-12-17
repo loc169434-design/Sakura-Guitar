@@ -143,6 +143,9 @@ enum LessonArtwork {
 
         switch lesson.id {
         // Notes & fretting
+        case "melody-first-light": return .sheetAndTab(mode: "tab")
+        case "melody-quiet-river": return .fretboardNotes(mode: "cMajorScale")
+        case "melody-evening-star": return .sheetAndTab(mode: "rhythm")
         case "open-strings-01":
             return .fretboardNotes(mode: "openStrings")
         case "open-strings-02":

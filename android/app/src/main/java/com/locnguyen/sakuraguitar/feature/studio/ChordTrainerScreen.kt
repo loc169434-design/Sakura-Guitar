@@ -1,6 +1,8 @@
 package com.locnguyen.sakuraguitar.feature.studio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -49,9 +51,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.locnguyen.sakuraguitar.core.audio.ChordRecognizer
+import com.locnguyen.sakuraguitar.core.progression.TrainerTransition
+import com.locnguyen.sakuraguitar.core.progression.TrainerTransitionGate
 import com.locnguyen.sakuraguitar.core.audio.GuitarAudioEngine
+import com.locnguyen.sakuraguitar.core.audio.GuitarTuning
 import com.locnguyen.sakuraguitar.core.audio.PracticeSoundEngine
 import com.locnguyen.sakuraguitar.core.model.AnchorFingerKind
 import com.locnguyen.sakuraguitar.core.model.AnchorFingerTip
@@ -77,11 +85,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
 private const val CHALLENGE_DURATION_SEC = 60
-private const val THREE_STAR_CPM = 25
-private const val TWO_STAR_CPM = 15
-private const val ONE_STAR_CPM = 8
-private const val MIC_MATCH_THRESHOLD = 0.48f
-private const val MIC_DEBOUNCE_MS = 380L
+private const val THREE_STAR_CPM = 40
+private const val TWO_STAR_CPM = 25
+private const val ONE_STAR_CPM = 15
 private val DISTINCT_CHORD_FALLBACKS = listOf("C", "G", "Am", "D", "Em", "A")
 
 data class ChordDrillPreset(
@@ -99,7 +105,7 @@ private val CHORD_DRILL_PRESETS: List<ChordDrillPreset> = listOf(
     ChordDrillPreset("g-d", "G ↔ D", listOf("G", "D")),
     ChordDrillPreset("am-dm", "Am ↔ Dm", listOf("Am", "Dm")),
     ChordDrillPreset("pop-4", "C → G → Am → F", listOf("C", "G", "Am", "F")),
-    ChordDrillPreset("custom", "Tuỳ chọn", listOf("D", "A"), isCustom = true)
+    ChordDrillPreset("custom", localized("Tuỳ chọn", "Custom"), listOf("D", "A"), isCustom = true)
 )
 
 private fun circledFingerBadge(finger: Int): String {
@@ -117,10 +123,10 @@ private fun formatCompactAnchorChip(tips: List<AnchorFingerTip>): String? {
     val fixed = tips.filter { it.kind == AnchorFingerKind.FIXED }
     if (fixed.isNotEmpty()) {
         val icons = fixed.joinToString(" ") { circledFingerBadge(it.finger) }
-        return "Ngón trụ: $icons"
+        return localized("Ngón trụ: $icons", "Anchor fingers: $icons")
     }
     val guide = tips.firstOrNull() ?: return null
-    return "Ngón dẫn: ${circledFingerBadge(guide.finger)} P${guide.fromFret}→P${guide.toFret}"
+    return localized("Ngón dẫn: ${circledFingerBadge(guide.finger)} P${guide.fromFret}→P${guide.toFret}", "Guide finger: ${circledFingerBadge(guide.finger)} F${guide.fromFret}→F${guide.toFret}")
 }
 
 sealed interface ChordTrainerIntent {
@@ -132,7 +138,9 @@ sealed interface ChordTrainerIntent {
     data class SetCapoFret(val capoFret: Int) : ChordTrainerIntent
     data object StartChallenge : ChordTrainerIntent
     data object StopChallenge : ChordTrainerIntent
+    data object BeginMicRound : ChordTrainerIntent
     data object TickOneSecond : ChordTrainerIntent
+    data object EstablishChord : ChordTrainerIntent
     data object AdvanceChordHit : ChordTrainerIntent
     data class UpdateMicMatchScore(val score: Float) : ChordTrainerIntent
 }
@@ -144,9 +152,10 @@ data class ChordTrainerUiState(
     val activeChordNames: List<String> = listOf("C", "Am"),
     val currentStepIndex: Int = 0,
     val shouldShowHand3D: Boolean = true,
-    val shouldUseMicrophone: Boolean = false,
+    val shouldUseMicrophone: Boolean = true,
     val capoFret: Int = 0,
     val isRunning: Boolean = false,
+    val roundClockRunning: Boolean = false,
     val isFinished: Boolean = false,
     val remainingSeconds: Int = CHALLENGE_DURATION_SEC,
     val changeCount: Int = 0,
@@ -170,11 +179,15 @@ data class ChordTrainerUiState(
 class ChordTrainerViewModel : ViewModel() {
     private val _uiState = MutableStateFlow(ChordTrainerUiState())
     val uiState: StateFlow<ChordTrainerUiState> = _uiState.asStateFlow()
+    private var roundDeadlineNs: Long? = null
+
+    fun isBeforeDeadline(): Boolean = roundDeadlineNs?.let { System.nanoTime() < it } == true
 
     fun handleIntent(intent: ChordTrainerIntent) {
         when (intent) {
             is ChordTrainerIntent.SelectPreset -> {
                 _uiState.update { state ->
+                    if (state.isRunning) return@update state
                     val safeB = if (state.customChordA == state.customChordB) {
                         DISTINCT_CHORD_FALLBACKS.first { it != state.customChordA }
                     } else {
@@ -200,6 +213,7 @@ class ChordTrainerViewModel : ViewModel() {
 
             is ChordTrainerIntent.SetCustomChordA -> {
                 _uiState.update { state ->
+                    if (state.isRunning) return@update state
                     val resolvedB = if (intent.chordName == state.customChordB) {
                         if (state.customChordA != intent.chordName) {
                             state.customChordA
@@ -214,13 +228,16 @@ class ChordTrainerViewModel : ViewModel() {
                         customChordA = intent.chordName,
                         customChordB = resolvedB,
                         activeChordNames = if (state.selectedPreset.isCustom) names else state.activeChordNames,
-                        currentStepIndex = 0
+                        currentStepIndex = 0,
+                        isFinished = false,
+                        changeCount = 0
                     )
                 }
             }
 
             is ChordTrainerIntent.SetCustomChordB -> {
                 _uiState.update { state ->
+                    if (state.isRunning) return@update state
                     val resolvedA = if (intent.chordName == state.customChordA) {
                         if (state.customChordB != intent.chordName) {
                             state.customChordB
@@ -235,7 +252,9 @@ class ChordTrainerViewModel : ViewModel() {
                         customChordA = resolvedA,
                         customChordB = intent.chordName,
                         activeChordNames = if (state.selectedPreset.isCustom) names else state.activeChordNames,
-                        currentStepIndex = 0
+                        currentStepIndex = 0,
+                        isFinished = false,
+                        changeCount = 0
                     )
                 }
             }
@@ -245,7 +264,7 @@ class ChordTrainerViewModel : ViewModel() {
             }
 
             is ChordTrainerIntent.SetUseMicrophone -> {
-                _uiState.update { it.copy(shouldUseMicrophone = intent.shouldUseMic, liveMicScore = 0f) }
+                _uiState.update { if (it.isRunning) it else it.copy(shouldUseMicrophone = intent.shouldUseMic, liveMicScore = 0f) }
             }
 
             is ChordTrainerIntent.SetCapoFret -> {
@@ -253,9 +272,11 @@ class ChordTrainerViewModel : ViewModel() {
             }
 
             ChordTrainerIntent.StartChallenge -> {
+                roundDeadlineNs = if (_uiState.value.shouldUseMicrophone) null else System.nanoTime() + 60_000_000_000L
                 _uiState.update {
                     it.copy(
                         isRunning = true,
+                        roundClockRunning = !it.shouldUseMicrophone,
                         isFinished = false,
                         remainingSeconds = CHALLENGE_DURATION_SEC,
                         changeCount = 0,
@@ -266,27 +287,43 @@ class ChordTrainerViewModel : ViewModel() {
             }
 
             ChordTrainerIntent.StopChallenge -> {
-                _uiState.update { it.copy(isRunning = false) }
+                roundDeadlineNs = null
+                _uiState.update { it.copy(isRunning = false, roundClockRunning = false) }
+            }
+
+            ChordTrainerIntent.BeginMicRound -> {
+                if (_uiState.value.isRunning && _uiState.value.shouldUseMicrophone && roundDeadlineNs == null) {
+                    roundDeadlineNs = System.nanoTime() + 60_000_000_000L
+                    _uiState.update { it.copy(roundClockRunning = true) }
+                }
             }
 
             ChordTrainerIntent.TickOneSecond -> {
+                val deadline = roundDeadlineNs
+                _uiState.update { state ->
+                    if (!state.isRunning || deadline == null) return@update state
+                    val remainingNs = (deadline - System.nanoTime()).coerceAtLeast(0L)
+                    val nextRem = ((remainingNs + 999_999_999L) / 1_000_000_000L).toInt()
+                    if (remainingNs == 0L) {
+                        state.copy(remainingSeconds = 0, isRunning = false, roundClockRunning = false, isFinished = true)
+                    } else state.copy(remainingSeconds = nextRem)
+                }
+            }
+
+            ChordTrainerIntent.EstablishChord -> {
                 _uiState.update { state ->
                     if (!state.isRunning) return@update state
-                    val nextRem = (state.remainingSeconds - 1).coerceAtLeast(0)
-                    if (nextRem == 0) {
-                        state.copy(remainingSeconds = 0, isRunning = false, isFinished = true)
-                    } else {
-                        state.copy(remainingSeconds = nextRem)
-                    }
+                    state.copy(currentStepIndex = (state.currentStepIndex + 1) % state.activeChordNames.size.coerceAtLeast(1))
                 }
             }
 
             ChordTrainerIntent.AdvanceChordHit -> {
                 _uiState.update { state ->
+                    if (!state.isRunning) return@update state
                     val size = state.activeChordNames.size.coerceAtLeast(1)
                     state.copy(
                         currentStepIndex = (state.currentStepIndex + 1) % size,
-                        changeCount = if (state.isRunning) state.changeCount + 1 else state.changeCount,
+                        changeCount = state.changeCount + 1,
                         liveMicScore = 1f
                     )
                 }
@@ -303,6 +340,9 @@ class ChordTrainerViewModel : ViewModel() {
 fun ChordTrainerScreen(
     curriculum: Curriculum,
     instrument: GuitarInstrument,
+    capoFret: Int,
+    onCapoChange: (Int) -> Unit,
+    tuning: GuitarTuning,
     bestChordCpm: Int,
     onRecordBestCpm: (Int) -> Unit,
     soundEngine: PracticeSoundEngine,
@@ -313,10 +353,21 @@ fun ChordTrainerScreen(
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsState()
-    val liveChroma by audioEngine.chroma.collectAsState()
+    val analysisFrame by audioEngine.analysisFrame.collectAsState()
+    val audioListening by audioEngine.isListening.collectAsState()
+    val audioError by audioEngine.errorMessage.collectAsState()
 
     var didStartAudioHere by remember { mutableStateOf(false) }
-    var lastMicHitEpochMs by remember { mutableStateOf(0L) }
+    var screenActive by remember { mutableStateOf(true) }
+    var hasMicPermission by remember {
+        mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED)
+    }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val transitionGate = remember { TrainerTransitionGate() }
+    val recordPrefs = remember(context) { context.getSharedPreferences("studio.chordRecords.v2", Context.MODE_PRIVATE) }
+    val recordKey = TrainerTransitionGate.recordKey(uiState.activeChordNames)
+    var recordRevision by remember { mutableIntStateOf(0) }
+    val selectedBest = remember(recordKey, recordRevision) { recordPrefs.getInt(recordKey, 0) }
     var isPickerAExpanded by remember { mutableStateOf(false) }
     var isPickerBExpanded by remember { mutableStateOf(false) }
     var manualTapSeed by remember { mutableIntStateOf(0) }
@@ -336,85 +387,104 @@ fun ChordTrainerScreen(
         formatCompactAnchorChip(Hand3DPoseEngine.anchorFingers(currentChord, nextChord))
     }
 
-    // 60s countdown loop
-    LaunchedEffect(uiState.isRunning) {
-        while (uiState.isRunning) {
-            delay(1_000L)
+    LaunchedEffect(uiState.isRunning, uiState.roundClockRunning) {
+        while (viewModel.uiState.value.isRunning && viewModel.uiState.value.roundClockRunning) {
             viewModel.handleIntent(ChordTrainerIntent.TickOneSecond)
+            delay(100)
         }
     }
 
-    // Persist record on finish
-    LaunchedEffect(uiState.isFinished, uiState.changeCount) {
+    LaunchedEffect(uiState.isFinished) {
         if (uiState.isFinished && uiState.changeCount > 0) {
+            val key = TrainerTransitionGate.recordKey(uiState.activeChordNames)
+            if (uiState.changeCount > recordPrefs.getInt(key, 0)) {
+                recordPrefs.edit().putInt(key, uiState.changeCount).apply()
+                recordRevision += 1
+            }
             onRecordBestCpm(uiState.changeCount)
         }
     }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
-    ) { isGranted ->
-        audioEngine.onPermissionResult(isGranted)
-        if (isGranted) {
-            viewModel.handleIntent(ChordTrainerIntent.SetUseMicrophone(true))
-            if (!audioEngine.isListening.value) {
-                didStartAudioHere = true
-                audioEngine.startListening()
-            }
-        } else {
-            viewModel.handleIntent(ChordTrainerIntent.SetUseMicrophone(false))
+    ) { granted ->
+        hasMicPermission = granted
+        audioEngine.onPermissionResult(granted)
+        if (!granted && screenActive && viewModel.uiState.value.isRunning) {
+            viewModel.handleIntent(ChordTrainerIntent.StopChallenge)
         }
     }
 
     fun setMicMode(enabled: Boolean) {
-        if (!enabled) {
-            viewModel.handleIntent(ChordTrainerIntent.SetUseMicrophone(false))
+        viewModel.handleIntent(ChordTrainerIntent.SetUseMicrophone(enabled))
+    }
+
+    LaunchedEffect(screenActive, uiState.isRunning, uiState.shouldUseMicrophone, hasMicPermission) {
+        if (screenActive && uiState.isRunning && uiState.shouldUseMicrophone) {
+            if (hasMicPermission) {
+                didStartAudioHere = true
+                audioEngine.startListening()
+            } else {
+                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        } else {
+            transitionGate.invalidate()
             if (didStartAudioHere) {
                 audioEngine.stop()
                 didStartAudioHere = false
             }
-            return
-        }
-        val hasPerm = ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.RECORD_AUDIO
-        ) == PackageManager.PERMISSION_GRANTED
-        if (hasPerm) {
-            viewModel.handleIntent(ChordTrainerIntent.SetUseMicrophone(true))
-            if (!audioEngine.isListening.value) {
-                didStartAudioHere = true
-                audioEngine.startListening()
-            }
-        } else {
-            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
         }
     }
 
-    // Live 12-bin Chroma chord matching with Capo shift support
-    LaunchedEffect(liveChroma, uiState.shouldUseMicrophone, uiState.isRunning, currentChord, uiState.capoFret) {
-        if (!uiState.shouldUseMicrophone) return@LaunchedEffect
-        val frame = liveChroma ?: return@LaunchedEffect
-        val shiftedFrets = Hand3DPoseEngine.transposedFrets(currentChord.frets, uiState.capoFret)
-        val targetPcs = ChordRecognizer.pitchClasses(shiftedFrets)
-        val match = ChordRecognizer.matches(
-            chroma = frame.bins,
-            pitchClasses = targetPcs,
-            threshold = MIC_MATCH_THRESHOLD
-        )
-        viewModel.handleIntent(ChordTrainerIntent.UpdateMicMatchScore(match.score))
-        val now = System.currentTimeMillis()
-        if (match.matched && now - lastMicHitEpochMs >= MIC_DEBOUNCE_MS) {
-            lastMicHitEpochMs = now
+    LaunchedEffect(audioListening, audioError, uiState.isRunning, uiState.shouldUseMicrophone, screenActive) {
+        if (screenActive && uiState.isRunning && uiState.shouldUseMicrophone) {
+            if (audioListening && !viewModel.uiState.value.roundClockRunning) {
+                transitionGate.begin(System.nanoTime() / 1_000_000_000.0)
+                viewModel.handleIntent(ChordTrainerIntent.BeginMicRound)
+            } else if (!audioListening && audioError != null) {
+                transitionGate.invalidate()
+                viewModel.handleIntent(ChordTrainerIntent.StopChallenge)
+            }
+        }
+    }
+
+    LaunchedEffect(analysisFrame, uiState.isRunning, uiState.roundClockRunning, uiState.shouldUseMicrophone, currentChord, capoFret, tuning) {
+        if (!uiState.isRunning || !uiState.roundClockRunning || !uiState.shouldUseMicrophone ||
+            !screenActive || !viewModel.isBeforeDeadline()
+        ) return@LaunchedEffect
+        val frame = analysisFrame ?: return@LaunchedEffect
+        val now = System.nanoTime() / 1_000_000_000.0
+        if (now - frame.captureTime !in 0.0..0.30) return@LaunchedEffect
+        val target = ChordRecognizer.pitchClasses(Hand3DPoseEngine.transposedFrets(currentChord.frets, capoFret), tuning.pitches)
+        val chroma = frame.chroma?.bins?.toList()
+        val score = if (chroma != null) ChordRecognizer.score(chroma, target) else 0f
+        viewModel.handleIntent(ChordTrainerIntent.UpdateMicMatchScore(score))
+        val transition = transitionGate.evaluate(frame.sessionId, frame.attackId, frame.attackTime,
+            frame.captureTime, frame.discontinuity, chroma, target)
+        if (transition == TrainerTransition.ESTABLISHED) {
+            // The first chord establishes the starting position.
+            viewModel.handleIntent(ChordTrainerIntent.EstablishChord)
+        } else if (transition == TrainerTransition.SWITCHED) {
             viewModel.handleIntent(ChordTrainerIntent.AdvanceChordHit)
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose {
-            soundEngine.stop()
-            if (didStartAudioHere) {
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                screenActive = false
+                transitionGate.invalidate()
+                if (viewModel.uiState.value.isRunning) viewModel.handleIntent(ChordTrainerIntent.StopChallenge)
                 audioEngine.stop()
-            }
+            } else if (event == Lifecycle.Event.ON_START) screenActive = true
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            screenActive = false
+            transitionGate.invalidate()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            soundEngine.stop()
+            if (didStartAudioHere) audioEngine.stop()
         }
     }
 
@@ -425,7 +495,8 @@ fun ChordTrainerScreen(
             toFrets = nextChord.frets,
             stroke = "d",
             instrument = instrument,
-            capoFret = uiState.capoFret,
+            capoFret = capoFret,
+            tuning = tuning.pitches,
             seed = manualTapSeed
         )
         viewModel.handleIntent(ChordTrainerIntent.AdvanceChordHit)
@@ -454,7 +525,7 @@ fun ChordTrainerScreen(
                 GuitarBackButton(onClick = onBack)
 
                 Text(
-                    text = "Đổi hợp âm 60s",
+                    text = localized("Đổi hợp âm 60s", "Chord changes · 60s"),
                     color = GuitarTheme.ink,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -473,7 +544,7 @@ fun ChordTrainerScreen(
                 if (uiState.selectedPreset.isCustom) {
                     Box {
                         GuitarPillButton(
-                            text = "Hợp âm 1: ${uiState.customChordA}",
+                            text = localized("Hợp âm 1: ${uiState.customChordA}", "Chord 1: ${uiState.customChordA}"),
                             isSelected = false,
                             minHeight = 44.dp,
                             onClick = { isPickerAExpanded = true }
@@ -495,7 +566,7 @@ fun ChordTrainerScreen(
                     }
                     Box {
                         GuitarPillButton(
-                            text = "Hợp âm 2: ${uiState.customChordB}",
+                            text = localized("Hợp âm 2: ${uiState.customChordB}", "Chord 2: ${uiState.customChordB}"),
                             isSelected = false,
                             minHeight = 44.dp,
                             onClick = { isPickerBExpanded = true }
@@ -520,13 +591,13 @@ fun ChordTrainerScreen(
                 SimpleSegmentedToggle(
                     options = listOf(true, false),
                     selected = uiState.shouldShowHand3D,
-                    labelFor = { if (it) "Tay 3D" else "Sơ đồ" },
+                    labelFor = { if (it) localized("Tay 3D", "3D hand") else localized("Sơ đồ", "Diagram") },
                     iconFor = { if (it) SakuraIconName.Hand3d else SakuraIconName.ChordGrid },
                     onSelect = { viewModel.handleIntent(ChordTrainerIntent.SetShowHand3D(it)) }
                 )
 
                 GuitarPillButton(
-                    text = if (uiState.shouldUseMicrophone) "Micro" else "Chạm",
+                    text = if (uiState.shouldUseMicrophone) "Micro" else localized("Chạm", "Tap"),
                     sakuraIcon = if (uiState.shouldUseMicrophone) SakuraIconName.Mic else SakuraIconName.Hand3d,
                     isSelected = uiState.shouldUseMicrophone,
                     activeTint = GuitarTheme.primary,
@@ -568,9 +639,9 @@ fun ChordTrainerScreen(
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
-                                    if (uiState.capoFret > 0) {
+                                    if (capoFret > 0) {
                                         Text(
-                                            text = "→ ${Hand3DPoseEngine.transposedChordName(currentChord.name, uiState.capoFret)}",
+                                            text = "→ ${Hand3DPoseEngine.transposedChordName(currentChord.name, capoFret)}",
                                             color = Color(0xFF92400E),
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
@@ -591,10 +662,9 @@ fun ChordTrainerScreen(
                                 soundEngine = soundEngine,
                                 audioEngine = audioEngine,
                                 instrument = instrument,
-                                capoFret = uiState.capoFret,
-                                onCapoChange = {
-                                    viewModel.handleIntent(ChordTrainerIntent.SetCapoFret(it))
-                                },
+                                capoFret = capoFret,
+                                onCapoChange = onCapoChange,
+                                tuningPitches = tuning.pitches,
                                 compact = true,
                                 minimalOverlay = false,
                                 externalPoseIndex = safeStepIdx,
@@ -649,7 +719,7 @@ fun ChordTrainerScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
                         ) {
                             Text(
-                                text = "60 GIÂY",
+                                text = localized("60 GIÂY", "60 SECONDS"),
                                 color = GuitarTheme.inkSecondary,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -671,14 +741,14 @@ fun ChordTrainerScreen(
                                     size = 15.dp
                                 )
                                 Text(
-                                    text = "${maxOf(bestChordCpm, uiState.changeCount)} CPM",
+                                    text = "${maxOf(selectedBest, uiState.changeCount)} CPM",
                                     color = GuitarTheme.inkSecondary,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
                             GuitarTactileButton(
-                                text = "Thử lại 60s",
+                                text = localized("Thử lại 60s", "Retry 60s"),
                                 sakuraIcon = SakuraIconName.Refresh,
                                 color = GuitarTheme.primary,
                                 lipColor = GuitarTheme.primaryLip,
@@ -766,7 +836,7 @@ fun ChordTrainerScreen(
                                                 fontWeight = FontWeight.Bold
                                             )
                                         }
-                                    } else if (bestChordCpm > 0) {
+                                    } else if (selectedBest > 0) {
                                         Row(
                                             modifier = Modifier
                                                 .clip(CircleShape)
@@ -782,7 +852,7 @@ fun ChordTrainerScreen(
                                                 tint = GuitarTheme.gold
                                             )
                                             Text(
-                                                text = "$bestChordCpm CPM",
+                                                text = "$selectedBest CPM",
                                                 color = GuitarTheme.inkSecondary,
                                                 fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold
@@ -806,7 +876,7 @@ fun ChordTrainerScreen(
                                         )
                                 ) {
                                     Text(
-                                        text = "Tiếp → ${nextChord.name}",
+                                        text = localized("Tiếp → ${nextChord.name}", "Next → ${nextChord.name}"),
                                         color = GuitarTheme.ink,
                                         fontSize = if (isCompactHeight) 11.5.sp else 13.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -824,8 +894,8 @@ fun ChordTrainerScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                GuitarTactileButton(
-                                    text = "Đổi → ${nextChord.name}",
+                                if (!uiState.shouldUseMicrophone) GuitarTactileButton(
+                                    text = localized("Đổi → ${nextChord.name}", "Change → ${nextChord.name}"),
                                     isPrimary = false,
                                     onClick = { triggerManualChordSwitch() },
                                     modifier = Modifier.fillMaxWidth()
@@ -833,15 +903,16 @@ fun ChordTrainerScreen(
 
                                 if (!uiState.isRunning) {
                                     GuitarTactileButton(
-                                        text = "Bắt đầu 60s",
+                                        text = localized("Bắt đầu 60s", "Start 60s"),
                                         sakuraIcon = SakuraIconName.Play,
                                         color = GuitarTheme.primary,
                                         lipColor = GuitarTheme.primaryLip,
                                         onClick = {
-                                            soundEngine.playChord(
-                                                chord = currentChord,
+                                            if (!uiState.shouldUseMicrophone) soundEngine.playChord(
+                                                frets = currentChord.frets,
                                                 instrument = instrument,
-                                                capoFret = uiState.capoFret
+                                                capoFret = capoFret,
+                                                tuning = tuning.pitches
                                             )
                                             viewModel.handleIntent(ChordTrainerIntent.StartChallenge)
                                         },
@@ -849,7 +920,7 @@ fun ChordTrainerScreen(
                                     )
                                 } else {
                                     GuitarTactileButton(
-                                        text = "Dừng",
+                                        text = localized("Dừng", "Stop"),
                                         sakuraIcon = SakuraIconName.Pause,
                                         color = GuitarTheme.coralRose,
                                         lipColor = Color(0xFFBE123C),

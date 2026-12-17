@@ -2,6 +2,7 @@ package com.locnguyen.sakuraguitar.core.progression
 
 import android.content.Context
 import com.locnguyen.sakuraguitar.core.model.Curriculum
+import com.locnguyen.sakuraguitar.ui.localized
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
@@ -702,26 +703,26 @@ data class ProgramPlan(
 
 object TutorScript {
     val STYLE_EXPLANATIONS: Map<String, String> = mapOf(
-        "pop" to "Điệu Pop nhịp 4/4 sôi nổi, quạt đều tay xuống, xuống, lên, lên, xuống, lên.",
-        "ballad" to "Điệu Ballad nhẹ nhàng, nhấn êm ở phách mạnh và nối hợp âm mượt mà.",
-        "slowrock" to "Điệu Slow Rock nhịp 6/8 chia ba, rải hoặc quạt đều theo từng chùm ba nốt.",
-        "valse" to "Điệu Valse nhịp 3/4, đếm một hai ba với nốt bass rõ ở phách một.",
-        "bolero" to "Điệu Bolero chậm rãi, giữ bass dẫn ở phách một rồi búng gọn dây cao.",
-        "rumba" to "Điệu Rumba có nhấn đảo phách nhẹ nhàng, cổ tay thả lỏng theo nhịp.",
-        "flamenco" to "Điệu Flamenco dứt khoát, quạt ngón sắc nét và giữ nhịp thật chắc.",
-        "reggae" to "Điệu Reggae nhấn gọn ở phách nghịch và ngắt tiếng nhanh sau mỗi cú quạt.",
-        "bossa" to "Điệu Bossa Nova ngón cái giữ bass đều, các ngón cao móc đảo phách nhẹ.",
-        "travis" to "Kiểu Travis ngón cái luân phiên dây bass đều đặn, ngón cao xen giai điệu.",
-        "pima" to "Kiểu rải P-I-M-A phân ngón cái đánh bass và ba ngón trỏ, giữa, áp út gảy dây cao.",
-        "classical" to "Phong cách cổ điển gảy rõ từng nốt giai điệu và giữ âm vang tự nhiên."
+        "pop" to localized("Điệu Pop nhịp 4/4 sôi nổi, quạt đều tay xuống, xuống, lên, lên, xuống, lên.", "Upbeat 4/4 pop. Strum down, down, up, up, down, up."),
+        "ballad" to localized("Điệu Ballad nhẹ nhàng, nhấn êm ở phách mạnh và nối hợp âm mượt mà.", "Play the ballad gently, emphasize the strong beats, and connect chords smoothly."),
+        "slowrock" to localized("Điệu Slow Rock nhịp 6/8 chia ba, rải hoặc quạt đều theo từng chùm ba nốt.", "Slow rock is in 6/8. Keep an even feel across each group of three notes."),
+        "valse" to localized("Điệu Valse nhịp 3/4, đếm một hai ba với nốt bass rõ ở phách một.", "Waltz is in 3/4. Count one, two, three, with a clear bass note on beat one."),
+        "bolero" to localized("Điệu Bolero chậm rãi, giữ bass dẫn ở phách một rồi búng gọn dây cao.", "Play bolero slowly, lead with the bass on beat one, then pick the high strings cleanly."),
+        "rumba" to localized("Điệu Rumba có nhấn đảo phách nhẹ nhàng, cổ tay thả lỏng theo nhịp.", "Add gentle syncopation to the rumba and keep your wrist relaxed."),
+        "flamenco" to localized("Điệu Flamenco dứt khoát, quạt ngón sắc nét và giữ nhịp thật chắc.", "Play flamenco with crisp finger strums and a steady beat."),
+        "reggae" to localized("Điệu Reggae nhấn gọn ở phách nghịch và ngắt tiếng nhanh sau mỗi cú quạt.", "Accent the offbeats in reggae and mute quickly after each strum."),
+        "bossa" to localized("Điệu Bossa Nova ngón cái giữ bass đều, các ngón cao móc đảo phách nhẹ.", "In bossa nova, keep a steady bass with your thumb and add light syncopation on the treble strings."),
+        "travis" to localized("Kiểu Travis ngón cái luân phiên dây bass đều đặn, ngón cao xen giai điệu.", "For Travis picking, alternate the bass steadily with your thumb while your fingers add the melody."),
+        "pima" to localized("Kiểu rải P-I-M-A phân ngón cái đánh bass và ba ngón trỏ, giữa, áp út gảy dây cao.", "For P-I-M-A picking, use your thumb for bass and index, middle, and ring fingers for the treble strings."),
+        "classical" to localized("Phong cách cổ điển gảy rõ từng nốt giai điệu và giữ âm vang tự nhiên.", "For classical style, pick each melody note clearly and let it ring naturally.")
     )
 
     fun warmupIntro(required: Int, seconds: Int, seed: Int = 0): String {
         return pick(
             listOf(
-                "Ôn bài $seconds giây. Cần đúng $required câu.",
-                "Khởi động $seconds giây nào. Mục tiêu $required câu đúng.",
-                "Cùng ôn nhanh trong $seconds giây, cần $required câu chuẩn."
+                localized("Ôn bài $seconds giây. Cần đúng $required câu.", "Review for $seconds seconds. Get $required answers right."),
+                localized("Khởi động $seconds giây nào. Mục tiêu $required câu đúng.", "Let's warm up for $seconds seconds. Aim for $required correct answers."),
+                localized("Cùng ôn nhanh trong $seconds giây, cần $required câu chuẩn.", "Let's review for $seconds seconds. Get $required answers right.")
             ),
             seed
         )
@@ -731,9 +732,9 @@ object TutorScript {
         if (streak == 3) {
             return pick(
                 listOf(
-                    "Chuỗi 3 câu đúng rồi!",
-                    "Ba câu liên tiếp chuẩn xác!",
-                    "Tuyệt, 3 câu liền không sai!"
+                    localized("Chuỗi 3 câu đúng rồi!", "That's three correct in a row!"),
+                    localized("Ba câu liên tiếp chuẩn xác!", "Three answers right in a row!"),
+                    localized("Tuyệt, 3 câu liền không sai!", "Great, three correct without a mistake!")
                 ),
                 seed
             )
@@ -741,14 +742,20 @@ object TutorScript {
         if (streak >= 5 && streak % 5 == 0) {
             return pick(
                 listOf(
-                    "Quá đỉnh, chuỗi $streak câu đúng!",
-                    "$streak câu liên tiếp chuẩn xác!",
-                    "Giữ phong độ, $streak câu liền rồi!"
+                    localized("Quá đỉnh, chuỗi $streak câu đúng!", "Amazing, $streak correct in a row!"),
+                    localized("$streak câu liên tiếp chuẩn xác!", "$streak answers right in a row!"),
+                    localized("Giữ phong độ, $streak câu liền rồi!", "Keep it up, that's $streak in a row!")
                 ),
                 seed
             )
         }
-        return pick(listOf("Đúng rồi!", "Chuẩn xác!", "Tuyệt vời!", "Hay lắm!", "Chính xác!"), seed)
+        return pick(listOf(
+            localized("Đúng rồi!", "That's right!"),
+            localized("Chuẩn xác!", "Correct!"),
+            localized("Tuyệt vời!", "Excellent!"),
+            localized("Hay lắm!", "Well done!"),
+            localized("Chính xác!", "Exactly!")
+        ), seed)
     }
 
     fun wrong(hint: String?, seed: Int = 0): String {
@@ -756,20 +763,20 @@ object TutorScript {
         return if (trimmed.isNotEmpty()) {
             pick(
                 listOf(
-                    "Chưa đúng. $trimmed.",
-                    "Gần đúng rồi. $trimmed.",
-                    "Thử lại nhé: $trimmed.",
-                    "Xem lại nào: $trimmed."
+                    localized("Chưa đúng. $trimmed.", "Not quite. $trimmed."),
+                    localized("Gần đúng rồi. $trimmed.", "Almost there. $trimmed."),
+                    localized("Thử lại nhé: $trimmed.", "Try again: $trimmed."),
+                    localized("Xem lại nào: $trimmed.", "Let's review: $trimmed.")
                 ),
                 seed
             )
         } else {
             pick(
                 listOf(
-                    "Chưa đúng, thử lại nhé.",
-                    "Gần đúng rồi, nghe kỹ hơn một chút.",
-                    "Thử lại lần nữa nào.",
-                    "Chậm lại một nhịp nhé."
+                    localized("Chưa đúng, thử lại nhé.", "Not quite. Try again."),
+                    localized("Gần đúng rồi, nghe kỹ hơn một chút.", "Almost there. Listen a little more carefully."),
+                    localized("Thử lại lần nữa nào.", "Let's try once more."),
+                    localized("Chậm lại một nhịp nhé.", "Slow down a little.")
                 ),
                 seed
             )
@@ -780,7 +787,7 @@ object TutorScript {
         val cleanTitle = title.trim()
         val cleanCoaching = coaching.trim()
         val opener = pick(
-            listOf("Bài $cleanTitle.", "Cùng tập $cleanTitle.", "Bắt đầu bài $cleanTitle."),
+                listOf(localized("Bài $cleanTitle.", "Lesson: $cleanTitle."), localized("Cùng tập $cleanTitle.", "Let's practice $cleanTitle."), localized("Bắt đầu bài $cleanTitle.", "Starting $cleanTitle.")),
             seed
         )
         return if (cleanCoaching.isEmpty()) opener else "$opener $cleanCoaching"
@@ -791,31 +798,31 @@ object TutorScript {
         return when {
             stars >= 3 -> pick(
                 listOf(
-                    "Xuất sắc! Đạt $percent phần trăm, trọn 3 sao!",
-                    "Tuyệt vời, $percent phần trăm và 3 sao vàng!",
-                    "Chơi rất mượt, $percent phần trăm, 3 sao luôn!"
+                    localized("Xuất sắc! Đạt $percent phần trăm, trọn 3 sao!", "Excellent! $percent percent. Three stars!"),
+                    localized("Tuyệt vời, $percent phần trăm và 3 sao vàng!", "Great! $percent percent and three stars!"),
+                    localized("Chơi rất mượt, $percent phần trăm, 3 sao luôn!", "Smooth playing! $percent percent. Three stars!")
                 ),
                 seed
             )
             stars == 2 -> pick(
                 listOf(
-                    "Tốt lắm! Đạt $percent phần trăm, được 2 sao.",
-                    "Khá chắc nhịp, $percent phần trăm và 2 sao!",
-                    "Rất ổn, $percent phần trăm, chút nữa là 3 sao."
+                    localized("Tốt lắm! Đạt $percent phần trăm, được 2 sao.", "Well done! $percent percent. Two stars."),
+                    localized("Khá chắc nhịp, $percent phần trăm và 2 sao!", "Steady playing! $percent percent and two stars."),
+                    localized("Rất ổn, $percent phần trăm, chút nữa là 3 sao.", "Nice work! $percent percent. Nearly three stars.")
                 ),
                 seed
             )
             stars == 1 -> pick(
                 listOf(
-                    "Hoàn thành bài với $percent phần trăm, 1 sao.",
-                    "Đạt $percent phần trăm, tập thêm chút nữa nhé."
+                    localized("Hoàn thành bài với $percent phần trăm, 1 sao.", "Lesson complete! $percent percent. One star."),
+                    localized("Đạt $percent phần trăm, tập thêm chút nữa nhé.", "$percent percent. Keep practicing.")
                 ),
                 seed
             )
             else -> pick(
                 listOf(
-                    "Đạt $percent phần trăm, giảm tốc độ tập lại nhé.",
-                    "Mới được $percent phần trăm, thử chậm hơn một nhịp nào."
+                    localized("Đạt $percent phần trăm, giảm tốc độ tập lại nhé.", "$percent percent. Try again at a slower speed."),
+                    localized("Mới được $percent phần trăm, thử chậm hơn một nhịp nào.", "$percent percent. Try a slower tempo.")
                 ),
                 seed
             )
@@ -825,9 +832,9 @@ object TutorScript {
     fun sampleLine(seed: Int = 0): String {
         return pick(
             listOf(
-                "Xin chào, cùng luyện đàn với Sakura Guitar nhé.",
-                "Sẵn sàng giữ nhịp và gảy thật tròn tiếng nào.",
-                "Chào bạn, bắt đầu buổi tập hôm nay nhé."
+                localized("Xin chào, cùng luyện đàn với Sakura Guitar nhé.", "Hello! Let's practice guitar with Sakura Guitar."),
+                localized("Sẵn sàng giữ nhịp và gảy thật tròn tiếng nào.", "Get ready to keep time and play each note clearly."),
+                localized("Chào bạn, bắt đầu buổi tập hôm nay nhé.", "Hi! Let's start today's practice.")
             ),
             seed
         )

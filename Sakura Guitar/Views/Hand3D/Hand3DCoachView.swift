@@ -18,19 +18,19 @@ enum Hand3DCameraPreset: String, CaseIterable, Identifiable {
 
     var shortLabel: String {
         switch self {
-        case .playerPOV: "Góc nhìn"
-        case .side3D: "Nghiêng"
-        case .tunnelArch: "Vòm"
-        case .front: "Thẳng"
+        case .playerPOV: String(localized: "Góc nhìn")
+        case .side3D: String(localized: "Nghiêng")
+        case .tunnelArch: String(localized: "Vòm")
+        case .front: String(localized: "Thẳng")
         }
     }
 
     var accessibilityTitle: String {
         switch self {
-        case .playerPOV: "Góc nhìn của bạn"
-        case .side3D: "Góc nghiêng 3D"
-        case .tunnelArch: "Soi vòm ngón"
-        case .front: "Chính diện"
+        case .playerPOV: String(localized: "Góc nhìn của bạn")
+        case .side3D: String(localized: "Góc nghiêng 3D")
+        case .tunnelArch: String(localized: "Soi vòm ngón")
+        case .front: String(localized: "Chính diện")
         }
     }
 
@@ -478,7 +478,7 @@ struct Hand3DCoachView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Chế độ tay 3D")
+            .accessibilityLabel(String(localized: "Chế độ tay 3D"))
             .accessibilityAddTraits(!isPhoto ? .isSelected : [])
 
             Button {
@@ -487,7 +487,7 @@ struct Hand3DCoachView: View {
             } label: {
                 HStack(spacing: 4) {
                     SakuraIcon(.cameraPhoto, size: compactLabels ? 12 : 14, color: isPhoto ? GuitarTheme.ink : GuitarTheme.inkSecondary)
-                    Text("Ảnh")
+                    Text(String(localized: "Ảnh"))
                         .font(.system(size: compactLabels ? 10 : 11, weight: isPhoto ? .bold : .semibold, design: .rounded))
                         .foregroundStyle(isPhoto ? GuitarTheme.ink : GuitarTheme.inkSecondary)
                         .lineLimit(1)
@@ -506,7 +506,7 @@ struct Hand3DCoachView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Chế độ ảnh chụp tay thật")
+            .accessibilityLabel(String(localized: "Chế độ ảnh chụp tay thật"))
             .accessibilityAddTraits(isPhoto ? .isSelected : [])
         }
         .padding(3)
@@ -611,8 +611,8 @@ struct Hand3DCoachView: View {
                     )
                     Text(
                         micVerified
-                            ? "Đã chuẩn"
-                            : (isMicChecking ? "Đang nghe..." : "Thử đàn")
+                            ? String(localized: "Đã chuẩn")
+                            : (isMicChecking ? String(localized: "Đang nghe...") : String(localized: "Thử đàn"))
                     )
                 }
                 .font(.system(size: ultraCompact ? 10.5 : (isTight ? 11 : 12), weight: .semibold, design: .rounded))
@@ -639,11 +639,11 @@ struct Hand3DCoachView: View {
                 toggleStepSequence()
             } label: {
                 let stepTitle: String = if isPlayingSequence {
-                    "Dừng"
+                    String(localized: "Dừng")
                 } else if currentPose.steps.isEmpty {
-                    "Gảy mẫu"
+                    String(localized: "Gảy mẫu")
                 } else {
-                    "Từng ngón"
+                    String(localized: "Từng ngón")
                 }
                 HStack(spacing: 5) {
                     SakuraIcon(
@@ -674,7 +674,7 @@ struct Hand3DCoachView: View {
             } label: {
                 HStack(spacing: 5) {
                     SakuraIcon(.speaker, size: ultraCompact ? 13 : 14, color: GuitarTheme.ink)
-                    Text("Nghe")
+                    Text(String(localized: "Nghe"))
                 }
                 .font(.system(size: ultraCompact ? 10.5 : (isTight ? 11 : 12), weight: .semibold, design: .rounded))
                 .foregroundStyle(GuitarTheme.ink)
@@ -697,7 +697,7 @@ struct Hand3DCoachView: View {
             Button {
                 setCapoFret(0)
             } label: {
-                Label("Không kẹp Capo (Phím 0)", systemImage: capoFret == 0 ? "checkmark" : "guitars")
+                Label(String(localized: "Không kẹp Capo (Phím 0)"), systemImage: capoFret == 0 ? "checkmark" : "guitars")
             }
             ForEach(1...7, id: \.self) { fret in
                 Button {
@@ -708,7 +708,7 @@ struct Hand3DCoachView: View {
                     } else {
                         " (+\(fret) bán âm)"
                     }
-                    Label("Capo Phím \(fret)\(chordHint)", systemImage: capoFret == fret ? "checkmark" : "paperclip")
+                    Label(String(localized: "Capo Phím \(fret)\(chordHint)"), systemImage: capoFret == fret ? "checkmark" : "paperclip")
                 }
             }
         } label: {
@@ -735,7 +735,7 @@ struct Hand3DCoachView: View {
             .frame(minWidth: 36, minHeight: 40)
             .contentShape(Rectangle())
         }
-        .accessibilityLabel(capoFret > 0 ? "Đang kẹp Capo phím \(capoFret)" : "Chọn phím kẹp Capo")
+        .accessibilityLabel(capoFret > 0 ? String(localized: "Đang kẹp Capo phím \(capoFret)") : String(localized: "Chọn phím kẹp Capo"))
     }
 
     private func micStatusBanner(isTight: Bool) -> some View {
@@ -822,7 +822,7 @@ struct Hand3DCoachView: View {
         .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1))
         .shadow(color: Color.black.opacity(0.05), radius: 4, y: 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Trạng thái 6 dây đàn từ dây 6 đến dây 1")
+        .accessibilityLabel(String(localized: "Trạng thái 6 dây đàn từ dây 6 đến dây 1"))
     }
 
     private func updateLiveDiagnosis(_ diagnosis: TutorDiagnosis?) {
@@ -1205,7 +1205,7 @@ struct Hand3DCoachView: View {
         pressedFingers = placed
         activeStepIndex = index
         highlightedFinger = step.finger
-        stepBannerText = "Bước \(index + 1)/\(steps.count): \(step.instruction)"
+        stepBannerText = String(localized: "Bước \(index + 1)/\(steps.count): \(step.instruction)")
         playSingleStepNote(step)
     }
 
@@ -1239,7 +1239,7 @@ struct Hand3DCoachView: View {
         activeStepIndex = nil
         highlightedFinger = nil
         previousStepFrets = nil
-        stepBannerText = "Chuẩn bị đặt từng ngón lên cần đàn..."
+        stepBannerText = String(localized: "Chuẩn bị đặt từng ngón lên cần đàn...")
 
         sequenceTask = Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(280))
@@ -1251,7 +1251,7 @@ struct Hand3DCoachView: View {
                 pressedFingers = placed
                 activeStepIndex = idx
                 highlightedFinger = step.finger
-                stepBannerText = "Bước \(idx + 1)/\(steps.count): \(step.instruction)"
+                stepBannerText = String(localized: "Bước \(idx + 1)/\(steps.count): \(step.instruction)")
                 playSingleStepNote(step)
                 try? await Task.sleep(for: .milliseconds(820))
             }
@@ -1260,7 +1260,7 @@ struct Hand3DCoachView: View {
             highlightedFinger = nil
             activeStepIndex = nil
             let activeRange = activePluckInstruction(for: pose)
-            stepBannerText = "Hoàn tất \(steps.count)/\(steps.count)! \(activeRange)"
+            stepBannerText = String(localized: "Hoàn tất \(steps.count)/\(steps.count)! \(activeRange)")
             playFullPoseSound()
 
             try? await Task.sleep(for: .milliseconds(1200))
@@ -1275,14 +1275,14 @@ struct Hand3DCoachView: View {
             pose.stringStates[idx] == .muted ? nil : (6 - idx)
         }
         guard let highest = activeStrings.first, let lowest = activeStrings.last else {
-            return "Gảy thử âm thanh"
+            return String(localized: "Gảy thử âm thanh")
         }
         let muted = (0..<6).compactMap { pose.stringStates[$0] == .muted ? (6 - $0) : nil }
         if muted.isEmpty {
-            return "Quạt từ Dây \(highest) xuống Dây \(lowest)"
+            return String(localized: "Quạt từ Dây \(highest) xuống Dây \(lowest)")
         }
         let mutedLabel = muted.map(String.init).joined(separator: ",")
-        return "Quạt từ Dây \(highest) xuống Dây \(lowest) (Không gảy Dây \(mutedLabel))"
+        return String(localized: "Quạt từ Dây \(highest) xuống Dây \(lowest) (Không gảy Dây \(mutedLabel))")
     }
 
     private func fretsForPose(_ pose: Hand3DPose) -> [Int?] {

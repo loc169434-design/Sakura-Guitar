@@ -50,7 +50,12 @@ final class CoachAudioModel {
     deinit { vDSP_destroy_fftsetup(transform) }
 
     func hearsOverlap(_ samples: [Float]) -> Bool {
-        overlapProbability(samples).map { $0 >= weights.threshold } ?? false
+        isOverlap(overlapProbability(samples))
+    }
+
+    /// Reuse the probability computed for this analysis window.
+    func isOverlap(_ probability: Float?) -> Bool {
+        probability.map { $0 >= weights.threshold } ?? false
     }
 
     func overlapProbability(_ samples: [Float]) -> Float? {

@@ -780,15 +780,6 @@ enum WarmupEngine {
             }
         }
 
-        if scoredDue.isEmpty {
-            let starterDefaults = ["chords-em-am", "strum-tet-festival", "song-beo-dat-may-troi", "open-strings-01"]
-            for id in starterDefaults {
-                if let item = curriculum.item(id) {
-                    scoredDue.append((id, item.title, 0.5))
-                }
-            }
-        }
-
         scoredDue.sort {
             if abs($0.urgency - $1.urgency) > 1e-6 { return $0.urgency > $1.urgency }
             return $0.id < $1.id
@@ -805,7 +796,7 @@ enum WarmupEngine {
             .map { skillLabel(for: $0.key) }
 
         return DailyReviewOverview(
-            dueCount: max(1, scoredDue.count),
+            dueCount: scoredDue.count,
             dueTitles: topTitles,
             newSpotlightTitle: newSpotlight,
             weakestSkillLabel: weakestSkill

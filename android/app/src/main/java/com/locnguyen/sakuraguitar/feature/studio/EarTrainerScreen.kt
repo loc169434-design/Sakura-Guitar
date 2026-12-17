@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.feature.studio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -249,7 +250,7 @@ fun EarTrainerScreen(
                     GuitarBackButton(onClick = onBack)
 
                     Text(
-                        text = "Luyện tai nghe",
+                        text = localized("Luyện tai nghe", "Ear training"),
                         color = GuitarTheme.ink,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold
@@ -301,7 +302,7 @@ fun EarTrainerScreen(
                     }
 
                     Text(
-                        text = "Câu ${(uiState.currentIndex + 1).coerceAtMost(QUESTIONS_PER_EAR_ROUND)}/$QUESTIONS_PER_EAR_ROUND",
+                        text = localized("Câu ${(uiState.currentIndex + 1).coerceAtMost(QUESTIONS_PER_EAR_ROUND)}/$QUESTIONS_PER_EAR_ROUND", "Question ${(uiState.currentIndex + 1).coerceAtMost(QUESTIONS_PER_EAR_ROUND)}/$QUESTIONS_PER_EAR_ROUND"),
                         color = GuitarTheme.inkSecondary,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold
@@ -338,25 +339,25 @@ fun EarTrainerScreen(
                         verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                     ) {
                         Text(
-                            text = "KẾT QUẢ LUYỆN TAI NGHE · ${uiState.selectedMode.title.uppercase()}",
+                            text = localized("KẾT QUẢ LUYỆN TAI NGHE · ${uiState.selectedMode.title.uppercase()}", "EAR TRAINING · ${uiState.selectedMode.title.uppercase()}"),
                             color = GuitarTheme.teal,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.ExtraBold
                         )
                         StarRow(earned = uiState.earnedStars, max = 3, starSize = 36.dp)
                         Text(
-                            text = "Đúng ${uiState.correctCount}/${uiState.questions.size} câu (${uiState.accuracyPercent}%)",
+                            text = localized("Đúng ${uiState.correctCount}/${uiState.questions.size} câu (${uiState.accuracyPercent}%)", "${uiState.correctCount}/${uiState.questions.size} correct (${uiState.accuracyPercent}%)"),
                             color = GuitarTheme.ink,
                             fontSize = 24.sp,
                             fontWeight = FontWeight.Black
                         )
                         Text(
-                            text = "Thành tích tốt nhất: ${maxOf(bestEarPercent, uiState.accuracyPercent)}%",
+                            text = localized("Thành tích tốt nhất: ${maxOf(bestEarPercent, uiState.accuracyPercent)}%", "Best · ${maxOf(bestEarPercent, uiState.accuracyPercent)}%"),
                             color = GuitarTheme.inkSecondary,
                             fontSize = 13.sp
                         )
                         GuitarTactileButton(
-                            text = "Luyện vòng mới (8 câu)",
+                            text = localized("Luyện vòng mới (8 câu)", "New round (8 questions)"),
                             icon = Icons.Rounded.Refresh,
                             color = GuitarTheme.primary,
                             lipColor = GuitarTheme.primaryLip,
@@ -408,7 +409,7 @@ fun EarTrainerScreen(
                                 )
 
                                 Text(
-                                    text = "Chạm loa để nghe lại âm thanh đàn ${instrument.title}",
+                                    text = localized("Chạm loa để nghe lại âm thanh đàn ${instrument.title}", "Tap the speaker to hear the ${instrument.title} guitar again"),
                                     color = GuitarTheme.inkMuted,
                                     fontSize = 11.sp
                                 )
@@ -438,7 +439,7 @@ fun EarTrainerScreen(
                                                     fontWeight = FontWeight.ExtraBold
                                                 )
                                                 Text(
-                                                    text = "Đáp án: ${question.options[question.answerIndex]}",
+                                                    text = localized("Đáp án: ${question.options[question.answerIndex]}", "Answer · ${question.options[question.answerIndex]}"),
                                                     color = GuitarTheme.mint,
                                                     fontSize = 12.sp,
                                                     fontWeight = FontWeight.Bold
@@ -447,7 +448,7 @@ fun EarTrainerScreen(
                                         }
                                     } else if (question.firstMidi != null && question.secondMidi != null) {
                                         Text(
-                                            text = "2 nốt vừa vang: ${Pitch.name(question.firstMidi)} → ${Pitch.name(question.secondMidi)}",
+                                            text = localized("2 nốt vừa vang: ${Pitch.name(question.firstMidi)} → ${Pitch.name(question.secondMidi)}", "You heard ${Pitch.name(question.firstMidi)} → ${Pitch.name(question.secondMidi)}"),
                                             color = GuitarTheme.teal,
                                             fontSize = 13.sp,
                                             fontWeight = FontWeight.ExtraBold
@@ -507,7 +508,7 @@ fun EarTrainerScreen(
                                                         )
                                                     } else {
                                                         TutorScript.wrong(
-                                                            hint = "Đáp án là ${question.options[question.answerIndex]}",
+                                                            hint = localized("Đáp án là ${question.options[question.answerIndex]}", "The answer is ${question.options[question.answerIndex]}"),
                                                             seed = uiState.currentIndex
                                                         )
                                                     }
@@ -530,9 +531,9 @@ fun EarTrainerScreen(
                                     Spacer(modifier = Modifier.height(6.dp))
                                     GuitarTactileButton(
                                         text = if (uiState.currentIndex + 1 >= uiState.questions.size) {
-                                            "Xem kết quả vòng tập"
+                                            localized("Xem kết quả vòng tập", "See results")
                                         } else {
-                                            "Câu tiếp theo"
+                                            localized("Câu tiếp theo", "Next question")
                                         },
                                         icon = Icons.AutoMirrored.Rounded.ArrowForward,
                                         color = GuitarTheme.primary,

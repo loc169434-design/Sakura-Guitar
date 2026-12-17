@@ -1,13 +1,24 @@
 package com.locnguyen.sakuraguitar.core.model
 
-enum class Hand3DCameraPreset(
-    val label: String,
+import com.locnguyen.sakuraguitar.ui.localized
+
+enum class Hand3DCameraPreset {
+    PLAYER_POV, SIDE_3D, TUNNEL_ARCH, FRONT;
+
+    val label: String
+        get() = when (this) {
+            PLAYER_POV -> localized("Góc nhìn của bạn", "Player view")
+            SIDE_3D -> localized("Nghiêng 3D", "3D side view")
+            TUNNEL_ARCH -> localized("Soi vòm ngón", "Finger arch")
+            FRONT -> localized("Chính diện", "Front view")
+        }
     val shortLabel: String
-) {
-    PLAYER_POV("Góc nhìn của bạn", "Góc nhìn"),
-    SIDE_3D("Nghiêng 3D", "Nghiêng"),
-    TUNNEL_ARCH("Soi vòm ngón", "Vòm"),
-    FRONT("Chính diện", "Thẳng")
+        get() = when (this) {
+            PLAYER_POV -> localized("Góc nhìn", "View")
+            SIDE_3D -> localized("Nghiêng", "Side")
+            TUNNEL_ARCH -> localized("Vòm", "Arch")
+            FRONT -> localized("Thẳng", "Front")
+        }
 }
 
 sealed interface StringPluckState {
@@ -96,9 +107,9 @@ data class AnchorFingerTip(
             val name = Hand3DPoseEngine.shortFingerName(finger)
             return when (kind) {
                 AnchorFingerKind.FIXED ->
-                    "Giữ nguyên Ngón $finger ($name) ở Dây $string · Phím $fromFret"
+                    localized("Giữ nguyên Ngón $finger ($name) ở Dây $string · Phím $fromFret", "Hold finger $finger ($name) on string $string · Fret $fromFret")
                 AnchorFingerKind.GUIDE ->
-                    "Trượt nhẹ Ngón $finger ($name) dọc Dây $string: Phím $fromFret → $toFret"
+                    localized("Trượt nhẹ Ngón $finger ($name) dọc Dây $string: Phím $fromFret → $toFret", "Slide finger $finger ($name) along string $string: fret $fromFret → $toFret")
             }
         }
 }
@@ -126,40 +137,43 @@ object Hand3DPoseEngine {
         "B" to 11
     )
 
-    private val FINGER_NAMES = mapOf(
-        1 to "Ngón 1 (Trỏ)",
-        2 to "Ngón 2 (Giữa)",
-        3 to "Ngón 3 (Áp út)",
-        4 to "Ngón 4 (Út)"
+    private val FINGER_NAMES: Map<Int, String>
+        get() = mapOf(
+        1 to localized("Ngón 1 (Trỏ)", "Finger 1 (Index)"),
+        2 to localized("Ngón 2 (Giữa)", "Finger 2 (Middle)"),
+        3 to localized("Ngón 3 (Áp út)", "Finger 3 (Ring)"),
+        4 to localized("Ngón 4 (Út)", "Finger 4 (Little)")
     )
 
-    private val SHORT_FINGER_NAMES = mapOf(
-        1 to "Trỏ",
-        2 to "Giữa",
-        3 to "Áp",
-        4 to "Út"
+    private val SHORT_FINGER_NAMES: Map<Int, String>
+        get() = mapOf(
+        1 to localized("Trỏ", "Index"),
+        2 to localized("Giữa", "Middle"),
+        3 to localized("Áp", "Ring"),
+        4 to localized("Út", "Little")
     )
 
-    private val VIETNAMESE_CHORD_NAMES = mapOf(
-        "Em" to "Mi thứ (Em)",
-        "E" to "Mi trưởng (E)",
-        "Am" to "La thứ (Am)",
-        "A" to "La trưởng (A)",
-        "C" to "Đô trưởng (C)",
-        "G" to "Son trưởng (G)",
-        "D" to "Rê trưởng (D)",
-        "Dm" to "Rê thứ (Dm)",
-        "E7" to "Mi bảy (E7)",
-        "A7" to "La bảy (A7)",
-        "D7" to "Rê bảy (D7)",
-        "G7" to "Son bảy (G7)",
-        "F" to "Pha trưởng (F)",
-        "F·chặn" to "Pha trưởng chặn (F)",
-        "Bm" to "Si thứ chặn (Bm)",
-        "Cadd9" to "Đô mở rộng (Cadd9)",
-        "B7" to "Si bảy (B7)",
-        "F#m" to "Pha thăng thứ (F#m)",
-        "Am7" to "La thứ bảy (Am7)"
+    private val VIETNAMESE_CHORD_NAMES: Map<String, String>
+        get() = mapOf(
+        "Em" to localized("Mi thứ (Em)", "E minor (Em)"),
+        "E" to localized("Mi trưởng (E)", "E major (E)"),
+        "Am" to localized("La thứ (Am)", "A minor (Am)"),
+        "A" to localized("La trưởng (A)", "A major (A)"),
+        "C" to localized("Đô trưởng (C)", "C major (C)"),
+        "G" to localized("Son trưởng (G)", "G major (G)"),
+        "D" to localized("Rê trưởng (D)", "D major (D)"),
+        "Dm" to localized("Rê thứ (Dm)", "D minor (Dm)"),
+        "E7" to localized("Mi bảy (E7)", "E7"),
+        "A7" to localized("La bảy (A7)", "A7"),
+        "D7" to localized("Rê bảy (D7)", "D7"),
+        "G7" to localized("Son bảy (G7)", "G7"),
+        "F" to localized("Pha trưởng (F)", "F major (F)"),
+        "F·chặn" to localized("Pha trưởng chặn (F)", "F major (barre)"),
+        "Bm" to localized("Si thứ chặn (Bm)", "B minor (barre)"),
+        "Cadd9" to localized("Đô mở rộng (Cadd9)", "Cadd9"),
+        "B7" to localized("Si bảy (B7)", "B7"),
+        "F#m" to localized("Pha thăng thứ (F#m)", "F# minor (F#m)"),
+        "Am7" to localized("La thứ bảy (Am7)", "A minor 7 (Am7)")
     )
 
     private val CHORD_PHOTO_SLUGS = mapOf(
@@ -195,7 +209,7 @@ object Hand3DPoseEngine {
         put("f♯m", "fsharp_m")
     }
 
-    fun fingerName(finger: Int): String = FINGER_NAMES[finger] ?: "Ngón $finger"
+    fun fingerName(finger: Int): String = FINGER_NAMES[finger] ?: localized("Ngón $finger", "Finger $finger")
 
     fun shortFingerName(finger: Int): String = SHORT_FINGER_NAMES[finger] ?: "N$finger"
 
@@ -265,11 +279,11 @@ object Hand3DPoseEngine {
         if (tips.isEmpty()) return null
         val fixed = tips.filter { it.kind == AnchorFingerKind.FIXED }
         if (fixed.isNotEmpty()) {
-            val parts = fixed.joinToString(" & ") { "Ngón ${it.finger} (D${it.string}·P${it.fromFret})" }
-            return "Ngón trụ: Giữ nguyên $parts"
+            val parts = fixed.joinToString(" & ") { localized("Ngón ${it.finger} (D${it.string}·P${it.fromFret})", "Finger ${it.finger} (S${it.string}·F${it.fromFret})") }
+            return localized("Ngón trụ: Giữ nguyên $parts", "Anchor fingers: Hold $parts")
         }
         val guide = tips.firstOrNull() ?: return null
-        return "Ngón dẫn: Trượt Ngón ${guide.finger} trên Dây ${guide.string} (P${guide.fromFret}→P${guide.toFret})"
+        return localized("Ngón dẫn: Trượt Ngón ${guide.finger} trên Dây ${guide.string} (P${guide.fromFret}→P${guide.toFret})", "Guide finger: Slide finger ${guide.finger} on string ${guide.string} (F${guide.fromFret}→F${guide.toFret})")
     }
 
     fun transposedFrets(frets: List<Int?>, capoFret: Int): List<Int?> {
@@ -295,7 +309,12 @@ object Hand3DPoseEngine {
         val suffix = clean.substring(rootLen)
         val basePc = ROOT_TO_PITCH_CLASS[rootStr] ?: return chordName
         val newPc = (basePc + shift) % 12
-        return PITCH_SHARP_NAMES[newPc] + suffix
+        val slash = suffix.lastIndexOf('/')
+        if (slash < 0) return PITCH_SHARP_NAMES[newPc] + suffix
+        val bass = suffix.substring(slash + 1)
+        val bassPc = ROOT_TO_PITCH_CLASS[bass] ?: return PITCH_SHARP_NAMES[newPc] + suffix
+        return PITCH_SHARP_NAMES[newPc] + suffix.substring(0, slash + 1) +
+            PITCH_SHARP_NAMES[(bassPc + shift) % 12]
     }
 
     fun worldXOffset(capoFret: Int, fretXs: List<Float>): Float {
@@ -348,7 +367,7 @@ object Hand3DPoseEngine {
         if (barre != null) {
             val range = minOf(barre.from, barre.to)..maxOf(barre.from, barre.to)
             val barreInstruction =
-                "Đặt thẳng Ngón 1 (Trỏ · Xanh dương) chặn đè HẾT Dây ${range.last} → Dây ${range.first} sát Phím ${barre.fret}"
+                localized("Đặt thẳng Ngón 1 (Trỏ · Xanh dương) chặn đè HẾT Dây ${range.last} → Dây ${range.first} sát Phím ${barre.fret}", "Barre with the index finger across strings ${range.last}–${range.first} at fret ${barre.fret}")
             steps.add(
                 FingerPlacementStep(
                     id = stepCounter,
@@ -377,7 +396,7 @@ object Hand3DPoseEngine {
             .sortedWith(compareBy<RawFrettedEntry> { it.finger }.thenByDescending { it.string })
 
         for (entry in remaining) {
-            val text = "Đặt ${fingerName(entry.finger)} bấm Dây ${entry.string} · Phím ${entry.fret}"
+            val text = localized("Đặt ${fingerName(entry.finger)} bấm Dây ${entry.string} · Phím ${entry.fret}", "Place ${fingerName(entry.finger)} on string ${entry.string} · Fret ${entry.fret}")
             steps.add(
                 FingerPlacementStep(
                     id = stepCounter,
@@ -403,22 +422,22 @@ object Hand3DPoseEngine {
 
         val displayTitle = chordDisplayName(chord.name)
         val parts = steps.mapTo(mutableListOf()) { st ->
-            val sName = SHORT_FINGER_NAMES[st.finger] ?: "Ngón ${st.finger}"
+            val sName = SHORT_FINGER_NAMES[st.finger] ?: localized("Ngón ${st.finger}", "Finger ${st.finger}")
             val range = st.barreRange
             if (st.isBarre && range != null) {
-                "$sName chặn hết D${range.last}–${range.first} P${st.fret}"
+                localized("$sName chặn hết D${range.last}–${range.first} P${st.fret}", "$sName barre S${range.last}–${range.first} F${st.fret}")
             } else {
-                "$sName dây ${st.string} phím ${st.fret}"
+                localized("$sName dây ${st.string} phím ${st.fret}", "$sName string ${st.string} fret ${st.fret}")
             }
         }
         val mutedStrings = (0 until 6).mapNotNull { idx ->
             if (states[idx] == StringPluckState.Muted) (6 - idx) else null
         }
         if (mutedStrings.isNotEmpty()) {
-            parts.add("Không gảy dây ${mutedStrings.joinToString(",")}")
+            parts.add(localized("Không gảy dây ${mutedStrings.joinToString(",")}", "Mute strings ${mutedStrings.joinToString(",")}"))
         }
         val subtitle = if (parts.isEmpty()) {
-            "$displayTitle: Gảy nhẹ các dây buông"
+            localized("$displayTitle: Gảy nhẹ các dây buông", "$displayTitle: Gently play the open strings")
         } else {
             "$displayTitle: ${parts.joinToString(" · ")}"
         }
@@ -448,7 +467,7 @@ object Hand3DPoseEngine {
 
     fun pose(chord: ChordShape): Hand3DPose = poseForChord(chord)
 
-    fun poseForNotes(notes: List<GuitarNote>, title: String = "Thế bấm tay trái"): Hand3DPose {
+    fun poseForNotes(notes: List<GuitarNote>, title: String = localized("Thế bấm tay trái", "Left-hand fingering")): Hand3DPose {
         val states = MutableList<StringPluckState>(6) { StringPluckState.Muted }
         val fretted = mutableListOf<RawFrettedEntry>()
 
@@ -481,7 +500,7 @@ object Hand3DPoseEngine {
                     fret = entry.fret,
                     isBarre = false,
                     barreRange = null,
-                    instruction = "Đặt ${fingerName(entry.finger)} bấm Dây ${entry.string} · Phím ${entry.fret}"
+                    instruction = localized("Đặt ${fingerName(entry.finger)} bấm Dây ${entry.string} · Phím ${entry.fret}", "Place ${fingerName(entry.finger)} on string ${entry.string} · Fret ${entry.fret}")
                 )
             )
             if (!activeSpecByFinger.containsKey(entry.finger)) {
@@ -499,13 +518,13 @@ object Hand3DPoseEngine {
         }
         val subtitle = when {
             steps.isNotEmpty() -> steps.joinToString(" · ") { st ->
-                val sName = SHORT_FINGER_NAMES[st.finger] ?: "Ngón ${st.finger}"
-                "$sName dây ${st.string} phím ${st.fret}"
+                val sName = SHORT_FINGER_NAMES[st.finger] ?: localized("Ngón ${st.finger}", "Finger ${st.finger}")
+                localized("$sName dây ${st.string} phím ${st.fret}", "$sName string ${st.string} fret ${st.fret}")
             }
             openStrings.isNotEmpty() ->
-                "Gảy dây buông ${openStrings.joinToString(", ")} — tay trái thả lỏng tự nhiên cạnh cần đàn"
+                localized("Gảy dây buông ${openStrings.joinToString(", ")} — tay trái thả lỏng tự nhiên cạnh cần đàn", "Play open strings ${openStrings.joinToString(", ")} — relax your left hand beside the neck")
             else ->
-                "Đặt ngón cái sau cần đàn, 4 ngón tay trái cong tròn phía trên dây"
+                localized("Đặt ngón cái sau cần đàn, 4 ngón tay trái cong tròn phía trên dây", "Place your thumb behind the neck and curve your four fingers above the strings")
         }
 
         val avgFret = if (pressedFrets.isEmpty()) 2.0 else pressedFrets.average()
@@ -544,7 +563,7 @@ object Hand3DPoseEngine {
         )
     }
 
-    fun pose(notes: List<GuitarNote>, title: String = "Thế bấm tay trái"): Hand3DPose =
+    fun pose(notes: List<GuitarNote>, title: String = localized("Thế bấm tay trái", "Left-hand fingering")): Hand3DPose =
         poseForNotes(notes, title)
 
     fun poseForLesson(lesson: GuitarLesson, curriculum: Curriculum): Hand3DPose {

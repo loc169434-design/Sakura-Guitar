@@ -1,6 +1,11 @@
 package com.locnguyen.sakuraguitar.feature.navigation
 
+import com.locnguyen.sakuraguitar.ui.localized
 import android.content.Context
+import android.app.Activity
+import android.content.pm.ActivityInfo
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.activity.compose.BackHandler
@@ -35,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +68,8 @@ import com.locnguyen.sakuraguitar.core.progression.ProgramPlan
 import com.locnguyen.sakuraguitar.core.progression.SkillTracker
 import com.locnguyen.sakuraguitar.core.progression.StarProgressStore
 import com.locnguyen.sakuraguitar.core.progression.StreakState
+import com.locnguyen.sakuraguitar.core.progression.SubExercise
+import com.locnguyen.sakuraguitar.core.progression.TabScanQuotaStore
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
 import com.locnguyen.sakuraguitar.core.progression.WarmupItemStats
 import com.locnguyen.sakuraguitar.di.SakuraGuitarContainer
@@ -83,6 +91,8 @@ import com.locnguyen.sakuraguitar.feature.studio.ScaleJamScreen
 import com.locnguyen.sakuraguitar.feature.studio.StudioHubScreen
 import com.locnguyen.sakuraguitar.feature.studio.StudioToolDestination
 import com.locnguyen.sakuraguitar.feature.sublesson.SubLessonRunnerScreen
+import com.locnguyen.sakuraguitar.feature.tuner.QuickTuner
+import com.locnguyen.sakuraguitar.feature.tuner.TunerViewModel
 import com.locnguyen.sakuraguitar.feature.tuner.TunerScreen
 import com.locnguyen.sakuraguitar.feature.warmup.WarmupCompletionPayload
 import com.locnguyen.sakuraguitar.feature.warmup.WarmupScreen
@@ -95,12 +105,13 @@ import com.locnguyen.sakuraguitar.ui.SakuraIcon
 import com.locnguyen.sakuraguitar.ui.SakuraIconName
 import com.locnguyen.sakuraguitar.ui.StreakFlameComposable
 import java.time.LocalDate
-import java.util.Calendar
 import java.util.Locale
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 
 private const val PREFS_FILE_NAME = "sakura_guitar_ui_prefs"
 private const val KEY_UI_MODE = "guitar.uiMode"
@@ -133,13 +144,20 @@ private const val MAX_CAPO_FRET = 7
 
 enum class SakuraTopTab(
     val key: String,
-    val title: String,
     val sakuraIcon: SakuraIconName
 ) {
-    LEARN("learn", "Học", SakuraIconName.Learn),
-    LIBRARY("library", "Bài hát", SakuraIconName.Songs),
-    TUNER("tune", "Lên dây", SakuraIconName.Tuner),
-    STUDIO("studio", "Công cụ", SakuraIconName.Studio)
+    LEARN("learn", SakuraIconName.Learn),
+    LIBRARY("library", SakuraIconName.Songs),
+    TUNER("tune", SakuraIconName.Tuner),
+    STUDIO("studio", SakuraIconName.Studio);
+
+    val title: String
+        get() = when (this) {
+            LEARN -> localized("Học", "Learn")
+            LIBRARY -> localized("Bài hát", "Songs")
+            TUNER -> localized("Lên dây", "Tune")
+            STUDIO -> localized("Công cụ", "Studio")
+        }
 }
 
 sealed interface SakuraRoute {
@@ -149,6 +167,7 @@ sealed interface SakuraRoute {
     data object ChordLibrary3D : SakuraRoute
     data object ChordTrainer : SakuraRoute
     data object Metronome : SakuraRoute
+    data object RhythmPractice : SakuraRoute
     data object ScaleJam : SakuraRoute
     data object EarTrainer : SakuraRoute
     data object Warmup : SakuraRoute
@@ -201,6 +220,8 @@ sealed interface AppRootIntent {
     data class UpdateProgramConfig(val lengthDays: Int, val minutesPerDay: Int) : AppRootIntent
     data class MarkProgramDayDone(val dayIndex: Int) : AppRootIntent
     data object ConsumeHeartOnMistake : AppRootIntent
+    data object EarnHeartFromPractice : AppRootIntent
+    data object RefreshHeartsTimer : AppRootIntent
     data object RefillHeartsForTesting : AppRootIntent
     data class ActivateProSubscription(val planKey: String) : AppRootIntent
     data object RevokeExpiredProSubscription : AppRootIntent
@@ -218,8 +239,6 @@ sealed interface AppRootIntent {
 data class DailyActivityPoint(
     val dayLabel: String,
     val isActive: Boolean,
-    val isPassed: Boolean,
-    val points: Int,
     val isToday: Boolean
 )
 
@@ -260,6 +279,7 @@ data class AppRootUiState(
 )
 
 class VietnameseVoiceTutor(context: Context) {
+    private val appContext = context.applicationContext
     private val _hasVietnameseVoice = MutableStateFlow(false)
     val hasVietnameseVoice: StateFlow<Boolean> = _hasVietnameseVoice.asStateFlow()
 
@@ -268,23 +288,16 @@ class VietnameseVoiceTutor(context: Context) {
 
     private var tts: TextToSpeech? = null
     private var isReady = false
+    private var selectedLocale: Locale? = null
 
     var isEnabled: Boolean = true
     var speechRate: Float = 1.0f
 
     init {
-        val appContext = context.applicationContext
         tts = TextToSpeech(appContext) { status ->
             if (status == TextToSpeech.SUCCESS) {
                 isReady = true
-                val viLocale = Locale("vi", "VN")
-                val result = tts?.setLanguage(viLocale) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                val supported = result != TextToSpeech.LANG_MISSING_DATA &&
-                    result != TextToSpeech.LANG_NOT_SUPPORTED
-                _hasVietnameseVoice.value = supported
-                if (!supported) {
-                    tts?.language = Locale.getDefault()
-                }
+                configureTutorVoice()
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         _isSpeaking.value = true
@@ -307,9 +320,36 @@ class VietnameseVoiceTutor(context: Context) {
         if (!isEnabled || !isReady || isMicListening) return
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return
+        configureTutorVoice()
+        if (selectedLocale == null) return
         tts?.setSpeechRate(speechRate.coerceIn(0.75f, 1.35f))
         val queueMode = if (interrupt) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD
-        tts?.speak(trimmed, queueMode, null, "sakura_tutor_${System.nanoTime()}")
+        val result = tts?.speak(trimmed, queueMode, null, "sakura_tutor_${System.nanoTime()}")
+        if (result == TextToSpeech.ERROR) _isSpeaking.value = false
+    }
+
+    private fun configureTutorVoice() {
+        val systemLocale = appContext.resources.configuration.locales
+            .get(0) ?: Locale.getDefault()
+        val language = systemLocale.language.lowercase(Locale.ROOT)
+        val locale = if (language == "vi") Locale.forLanguageTag("vi-VN") else Locale.US
+        if (locale == selectedLocale) return
+        tts?.stop()
+        val offlineVoice = tts?.voices.orEmpty()
+            .asSequence()
+            .filter { it.locale.language == locale.language && !it.isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features.orEmpty() }
+            .maxByOrNull { voice ->
+                val exactRegion = if (language == "vi") "VN" else "US"
+                (if (voice.locale.country == exactRegion) 1_000 else 0) + voice.quality
+            }
+        selectedLocale = if (offlineVoice != null && tts?.setVoice(offlineVoice) == TextToSpeech.SUCCESS) {
+            locale
+        } else {
+            null
+        }
+        _hasVietnameseVoice.value = selectedLocale != null
+        _isSpeaking.value = false
     }
 
     fun stop() {
@@ -322,18 +362,26 @@ class VietnameseVoiceTutor(context: Context) {
         tts?.shutdown()
         tts = null
         isReady = false
+        selectedLocale = null
         _isSpeaking.value = false
     }
 
     companion object {
-        private val SAMPLE_LINES = listOf(
-            "Chào mừng bạn đến với Sakura Guitar! Hãy thả lỏng cổ tay và bấm sát phím sắt nhé.",
-            "Tuyệt vời! Giữ ngón trụ cố định giúp bạn chuyển hợp âm mượt mà hơn gấp đôi.",
-            "Chuẩn rồi! Tiếng đàn vang rất tròn, cùng chinh phục ba sao vàng hôm nay nhé!"
-        )
-
         fun sampleLine(seed: Int): String {
-            return SAMPLE_LINES[(seed.coerceAtLeast(0)) % SAMPLE_LINES.size]
+            return when ((seed.coerceAtLeast(0)) % 3) {
+                0 -> localized(
+                    "Chào mừng bạn đến với Sakura Guitar! Hãy thả lỏng cổ tay và bấm sát phím sắt nhé.",
+                    "Welcome to Sakura Guitar! Relax your wrist and press just behind the fret."
+                )
+                1 -> localized(
+                    "Tuyệt vời! Giữ ngón trụ cố định giúp bạn chuyển hợp âm mượt mà hơn gấp đôi.",
+                    "Nice work! Keep your anchor finger in place for a smoother change."
+                )
+                else -> localized(
+                    "Chuẩn rồi! Tiếng đàn vang rất tròn, cùng chinh phục ba sao vàng hôm nay nhé!",
+                    "That sounded clear. Aim for three stars today!"
+                )
+            }
         }
     }
 }
@@ -344,7 +392,8 @@ class AppRootViewModel(
     initialTabHint: String? = null,
     initialRouteHint: String? = null,
     skipDailyStreakOverlay: Boolean = false,
-    initialCapoOverride: Int? = null
+    initialCapoOverride: Int? = null,
+    forceDemoAutoPlay: Boolean = false
 ) : ViewModel() {
 
     private val prefs = context.applicationContext.getSharedPreferences(
@@ -353,7 +402,7 @@ class AppRootViewModel(
     )
 
     private val _uiState = MutableStateFlow(
-        loadInitialState(initialTabHint, initialRouteHint, skipDailyStreakOverlay, initialCapoOverride)
+        loadInitialState(initialTabHint, initialRouteHint, skipDailyStreakOverlay, initialCapoOverride, forceDemoAutoPlay)
     )
     val uiState: StateFlow<AppRootUiState> = _uiState.asStateFlow()
 
@@ -361,13 +410,18 @@ class AppRootViewModel(
         tabHint: String?,
         routeHint: String?,
         skipOverlay: Boolean,
-        capoOverride: Int?
+        capoOverride: Int?,
+        demoShowcase: Boolean = false
     ): AppRootUiState {
-        val modeName = prefs.getString(KEY_UI_MODE, GuitarUIMode.EASY.name)
+        val intentModeHint = (context as? Activity)?.intent?.getStringExtra("ui_mode")
+        val modeName = intentModeHint?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(KEY_UI_MODE, GuitarUIMode.EASY.name)
         val uiMode = GuitarUIMode.entries.firstOrNull { it.name.equals(modeName, ignoreCase = true) }
             ?: GuitarUIMode.EASY
 
-        val instName = prefs.getString(KEY_INSTRUMENT, GuitarInstrument.ACOUSTIC.name)
+        val intentInstHint = (context as? Activity)?.intent?.getStringExtra("instrument")
+        val instName = intentInstHint?.takeIf { it.isNotBlank() }
+            ?: prefs.getString(KEY_INSTRUMENT, GuitarInstrument.ACOUSTIC.name)
         val instrument = GuitarInstrument.entries.firstOrNull { it.name.equals(instName, ignoreCase = true) }
             ?: GuitarInstrument.ACOUSTIC
 
@@ -384,7 +438,21 @@ class AppRootViewModel(
         val completed = completedRaw.split("|").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
         val starStore = container.loadStarStore()
-        val heartsState = container.loadHeartsState()
+        val loadedHearts = container.loadHeartsState()
+        val cachedProPlan = container.billingManager.cachedActivePlanKey()
+        val heartsState = when {
+            cachedProPlan != null && (!loadedHearts.isSubscriber || loadedHearts.subscriptionPlan != cachedProPlan) -> {
+                loadedHearts.activatePro(cachedProPlan).also { container.saveHeartsState(it) }
+            }
+            cachedProPlan == null && container.billingManager.isCachedGraceExpired() && loadedHearts.isSubscriber -> {
+                loadedHearts.copy(
+                    isSubscriber = false,
+                    subscriptionPlan = null,
+                    hearts = loadedHearts.hearts.coerceIn(0, HeartsState.MAX_FREE_HEARTS)
+                ).also { container.saveHeartsState(it) }
+            }
+            else -> loadedHearts
+        }
         val skillTracker = container.loadSkillTracker()
 
         val streakStateRaw = prefs.getString(KEY_STREAK_STATE_JSON, "").orEmpty()
@@ -446,6 +514,17 @@ class AppRootViewModel(
         } ?: SakuraTopTab.LEARN
 
         val resolvedRoute = parseRouteHint(routeHint)
+        val openPaywallInitially = routeHint?.trim()?.equals("paywall", ignoreCase = true) == true
+        val openTabScannerInitially = routeHint?.trim()?.equals("tabScanner", ignoreCase = true) == true
+        val showcaseCompleted = if (demoShowcase && completed.isEmpty()) {
+            container.curriculum.lessons.take(5).map { it.id }.toSet()
+        } else {
+            completed
+        }
+        val effectiveStreakDays = if (demoShowcase && streakDays == 0) 7 else streakDays
+        val effectiveLongestStreak = maxOf(longestStreak, effectiveStreakDays)
+        val effectiveWarmupPoints = if (demoShowcase && warmupPoints == 0) 320 else warmupPoints
+        val effectiveActiveToday = activeToday || demoShowcase
         val lastOverlayDay = prefs.getLong(KEY_STREAK_OVERLAY_SHOWN_DAY, -1L)
         val shouldAutoShowStreak = !skipOverlay &&
             tabHint.isNullOrBlank() &&
@@ -467,7 +546,7 @@ class AppRootViewModel(
             isVoiceEnabled = voiceEnabled,
             voiceRate = voiceRate,
             canSkipWarmup = allowSkip,
-            completedItemIds = completed,
+            completedItemIds = showcaseCompleted,
             starStore = starStore,
             heartsState = heartsState,
             skillTracker = skillTracker,
@@ -475,18 +554,20 @@ class AppRootViewModel(
             warmupItemStats = loadedItemStats,
             warmupUserBias = userBias,
             programPlan = loadedProgramPlan,
-            streakDays = streakDays,
-            longestStreak = longestStreak,
-            isActiveToday = activeToday,
+            streakDays = effectiveStreakDays,
+            longestStreak = effectiveLongestStreak,
+            isActiveToday = effectiveActiveToday,
             hasPassedWarmupToday = passedToday,
-            warmupPoints = warmupPoints,
+            warmupPoints = effectiveWarmupPoints,
             bestChordCpm = bestCpm,
             bestEarPercent = bestEar,
             placementLevel = placementLevel,
             programLengthDays = programDays,
             programMinutesPerDay = programMins,
             programCompletedDays = programDone,
-            shouldShowStreakOverlay = shouldAutoShowStreak
+            shouldShowStreakOverlay = shouldAutoShowStreak,
+            shouldShowPaywall = openPaywallInitially,
+            shouldShowTabScanner = openTabScannerInitially
         )
     }
 
@@ -496,6 +577,7 @@ class AppRootViewModel(
             raw.equals("chordTrainer", ignoreCase = true) -> SakuraRoute.ChordTrainer
             raw.equals("chordLibrary", ignoreCase = true) -> SakuraRoute.ChordLibrary3D
             raw.equals("metronome", ignoreCase = true) -> SakuraRoute.Metronome
+            raw.equals("rhythm", true) -> SakuraRoute.RhythmPractice
             raw.equals("scaleJam", ignoreCase = true) -> SakuraRoute.ScaleJam
             raw.equals("earTrainer", ignoreCase = true) -> SakuraRoute.EarTrainer
             raw.equals("warmup", ignoreCase = true) -> SakuraRoute.Warmup
@@ -638,6 +720,12 @@ class AppRootViewModel(
                     passedWarmup = _uiState.value.hasPassedWarmupToday,
                     extraPoints = 25
                 )
+                if (intent.accuracy >= 0.60) {
+                    val sub = CourseProgression.subLesson(intent.subLessonId, container.curriculum)
+                    if (sub != null && sub.exercises.any { it is SubExercise.Theory || it is SubExercise.Drill }) {
+                        grantEarnedHeartIfEligible()
+                    }
+                }
             }
             is AppRootIntent.RecordPlayAlongResult -> {
                 val lessonSkills = WarmupEngine.skillsForCurriculumItem(intent.lessonId, container.curriculum)
@@ -674,6 +762,9 @@ class AppRootViewModel(
                     passedWarmup = _uiState.value.hasPassedWarmupToday || intent.passed,
                     extraPoints = intent.pointsEarned.coerceAtLeast(0)
                 )
+                if (intent.passed) {
+                    grantEarnedHeartIfEligible()
+                }
             }
             is AppRootIntent.ApplyWarmupCompletion -> {
                 val payload = intent.payload
@@ -699,11 +790,17 @@ class AppRootViewModel(
                     passedWarmup = _uiState.value.hasPassedWarmupToday || payload.dailyResult.passed,
                     extraPoints = payload.dailyResult.pointsEarned.coerceAtLeast(0)
                 )
+                if (payload.dailyResult.passed) {
+                    grantEarnedHeartIfEligible()
+                }
             }
             is AppRootIntent.UpdateBestChordCpm -> {
                 val nextBest = maxOf(_uiState.value.bestChordCpm, intent.cpm)
                 prefs.edit().putInt(KEY_BEST_CHORD_CPM, nextBest).apply()
                 _uiState.update { it.copy(bestChordCpm = nextBest) }
+                if (intent.cpm > 0) {
+                    grantEarnedHeartIfEligible()
+                }
             }
             is AppRootIntent.UpdateBestEarPercent -> {
                 val nextBest = maxOf(_uiState.value.bestEarPercent, intent.percent)
@@ -720,6 +817,9 @@ class AppRootViewModel(
                         bestEarPercent = nextBest,
                         skillTracker = nextTracker
                     )
+                }
+                if (intent.percent >= 60) {
+                    grantEarnedHeartIfEligible()
                 }
             }
             is AppRootIntent.SavePlacementLevel -> {
@@ -808,6 +908,19 @@ class AppRootViewModel(
                     )
                 }
             }
+            AppRootIntent.EarnHeartFromPractice -> {
+                grantEarnedHeartIfEligible()
+            }
+            AppRootIntent.RefreshHeartsTimer -> {
+                val current = _uiState.value.heartsState
+                if (!current.isSubscriber && current.hearts < HeartsState.MAX_FREE_HEARTS) {
+                    val refreshed = current.refreshed()
+                    if (refreshed != current) {
+                        prefs.edit().putString(KEY_HEARTS_STATE, refreshed.encoded()).apply()
+                        _uiState.update { it.copy(heartsState = refreshed) }
+                    }
+                }
+            }
             AppRootIntent.RefillHeartsForTesting -> {
                 val refilled = _uiState.value.heartsState.withRefillFull()
                 prefs.edit().putString(KEY_HEARTS_STATE, refilled.encoded()).apply()
@@ -848,6 +961,11 @@ class AppRootViewModel(
                     }
                     container.saveSkillTracker(nextTracker)
                     _uiState.update { it.copy(skillTracker = nextTracker) }
+                    // Drills and SpacedReview steps pass guess >= 0.20; reward +1 heart when passed (>= 60%)
+                    val stepAccuracy = intent.correct.toDouble() / intent.total.toDouble()
+                    if (intent.guess >= 0.20 && stepAccuracy >= 0.60) {
+                        grantEarnedHeartIfEligible()
+                    }
                 }
             }
             is AppRootIntent.AddScannedLesson -> {
@@ -868,6 +986,17 @@ class AppRootViewModel(
         }
     }
 
+    private fun grantEarnedHeartIfEligible() {
+        val current = _uiState.value.heartsState
+        if (current.isSubscriber) return
+        val nowSeconds = System.currentTimeMillis() / 1000.0
+        val (updated, earned) = current.earnHeart(nowSeconds)
+        if (earned) {
+            prefs.edit().putString(KEY_HEARTS_STATE, updated.encoded()).apply()
+            _uiState.update { it.copy(heartsState = updated) }
+        }
+    }
+
     private fun persistActivityAndProgress(
         starStore: StarProgressStore,
         completedIds: Set<String>,
@@ -878,7 +1007,7 @@ class AppRootViewModel(
         val prevActiveDay = prefs.getLong(KEY_LAST_ACTIVE_EPOCH_DAY, -1L)
         val currentState = _uiState.value
         val nextStreak = when {
-            currentState.isActiveToday -> maxOf(1, currentState.streakDays)
+            prevActiveDay == todayEpoch -> maxOf(1, currentState.streakDays)
             prevActiveDay == todayEpoch - 1L -> currentState.streakDays + 1
             else -> 1
         }
@@ -924,23 +1053,14 @@ class AppRootViewModel(
 
     fun buildSevenDayHistory(): List<DailyActivityPoint> {
         val state = _uiState.value
-        val cal = Calendar.getInstance()
-        val labels = listOf("CN", "T2", "T3", "T4", "T5", "T6", "T7")
-        return (6 downTo 0).map { daysAgo ->
-            val c = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -daysAgo) }
-            val wd = c.get(Calendar.DAY_OF_WEEK) // 1 = Sun .. 7 = Sat
-            val label = labels[(wd - 1).coerceIn(0, 6)]
-            val isToday = daysAgo == 0
-            val active = if (isToday) state.isActiveToday else daysAgo < state.streakDays
-            val passed = if (isToday) state.hasPassedWarmupToday else active
-            val pts = if (active) maxOf(35, (state.warmupPoints / maxOf(1, state.streakDays)).coerceAtMost(120)) else 0
-            DailyActivityPoint(
-                dayLabel = label,
-                isActive = active,
-                isPassed = passed,
-                points = pts,
-                isToday = isToday
-            )
+        val today = LocalDate.now()
+        val history = state.streakState.last7DaysOn(WarmupEngine.dayNumber())
+        val labels = if (java.util.Locale.getDefault().language == "vi")
+            listOf("T2", "T3", "T4", "T5", "T6", "T7", "CN")
+        else listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+        return history.mapIndexed { index, trained ->
+            val date = today.minusDays((6 - index).toLong())
+            DailyActivityPoint(labels[date.dayOfWeek.value - 1], trained, index == 6)
         }
     }
 }
@@ -956,18 +1076,21 @@ fun SakuraGuitarAppRoot(
     forceDemoAutoPlay: Boolean = false
 ) {
     val context = LocalContext.current
-    val viewModel = remember(container) {
+    val viewModel = remember(container, forceDemoAutoPlay) {
         AppRootViewModel(
             context = context,
             container = container,
             initialTabHint = initialTabHint,
             initialRouteHint = initialRouteHint,
             skipDailyStreakOverlay = skipDailyStreakOverlay,
-            initialCapoOverride = initialCapoOverride
+            initialCapoOverride = initialCapoOverride,
+            forceDemoAutoPlay = forceDemoAutoPlay
         )
     }
     val uiState by viewModel.uiState.collectAsState()
     val voiceTutor = remember(context) { VietnameseVoiceTutor(context) }
+    val tabScanQuotaStore = remember(context) { TabScanQuotaStore(context) }
+    val appScope = rememberCoroutineScope()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     LaunchedEffect(uiState.isVoiceEnabled, uiState.voiceRate) {
@@ -1017,15 +1140,33 @@ fun SakuraGuitarAppRoot(
         container.billingManager.startConnection()
     }
 
+    LaunchedEffect(uiState.heartsState.isSubscriber, uiState.heartsState.hearts) {
+        if (!uiState.heartsState.isSubscriber && uiState.heartsState.hearts < HeartsState.MAX_FREE_HEARTS) {
+            while (true) {
+                delay(15_000L)
+                viewModel.handleIntent(AppRootIntent.RefreshHeartsTimer)
+            }
+        }
+    }
+
     DisposableEffect(voiceTutor, container, lifecycleOwner) {
         container.audioEngine.onListeningStarted = {
             voiceTutor.stop()
         }
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                voiceTutor.stop()
-                container.audioEngine.stop()
-                container.soundEngine.stop()
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    viewModel.handleIntent(AppRootIntent.RefreshHeartsTimer)
+                    appScope.launch {
+                        container.billingManager.currentActivePlanKey()
+                    }
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    voiceTutor.stop()
+                    container.audioEngine.stop()
+                    container.soundEngine.stop()
+                }
+                else -> Unit
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -1051,10 +1192,19 @@ fun SakuraGuitarAppRoot(
     ) {
         val isCompactHeight = maxHeight < GuitarTheme.COMPACT_LANDSCAPE_HEIGHT_DP.dp
         val topRoute = uiState.backStack.lastOrNull()
+        val portrait = maxWidth < 600.dp
+        val needsLandscape = topRoute != null && topRoute != SakuraRoute.RhythmPractice
+        LaunchedEffect(needsLandscape) {
+            val activity = context as? Activity ?: return@LaunchedEffect
+            val target = if (needsLandscape) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                         else ActivityInfo.SCREEN_ORIENTATION_USER
+            if (activity.requestedOrientation != target) activity.requestedOrientation = target
+        }
 
         if (topRoute == null) {
             Column(modifier = Modifier.fillMaxSize()) {
-                SakuraTopNavigationBar(
+                if (portrait) PhoneHeader(uiState, viewModel::handleIntent)
+                else SakuraTopNavigationBar(
                     uiState = uiState,
                     container = container,
                     isCompactHeight = isCompactHeight,
@@ -1066,7 +1216,13 @@ fun SakuraGuitarAppRoot(
                         SakuraTopTab.LEARN -> LearnScreen(
                             curriculum = container.curriculum,
                             starStore = uiState.starStore,
-                            completedItemIds = uiState.completedItemIds,
+                            dueCount = remember(uiState.completedItemIds, uiState.warmupItemStats, WarmupEngine.dayNumber()) {
+                                WarmupEngine.dailyReviewOverview(container.curriculum, uiState.completedItemIds,
+                                    uiState.warmupItemStats, uiState.skillTracker.mastery).dueCount
+                            },
+                            quickTuner = {
+                                QuickTuner(container.audioEngine, container.soundEngine, uiState.instrument, uiState.referenceA4Hz)
+                            },
                             uiMode = uiState.uiMode,
                             streakDays = uiState.streakDays,
                             isActiveToday = uiState.isActiveToday,
@@ -1081,7 +1237,16 @@ fun SakuraGuitarAppRoot(
                             soundEngine = container.soundEngine,
                             instrument = uiState.instrument,
                             initialFilterKey = initialLibraryFilterHint,
-                            onOpenScanner = { viewModel.handleIntent(AppRootIntent.SetShowTabScanner(true)) },
+                            isSubscriber = uiState.heartsState.isSubscriber,
+                            tabScanQuotaStore = tabScanQuotaStore,
+                            onOpenPaywall = { viewModel.handleIntent(AppRootIntent.SetShowPaywall(true)) },
+                            onOpenScanner = {
+                                if (tabScanQuotaStore.canScan(isPro = uiState.heartsState.isSubscriber)) {
+                                    viewModel.handleIntent(AppRootIntent.SetShowTabScanner(true))
+                                } else {
+                                    viewModel.handleIntent(AppRootIntent.SetShowPaywall(true))
+                                }
+                            },
                             onDeleteScanned = { id -> viewModel.handleIntent(AppRootIntent.DeleteScannedLesson(id)) },
                             onPlayLesson = { id ->
                                 viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.PlayAlong(id)))
@@ -1106,6 +1271,7 @@ fun SakuraGuitarAppRoot(
                                 uiState.shouldShowPaywall ||
                                 uiState.shouldShowStreakOverlay ||
                                 uiState.shouldShowTabScanner,
+                            forceDemoAutoPlay = forceDemoAutoPlay,
                             onOpenSettings = {
                                 viewModel.handleIntent(AppRootIntent.SetShowSettings(true))
                             },
@@ -1125,6 +1291,7 @@ fun SakuraGuitarAppRoot(
                                 val route = when (dest) {
                                     StudioToolDestination.CHORD_TRAINER -> SakuraRoute.ChordTrainer
                                     StudioToolDestination.METRONOME -> SakuraRoute.Metronome
+                                    StudioToolDestination.RHYTHM -> SakuraRoute.RhythmPractice
                                     StudioToolDestination.SCALE_JAM -> SakuraRoute.ScaleJam
                                     StudioToolDestination.EAR_TRAINER -> SakuraRoute.EarTrainer
                                 }
@@ -1155,6 +1322,7 @@ fun SakuraGuitarAppRoot(
                         )
                     }
                 }
+                if (portrait) PhoneTabs(uiState.selectedTab) { viewModel.handleIntent(AppRootIntent.SelectTab(it)) }
             }
         } else {
             FullScreenRouteHost(
@@ -1172,7 +1340,7 @@ fun SakuraGuitarAppRoot(
                 streakDays = uiState.streakDays,
                 longestStreak = uiState.longestStreak,
                 isActiveToday = uiState.isActiveToday,
-                weeklyHistory = remember(uiState.streakDays, uiState.isActiveToday) {
+                weeklyHistory = remember(uiState.streakState, WarmupEngine.dayNumber()) {
                     viewModel.buildSevenDayHistory()
                 },
                 isCompactHeight = isCompactHeight,
@@ -1192,6 +1360,7 @@ fun SakuraGuitarAppRoot(
         SubscriptionPaywallDialog(
             heartsState = uiState.heartsState,
             billingManager = container.billingManager,
+            remainingTabScansToday = tabScanQuotaStore.remaining(isPro = uiState.heartsState.isSubscriber),
             onActivatePro = { planKey ->
                 viewModel.handleIntent(AppRootIntent.ActivateProSubscription(planKey))
             },
@@ -1199,6 +1368,7 @@ fun SakuraGuitarAppRoot(
                 viewModel.handleIntent(AppRootIntent.RefillHeartsForTesting)
             },
             onDebugResetFree = {
+                container.billingManager.clearDebugOverride()
                 viewModel.handleIntent(AppRootIntent.DeactivateProForTesting)
             },
             onDismiss = {
@@ -1232,6 +1402,12 @@ fun SakuraGuitarAppRoot(
             shouldAutoPromptWarmup = uiState.canSkipWarmup,
             onAutoPromptWarmupChange = { viewModel.handleIntent(AppRootIntent.SetAllowSkipWarmup(it)) },
             soundEngine = container.soundEngine,
+            heartsState = uiState.heartsState,
+            onOpenPaywall = {
+                voiceTutor.stop()
+                viewModel.handleIntent(AppRootIntent.SetShowSettings(false))
+                viewModel.handleIntent(AppRootIntent.SetShowPaywall(true))
+            },
             onStopVoiceTutor = { voiceTutor.stop() },
             onDismiss = {
                 voiceTutor.stop()
@@ -1244,6 +1420,12 @@ fun SakuraGuitarAppRoot(
     if (uiState.shouldShowTabScanner) {
         TabScannerDialog(
             tabOmrScanner = container.tabOmrScanner,
+            isSubscriber = uiState.heartsState.isSubscriber,
+            tabScanQuotaStore = tabScanQuotaStore,
+            onOpenPaywall = {
+                viewModel.handleIntent(AppRootIntent.SetShowTabScanner(false))
+                viewModel.handleIntent(AppRootIntent.SetShowPaywall(true))
+            },
             onLessonScanned = { lesson ->
                 viewModel.handleIntent(AppRootIntent.AddScannedLesson(lesson))
                 viewModel.handleIntent(AppRootIntent.NavigateTo(SakuraRoute.PlayAlong(lesson.id)))
@@ -1252,6 +1434,59 @@ fun SakuraGuitarAppRoot(
                 viewModel.handleIntent(AppRootIntent.SetShowTabScanner(false))
             }
         )
+    }
+}
+
+@Composable
+private fun PhoneHeader(state: AppRootUiState, send: (AppRootIntent) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(state.selectedTab.title, color = GuitarTheme.ink, fontSize = 24.sp,
+            fontWeight = FontWeight.Bold, maxLines = 1, modifier = Modifier.weight(1f))
+        Row(Modifier.height(48.dp).clip(CircleShape).clickable {
+            send(AppRootIntent.SetShowStreakOverlay(true))
+        }.padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            SakuraIcon(SakuraIconName.Flame, size = 17.dp, tint = GuitarTheme.gold,
+                contentDescription = localized("Chuỗi ngày", "Streak"))
+            Text("${state.streakDays}", fontWeight = FontWeight.Bold, color = GuitarTheme.ink)
+        }
+        Row(Modifier.height(48.dp).clip(CircleShape).clickable {
+            send(AppRootIntent.SetShowPaywall(true))
+        }.padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            SakuraIcon(SakuraIconName.HeartFilled, size = 17.dp, tint = GuitarTheme.pink,
+                contentDescription = localized("Lượt tập", "Hearts"))
+            Text(if (state.heartsState.isSubscriber) "∞" else "${state.heartsState.hearts}",
+                fontWeight = FontWeight.Bold, color = GuitarTheme.ink)
+        }
+        Box(Modifier.size(48.dp).clip(CircleShape).clickable {
+            send(AppRootIntent.SetShowSettings(true))
+        }, contentAlignment = Alignment.Center) {
+            SakuraIcon(SakuraIconName.Settings, size = 21.dp, tint = GuitarTheme.ink,
+                contentDescription = localized("Cài đặt", "Settings"))
+        }
+    }
+}
+
+@Composable
+private fun PhoneTabs(current: SakuraTopTab, select: (SakuraTopTab) -> Unit) {
+    Column(Modifier.background(GuitarTheme.surface)) {
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(GuitarTheme.border))
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 4.dp)) {
+            SakuraTopTab.entries.forEach { tab ->
+                val active = current == tab
+                val tint = if (active) GuitarTheme.primaryDeep else GuitarTheme.inkSecondary
+                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                    .selectable(selected = active, role = Role.Tab) { select(tab) }.padding(vertical = 7.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    SakuraIcon(tab.sakuraIcon, size = 21.dp, tint = tint)
+                    Text(tab.title, fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                        color = tint, fontSize = 12.sp, maxLines = 1)
+                }
+            }
+        }
     }
 }
 
@@ -1440,7 +1675,7 @@ private fun SakuraTopNavigationBar(
 
         // Right: Settings hairline pill
         GuitarPillButton(
-            text = "Cài đặt",
+            text = localized("Cài đặt", "Settings"),
             sakuraIcon = SakuraIconName.Settings,
             minHeight = pillHeight,
             contentPadding = PaddingValues(
@@ -1585,13 +1820,20 @@ private fun FullScreenRouteHost(
             }
         }
         SakuraRoute.ChordLibrary3D -> ChordLibrary3DScreen(
+            capoFret = uiState.capoFret,
+            onCapoChange = { viewModel.handleIntent(AppRootIntent.SetCapoFret(it)) },
+            tuning = androidx.lifecycle.viewmodel.compose.viewModel<TunerViewModel>().uiState.collectAsState().value.selectedTuning,
             curriculum = container.curriculum,
             instrument = uiState.instrument,
             soundEngine = container.soundEngine,
             audioEngine = container.audioEngine,
-            onBack = { viewModel.handleIntent(AppRootIntent.NavigateBack) }
+            onBack = { viewModel.handleIntent(AppRootIntent.NavigateBack) },
+            forceDemoAutoPlay = forceDemoAutoPlay
         )
         SakuraRoute.ChordTrainer -> ChordTrainerScreen(
+            capoFret = uiState.capoFret,
+            onCapoChange = { viewModel.handleIntent(AppRootIntent.SetCapoFret(it)) },
+            tuning = androidx.lifecycle.viewmodel.compose.viewModel<TunerViewModel>().uiState.collectAsState().value.selectedTuning,
             curriculum = container.curriculum,
             instrument = uiState.instrument,
             bestChordCpm = uiState.bestChordCpm,
@@ -1603,6 +1845,14 @@ private fun FullScreenRouteHost(
         SakuraRoute.Metronome -> MetronomeScreen(
             soundEngine = container.soundEngine,
             onBack = { viewModel.handleIntent(AppRootIntent.NavigateBack) }
+        )
+        SakuraRoute.RhythmPractice -> com.locnguyen.sakuraguitar.feature.studio.RhythmPracticeScreen(
+            sound = container.soundEngine,
+            tuning = androidx.lifecycle.viewmodel.compose.viewModel<TunerViewModel>().uiState.collectAsState().value.selectedTuning,
+            capo = uiState.capoFret,
+            instrument = uiState.instrument,
+            onBack = { viewModel.handleIntent(AppRootIntent.NavigateBack) },
+            forceDemoAutoPlay = forceDemoAutoPlay
         )
         SakuraRoute.ScaleJam -> ScaleJamScreen(
             curriculum = container.curriculum,
@@ -1767,7 +2017,7 @@ private fun DailyStreakOverlayComposable(
                                 size = 14.dp
                             )
                             Text(
-                                text = "Cột mốc $streakDays ngày",
+                                text = localized("Cột mốc $streakDays ngày", "$streakDays-day milestone"),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = Color.White
                             )
@@ -1780,7 +2030,7 @@ private fun DailyStreakOverlayComposable(
                         color = if (isActiveToday) GuitarTheme.tangerine else GuitarTheme.muted
                     )
                     Text(
-                        text = if (isActiveToday) "Giữ lửa thành công!" else "Ôn bài để giữ lửa",
+                        text = if (isActiveToday) localized("Giữ lửa thành công!", "Streak saved!") else localized("Ôn bài để giữ lửa", "Review to keep your streak"),
                         style = MaterialTheme.typography.titleMedium,
                         color = GuitarTheme.ink,
                         textAlign = TextAlign.Center
@@ -1829,7 +2079,7 @@ private fun DailyStreakOverlayComposable(
 
                     if (longestStreak > 0) {
                         Text(
-                            text = "Kỷ lục: $longestStreak ngày",
+                            text = localized("Kỷ lục: $longestStreak ngày", "Best streak · $longestStreak days"),
                             style = MaterialTheme.typography.labelMedium,
                             color = GuitarTheme.muted
                         )
@@ -1837,7 +2087,7 @@ private fun DailyStreakOverlayComposable(
 
                     if (isActiveToday) {
                         GuitarTactileButton(
-                            text = "Bắt đầu tập!",
+                            text = localized("Bắt đầu tập!", "Start practicing"),
                             onClick = onDismiss,
                             modifier = Modifier.fillMaxWidth(),
                             minHeight = if (isCompactHeight) 44.dp else 52.dp
@@ -1848,13 +2098,13 @@ private fun DailyStreakOverlayComposable(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             GuitarTactileButton(
-                                text = "Ôn ngay",
+                                text = localized("Ôn ngay", "Review now"),
                                 onClick = onPracticeNow,
                                 modifier = Modifier.fillMaxWidth(),
                                 minHeight = if (isCompactHeight) 44.dp else 52.dp
                             )
                             GuitarTactileButton(
-                                text = "Để sau",
+                                text = localized("Để sau", "Later"),
                                 isPrimary = false,
                                 onClick = onDismiss,
                                 modifier = Modifier.fillMaxWidth(),

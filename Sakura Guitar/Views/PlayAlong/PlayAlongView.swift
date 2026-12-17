@@ -127,19 +127,19 @@ private enum LoopSlice: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .full: "Cả bài"
-        case .firstTwoBars: "2 ô đầu"
-        case .firstHalf: "Nửa đầu"
-        case .secondHalf: "Nửa sau"
+        case .full: String(localized: "Cả bài")
+        case .firstTwoBars: String(localized: "2 ô đầu")
+        case .firstHalf: String(localized: "Nửa đầu")
+        case .secondHalf: String(localized: "Nửa sau")
         }
     }
 
     var shortLabel: String {
         switch self {
-        case .full: "Cả bài"
-        case .firstTwoBars: "2 ô"
-        case .firstHalf: "1/2 đầu"
-        case .secondHalf: "1/2 sau"
+        case .full: String(localized: "Cả bài")
+        case .firstTwoBars: String(localized: "2 ô")
+        case .firstHalf: String(localized: "1/2 đầu")
+        case .secondHalf: String(localized: "1/2 sau")
         }
     }
 }
@@ -170,6 +170,7 @@ struct PlayAlongView: View {
     let onFinish: (PlayAlongResult) -> Void
     var onClose: (() -> Void)? = nil
 
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage(GuitarUIMode.storageKey) private var uiMode: GuitarUIMode = .easy
@@ -190,6 +191,9 @@ struct PlayAlongView: View {
     @State private var scorer: PlayAlongScorer
     @State private var countdown: Int? = 3
     @State private var isPaused = false
+    @State private var interruptedCountdown = false
+    @State private var attemptGate = AttemptGate()
+    @State private var unclearUntil: TimeInterval = 0
     @State private var particles: [HitParticle] = []
     @State private var judgements: [FloatingJudgement] = []
     @State private var easyParticles: [PlayAlongParticle] = []
@@ -430,6 +434,7 @@ struct PlayAlongView: View {
         }
         .onDisappear {
             runToken = UUID()
+            attemptGate.invalidate()
             VoiceTutor.shared.stop()
             audio.stop()
         }
@@ -447,47 +452,42 @@ struct PlayAlongView: View {
                 }
             }
         }
-        .onChange(of: audio.reading) { _, reading in
-            guard countdown == nil, !isPaused, !isViewOnly, !demoMode, let reading else { return }
-            let mediaNow = CACurrentMediaTime()
-            let sampleNow = mediaNow - 0.06
-            let pendingBeat = effectivePendingBeat
-            let songTime: Double
-            if let pendingBeat, clock.isWaiting(on: pendingBeat) {
-                songTime = scorer.songTime(forBeat: pendingBeat)
-            } else {
-                songTime = clock.songTime(at: sampleNow, pendingBeat: pendingBeat)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                suspendCapture()
             }
-            let midi = Pitch.midi(reading.frequency, reference: referenceA4)
-            handleInput(
-                time: songTime,
-                midi: midi,
-                isOnset: false,
-                chroma: audio.chroma?.bins,
-                strumDirection: nil,
-                now: mediaNow
-            )
         }
-        .onChange(of: audio.onsets) { _, _ in
-            guard countdown == nil, !isPaused, !isViewOnly, !demoMode else { return }
-            let mediaNow = CACurrentMediaTime()
-            let sampleNow = (audio.lastOnsetTime ?? mediaNow) - 0.06
+        .onChange(of: audio.mode) { _, mode in
+            if mode == .idle && attemptGate.isActive && !demoMode && !isPaused {
+                suspendCapture()
+            }
+        }
+        .onChange(of: audio.analysisFrame) { _, frame in
+            guard countdown == nil, !isPaused, !isViewOnly, !demoMode,
+                  let frame,
+                  CACurrentMediaTime() - frame.captureTime <= AttemptGate.maximumEvidenceDelay,
+                  attemptGate.canEvaluate(sessionID: frame.sessionId, attackID: frame.attackId,
+                                          attackTime: frame.attackTime, captureTime: frame.captureTime,
+                                          discontinuity: frame.discontinuity),
+                  let attackTime = frame.attackTime, let attackID = frame.attackId else { return }
+            let now = CACurrentMediaTime()
             let pendingBeat = effectivePendingBeat
             let songTime: Double
             if let pendingBeat, clock.isWaiting(on: pendingBeat) {
                 songTime = scorer.songTime(forBeat: pendingBeat)
             } else {
-                songTime = clock.songTime(at: sampleNow, pendingBeat: pendingBeat)
+                songTime = clock.songTime(at: attackTime, pendingBeat: pendingBeat)
             }
-            let midi = audio.reading.map { Pitch.midi($0.frequency, reference: referenceA4) }
-            handleInput(
-                time: songTime,
-                midi: midi,
-                isOnset: true,
-                chroma: audio.chroma?.bins,
-                strumDirection: audio.lastStrumDirection,
-                now: mediaNow
-            )
+            let midi = frame.reading.map { Pitch.midi($0.frequency, reference: frame.referenceA4) }
+            let priorCount = scorer.results.count
+            handleInput(time: songTime, midi: midi, isOnset: true, chroma: frame.chroma?.bins,
+                        strumDirection: StrumDirection.fromStroke(frame.chroma?.detectedStroke), now: now)
+            if scorer.results.count > priorCount {
+                attemptGate.consume(attackID: attackID)
+                unclearUntil = 0
+            } else if frame.captureTime - attackTime >= 0.18 {
+                unclearUntil = now + 1.2
+            }
         }
         .onChange(of: capoFret) { _, newValue in
             scorer.capoFret = newValue
@@ -565,7 +565,7 @@ struct PlayAlongView: View {
                             color: isGuided ? .white : GuitarTheme.chipInactiveText
                         )
                     }
-                    Text("Từng câu")
+                Text(String(localized: "Từng câu"))
                         .font(.system(compact ? .caption2 : .caption, design: .rounded, weight: isGuided ? .bold : .semibold))
                         .foregroundStyle(isGuided ? .white : GuitarTheme.chipInactiveText)
                         .lineLimit(1)
@@ -590,7 +590,7 @@ struct PlayAlongView: View {
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 setGuidedPhraseMode(false)
             } label: {
-                Text("Cả bài")
+                Text(String(localized: "Cả bài"))
                     .font(.system(compact ? .caption2 : .caption, design: .rounded, weight: isFull ? .bold : .semibold))
                     .foregroundStyle(isFull ? .white : GuitarTheme.chipInactiveText)
                     .lineLimit(1)
@@ -680,7 +680,7 @@ struct PlayAlongView: View {
                 toggleWaitMode()
             } label: {
                 let active = clock.waitMode && !isViewOnly
-                Text(active ? "Chờ" : "Nhịp")
+                Text(active ? String(localized: "Chờ") : String(localized: "Nhịp"))
                     .font(.system(compactWidth ? .caption : .subheadline, design: .rounded, weight: active ? .bold : .semibold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -776,7 +776,7 @@ struct PlayAlongView: View {
                 toggleWaitMode()
             } label: {
                 let active = clock.waitMode && !isViewOnly
-                Text(active ? "Chờ" : "Nhịp")
+                Text(active ? String(localized: "Chờ") : String(localized: "Nhịp"))
                     .font(.system(.caption, design: .rounded, weight: active ? .bold : .semibold))
                     .lineLimit(1)
                     .fixedSize(horizontal: true, vertical: false)
@@ -794,6 +794,13 @@ struct PlayAlongView: View {
             .accessibilityLabel("Chế độ")
 
             if isViewOnly {
+                Button {
+                    retryCapture()
+                } label: {
+                    Text("Thử lại micro")
+                        .font(.system(.caption2, design: .rounded, weight: .bold))
+                }
+                .buttonStyle(.plain)
                 Text("Xem")
                     .font(.system(.caption2, design: .rounded, weight: .bold))
                     .lineLimit(1)
@@ -804,6 +811,10 @@ struct PlayAlongView: View {
                     .background(GuitarTheme.surface, in: Capsule())
                     .overlay(Capsule().stroke(GuitarTheme.border, lineWidth: 1.5))
                     .fixedSize(horizontal: true, vertical: false)
+            } else if unclearUntil > CACurrentMediaTime() {
+                Text("Chưa nghe rõ")
+                    .font(.system(.caption2, design: .rounded, weight: .bold))
+                    .foregroundStyle(GuitarTheme.gold)
             } else {
                 Circle()
                     .fill((audio.mode == .listening || demoMode) ? GuitarTheme.primary : GuitarTheme.muted.opacity(0.45))
@@ -966,7 +977,7 @@ struct PlayAlongView: View {
                     if strumOk {
                         SakuraIcon(.check, size: 12, color: .white)
                     }
-                    Text(strumOk ? "Đúng chiều quạt" : "Ngược chiều quạt")
+                Text(strumOk ? String(localized: "Đúng chiều quạt") : String(localized: "Ngược chiều quạt"))
                 }
                 .font(.system(.caption2, design: .rounded, weight: .bold))
                 .foregroundStyle(.white)
@@ -1307,33 +1318,51 @@ struct PlayAlongView: View {
         .accessibilityLabel("Mã màu ngón 1 đến 4")
     }
 
+    private var scrollingTab: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: showResult || isPaused || countdown != nil)) { _ in
+            let beat = countdown == nil
+                ? clock.currentBeat(at: CACurrentMediaTime(), pendingBeat: effectivePendingBeat) : 0
+            let tick = activeSliceStartBar * lesson.ticksPerBar + Int(max(0, beat) * Double(lesson.ticksPerBeat))
+            let bar = min(lesson.barCount - 1, max(0, tick / lesson.ticksPerBar))
+            let event = lesson.event(atOrBefore: tick)
+            let highlight = event.flatMap {
+                $0.startTick / lesson.ticksPerBar == bar && tick < $0.startTick + $0.durationTick ? $0.startTick : nil
+            }
+            GuitarScoreView(lesson: lesson, bar: bar, notation: .tab, highlightedTick: highlight,
+                            scrollThrough: true, selectable: false) { _ in }
+        }
+    }
+
     private func highwayView(isCompactHeight: Bool) -> some View {
         ZStack {
-            TimelineView(.animation(minimumInterval: nil, paused: showResult)) { timeline in
-                let now = timeline.date.timeIntervalSinceReferenceDate
-                let mediaNow = CACurrentMediaTime()
-                let beat = countdown == nil
-                    ? clock.currentBeat(at: mediaNow, pendingBeat: effectivePendingBeat)
-                    : 0.0
-
-                Canvas { context, size in
-                    drawHighway(&context, size: size, currentBeat: beat, now: mediaNow)
+            GeometryReader { space in
+                if isCompactHeight && space.size.width > 500 {
+                    HStack(spacing: 10) {
+                        scrollingTab.frame(maxWidth: .infinity)
+                        if showLiveHand3D && !showResult {
+                            liveHand3DPiPCard(isCompactHeight: true, containerWidth: space.size.width * 0.7)
+                        }
+                    }
+                    .padding(10)
+                    .frame(maxHeight: .infinity)
+                } else {
+                    VStack(spacing: 8) {
+                        Spacer(minLength: 30)
+                        scrollingTab
+                        if showLiveHand3D && !showResult {
+                            HStack {
+                                Spacer()
+                                liveHand3DPiPCard(isCompactHeight: isCompactHeight, containerWidth: space.size.width)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(10)
                 }
-                .onGeometryChange(for: CGSize.self) { $0.size } action: { highwaySize = $0 }
-                .id(now * 0) // keep TimelineView active cleanly
             }
-            .background(GuitarTheme.rosewood, in: RoundedRectangle(cornerRadius: 24))
-            .overlay(RoundedRectangle(cornerRadius: 24).stroke(GuitarTheme.mapleEdge, lineWidth: 2))
-            .clipShape(RoundedRectangle(cornerRadius: 24))
-
-            if showLiveHand3D && !showResult {
-                liveHand3DPiPCard(
-                    isCompactHeight: isCompactHeight,
-                    containerWidth: max(320, highwaySize.width)
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                .padding(10)
-            }
+            .onGeometryChange(for: CGSize.self) { $0.size } action: { highwaySize = $0 }
+            .background(GuitarTheme.surface, in: RoundedRectangle(cornerRadius: 24))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(GuitarTheme.border, lineWidth: 1))
 
             if scorer.combo >= 5 && !showResult {
                 VStack(alignment: .trailing, spacing: 6) {
@@ -1715,19 +1744,60 @@ struct PlayAlongView: View {
         }
     }
 
+    private func suspendCapture() {
+        guard !showResult else { return }
+        if countdown != nil {
+            runToken = UUID()
+            countdown = nil
+            interruptedCountdown = true
+            isPaused = true
+            attemptGate.invalidate()
+            VoiceTutor.shared.stop()
+            audio.stop()
+            return
+        }
+        let now = CACurrentMediaTime()
+        if !isPaused {
+            clock.pause(at: now, pendingBeat: effectivePendingBeat)
+            isPaused = true
+        }
+        attemptGate.invalidate()
+        audio.stop(clearError: false)
+    }
+
+    private func retryCapture() {
+        guard !demoMode, !isDebugSimulatedDiagnosis else { return }
+        let now = CACurrentMediaTime()
+        audio.stop()
+        attemptGate.begin(notBefore: now)
+        audio.listen(checkOverlap: activeTrack.chords.isEmpty)
+        if isPaused {
+            isPaused = false
+            clock.resume(at: now)
+        }
+    }
+
     private func togglePause() {
         guard countdown == nil else { return }
         let now = CACurrentMediaTime()
         if isPaused {
+            if interruptedCountdown {
+                interruptedCountdown = false
+                startRun()
+                return
+            }
             VoiceTutor.shared.stop()
             isPaused = false
             clock.resume(at: now)
-            if !isViewOnly && !demoMode && !isDebugSimulatedDiagnosis && audio.mode == .idle {
-                audio.listen()
+            if !demoMode && !isDebugSimulatedDiagnosis && audio.mode == .idle {
+                attemptGate.begin(notBefore: now)
+                audio.listen(checkOverlap: activeTrack.chords.isEmpty)
             }
         } else {
             isPaused = true
+            attemptGate.invalidate()
             clock.pause(at: now, pendingBeat: effectivePendingBeat)
+            audio.stop()
             if let hint = pendingVoiceCoachingHint, VoiceTutor.shared.isEnabled, now - lastVoiceHintAt >= 5.0 {
                 audio.stop()
                 lastVoiceHintAt = now
@@ -1747,6 +1817,7 @@ struct PlayAlongView: View {
     private func toggleDemoMode() {
         demoMode.toggle()
         if demoMode {
+            attemptGate.invalidate()
             audio.stop()
             isPaused = false
             if !isDebugSimulatedDiagnosis {
@@ -1867,6 +1938,9 @@ struct PlayAlongView: View {
         runToken = token
         runSeed += 1
         // Ensure mic is stopped before countdown voice guidance begins.
+        attemptGate.invalidate()
+        interruptedCountdown = false
+        unclearUntil = 0
         audio.stop()
         showResult = false
         reportedResult = false
@@ -1972,7 +2046,9 @@ struct PlayAlongView: View {
                 let isSingleNoteLesson = activeTrack.chords.isEmpty
                 audio.listen(checkOverlap: isSingleNoteLesson)
             }
-            clock.start(at: CACurrentMediaTime())
+            let now = CACurrentMediaTime()
+            clock.start(at: now)
+            if !demoMode { attemptGate.begin(notBefore: now) }
             await runTickLoop(token: token)
         }
     }
@@ -2008,7 +2084,7 @@ struct PlayAlongView: View {
             }
 
             if !isViewOnly && !isPaused {
-                let missed = scorer.advance(to: songTime)
+                let missed = scorer.advance(to: songTime - (demoMode || isViewOnly ? 0 : AttemptGate.maximumEvidenceDelay))
                 if !missed.isEmpty && !reduceMotion {
                     for note in missed {
                         laneFlashes[note.string] = now
@@ -2049,7 +2125,8 @@ struct PlayAlongView: View {
                         isOnset: true,
                         chroma: nil,
                         strumDirection: nil,
-                        now: now
+                        now: now,
+                        demoNote: nextNote
                     )
                 }
             }
@@ -2206,6 +2283,7 @@ struct PlayAlongView: View {
         activeStrumFeedback = nil
         viewOnlyGroupIndex = 0
         clock.start(at: now)
+        if !demoMode && !isPaused { attemptGate.begin(notBefore: now) }
 
         if let toast {
             speedToast = toast
@@ -2301,17 +2379,19 @@ struct PlayAlongView: View {
         isOnset: Bool,
         chroma: [Float]? = nil,
         strumDirection: StrumDirection? = nil,
-        now: TimeInterval
+        now: TimeInterval,
+        demoNote: PlayNote? = nil
     ) {
         guard !isPaused else { return }
         let prevCheckedStrums = scorer.checkedStrumDirections
-        guard let hit = scorer.input(
-            time: time,
-            midi: midi,
-            isOnset: isOnset,
-            chroma: chroma,
-            strumDirection: strumDirection
-        ) else {
+        let outcome: (hitNoteIDs: [Int], grade: HitGrade)?
+        if let demoNote {
+            outcome = scorer.demoInput(for: demoNote, time: time)
+        } else {
+            outcome = scorer.input(time: time, midi: midi, isOnset: isOnset,
+                                   chroma: chroma, strumDirection: strumDirection)
+        }
+        guard let hit = outcome else {
             evaluateMissedAttemptDiagnosis(songTime: time, isOnset: isOnset, now: now)
             return
         }
@@ -2335,7 +2415,7 @@ struct PlayAlongView: View {
         }
 
         let offsetVal = scorer.lastTimingOffsetMs ?? 0
-        let timingDrifted = abs(offsetVal) > 120.0
+        let timingDrifted = LiveTutorEngine.hasTimingDrift(offsetVal)
         if !demoMode && (strumFailed || timingDrifted) {
             let overlapProb = audio.lastOverlapProbability ?? (audio.hearsOverlap ? 0.85 : 0.0)
             if let diag = LiveTutorEngine.diagnosePlayAlongAttempt(
@@ -2410,7 +2490,7 @@ struct PlayAlongView: View {
         }
 
         if let first = hitNotes.first {
-            let verdictText = hit.grade == .perfect ? "Tuyệt!" : "Tốt!"
+            let verdictText = hit.grade == .perfect ? String(localized: "Tuyệt!") : String(localized: "Tốt!")
             let verdictColor = hit.grade == .perfect ? GuitarTheme.mint : GuitarTheme.gold
             easyJudgements.append(PlayAlongJudgement(
                 text: verdictText,
@@ -2481,9 +2561,9 @@ struct PlayAlongView: View {
             }
 
             HStack(spacing: 12) {
-                statPill("Tuyệt", value: summary.perfect, color: GuitarTheme.mint)
-                statPill("Tốt", value: summary.good, color: GuitarTheme.gold)
-                statPill("Lỡ", value: summary.miss, color: GuitarTheme.pink)
+                statPill(String(localized: "Tuyệt"), value: summary.perfect, color: GuitarTheme.mint)
+                statPill(String(localized: "Tốt"), value: summary.good, color: GuitarTheme.gold)
+                statPill(String(localized: "Lỡ"), value: summary.miss, color: GuitarTheme.pink)
             }
 
             if !mistakes.isEmpty {
@@ -2787,7 +2867,7 @@ private struct TimingMeterPill: View {
 
     var body: some View {
         HStack(spacing: 5) {
-            Text("Sớm")
+            Text(String(localized: "Sớm"))
                 .font(.system(size: 10, weight: .bold, design: .rounded))
                 .foregroundStyle(GuitarTheme.muted)
             GeometryReader { proxy in
@@ -2810,7 +2890,7 @@ private struct TimingMeterPill: View {
                 }
             }
             .frame(width: 48, height: 12)
-            Text("Trễ")
+            Text(String(localized: "Trễ"))
                 .font(.system(size: 10, weight: .bold, design: .rounded))
                 .foregroundStyle(GuitarTheme.muted)
         }

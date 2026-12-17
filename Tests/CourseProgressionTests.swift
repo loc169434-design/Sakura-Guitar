@@ -24,7 +24,7 @@ enum CourseProgressionTests {
         // 3. SubLessons per unit + 3-5 SubExercises starting with .hand3D & ending with .spacedReview
         for unit in curriculum.units {
             let subs = CourseProgression.subLessons(for: unit, in: curriculum)
-            precondition((4...10).contains(subs.count), "Unit \(unit.id) expected 4...10 SubLessons, got \(subs.count)")
+            precondition(unit.id == "songs" ? subs.count == 11 : (4...10).contains(subs.count), "Unit \(unit.id) unexpected SubLesson count \(subs.count)")
 
             var coveredIDs = Set<String>()
             for (idx, sub) in subs.enumerated() {

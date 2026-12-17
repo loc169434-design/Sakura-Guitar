@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.feature.studio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,10 +63,10 @@ private const val MIN_LIBRARY_CAPO = 0
 private const val MAX_LIBRARY_CAPO = 7
 
 enum class ChordCategoryFilter(val label: String) {
-    ALL("Tất cả"),
-    OPEN_TRIADS("Hợp âm mở"),
-    SEVENTH_AND_COLOR("Hợp âm 7 & Màu"),
-    BARRE("Hợp âm chặn");
+    ALL(localized("Tất cả", "All")),
+    OPEN_TRIADS(localized("Hợp âm mở", "Open chords")),
+    SEVENTH_AND_COLOR(localized("Hợp âm 7 & Màu", "Sevenths & more")),
+    BARRE(localized("Hợp âm chặn", "Barre chords"));
 
     fun matches(chord: ChordShape): Boolean {
         return when (this) {
@@ -80,13 +81,11 @@ enum class ChordCategoryFilter(val label: String) {
 sealed interface ChordLibrary3DIntent {
     data class SelectFilter(val filter: ChordCategoryFilter) : ChordLibrary3DIntent
     data class SelectChord(val chordName: String) : ChordLibrary3DIntent
-    data class SetCapoFret(val capoFret: Int) : ChordLibrary3DIntent
 }
 
 data class ChordLibrary3DUiState(
     val selectedFilter: ChordCategoryFilter = ChordCategoryFilter.ALL,
     val selectedChordName: String = "C",
-    val capoFret: Int = 0
 )
 
 class ChordLibrary3DViewModel : ViewModel() {
@@ -103,22 +102,22 @@ class ChordLibrary3DViewModel : ViewModel() {
                 _uiState.update { it.copy(selectedChordName = intent.chordName) }
             }
 
-            is ChordLibrary3DIntent.SetCapoFret -> {
-                _uiState.update {
-                    it.copy(capoFret = intent.capoFret.coerceIn(MIN_LIBRARY_CAPO, MAX_LIBRARY_CAPO))
-                }
-            }
+
         }
     }
 }
 
 @Composable
 fun ChordLibrary3DScreen(
+    capoFret: Int,
+    onCapoChange: (Int) -> Unit,
+    tuning: com.locnguyen.sakuraguitar.core.audio.GuitarTuning,
     curriculum: Curriculum,
     instrument: GuitarInstrument,
     soundEngine: PracticeSoundEngine,
     audioEngine: GuitarAudioEngine,
     onBack: () -> Unit,
+    forceDemoAutoPlay: Boolean = false,
     modifier: Modifier = Modifier,
     viewModel: ChordLibrary3DViewModel = viewModel()
 ) {
@@ -139,6 +138,20 @@ fun ChordLibrary3DScreen(
     DisposableEffect(Unit) {
         onDispose {
             soundEngine.stop()
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(forceDemoAutoPlay) {
+        if (!forceDemoAutoPlay) return@LaunchedEffect
+        val demoChords = listOf("C", "Am", "F", "G")
+        var idx = 0
+        while (true) {
+            val next = demoChords[idx % demoChords.size]
+            if (curriculum.chord(next) != null) {
+                viewModel.handleIntent(ChordLibrary3DIntent.SelectChord(next))
+            }
+            kotlinx.coroutines.delay(1950L)
+            idx += 1
         }
     }
 
@@ -165,7 +178,7 @@ fun ChordLibrary3DScreen(
                 GuitarBackButton(onClick = onBack)
 
                 Text(
-                    text = "Hợp âm",
+                    text = localized("Hợp âm", "Chords"),
                     color = GuitarTheme.ink,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -181,14 +194,14 @@ fun ChordLibrary3DScreen(
                     )
                 }
 
-                for (capo in 0..5) {
+                for (capo in MIN_LIBRARY_CAPO..MAX_LIBRARY_CAPO) {
                     GuitarPillButton(
-                        text = if (capo == 0) "Không Capo" else "Capo $capo",
+                        text = if (capo == 0) localized("Không Capo", "No capo") else "Capo $capo",
                         sakuraIcon = if (capo > 0) SakuraIconName.Capo else null,
-                        isSelected = uiState.capoFret == capo,
+                        isSelected = capoFret == capo,
                         activeTint = GuitarTheme.slateActive,
                         minHeight = 44.dp,
-                        onClick = { viewModel.handleIntent(ChordLibrary3DIntent.SetCapoFret(capo)) }
+                        onClick = { onCapoChange(capo) }
                     )
                 }
             }
@@ -238,7 +251,8 @@ fun ChordLibrary3DScreen(
                                             toFrets = chord.frets,
                                             stroke = "d",
                                             instrument = instrument,
-                                            capoFret = uiState.capoFret,
+                                            capoFret = capoFret,
+                                            tuning = tuning.pitches,
                                             seed = slideSeed
                                         )
                                         viewModel.handleIntent(ChordLibrary3DIntent.SelectChord(chord.name))
@@ -291,9 +305,9 @@ fun ChordLibrary3DScreen(
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
-                                if (uiState.capoFret > 0) {
+                                if (capoFret > 0) {
                                     Text(
-                                        text = "→ ${Hand3DPoseEngine.transposedChordName(selectedChord.name, uiState.capoFret)}",
+                                        text = "→ ${Hand3DPoseEngine.transposedChordName(selectedChord.name, capoFret)}",
                                         color = Color(0xFF92400E),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
@@ -306,15 +320,16 @@ fun ChordLibrary3DScreen(
                             }
 
                             GuitarTactileButton(
-                                text = "Nghe",
+                                text = localized("Nghe", "Listen"),
                                 sakuraIcon = SakuraIconName.Speaker,
                                 color = GuitarTheme.primary,
                                 lipColor = GuitarTheme.primaryLip,
                                 onClick = {
                                     soundEngine.playChord(
-                                        chord = selectedChord,
+                                        frets = selectedChord.frets,
+                                        tuning = tuning.pitches,
                                         instrument = instrument,
-                                        capoFret = uiState.capoFret
+                                        capoFret = capoFret
                                     )
                                 }
                             )
@@ -322,12 +337,13 @@ fun ChordLibrary3DScreen(
 
                         Hand3DCoachComposable(
                             poses = listOf(chordPose),
+                            tuningPitches = tuning.pitches,
                             soundEngine = soundEngine,
                             audioEngine = audioEngine,
                             instrument = instrument,
-                            capoFret = uiState.capoFret,
+                            capoFret = capoFret,
                             onCapoChange = {
-                                viewModel.handleIntent(ChordLibrary3DIntent.SetCapoFret(it))
+                                onCapoChange(it)
                             },
                             compact = isCompactHeight,
                             minimalOverlay = false,

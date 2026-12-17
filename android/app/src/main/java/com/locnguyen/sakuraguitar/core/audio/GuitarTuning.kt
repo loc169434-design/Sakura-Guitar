@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.core.audio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import com.locnguyen.sakuraguitar.core.model.GuitarInstrument
 import com.locnguyen.sakuraguitar.core.model.Pitch
 import kotlin.math.abs
@@ -10,9 +11,9 @@ enum class GuitarTuning(
     val title: String,
     val pitches: List<Int>
 ) {
-    STANDARD("Chuẩn", listOf(40, 45, 50, 55, 59, 64)),
+    STANDARD(localized("Chuẩn", "Standard"), listOf(40, 45, 50, 55, 59, 64)),
     DROP_D("Drop D", listOf(38, 45, 50, 55, 59, 64)),
-    HALF_STEP_DOWN("Hạ nửa cung", listOf(39, 44, 49, 54, 58, 63)),
+    HALF_STEP_DOWN(localized("Hạ nửa cung", "Half step down"), listOf(39, 44, 49, 54, 58, 63)),
     OPEN_G("Open G", listOf(38, 43, 50, 55, 59, 62)),
     OPEN_D("Open D", listOf(38, 45, 50, 54, 57, 62)),
     DADGAD("DADGAD", listOf(38, 45, 50, 55, 57, 62)),

@@ -8,6 +8,15 @@ Tools/melody_check/out/
 Build/
 *.ipa
 android/.gradle/
+android/.kotlin/
 android/build/
 android/app/build/
 android/local.properties
+.DS_Store
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+*.secret
+.anthropic*

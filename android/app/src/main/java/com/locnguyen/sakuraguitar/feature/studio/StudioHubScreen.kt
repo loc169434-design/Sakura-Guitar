@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.feature.studio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,28 +64,29 @@ enum class StudioToolDestination(
     val subtitle: String
 ) {
     CHORD_TRAINER(
-        toolId = "chord-trainer",
-        title = "Đổi hợp âm 60s",
-        subtitle = "60s · Tay 3D"
+        toolId = "chordTrainer",
+        title = localized("Đổi hợp âm 60s", "Chord changes"),
+        subtitle = localized("60s · Tay 3D", "60s · 3D hand")
     ),
     METRONOME(
         toolId = "metronome",
-        title = "Máy đếm nhịp",
+        title = localized("Máy đếm nhịp", "Metronome"),
         subtitle = "30–220 BPM"
     ),
     SCALE_JAM(
-        toolId = "scale-jam",
-        title = "Cần đàn & Jam",
-        subtitle = "Ngũ cung · Jam"
+        toolId = "scaleJam",
+        title = localized("Âm giai", "Scales"),
+        subtitle = localized("Nhạc đệm", "Backing")
     ),
     EAR_TRAINER(
-        toolId = "ear-trainer",
-        title = "Luyện tai nghe",
-        subtitle = "Nghe & Đoán"
-    )
+        toolId = "earTrainer",
+        title = localized("Luyện tai nghe", "Ear training"),
+        subtitle = localized("Nghe & Đoán", "Listen & guess")
+    ),
+    RHYTHM("rhythm", localized("Nhịp & ngón", "Rhythm & fingers"), localized("6 điệu", "6 patterns"))
 }
 
-private val WEEKDAY_SHORT_LABELS = listOf("D-6", "D-5", "D-4", "D-3", "D-2", "H.qua", "H.nay")
+private val WEEKDAY_SHORT_LABELS = listOf("D-6", "D-5", "D-4", "D-3", "D-2", localized("H.qua", "Yesterday"), localized("H.nay", "Today"))
 
 sealed interface StudioHubIntent {
     data class RefreshMetrics(
@@ -196,303 +198,274 @@ fun StudioHubScreen(
     ) {
         val isCompactHeight = maxHeight < 480.dp
 
-        Row(
-            modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // Left Column: 2x2 Illustrated Studio Tool Cards + 18 3D Chords Lookup Banner
+        val singleColumn = maxWidth < 600.dp
+        if (singleColumn) {
             Column(
-                modifier = Modifier
-                    .weight(0.55f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                SectionHeader(title = "Phòng tập")
+                StudioToolsSection(uiState, isCompactHeight, true, onOpenTool, onOpenChordLibrary3D)
+                StudioProgressSection(uiState, curriculum, onOpenWarmup, onOpenWeakSpotLesson, true)
+            }
+        } else {
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Column(
+                    Modifier.weight(0.55f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StudioToolsSection(uiState, isCompactHeight, false, onOpenTool, onOpenChordLibrary3D)
+                }
+                Column(
+                    Modifier.weight(0.45f).fillMaxHeight().verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    StudioProgressSection(uiState, curriculum, onOpenWarmup, onOpenWeakSpotLesson, false)
+                }
+            }
+        }
+    }
+}
 
-                val destinations = StudioToolDestination.entries
-                for (rowIndex in 0 until 2) {
+@Composable
+private fun StudioToolsSection(
+    uiState: StudioHubUiState,
+    isCompactHeight: Boolean,
+    singleColumn: Boolean,
+    onOpenTool: (StudioToolDestination) -> Unit,
+    onOpenChordLibrary3D: () -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        SectionHeader(title = localized("Phòng tập", "Studio"))
+
+        val destinations = StudioToolDestination.entries
+        val columns = if (singleColumn) 1 else 2
+        for (rowIndex in 0 until (destinations.size + columns - 1) / columns) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                for (colIndex in 0 until columns) {
+                    val dest = destinations.getOrNull(rowIndex * columns + colIndex) ?: break
+                    val recordBadge = when (dest) {
+                        StudioToolDestination.CHORD_TRAINER -> {
+                            if (uiState.bestChordCpm > 0) "${uiState.bestChordCpm} CPM" else null
+                        }
+                        StudioToolDestination.EAR_TRAINER -> {
+                            if (uiState.bestEarPercent > 0) "${uiState.bestEarPercent}%" else null
+                        }
+                        else -> null
+                    }
+                    StudioToolCard(
+                        destination = dest,
+                        recordBadge = recordBadge,
+                        compact = isCompactHeight,
+                        listStyle = singleColumn,
+                        onClick = { onOpenTool(dest) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        GuitarCard(
+            modifier = Modifier.fillMaxWidth(),
+            padding = 12.dp,
+            onClick = onOpenChordLibrary3D
+        ) {
+            Row(
+                Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ToolIcon(SakuraIconName.Hand3d)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        localized("Hợp âm 3D", "3D chords"),
+                        color = GuitarTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold
+                    )
+                    Text("Capo 0–7", color = GuitarTheme.inkSecondary, fontSize = 12.sp)
+                }
+                SakuraIcon(SakuraIconName.Play, tint = GuitarTheme.inkSecondary, size = 16.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun StudioProgressSection(
+    uiState: StudioHubUiState,
+    curriculum: Curriculum,
+    onOpenWarmup: () -> Unit,
+    onOpenWeakSpotLesson: (String) -> Unit,
+    singleColumn: Boolean
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // 7-Day Activity & AI Weak-Spot Radar Card
+            GuitarCard(
+                modifier = Modifier.fillMaxWidth(),
+                padding = 12.dp
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        for (colIndex in 0 until 2) {
-                            val dest = destinations[rowIndex * 2 + colIndex]
-                            val recordBadge = when (dest) {
-                                StudioToolDestination.CHORD_TRAINER -> {
-                                    if (uiState.bestChordCpm > 0) "${uiState.bestChordCpm} CPM" else null
-                                }
-                                StudioToolDestination.EAR_TRAINER -> {
-                                    if (uiState.bestEarPercent > 0) "${uiState.bestEarPercent}%" else null
-                                }
-                                else -> null
-                            }
-                            StudioToolCard(
-                                destination = dest,
-                                recordBadge = recordBadge,
-                                compact = isCompactHeight,
-                                onClick = { onOpenTool(dest) },
-                                modifier = Modifier.weight(1f)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            SakuraIcon(
+                                name = SakuraIconName.Sparkles,
+                                tint = GuitarTheme.ink,
+                                size = 16.dp
+                            )
+                            Text(
+                                text = localized("7 ngày", "7 days"),
+                                color = GuitarTheme.ink,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(Color(0xFFFFFBEB))
+                                .border(1.dp, Color(0xFFFDE68A), CircleShape)
+                                .padding(horizontal = 9.dp, vertical = 3.dp)
+                        ) {
+                            SakuraIcon(
+                                name = SakuraIconName.Flame,
+                                tint = GuitarTheme.gold,
+                                size = 13.dp
+                            )
+                            Text(
+                                text = localized("${uiState.streakDays} ngày", "${uiState.streakDays} days"),
+                                color = GuitarTheme.amberDeep,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
                             )
                         }
                     }
-                }
 
-                // 18 Chords 3D Library Banner
-                GuitarCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    padding = 12.dp,
-                    onClick = onOpenChordLibrary3D
-                ) {
+                    // 7-Day Activity Bar Strip
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(GuitarTheme.surfaceRaised)
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Bottom
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(if (isCompactHeight) 44.dp else 50.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(GuitarTheme.surfaceMuted)
-                                .border(1.dp, GuitarTheme.border, RoundedCornerShape(13.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SakuraIcon(
-                                name = SakuraIconName.Hand3d,
-                                tint = GuitarTheme.ink,
-                                size = 24.dp
-                            )
-                        }
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                text = "18 Hợp âm 3D",
-                                color = GuitarTheme.ink,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        uiState.last7DaysActive.forEachIndexed { idx, isActive ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
-                                Row(
+                                Box(
                                     modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(GuitarTheme.surfaceMuted)
-                                        .border(1.dp, GuitarTheme.border, CircleShape)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    SakuraIcon(
-                                        name = SakuraIconName.Hand3d,
-                                        size = 11.dp,
-                                        tint = GuitarTheme.slateInactiveFg
-                                    )
-                                    Text(
-                                        text = "3D · Ảnh",
-                                        color = GuitarTheme.slateInactiveFg,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
-                                Row(
-                                    modifier = Modifier
-                                        .clip(CircleShape)
-                                        .background(GuitarTheme.surfaceMuted)
-                                        .border(1.dp, GuitarTheme.border, CircleShape)
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    SakuraIcon(
-                                        name = SakuraIconName.Capo,
-                                        size = 11.dp,
-                                        tint = GuitarTheme.slateInactiveFg
-                                    )
-                                    Text(
-                                        text = "Capo 0–7",
-                                        color = GuitarTheme.slateInactiveFg,
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
+                                        .width(20.dp)
+                                        .height(if (isActive) 26.dp else 10.dp)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(
+                                            if (isActive) {
+                                                GuitarTheme.primary
+                                            } else {
+                                                GuitarTheme.borderStrong.copy(alpha = 0.5f)
+                                            }
+                                        )
+                                )
+                                Text(
+                                    text = WEEKDAY_SHORT_LABELS.getOrElse(idx) { "" },
+                                    color = if (isActive) GuitarTheme.ink else GuitarTheme.inkMuted,
+                                    fontSize = 9.sp,
+                                    fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
+                                )
                             }
                         }
-                        SakuraIcon(
-                            name = SakuraIconName.Play,
-                            contentDescription = "Mở cẩm nang 3D",
-                            tint = GuitarTheme.inkSecondary,
-                            size = 15.dp
+                    }
+
+                    uiState.weakSpots.forEach { spot ->
+                        WeakSpotRow(
+                            spot = spot,
+                            onPracticeClick = {
+                                val itemId = spot.itemId
+                                if (itemId != null && curriculum.item(itemId) != null) {
+                                    onOpenWeakSpotLesson(itemId)
+                                } else {
+                                    onOpenWarmup()
+                                }
+                            }
                         )
                     }
                 }
             }
 
-            // Right Column: 7-Day Activity & AI Weak-Spot Radar Card + 8 Achievements Strip
-            Column(
-                modifier = Modifier
-                    .weight(0.45f)
-                    .fillMaxHeight()
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            // 8 Achievements Strip
+            GuitarCard(
+                modifier = Modifier.fillMaxWidth(),
+                padding = 12.dp
             ) {
-                // 7-Day Activity & AI Weak-Spot Radar Card
-                GuitarCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    padding = 12.dp
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val unlockedCount = uiState.achievements.count { it.unlocked }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                SakuraIcon(
-                                    name = SakuraIconName.Sparkles,
-                                    tint = GuitarTheme.ink,
-                                    size = 16.dp
-                                )
-                                Text(
-                                    text = "7 ngày",
-                                    color = GuitarTheme.ink,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(Color(0xFFFFFBEB))
-                                    .border(1.dp, Color(0xFFFDE68A), CircleShape)
-                                    .padding(horizontal = 9.dp, vertical = 3.dp)
-                            ) {
-                                SakuraIcon(
-                                    name = SakuraIconName.Flame,
-                                    tint = GuitarTheme.gold,
-                                    size = 13.dp
-                                )
-                                Text(
-                                    text = "${uiState.streakDays} ngày",
-                                    color = GuitarTheme.amberDeep,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        // 7-Day Activity Bar Strip
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(GuitarTheme.surfaceRaised)
-                                .padding(horizontal = 10.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Bottom
-                        ) {
-                            uiState.last7DaysActive.forEachIndexed { idx, isActive ->
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .width(20.dp)
-                                            .height(if (isActive) 26.dp else 10.dp)
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .background(
-                                                if (isActive) {
-                                                    GuitarTheme.primary
-                                                } else {
-                                                    GuitarTheme.borderStrong.copy(alpha = 0.5f)
-                                                }
-                                            )
-                                    )
-                                    Text(
-                                        text = WEEKDAY_SHORT_LABELS.getOrElse(idx) { "" },
-                                        color = if (isActive) GuitarTheme.ink else GuitarTheme.inkMuted,
-                                        fontSize = 9.sp,
-                                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
-                                    )
-                                }
-                            }
-                        }
-
-                        uiState.weakSpots.forEach { spot ->
-                            WeakSpotRow(
-                                spot = spot,
-                                onPracticeClick = {
-                                    val itemId = spot.itemId
-                                    if (itemId != null && curriculum.item(itemId) != null) {
-                                        onOpenWeakSpotLesson(itemId)
-                                    } else {
-                                        onOpenWarmup()
-                                    }
-                                }
+                            SakuraIcon(
+                                name = SakuraIconName.Trophy,
+                                tint = GuitarTheme.gold,
+                                size = 17.dp
                             )
-                        }
-                    }
-                }
-
-                // 8 Achievements Strip
-                GuitarCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    padding = 12.dp
-                ) {
-                    val unlockedCount = uiState.achievements.count { it.unlocked }
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                SakuraIcon(
-                                    name = SakuraIconName.Trophy,
-                                    tint = GuitarTheme.gold,
-                                    size = 17.dp
-                                )
-                                Text(
-                                    text = "Huy hiệu",
-                                    color = GuitarTheme.ink,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
-                            }
                             Text(
-                                text = "$unlockedCount/${uiState.achievements.size}",
-                                color = GuitarTheme.inkMuted,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                                text = localized("Huy hiệu", "Badges"),
+                                color = GuitarTheme.ink,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.ExtraBold
                             )
                         }
+                        Text(
+                            text = "$unlockedCount/${uiState.achievements.size}",
+                            color = GuitarTheme.inkMuted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
 
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            uiState.achievements.forEach { badge ->
-                                AchievementBadgeCard(badge = badge)
-                            }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        uiState.achievements.forEach { badge ->
+                            AchievementBadgeCard(badge = badge)
                         }
                     }
                 }
             }
-        }
+    }
+}
+
+
+@Composable
+private fun ToolIcon(icon: SakuraIconName) {
+    Box(
+        Modifier.size(48.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .background(GuitarTheme.surfaceMuted)
+            .border(1.dp, GuitarTheme.border, RoundedCornerShape(13.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        SakuraIcon(icon, tint = GuitarTheme.ink, size = 25.dp)
     }
 }
 
@@ -501,65 +474,68 @@ private fun StudioToolCard(
     destination: StudioToolDestination,
     recordBadge: String?,
     compact: Boolean,
+    listStyle: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val spec = LessonArtwork.coverSpecForStudioTool(destination.toolId)
-    GuitarCard(
-        modifier = modifier.clickable(onClick = onClick),
-        padding = if (compact) 8.dp else 10.dp
-    ) {
+    val icon = when (destination) {
+        StudioToolDestination.CHORD_TRAINER -> SakuraIconName.ChordGrid
+        StudioToolDestination.METRONOME -> SakuraIconName.Metronome
+        StudioToolDestination.SCALE_JAM -> SakuraIconName.Theory
+        StudioToolDestination.EAR_TRAINER -> SakuraIconName.Ear
+        StudioToolDestination.RHYTHM -> SakuraIconName.Hand3d
+    }
+    if (listStyle) {
+        GuitarCard(modifier = modifier.fillMaxWidth(), padding = 10.dp, onClick = onClick) {
+            Row(
+                Modifier.fillMaxWidth().defaultMinSize(minHeight = 48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                ToolIcon(icon)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(destination.title, color = GuitarTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(destination.subtitle, color = GuitarTheme.inkSecondary, fontSize = 12.sp)
+                }
+                if (recordBadge != null) {
+                    Text(recordBadge, color = GuitarTheme.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+                SakuraIcon(SakuraIconName.Play, tint = GuitarTheme.inkSecondary, size = 16.dp)
+            }
+        }
+        return
+    }
+    GuitarCard(modifier = modifier, padding = if (compact) 8.dp else 10.dp, onClick = onClick) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(modifier = Modifier.fillMaxWidth()) {
-                LessonArtComposable(
-                    spec = spec,
-                    cornerRadius = 12.dp,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (compact) 68.dp else 88.dp)
-                )
+                if (destination == StudioToolDestination.RHYTHM) {
+                    Box(
+                        Modifier.fillMaxWidth().height(if (compact) 68.dp else 88.dp)
+                            .background(GuitarTheme.surfaceMuted, RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SakuraIcon(icon, tint = GuitarTheme.ink, size = 24.dp)
+                            Text("↓ ↑ ×", color = GuitarTheme.primary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    LessonArtComposable(
+                        spec = LessonArtwork.coverSpecForStudioTool(destination.toolId),
+                        cornerRadius = 12.dp,
+                        modifier = Modifier.fillMaxWidth().height(if (compact) 68.dp else 88.dp)
+                    )
+                }
                 if (recordBadge != null) {
                     Text(
-                        text = recordBadge,
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .padding(6.dp)
-                            .clip(CircleShape)
-                            .background(GuitarTheme.ink.copy(alpha = 0.78f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                        recordBadge, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape)
+                            .background(GuitarTheme.ink.copy(alpha = 0.78f)).padding(horizontal = 7.dp, vertical = 2.dp)
                     )
                 }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    text = destination.title,
-                    color = GuitarTheme.ink,
-                    fontSize = if (compact) 12.5.sp else 13.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Text(
-                    text = destination.subtitle,
-                    color = GuitarTheme.inkSecondary,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(GuitarTheme.surfaceRaised)
-                        .padding(horizontal = 7.dp, vertical = 2.dp)
-                )
-            }
+            Text(destination.title, color = GuitarTheme.ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+            Text(destination.subtitle, color = GuitarTheme.inkSecondary, fontSize = 11.sp)
         }
     }
 }
@@ -572,7 +548,7 @@ private fun WeakSpotRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .defaultMinSize(minHeight = 44.dp)
+            .defaultMinSize(minHeight = 48.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(GuitarTheme.surfaceRaised)
             .border(1.dp, GuitarTheme.border, RoundedCornerShape(10.dp))
@@ -618,7 +594,7 @@ private fun WeakSpotRow(
         }
 
         Text(
-            text = "Ôn →",
+            text = localized("Ôn →", "Review →"),
             color = Color.White,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,

@@ -1,0 +1,26 @@
+{
+  "schemaVersion": 3,
+  "lessons": [
+    {
+      "schemaVersion": 3,
+      "id": "tab-techniques",
+      "title": "Kỹ thuật Tab",
+      "track": "Fingerstyle",
+      "detail": "",
+      "coaching": "",
+      "tempo": 80,
+      "ticksPerBeat": 480,
+      "meter": [4, 4],
+      "tuningMidiByStringFromSixToOne": [40, 45, 50, 55, 59, 64],
+      "events": [
+        { "startTick": 0, "durationTick": 960, "notes": [{ "string": 6, "fret": 0, "pluck": "p" }] },
+        { "startTick": 120, "durationTick": 240, "notes": [{ "string": 1, "fret": 5, "pluck": "a" }] },
+        { "startTick": 360, "durationTick": 240, "notes": [{ "string": 1, "fret": 7, "technique": "hammerOn" }] },
+        { "startTick": 600, "durationTick": 240, "notes": [{ "string": 1, "fret": 5, "technique": "pullOff" }] },
+        { "startTick": 840, "durationTick": 240, "notes": [{ "string": 1, "fret": 8, "technique": "slide" }] },
+        { "startTick": 1080, "durationTick": 240, "notes": [{ "string": 2, "fret": 0, "technique": "mute" }] },
+        { "startTick": 1320, "durationTick": 240, "notes": [{ "string": 5, "fret": 3, "technique": "slap", "pluck": "p" }] }
+      ]
+    }
+  ]
+}

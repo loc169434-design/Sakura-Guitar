@@ -1,5 +1,6 @@
 package com.locnguyen.sakuraguitar.core.audio
 
+import com.locnguyen.sakuraguitar.ui.localized
 import com.locnguyen.sakuraguitar.core.model.ChordShape
 import com.locnguyen.sakuraguitar.core.model.Hand3DPose
 import com.locnguyen.sakuraguitar.core.model.Hand3DPoseEngine
@@ -94,11 +95,11 @@ object LiveTutorEngine {
 
     private fun vietnameseFingerWord(finger: Int?): String {
         return when (finger) {
-            1 -> "ngón trỏ"
-            2 -> "ngón giữa"
-            3 -> "ngón áp út"
-            4 -> "ngón út"
-            else -> "đầu ngón"
+            1 -> localized("ngón trỏ", "index finger")
+            2 -> localized("ngón giữa", "middle finger")
+            3 -> localized("ngón áp út", "ring finger")
+            4 -> localized("ngón út", "little finger")
+            else -> localized("đầu ngón", "fingertip")
         }
     }
 
@@ -133,8 +134,8 @@ object LiveTutorEngine {
         if (heardMidi == expectedMidi && abs(centsOff) <= 45.0 && overlap >= OVERLAP_PROBABILITY_THRESHOLD) {
             return TutorDiagnosis(
                 kind = TutorMistakeKind.STRING_OVERLAP,
-                badgeText = "Dính dây bên · Ngắt ngón",
-                spokenHint = "Tiếng dây cũ còn ngân, nhấc gọn ngón trước nhé.",
+                badgeText = localized("Dính dây bên · Ngắt ngón", "String overlap · Release finger"),
+                spokenHint = localized("Tiếng dây cũ còn ngân, nhấc gọn ngón trước nhé.", "The previous string is still ringing. Release your finger cleanly."),
                 problemString = expectedString,
                 targetString = expectedString,
                 targetFret = expectedFret,
@@ -146,14 +147,14 @@ object LiveTutorEngine {
         if (heardMidi == expectedMidi && abs(centsOff) > CLEAN_NOTE_CENTS_TOLERANCE) {
             val rounded = centsOff.roundToInt()
             val badge = if (centsOff < 0.0) {
-                "D$expectedString hơi thấp (${rounded}c)"
+                localized("D$expectedString hơi thấp (${rounded}c)", "String $expectedString is flat (${rounded}c)")
             } else {
-                "D$expectedString hơi cao (+${rounded}c)"
+                localized("D$expectedString hơi cao (+${rounded}c)", "String $expectedString is sharp (+${rounded}c)")
             }
             val spoken = if (centsOff < 0.0) {
-                "Dây $expectedString hơi thấp, lên dây lại nhé."
+                localized("Dây $expectedString hơi thấp, lên dây lại nhé.", "String $expectedString is flat. Tune it up slightly.")
             } else {
-                "Dây $expectedString hơi cao, hạ nhẹ dây nhé."
+                localized("Dây $expectedString hơi cao, hạ nhẹ dây nhé.", "String $expectedString is sharp. Tune it down slightly.")
             }
             return TutorDiagnosis(
                 kind = TutorMistakeKind.OUT_OF_TUNE,
@@ -174,8 +175,8 @@ object LiveTutorEngine {
         if (openOtherMatch != null) {
             return TutorDiagnosis(
                 kind = TutorMistakeKind.WRONG_STRING,
-                badgeText = "Nhầm D$openOtherMatch → gảy D$expectedString",
-                spokenHint = "Bạn vừa gảy dây $openOtherMatch, chuyển sang dây $expectedString nhé.",
+                badgeText = localized("Nhầm D$openOtherMatch → gảy D$expectedString", "String $openOtherMatch → play $expectedString"),
+                spokenHint = localized("Bạn vừa gảy dây $openOtherMatch, chuyển sang dây $expectedString nhé.", "You played string $openOtherMatch. Try string $expectedString."),
                 problemString = openOtherMatch,
                 problemFret = 0,
                 targetString = expectedString,
@@ -191,8 +192,8 @@ object LiveTutorEngine {
             if (sameFretOtherMatch != null) {
                 return TutorDiagnosis(
                     kind = TutorMistakeKind.WRONG_STRING,
-                    badgeText = "Nhầm D$sameFretOtherMatch → gảy D$expectedString",
-                    spokenHint = "Nhầm sang dây $sameFretOtherMatch rồi, đặt vào dây $expectedString nhé.",
+                    badgeText = localized("Nhầm D$sameFretOtherMatch → gảy D$expectedString", "String $sameFretOtherMatch → play $expectedString"),
+                    spokenHint = localized("Nhầm sang dây $sameFretOtherMatch rồi, đặt vào dây $expectedString nhé.", "You played string $sameFretOtherMatch. Move to string $expectedString."),
                     problemString = sameFretOtherMatch,
                     problemFret = expectedFret,
                     targetString = expectedString,
@@ -206,14 +207,14 @@ object LiveTutorEngine {
         if (heardMidi in openExpectedMidi..(openExpectedMidi + 14)) {
             val heardRelativeFret = (heardMidi - openExpectedMidi).coerceAtLeast(0)
             val badge = if (heardRelativeFret == 0 && expectedFret > 0) {
-                "D$expectedString đang buông → bấm P$expectedFret"
+                localized("D$expectedString đang buông → bấm P$expectedFret", "String $expectedString open → fret $expectedFret")
             } else {
-                "Lệch ngăn D$expectedString: P$heardRelativeFret → P$expectedFret"
+                localized("Lệch ngăn D$expectedString: P$heardRelativeFret → P$expectedFret", "String $expectedString: fret $heardRelativeFret → $expectedFret")
             }
             val spoken = if (heardRelativeFret == 0 && expectedFret > 0) {
-                "Dây $expectedString đang buông, bấm sát phím $expectedFret nhé."
+                localized("Dây $expectedString đang buông, bấm sát phím $expectedFret nhé.", "String $expectedString is open. Fret close to fret $expectedFret.")
             } else {
-                "Lệch ngăn dây $expectedString, dời sang phím $expectedFret nhé."
+                localized("Lệch ngăn dây $expectedString, dời sang phím $expectedFret nhé.", "Move string $expectedString to fret $expectedFret.")
             }
             return TutorDiagnosis(
                 kind = TutorMistakeKind.WRONG_FRET,
@@ -239,8 +240,8 @@ object LiveTutorEngine {
             val (wrongStr, wrongFret) = fallbackStringMatch
             return TutorDiagnosis(
                 kind = TutorMistakeKind.WRONG_STRING,
-                badgeText = "Nhầm D$wrongStr → gảy D$expectedString",
-                spokenHint = "Nhầm dây $wrongStr rồi, gảy dây $expectedString phím $expectedFret nhé.",
+                badgeText = localized("Nhầm D$wrongStr → gảy D$expectedString", "String $wrongStr → play $expectedString"),
+                spokenHint = localized("Nhầm dây $wrongStr rồi, gảy dây $expectedString phím $expectedFret nhé.", "You played string $wrongStr. Play string $expectedString at fret $expectedFret."),
                 problemString = wrongStr,
                 problemFret = wrongFret,
                 targetString = expectedString,
@@ -387,15 +388,15 @@ object LiveTutorEngine {
                     targetFrets = frets,
                     targetFingers = fingers
                 )
-                val targetLabel = chordName?.takeIf { it.isNotBlank() } ?: "mẫu"
+                val targetLabel = chordName?.takeIf { it.isNotBlank() } ?: localized("mẫu", "target")
                 return ChordDiagnosisOutcome(
                     matched = false,
                     score = targetScore,
                     stringStatuses = statuses,
                     diagnosis = TutorDiagnosis(
                         kind = TutorMistakeKind.WRONG_CHORD,
-                        badgeText = "Nghe ${bestOther.name} → đổi sang $targetLabel",
-                        spokenHint = "Đang nghe ra ${bestOther.name}, chuyển sang $targetLabel nhé.",
+                        badgeText = localized("Nghe ${bestOther.name} → đổi sang $targetLabel", "Heard ${bestOther.name} → play $targetLabel"),
+                        spokenHint = localized("Đang nghe ra ${bestOther.name}, chuyển sang $targetLabel nhé.", "That sounds like ${bestOther.name}. Switch to $targetLabel."),
                         problemString = diffString,
                         targetString = diffString,
                         targetFret = diffFret,
@@ -422,8 +423,8 @@ object LiveTutorEngine {
                 stringStatuses = statusesWithMutedFault,
                 diagnosis = TutorDiagnosis(
                     kind = TutorMistakeKind.STRUCK_MUTED_BASS,
-                    badgeText = "Phạm D$badStr(×) · Quạt từ D$firstSoundingString",
-                    spokenHint = "Phạm dây $badStr câm, quạt từ dây $firstSoundingString xuống nhé.",
+                    badgeText = localized("Phạm D$badStr(×) · Quạt từ D$firstSoundingString", "Avoid D$badStr · Start D$firstSoundingString"),
+                    spokenHint = localized("Phạm dây $badStr câm, quạt từ dây $firstSoundingString xuống nhé.", "Avoid muted string $badStr. Strum down from string $firstSoundingString."),
                     problemString = badStr,
                     problemFret = 0,
                     targetString = firstSoundingString,
@@ -476,12 +477,12 @@ object LiveTutorEngine {
             } ?: deadFretted.first()
             val fingerCircle = circledFinger(primaryDead.finger)
             val badge = if (fingerCircle.isNotEmpty()) {
-                "Tịt D${primaryDead.stringNum}·P${primaryDead.fret} · Cong Ngón $fingerCircle"
+                localized("Tịt D${primaryDead.stringNum}·P${primaryDead.fret} · Cong Ngón $fingerCircle", "Muted string ${primaryDead.stringNum}·F${primaryDead.fret} · Curve $fingerCircle")
             } else {
-                "Tịt D${primaryDead.stringNum}·P${primaryDead.fret} · Bấm sát phím"
+                localized("Tịt D${primaryDead.stringNum}·P${primaryDead.fret} · Bấm sát phím", "Muted string ${primaryDead.stringNum}·F${primaryDead.fret} · Fret closer")
             }
             val fingerWord = vietnameseFingerWord(primaryDead.finger)
-            val spoken = "Tịt dây ${primaryDead.stringNum} phím ${primaryDead.fret}, dựng cong $fingerWord nhé."
+            val spoken = localized("Tịt dây ${primaryDead.stringNum} phím ${primaryDead.fret}, dựng cong $fingerWord nhé.", "String ${primaryDead.stringNum} at fret ${primaryDead.fret} is muted. Curve your $fingerWord.")
             return ChordDiagnosisOutcome(
                 matched = false,
                 score = targetScore,
@@ -516,14 +517,14 @@ object LiveTutorEngine {
                     diagnosis = TutorDiagnosis(
                         kind = TutorMistakeKind.WRONG_STRUM_STROKE,
                         badgeText = if (isExpectingDown) {
-                            "Ngược chiều · Quạt Xuống ↓"
+                            localized("Ngược chiều · Quạt Xuống ↓", "Wrong direction · Strum down ↓")
                         } else {
-                            "Ngược chiều · Quạt Lên ↑"
+                            localized("Ngược chiều · Quạt Lên ↑", "Wrong direction · Strum up ↑")
                         },
                         spokenHint = if (isExpectingDown) {
-                            "Hợp âm đúng rồi, nhớ quạt xuống ở phách này nhé."
+                            localized("Hợp âm đúng rồi, nhớ quạt xuống ở phách này nhé.", "The chord is right. Strum down on this beat.")
                         } else {
-                            "Hợp âm đúng rồi, nhớ hất quạt lên nhé."
+                            localized("Hợp âm đúng rồi, nhớ hất quạt lên nhé.", "The chord is right. Strum up on this beat.")
                         },
                         stringStatuses = statuses
                     )
@@ -625,11 +626,11 @@ object LiveTutorEngine {
                     if (bestOther != null && bestOther.score - matchEval.score >= WRONG_CHORD_MARGIN) {
                         val otherShape = allChords.firstOrNull { it.name == bestOther.name }
                         val (diffStr, diffFret, diffFg) = primaryChordDifference(otherShape, frets, fingers)
-                        val targetLabel = chordName ?: "mẫu"
+                        val targetLabel = chordName ?: localized("mẫu", "target")
                         return TutorDiagnosis(
                             kind = TutorMistakeKind.WRONG_CHORD,
-                            badgeText = "Nghe ${bestOther.name} → đổi sang $targetLabel",
-                            spokenHint = "Đang nghe ra ${bestOther.name}, chuyển sang $targetLabel nhé.",
+                            badgeText = localized("Nghe ${bestOther.name} → đổi sang $targetLabel", "Heard ${bestOther.name} → play $targetLabel"),
+                            spokenHint = localized("Đang nghe ra ${bestOther.name}, chuyển sang $targetLabel nhé.", "That sounds like ${bestOther.name}. Switch to $targetLabel."),
                             problemString = diffStr,
                             targetString = diffStr,
                             targetFret = diffFret,
@@ -644,8 +645,8 @@ object LiveTutorEngine {
                         val isDown = exp == "d"
                         return TutorDiagnosis(
                             kind = TutorMistakeKind.WRONG_STRUM_STROKE,
-                            badgeText = if (isDown) "Ngược chiều · Quạt Xuống ↓" else "Ngược chiều · Quạt Lên ↑",
-                            spokenHint = if (isDown) "Nhớ quạt xuống ở phách này nhé." else "Nhớ hất quạt lên nhé."
+                            badgeText = if (isDown) localized("Ngược chiều · Quạt Xuống ↓", "Wrong direction · Strum down ↓") else localized("Ngược chiều · Quạt Lên ↑", "Wrong direction · Strum up ↑"),
+                            spokenHint = if (isDown) localized("Nhớ quạt xuống ở phách này nhé.", "Strum down on this beat.") else localized("Nhớ hất quạt lên nhé.", "Strum up on this beat.")
                         )
                     }
                     return diagnoseTimingDrift(timingOffsetMs)
@@ -673,15 +674,15 @@ object LiveTutorEngine {
     fun diagnoseTimingDrift(timingOffsetMs: Double?): TutorDiagnosis? {
         val offset = timingOffsetMs ?: return null
         return when {
-            offset < TIMING_EARLY_THRESHOLD_MS -> TutorDiagnosis(
+            offset < TIMING_EARLY_THRESHOLD_MS - 1e-7 -> TutorDiagnosis(
                 kind = TutorMistakeKind.TIMING_EARLY,
-                badgeText = "Hơi sớm · Đợi đúng phách",
-                spokenHint = "Bạn gảy hơi sớm, lắng nghe phách trống nhé."
+                badgeText = localized("Hơi sớm · Đợi đúng phách", "Early · Wait for the beat"),
+                spokenHint = localized("Bạn gảy hơi sớm, lắng nghe phách trống nhé.", "You played a little early. Listen for the beat.")
             )
-            offset > TIMING_LATE_THRESHOLD_MS -> TutorDiagnosis(
+            offset > TIMING_LATE_THRESHOLD_MS + 1e-7 -> TutorDiagnosis(
                 kind = TutorMistakeKind.TIMING_LATE,
-                badgeText = "Hơi trễ · Bấm sẵn trước",
-                spokenHint = "Hơi trễ nhịp một chút, chuẩn bị ngón sớm hơn nhé."
+                badgeText = localized("Hơi trễ · Bấm sẵn trước", "Late · Prepare earlier"),
+                spokenHint = localized("Hơi trễ nhịp một chút, chuẩn bị ngón sớm hơn nhé.", "You played a little late. Prepare your fingers earlier.")
             )
             else -> null
         }
@@ -741,8 +742,8 @@ object LiveTutorEngine {
                 val statuses = LinkedHashMap(cleanStatuses).apply { put(targetStr, false) }
                 TutorDiagnosis(
                     kind = TutorMistakeKind.MUTED_CHORD_STRING,
-                    badgeText = "Tịt D$targetStr·P$targetFret · Cong Ngón ${circledFinger(targetFinger)}",
-                    spokenHint = "Tịt dây $targetStr phím $targetFret, dựng cong ${vietnameseFingerWord(targetFinger)} nhé.",
+                    badgeText = localized("Tịt D$targetStr·P$targetFret · Cong Ngón ${circledFinger(targetFinger)}", "Muted string $targetStr·F$targetFret · Curve ${circledFinger(targetFinger)}"),
+                    spokenHint = localized("Tịt dây $targetStr phím $targetFret, dựng cong ${vietnameseFingerWord(targetFinger)} nhé.", "String $targetStr at fret $targetFret is muted. Curve your ${vietnameseFingerWord(targetFinger)}."),
                     problemString = targetStr,
                     targetString = targetStr,
                     targetFret = targetFret,
@@ -755,8 +756,8 @@ object LiveTutorEngine {
                 val statuses = LinkedHashMap(cleanStatuses).apply { put(mutedStr, false) }
                 TutorDiagnosis(
                     kind = TutorMistakeKind.STRUCK_MUTED_BASS,
-                    badgeText = "Phạm D$mutedStr(×) · Quạt từ D$firstSounding",
-                    spokenHint = "Phạm dây $mutedStr câm, quạt từ dây $firstSounding xuống nhé.",
+                    badgeText = localized("Phạm D$mutedStr(×) · Quạt từ D$firstSounding", "Avoid D$mutedStr · Start D$firstSounding"),
+                    spokenHint = localized("Phạm dây $mutedStr câm, quạt từ dây $firstSounding xuống nhé.", "Avoid muted string $mutedStr. Strum down from string $firstSounding."),
                     problemString = mutedStr,
                     targetString = firstSounding,
                     stringStatuses = statuses
@@ -766,8 +767,8 @@ object LiveTutorEngine {
                 val confused = if (chordName == "Am") "C" else "Am"
                 TutorDiagnosis(
                     kind = TutorMistakeKind.WRONG_CHORD,
-                    badgeText = "Nghe $confused → đổi sang $chordName",
-                    spokenHint = "Đang nghe ra $confused, chuyển sang $chordName nhé.",
+                    badgeText = localized("Nghe $confused → đổi sang $chordName", "Heard $confused → play $chordName"),
+                    spokenHint = localized("Đang nghe ra $confused, chuyển sang $chordName nhé.", "That sounds like $confused. Switch to $chordName."),
                     problemString = targetStr,
                     targetString = targetStr,
                     targetFret = targetFret,
@@ -777,8 +778,8 @@ object LiveTutorEngine {
             }
             TutorMistakeKind.WRONG_FRET -> TutorDiagnosis(
                 kind = TutorMistakeKind.WRONG_FRET,
-                badgeText = "D$targetStr đang buông → bấm P$targetFret",
-                spokenHint = "Dây $targetStr đang buông, bấm sát phím $targetFret nhé.",
+                badgeText = localized("D$targetStr đang buông → bấm P$targetFret", "String $targetStr open → fret $targetFret"),
+                spokenHint = localized("Dây $targetStr đang buông, bấm sát phím $targetFret nhé.", "String $targetStr is open. Fret close to fret $targetFret."),
                 problemString = targetStr,
                 problemFret = 0,
                 targetString = targetStr,
@@ -789,8 +790,8 @@ object LiveTutorEngine {
                 val wrongStr = if (targetStr < 6) targetStr + 1 else 5
                 TutorDiagnosis(
                     kind = TutorMistakeKind.WRONG_STRING,
-                    badgeText = "Nhầm D$wrongStr → gảy D$targetStr",
-                    spokenHint = "Nhầm sang dây $wrongStr rồi, gảy dây $targetStr nhé.",
+                    badgeText = localized("Nhầm D$wrongStr → gảy D$targetStr", "String $wrongStr → play $targetStr"),
+                    spokenHint = localized("Nhầm sang dây $wrongStr rồi, gảy dây $targetStr nhé.", "You played string $wrongStr. Try string $targetStr."),
                     problemString = wrongStr,
                     problemFret = 0,
                     targetString = targetStr,
@@ -800,14 +801,14 @@ object LiveTutorEngine {
             }
             TutorMistakeKind.WRONG_STRUM_STROKE -> TutorDiagnosis(
                 kind = TutorMistakeKind.WRONG_STRUM_STROKE,
-                badgeText = "Ngược chiều · Quạt Xuống ↓",
-                spokenHint = "Hợp âm đúng rồi, nhớ quạt xuống ở phách này nhé.",
+                badgeText = localized("Ngược chiều · Quạt Xuống ↓", "Wrong direction · Strum down ↓"),
+                spokenHint = localized("Hợp âm đúng rồi, nhớ quạt xuống ở phách này nhé.", "The chord is right. Strum down on this beat."),
                 stringStatuses = cleanStatuses
             )
             TutorMistakeKind.OUT_OF_TUNE -> TutorDiagnosis(
                 kind = TutorMistakeKind.OUT_OF_TUNE,
-                badgeText = "D$targetStr hơi thấp (-42c)",
-                spokenHint = "Dây $targetStr hơi thấp, lên dây lại nhé.",
+                badgeText = localized("D$targetStr hơi thấp (-42c)", "String $targetStr is flat (-42c)"),
+                spokenHint = localized("Dây $targetStr hơi thấp, lên dây lại nhé.", "String $targetStr is flat. Tune it up slightly."),
                 problemString = targetStr,
                 problemFret = targetFret,
                 targetString = targetStr,
@@ -815,21 +816,21 @@ object LiveTutorEngine {
             )
             TutorMistakeKind.STRING_OVERLAP -> TutorDiagnosis(
                 kind = TutorMistakeKind.STRING_OVERLAP,
-                badgeText = "Dính dây bên · Ngắt ngón",
-                spokenHint = "Tiếng dây cũ còn ngân, nhấc gọn ngón trước nhé.",
+                badgeText = localized("Dính dây bên · Ngắt ngón", "String overlap · Release finger"),
+                spokenHint = localized("Tiếng dây cũ còn ngân, nhấc gọn ngón trước nhé.", "The previous string is still ringing. Release your finger cleanly."),
                 problemString = targetStr,
                 targetString = targetStr,
                 targetFret = targetFret
             )
             TutorMistakeKind.TIMING_EARLY -> TutorDiagnosis(
                 kind = TutorMistakeKind.TIMING_EARLY,
-                badgeText = "Hơi sớm · Đợi đúng phách",
-                spokenHint = "Bạn gảy hơi sớm, lắng nghe phách trống nhé."
+                badgeText = localized("Hơi sớm · Đợi đúng phách", "Early · Wait for the beat"),
+                spokenHint = localized("Bạn gảy hơi sớm, lắng nghe phách trống nhé.", "You played a little early. Listen for the beat.")
             )
             TutorMistakeKind.TIMING_LATE -> TutorDiagnosis(
                 kind = TutorMistakeKind.TIMING_LATE,
-                badgeText = "Hơi trễ · Bấm sẵn trước",
-                spokenHint = "Hơi trễ nhịp một chút, chuẩn bị ngón sớm hơn nhé."
+                badgeText = localized("Hơi trễ · Bấm sẵn trước", "Late · Prepare earlier"),
+                spokenHint = localized("Hơi trễ nhịp một chút, chuẩn bị ngón sớm hơn nhé.", "You played a little late. Prepare your fingers earlier.")
             )
         }
     }

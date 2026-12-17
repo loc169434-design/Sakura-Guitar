@@ -50,6 +50,13 @@ struct TutorDiagnosis: Equatable, Sendable {
 }
 
 enum LiveTutorEngine {
+    static let timingEarlyThresholdMs = -110.0
+    static let timingLateThresholdMs = 130.0
+
+    static func hasTimingDrift(_ offset: Double) -> Bool {
+        offset.isFinite && (offset < timingEarlyThresholdMs - 1e-7 || offset > timingLateThresholdMs + 1e-7)
+    }
+
     static func circledFinger(_ finger: Int) -> String {
         switch finger {
         case 1: "①"
@@ -662,7 +669,7 @@ enum LiveTutorEngine {
         targetFret: Int?
     ) -> TutorDiagnosis? {
         guard let offset = timingOffsetMs, offset.isFinite else { return nil }
-        if offset < -110.0 {
+        if offset < timingEarlyThresholdMs - 1e-7 {
             let ms = Int(abs(offset).rounded())
             return TutorDiagnosis(
                 kind: .timingEarly,
@@ -672,7 +679,7 @@ enum LiveTutorEngine {
                 targetFret: targetFret
             )
         }
-        if offset > 130.0 {
+        if offset > timingLateThresholdMs + 1e-7 {
             let ms = Int(offset.rounded())
             return TutorDiagnosis(
                 kind: .timingLate,

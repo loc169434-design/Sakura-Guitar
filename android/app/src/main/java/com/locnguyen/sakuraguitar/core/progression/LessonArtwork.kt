@@ -195,6 +195,9 @@ object LessonArtwork {
         }
 
         return when (lesson.id) {
+            "melody-first-light" -> LessonCoverStyle.SheetAndTab("tab")
+            "melody-quiet-river" -> LessonCoverStyle.FretboardNotes("cMajorScale")
+            "melody-evening-star" -> LessonCoverStyle.SheetAndTab("rhythm")
             "open-strings-01" -> LessonCoverStyle.FretboardNotes("openStrings")
             "open-strings-02" -> LessonCoverStyle.FingerstylePattern("6 Dây buông", listOf("E", "A", "D", "G", "B", "e"))
             "fret-1234" -> LessonCoverStyle.FretboardNotes("frets1234")

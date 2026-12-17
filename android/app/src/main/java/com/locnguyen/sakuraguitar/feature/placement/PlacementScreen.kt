@@ -1,5 +1,7 @@
 package com.locnguyen.sakuraguitar.feature.placement
 
+import com.locnguyen.sakuraguitar.ui.localized
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -70,6 +72,8 @@ import com.locnguyen.sakuraguitar.core.progression.QuizPrompt
 import com.locnguyen.sakuraguitar.core.progression.QuizQuestion
 import com.locnguyen.sakuraguitar.core.progression.SkillTracker
 import com.locnguyen.sakuraguitar.core.progression.WarmupEngine
+import com.locnguyen.sakuraguitar.feature.warmup.localizedAnswerLabel
+import com.locnguyen.sakuraguitar.feature.warmup.localizedSkillLabel
 import com.locnguyen.sakuraguitar.ui.ChordDiagramComposable
 import com.locnguyen.sakuraguitar.ui.FretboardDiagramComposable
 import com.locnguyen.sakuraguitar.ui.GuitarBackButton
@@ -317,10 +321,9 @@ fun PlacementScreen(
     val micPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        audioEngine.onPermissionResult(granted)
-        if (granted && !audioEngine.isListening.value) {
-            didStartMicHere = true
-            audioEngine.startListening()
+        if (uiState.stage == PlacementStage.MIC_CHECK) {
+            didStartMicHere = granted
+            audioEngine.onPermissionResult(granted)
         }
     }
 
@@ -373,7 +376,7 @@ fun PlacementScreen(
                 val chordName = curriculum.placement.micTasks.strum.chords.firstOrNull() ?: "Em"
                 val shape = curriculum.chord(chordName) ?: return@LaunchedEffect
                 val frame = liveChroma ?: return@LaunchedEffect
-                val isNewOnset = onsetCounter != lastStrumOnset
+                val isNewOnset = onsetCounter > 0 && onsetCounter != lastStrumOnset
                 if (isNewOnset) {
                     lastStrumOnset = onsetCounter
                 }
@@ -420,13 +423,13 @@ fun PlacementScreen(
                 GuitarBackButton(onClick = onBack)
                 Column {
                     Text(
-                        text = "Kiểm tra trình độ AI (Xếp lớp Cấp 1–4)",
+                        text = localized("Kiểm tra trình độ AI (Xếp lớp Cấp 1–4)", "AI placement test (Levels 1–4)"),
                         color = GuitarTheme.ink,
                         fontSize = 17.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                     Text(
-                        text = "Đánh giá nhanh kinh nghiệm, đọc Tab/Khuông, hợp âm & tiếng đàn thực tế",
+                        text = localized("Đánh giá nhanh kinh nghiệm, đọc Tab/Khuông, hợp âm & tiếng đàn thực tế", "Quickly assess experience, TAB and staff reading, chords, and playing"),
                         color = GuitarTheme.inkSecondary,
                         fontSize = 11.sp
                     )
@@ -455,21 +458,21 @@ fun PlacementScreen(
                                 modifier = Modifier.size(44.dp)
                             )
                             Text(
-                                text = "Tìm đúng điểm xuất phát cho riêng bạn",
+                                text = localized("Tìm đúng điểm xuất phát cho riêng bạn", "Find your starting point"),
                                 color = GuitarTheme.ink,
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Black,
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                text = "Bài kiểm tra gồm 3 câu tự đánh giá, ${uiState.quizQuestions.size} câu nhận biết nhanh và phần thử tiếng đàn qua Micro (có thể bỏ qua nếu bạn chưa cầm đàn).",
+                                text = localized("Bài kiểm tra gồm 3 câu tự đánh giá, ${uiState.quizQuestions.size} câu nhận biết nhanh và phần thử tiếng đàn qua Micro (có thể bỏ qua nếu bạn chưa cầm đàn).", "The test includes 3 self-assessment questions, ${uiState.quizQuestions.size} recognition questions, and an optional microphone playing check."),
                                 color = GuitarTheme.inkSecondary,
                                 fontSize = 13.sp,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.width(520.dp)
                             )
                             GuitarTactileButton(
-                                text = "Bắt đầu kiểm tra (2 phút)",
+                                text = localized("Bắt đầu kiểm tra (2 phút)", "Start test (2 min)"),
                                 icon = Icons.AutoMirrored.Rounded.ArrowForward,
                                 color = GuitarTheme.primary,
                                 lipColor = GuitarTheme.primaryLip,
@@ -484,9 +487,9 @@ fun PlacementScreen(
                 PlacementStage.SELF_REPORT -> {
                     val sr = curriculum.placement.selfReport
                     val (questionTitle, optionsList) = when (uiState.selfReportStep) {
-                        0 -> "1/3 · Kinh nghiệm chơi đàn Guitar của bạn hiện tại?" to sr.experience
-                        1 -> "2/3 · Bạn đã bấm quen bao nhiêu hợp âm mở?" to sr.chordsKnown
-                        else -> "3/3 · Khả năng đọc Tab 6 dây & bản nhạc của bạn?" to sr.readsTab
+                        0 -> localized("1/3 · Kinh nghiệm chơi đàn Guitar của bạn hiện tại?", "1/3 · How much guitar experience do you have?") to sr.experience
+                        1 -> localized("2/3 · Bạn đã bấm quen bao nhiêu hợp âm mở?", "2/3 · How many open chords can you play comfortably?") to sr.chordsKnown
+                        else -> localized("3/3 · Khả năng đọc Tab 6 dây & bản nhạc của bạn?", "3/3 · Can you read six-string TAB and sheet music?") to sr.readsTab
                     }
 
                     GuitarCard(
@@ -529,7 +532,7 @@ fun PlacementScreen(
                                         .padding(horizontal = 16.dp, vertical = 13.dp)
                                 ) {
                                     Text(
-                                        text = optText,
+                                        text = localizedAnswerLabel(optText),
                                         color = GuitarTheme.ink,
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.Bold
@@ -574,7 +577,7 @@ fun PlacementScreen(
                                     verticalArrangement = Arrangement.SpaceEvenly
                                 ) {
                                     Text(
-                                        text = "Câu ${uiState.currentQuizIndex + 1}/${uiState.quizQuestions.size}",
+                                        text = localized("Câu ${uiState.currentQuizIndex + 1}/${uiState.quizQuestions.size}", "Question ${uiState.currentQuizIndex + 1}/${uiState.quizQuestions.size}"),
                                         color = GuitarTheme.sky,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -582,7 +585,7 @@ fun PlacementScreen(
 
                                     when (val p = q.prompt) {
                                         is QuizPrompt.Fretboard -> {
-                                            Text("Vị trí đánh dấu trên cần đàn là nốt gì?", color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text(localized("Vị trí đánh dấu trên cần đàn là nốt gì?", "What note is marked on the fretboard?"), color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             FretboardDiagramComposable(
                                                 highlightedNotes = listOf(p.string to p.fret),
                                                 maxFret = maxOf(4, p.fret + 1),
@@ -590,7 +593,7 @@ fun PlacementScreen(
                                             )
                                         }
                                         is QuizPrompt.Tab -> {
-                                            Text("Ký hiệu Tab này ứng với dây & phím nào?", color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text(localized("Ký hiệu Tab này ứng với dây & phím nào?", "Which string and fret does this TAB mark show?"), color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             SingleTabSnippetComposable(
                                                 string = p.string,
                                                 fret = p.fret,
@@ -598,14 +601,14 @@ fun PlacementScreen(
                                             )
                                         }
                                         is QuizPrompt.Staff -> {
-                                            Text("Nốt trên khuông nhạc này là nốt gì?", color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text(localized("Nốt trên khuông nhạc này là nốt gì?", "What note is shown on the staff?"), color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             SingleStaffNoteComposable(
                                                 writtenMidi = p.writtenMidi,
                                                 modifier = Modifier.fillMaxWidth().height(100.dp)
                                             )
                                         }
                                         is QuizPrompt.Chord -> {
-                                            Text("Sơ đồ này là hợp âm nào?", color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text(localized("Sơ đồ này là hợp âm nào?", "Which chord does this diagram show?"), color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             ChordDiagramComposable(
                                                 chord = p.chord,
                                                 showFingers = true,
@@ -613,14 +616,14 @@ fun PlacementScreen(
                                             )
                                         }
                                         is QuizPrompt.Rhythm -> {
-                                            Text("Hình nốt tiết tấu này ngân mấy phách?", color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                            Text(localized("Hình nốt tiết tấu này ngân mấy phách?", "How many beats do these notes last?"), color = GuitarTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                                             RhythmValuesRowComposable(
                                                 values = p.values,
                                                 modifier = Modifier.fillMaxWidth().height(84.dp)
                                             )
                                         }
                                         else -> {
-                                            Text("Chọn đáp án đúng nhất:", color = GuitarTheme.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                                            Text(localized("Chọn đáp án đúng nhất:", "Choose the best answer"), color = GuitarTheme.ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                                         }
                                     }
                                 }
@@ -665,7 +668,7 @@ fun PlacementScreen(
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text(
-                                                        text = optLabel,
+                                                        text = localizedAnswerLabel(optLabel),
                                                         color = GuitarTheme.ink,
                                                         fontSize = 16.sp,
                                                         fontWeight = FontWeight.ExtraBold,
@@ -685,15 +688,15 @@ fun PlacementScreen(
                     val promptText = when (uiState.micPhase) {
                         MicTaskPhase.OPEN_STRING -> {
                             val midi = curriculum.placement.micTasks.openStrings.targets.firstOrNull() ?: 64
-                            "Thử đàn 1/3: Gảy Dây buông ${Pitch.name(midi)} trước Micro"
+                            localized("Thử đàn 1/3: Gảy Dây buông ${Pitch.name(midi)} trước Micro", "Playing check 1/3 · Play open ${Pitch.name(midi)} near the microphone")
                         }
                         MicTaskPhase.FRETTED_NOTE -> {
                             val t = curriculum.placement.micTasks.fretted.targets.firstOrNull()
-                            "Thử đàn 2/3: Bấm Dây ${t?.string ?: 2} · Phím ${t?.fret ?: 1} (${Pitch.name(t?.midi ?: 60)})"
+                            localized("Thử đàn 2/3: Bấm Dây ${t?.string ?: 2} · Phím ${t?.fret ?: 1} (${Pitch.name(t?.midi ?: 60)})", "Playing check 2/3 · Play string ${t?.string ?: 2}, fret ${t?.fret ?: 1} (${Pitch.name(t?.midi ?: 60)})")
                         }
                         MicTaskPhase.CHORD_STRUM -> {
                             val ch = curriculum.placement.micTasks.strum.chords.firstOrNull() ?: "Em"
-                            "Thử đàn 3/3: Quạt vang hợp âm $ch"
+                            localized("Thử đàn 3/3: Quạt vang hợp âm $ch", "Playing check 3/3 · Strum $ch")
                         }
                     }
 
@@ -711,7 +714,7 @@ fun PlacementScreen(
                             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)
                         ) {
                             Text(
-                                text = "KIỂM TRA TIẾNG ĐÀN THỰC TẾ (TUỲ CHỌN)",
+                                text = localized("KIỂM TRA TIẾNG ĐÀN THỰC TẾ (TUỲ CHỌN)", "PLAYING CHECK (OPTIONAL)"),
                                 color = GuitarTheme.teal,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold
@@ -725,9 +728,9 @@ fun PlacementScreen(
                             )
                             Text(
                                 text = if (isListening) {
-                                    "Micro đang lắng nghe tiếng đàn của bạn..."
+                                    localized("Micro đang lắng nghe tiếng đàn của bạn...", "Listening to your guitar...")
                                 } else {
-                                    "Chạm 'Bật Micro thử đàn' nếu bạn đang cầm sẵn Guitar, hoặc bấm 'Bỏ qua' để nhận kết quả ngay."
+                                    localized("Chạm 'Bật Micro thử đàn' nếu bạn đang cầm sẵn Guitar, hoặc bấm 'Bỏ qua' để nhận kết quả ngay.", "Tap Start mic to play your guitar, or skip to see your results now.")
                                 },
                                 color = GuitarTheme.inkSecondary,
                                 fontSize = 13.sp,
@@ -737,7 +740,7 @@ fun PlacementScreen(
                             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 if (!isListening) {
                                     GuitarTactileButton(
-                                        text = "Bật Micro thử đàn",
+                                        text = localized("Bật Micro thử đàn", "Start mic"),
                                         icon = Icons.Rounded.Mic,
                                         color = GuitarTheme.teal,
                                         lipColor = Color(0xFF0F766E),
@@ -745,7 +748,7 @@ fun PlacementScreen(
                                     )
                                 }
                                 GuitarTactileButton(
-                                    text = "Nghe âm mẫu",
+                                    text = localized("Nghe âm mẫu", "Play reference"),
                                     color = GuitarTheme.sky,
                                     lipColor = Color(0xFF0284C7),
                                     onClick = {
@@ -768,7 +771,7 @@ fun PlacementScreen(
                                     }
                                 )
                                 GuitarTactileButton(
-                                    text = "Bỏ qua & Xem kết quả",
+                                    text = localized("Bỏ qua & Xem kết quả", "Skip and see results"),
                                     icon = Icons.Rounded.SkipNext,
                                     color = GuitarTheme.primary,
                                     lipColor = GuitarTheme.primaryLip,
@@ -807,7 +810,7 @@ fun PlacementScreen(
                                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                                 ) {
                                     Text(
-                                        text = "CẤP ĐỘ ĐỀ XUẤT CHO BẠN",
+                                        text = localized("CẤP ĐỘ ĐỀ XUẤT CHO BẠN", "YOUR RECOMMENDED LEVEL"),
                                         color = GuitarTheme.sky,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -826,13 +829,13 @@ fun PlacementScreen(
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
-                                        text = "Bắt đầu từ Chặng ${ProgramPlan.startStageForLevel(snapshot.level)}/12 trong Lộ trình ${existingPlan.length} ngày",
+                                        text = localized("Bắt đầu từ Chặng ${ProgramPlan.startStageForLevel(snapshot.level)}/12 trong Lộ trình ${existingPlan.length} ngày", "Start at stage ${ProgramPlan.startStageForLevel(snapshot.level)}/12 in your ${existingPlan.length}-day plan"),
                                         color = GuitarTheme.teal,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold
                                     )
                                     GuitarTactileButton(
-                                        text = "Áp dụng lộ trình ${recommendedTier.shortTitle}",
+                                        text = localized("Áp dụng lộ trình ${recommendedTier.shortTitle}", "Apply ${recommendedTier.shortTitle} plan"),
                                         icon = Icons.Rounded.Check,
                                         color = GuitarTheme.primary,
                                         lipColor = GuitarTheme.primaryLip,
@@ -868,7 +871,7 @@ fun PlacementScreen(
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     Text(
-                                        text = "Phân phối xác suất Sakura IRT Model",
+                                        text = localized("Phân phối xác suất Sakura IRT Model", "Sakura IRT probability distribution"),
                                         color = GuitarTheme.ink,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold
@@ -908,14 +911,14 @@ fun PlacementScreen(
 
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
-                                        text = "Hồ sơ kỹ năng khởi tạo:",
+                                        text = localized("Hồ sơ kỹ năng khởi tạo:", "Initial skill profile"),
                                         color = GuitarTheme.ink,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )
                                     uiState.computedMastery.mastery.entries.take(6).forEach { (sk, valScore) ->
                                         Text(
-                                            text = "• ${WarmupEngine.skillLabel(sk)}: ${(valScore * 100.0).roundToInt()}%",
+                                            text = "• ${localizedSkillLabel(sk)}: ${(valScore * 100.0).roundToInt()}%",
                                             color = GuitarTheme.inkSecondary,
                                             fontSize = 11.sp
                                         )

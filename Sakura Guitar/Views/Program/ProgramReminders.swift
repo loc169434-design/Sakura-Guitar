@@ -22,7 +22,7 @@ enum ProgramReminders {
             for weekday in weekdays {
                 let content = UNMutableNotificationContent()
                 content.title = "Sakura Guitar"
-                content.body = "Đến giờ tập đàn 🎸"
+                content.body = Locale.preferredLanguages.first?.hasPrefix("vi") == true ? "Đến giờ tập đàn rồi." : "Time to practise guitar."
                 content.sound = .default
 
                 var components = DateComponents()

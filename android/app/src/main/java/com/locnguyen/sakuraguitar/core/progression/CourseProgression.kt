@@ -1,10 +1,13 @@
 package com.locnguyen.sakuraguitar.core.progression
 
+import com.locnguyen.sakuraguitar.ui.localized
 import com.locnguyen.sakuraguitar.core.model.CourseUnit
 import com.locnguyen.sakuraguitar.core.model.Curriculum
 import com.locnguyen.sakuraguitar.core.model.CurriculumItem
 import com.locnguyen.sakuraguitar.core.model.DifficultyTier
 import org.json.JSONObject
+import java.time.LocalDate
+import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -28,7 +31,7 @@ sealed interface SubExercise {
         val cardID: String
             get() = cardId
         override val shortLabel: String
-            get() = "Ghi nhớ"
+            get() = localized("Ghi nhớ", "Remember")
     }
 
     data class Drill(
@@ -37,7 +40,7 @@ sealed interface SubExercise {
         val drillID: String
             get() = drillId
         override val shortLabel: String
-            get() = "Kiểm tra"
+            get() = localized("Kiểm tra", "Quiz")
     }
 
     data class Practice(
@@ -46,7 +49,7 @@ sealed interface SubExercise {
         val lessonID: String
             get() = lessonId
         override val shortLabel: String
-            get() = "Chơi đàn"
+            get() = localized("Chơi đàn", "Play guitar")
     }
 
     data class SpacedReview(
@@ -58,7 +61,7 @@ sealed interface SubExercise {
         val currentItemIDs: List<String>
             get() = currentItemIds
         override val shortLabel: String
-            get() = "Ôn bài cũ"
+            get() = localized("Ôn bài cũ", "Review")
     }
 }
 
@@ -198,6 +201,9 @@ data class HeartsState(
             return copy(hearts = MAX_FREE_HEARTS, lastRegenAnchorEpochSec = null)
         }
         val anchor = lastRegenAnchorEpochSec ?: return copy(lastRegenAnchorEpochSec = nowEpochSec)
+        if (nowEpochSec < anchor) {
+            return copy(lastRegenAnchorEpochSec = nowEpochSec)
+        }
         val elapsed = maxOf(0.0, nowEpochSec - anchor)
         val gained = (elapsed / REGEN_INTERVAL_SECONDS).toInt()
         return if (gained > 0) {
@@ -237,6 +243,26 @@ data class HeartsState(
     fun withConsumedHeart(nowEpochSec: Double = currentEpochSec()): Pair<HeartsState, Boolean> =
         consumeHeart(nowEpochSec)
 
+    fun earnHeart(nowEpochSec: Double = currentEpochSec()): Pair<HeartsState, Boolean> {
+        if (isSubscriber) {
+            return copy(hearts = MAX_FREE_HEARTS, lastRegenAnchorEpochSec = null) to false
+        }
+        val current = refreshed(nowEpochSec)
+        if (current.hearts >= MAX_FREE_HEARTS) {
+            return current.copy(hearts = MAX_FREE_HEARTS, lastRegenAnchorEpochSec = null) to false
+        }
+        val nextHearts = minOf(MAX_FREE_HEARTS, current.hearts + 1)
+        val nextAnchor = if (nextHearts >= MAX_FREE_HEARTS) {
+            null
+        } else {
+            current.lastRegenAnchorEpochSec ?: nowEpochSec
+        }
+        return current.copy(hearts = nextHearts, lastRegenAnchorEpochSec = nextAnchor) to true
+    }
+
+    fun withEarnedHeart(nowEpochSec: Double = currentEpochSec()): Pair<HeartsState, Boolean> =
+        earnHeart(nowEpochSec)
+
     fun refillFull(): HeartsState =
         copy(hearts = MAX_FREE_HEARTS, lastRegenAnchorEpochSec = null)
 
@@ -263,7 +289,7 @@ data class HeartsState(
     fun withDeactivatedProForTesting(): HeartsState = deactivateProForTesting()
 
     fun nextHeartCountdownText(nowEpochSec: Double = currentEpochSec()): String? {
-        if (isSubscriber || hearts >= MAX_FREE_HEARTS) return null
+        if (isSubscriber) return null
         val current = refreshed(nowEpochSec)
         if (current.hearts >= MAX_FREE_HEARTS) return null
         val anchor = current.lastRegenAnchorEpochSec ?: nowEpochSec
@@ -272,7 +298,11 @@ data class HeartsState(
         val h = remaining / 3600
         val m = (remaining % 3600) / 60
         val s = remaining % 60
-        return String.format("%02d:%02d:%02d", h, m, s)
+        return if (h > 0) {
+            String.format(Locale.US, "%02d:%02d:%02d", h, m, s)
+        } else {
+            String.format(Locale.US, "%02d:%02d", m, s)
+        }
     }
 
     fun encodeToJson(): String {
@@ -288,7 +318,8 @@ data class HeartsState(
 
     companion object {
         const val MAX_FREE_HEARTS = 5
-        const val REGEN_INTERVAL_SECONDS = 3.0 * 3600.0
+        const val REGEN_MINUTES = 30
+        const val REGEN_INTERVAL_SECONDS = 30.0 * 60.0
         const val STORAGE_KEY = "guitar.hearts.v1"
 
         fun load(raw: String): HeartsState = decodeFromJson(raw)
@@ -318,6 +349,79 @@ data class HeartsState(
     }
 }
 
+class TabScanQuotaStore(
+    private val readString: (String) -> String?,
+    private val writeString: (String, String) -> Unit,
+    private val todayProvider: () -> LocalDate = { LocalDate.now() }
+) {
+    constructor(
+        prefs: android.content.SharedPreferences,
+        todayProvider: () -> LocalDate = { LocalDate.now() }
+    ) : this(
+        readString = { key -> prefs.getString(key, null) },
+        writeString = { key, value -> prefs.edit().putString(key, value).apply() },
+        todayProvider = todayProvider
+    )
+
+    constructor(
+        context: android.content.Context,
+        todayProvider: () -> LocalDate = { LocalDate.now() }
+    ) : this(
+        prefs = context.applicationContext.getSharedPreferences(
+            PREFS_FILE_NAME,
+            android.content.Context.MODE_PRIVATE
+        ),
+        todayProvider = todayProvider
+    )
+
+    fun usedToday(now: LocalDate = todayProvider()): Int {
+        val stored = storedDate() ?: return 0
+        val count = readString(KEY_COUNT)?.toIntOrNull()?.coerceAtLeast(0) ?: 0
+        // Reset only when calendar advances forward; clock rollback preserves current count.
+        return if (now.isAfter(stored)) 0 else count
+    }
+
+    fun remaining(isPro: Boolean, now: LocalDate = todayProvider()): Int {
+        return if (isPro) Int.MAX_VALUE else (FREE_DAILY_LIMIT - usedToday(now)).coerceAtLeast(0)
+    }
+
+    fun canScan(isPro: Boolean, now: LocalDate = todayProvider()): Boolean {
+        return isPro || remaining(isPro = false, now = now) > 0
+    }
+
+    fun recordSuccessfulScan(now: LocalDate = todayProvider()): Int {
+        val current = usedToday(now)
+        val next = current + 1
+        val stored = storedDate()
+        val dateToSave = if (stored != null && now.isBefore(stored)) stored else now
+        writeString(KEY_DATE, dateToSave.toString())
+        writeString(KEY_COUNT, next.toString())
+        return next
+    }
+
+    private fun storedDate(): LocalDate? {
+        return readString(KEY_DATE)?.takeIf { it.isNotBlank() }?.let { raw ->
+            runCatching { LocalDate.parse(raw) }.getOrNull()
+        }
+    }
+
+    companion object {
+        const val FREE_DAILY_LIMIT = 3
+        const val PREFS_FILE_NAME = "sakura_guitar_ui_prefs"
+        const val KEY_DATE = "guitar.tabScanQuota.date.v1"
+        const val KEY_COUNT = "guitar.tabScanQuota.count.v1"
+
+        fun inMemory(todayProvider: () -> LocalDate = { LocalDate.now() }): TabScanQuotaStore {
+            val map = LinkedHashMap<String, String>()
+            return TabScanQuotaStore(
+                readString = { map[it] },
+                writeString = { key, value -> map[key] = value },
+                todayProvider = todayProvider
+            )
+        }
+    }
+}
+
 object CourseProgression {
     private data class Blueprint(
         val tier: DifficultyTier,
@@ -330,13 +434,14 @@ object CourseProgression {
         val reviewIds: List<String>
     )
 
-    private val BLUEPRINTS_BY_UNIT: Map<String, List<Blueprint>> = mapOf(
+    private val BLUEPRINTS_BY_UNIT: Map<String, List<Blueprint>>
+        get() = mapOf(
         "notes" to listOf(
             Blueprint(
                 tier = DifficultyTier.BEGINNER,
-                title = "Làm quen 6 dây buông",
-                subtitle = "Tên dây E–A–D–G–B–e & gảy đều tay phải",
-                handTitle = "Tư thế ôm đàn & 6 dây buông",
+                title = localized("Làm quen 6 dây buông", "Meet the six open strings"),
+                subtitle = localized("Tên dây E–A–D–G–B–e & gảy đều tay phải", "Learn E–A–D–G–B–e and pick evenly"),
+                handTitle = localized("Tư thế ôm đàn & 6 dây buông", "Posture and open strings"),
                 chords = emptyList(),
                 handLessonId = "open-strings-01",
                 itemIds = listOf("th-strings", "q-string-names", "open-strings-01"),
@@ -344,9 +449,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.BEGINNER,
-                title = "Chuyển 6 dây nhịp đều",
-                subtitle = "Giữ phách ổn định khi đổi dây liên tiếp",
-                handTitle = "Giữ tay trái thả lỏng & đổi dây",
+                title = localized("Chuyển 6 dây nhịp đều", "Switch strings in time"),
+                subtitle = localized("Giữ phách ổn định khi đổi dây liên tiếp", "Keep a steady beat across all six strings"),
+                handTitle = localized("Giữ tay trái thả lỏng & đổi dây", "Relax your fretting hand"),
                 chords = emptyList(),
                 handLessonId = "open-strings-02",
                 itemIds = listOf("th-thumb-neck", "open-strings-02"),
@@ -354,9 +459,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.BEGINNER,
-                title = "Luyện 4 ngón 1–2–3–4",
-                subtitle = "Đặt đầu ngón vuông góc sát thanh phím",
-                handTitle = "Mô phỏng 4 ngón phím 1–2–3–4",
+                title = localized("Luyện 4 ngón 1–2–3–4", "Four-finger exercise"),
+                subtitle = localized("Đặt đầu ngón vuông góc sát thanh phím", "Press with your fingertips just behind the fret"),
+                handTitle = localized("Mô phỏng 4 ngón phím 1–2–3–4", "Fingers 1–2–3–4 in 3D"),
                 chords = emptyList(),
                 handLessonId = "fret-1234",
                 itemIds = listOf("th-arch-no-mute", "th-frets", "fret-1234"),
@@ -364,9 +469,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.BEGINNER,
-                title = "Nốt trên dây 1 & 2",
-                subtitle = "Đọc & bấm các nốt tự nhiên phím 0–3",
-                handTitle = "Đặt ngón trên dây 1 & dây 2",
+                title = localized("Nốt trên dây 1 & 2", "Notes on strings 1 and 2"),
+                subtitle = localized("Đọc & bấm các nốt tự nhiên phím 0–3", "Play natural notes on frets 0–3"),
+                handTitle = localized("Đặt ngón trên dây 1 & dây 2", "Finger placement on strings 1 and 2"),
                 chords = emptyList(),
                 handLessonId = "notes-s1",
                 itemIds = listOf("q-notes-s12", "notes-s1", "notes-s2"),
@@ -374,9 +479,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Bản đồ nốt phím 1–3",
-                subtitle = "Phản xạ nhanh nốt dây 3–4 & cần đàn",
-                handTitle = "Ôn vị trí nốt trên 4 dây đầu",
+                title = localized("Bản đồ nốt phím 1–3", "Fret map · 1–3"),
+                subtitle = localized("Phản xạ nhanh nốt dây 3–4 & cần đàn", "Find notes on strings 3 and 4"),
+                handTitle = localized("Ôn vị trí nốt trên 4 dây đầu", "Review the first four strings"),
                 chords = listOf("Am", "C"),
                 handLessonId = "notes-s2",
                 itemIds = listOf("q-notes-s34", "q-find-notes"),
@@ -386,9 +491,9 @@ object CourseProgression {
         "chords" to listOf(
             Blueprint(
                 tier = DifficultyTier.BEGINNER,
-                title = "Hợp âm 2 ngón Em & Am",
-                subtitle = "Đọc sơ đồ & đặt ngón tay 3D chính xác",
-                handTitle = "Mô phỏng 3D hợp âm Em & Am",
+                title = localized("Hợp âm 2 ngón Em & Am", "Em and Am chords"),
+                subtitle = localized("Đọc sơ đồ & đặt ngón tay 3D chính xác", "Read a chord diagram and follow the 3D hand"),
+                handTitle = localized("Mô phỏng 3D hợp âm Em & Am", "Em and Am in 3D"),
                 chords = listOf("Em", "Am"),
                 handLessonId = "chords-em-am",
                 itemIds = listOf("th-chord-diagram", "q-chords-1", "chords-em-am"),
@@ -396,9 +501,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.BEGINNER,
-                title = "Quạt nhịp 4/4 với Em – Am",
-                subtitle = "Chuyển tay đúng phách 1 không bị trễ",
-                handTitle = "Chuyển nhanh Em ↔ Am",
+                title = localized("Quạt nhịp 4/4 với Em – Am", "Strum Em and Am in 4/4"),
+                subtitle = localized("Chuyển tay đúng phách 1 không bị trễ", "Land the change on beat one"),
+                handTitle = localized("Chuyển nhanh Em ↔ Am", "Quick changes · Em ↔ Am"),
                 chords = listOf("Em", "Am"),
                 handLessonId = "strum-em-am-quarters",
                 itemIds = listOf("th-strum-wrist", "strum-em-am-quarters"),
@@ -406,9 +511,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Bộ hợp âm mở C – G – D",
-                subtitle = "3 hợp âm phổ biến nhất cho đệm hát",
-                handTitle = "Mô phỏng 3D hợp âm C, G & D",
+                title = localized("Bộ hợp âm mở C – G – D", "Open chords · C, G and D"),
+                subtitle = localized("3 hợp âm phổ biến nhất cho đệm hát", "Three chords for accompanying songs"),
+                handTitle = localized("Mô phỏng 3D hợp âm C, G & D", "C, G and D in 3D"),
                 chords = listOf("C", "G", "D"),
                 handLessonId = "strum-g-d-em-c",
                 itemIds = listOf("q-chords-2", "strum-c-g", "strum-g-d-em-c"),
@@ -416,9 +521,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Bí quyết Ngón trụ C–Am–Dm–G7",
-                subtitle = "Giữ ngón trỏ làm trụ đổi hợp âm nhanh gấp đôi",
-                handTitle = "Ngón trụ giữ nguyên khi đổi C ↔ Am ↔ G7",
+                title = localized("Bí quyết Ngón trụ C–Am–Dm–G7", "Anchor fingers · C–Am–Dm–G7"),
+                subtitle = localized("Giữ ngón trỏ làm trụ đổi hợp âm nhanh gấp đôi", "Keep your index finger down when possible"),
+                handTitle = localized("Ngón trụ giữ nguyên khi đổi C ↔ Am ↔ G7", "Find the common finger in C, Am and G7"),
                 chords = listOf("C", "Am", "Dm", "G7"),
                 handLessonId = "chords-anchor-c-am-dm-g7",
                 itemIds = listOf("th-anchor-fingers", "chords-anchor-c-am-dm-g7", "q-capo-anchor"),
@@ -426,9 +531,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Vòng hợp âm Am – Dm – E",
-                subtitle = "Mở rộng sang thế tay Am, Dm, E & A",
-                handTitle = "Thế tay hợp âm Am, Dm & E",
+                title = localized("Vòng hợp âm Am – Dm – E", "Am–Dm–E progression"),
+                subtitle = localized("Mở rộng sang thế tay Am, Dm, E & A", "Try Am, Dm, E and A shapes"),
+                handTitle = localized("Thế tay hợp âm Am, Dm & E", "Am, Dm and E fingerings"),
                 chords = listOf("Am", "Dm", "E"),
                 handLessonId = "strum-am-dm-e",
                 itemIds = listOf("q-chords-3", "q-chords-4", "strum-am-dm-e"),
@@ -436,9 +541,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Bước đầu Hợp âm chặn F",
-                subtitle = "Xoay nhẹ ngón trỏ chặn đều 6 dây",
-                handTitle = "Kỹ thuật chặn ngón trỏ hợp âm F",
+                title = localized("Bước đầu Hợp âm chặn F", "Your first F barre"),
+                subtitle = localized("Xoay nhẹ ngón trỏ chặn đều 6 dây", "Roll the index finger slightly across six strings"),
+                handTitle = localized("Kỹ thuật chặn ngón trỏ hợp âm F", "Index placement for F"),
                 chords = listOf("F·chặn", "F"),
                 handLessonId = "strum-f-barre",
                 itemIds = listOf("th-barre", "strum-f-barre"),
@@ -448,9 +553,9 @@ object CourseProgression {
         "strum-styles" to listOf(
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Điệu Pop & Ballad 4/4",
-                subtitle = "Quạt D–DU–UDU đều tay cho bài hát hiện đại",
-                handTitle = "Thế tay vòng G – D – Em – C",
+                title = localized("Điệu Pop & Ballad 4/4", "Pop and ballad in 4/4"),
+                subtitle = localized("Quạt D–DU–UDU đều tay cho bài hát hiện đại", "Play a steady D–DU–UDU strum"),
+                handTitle = localized("Thế tay vòng G – D – Em – C", "G–D–Em–C shapes"),
                 chords = listOf("G", "D", "Em", "C"),
                 handLessonId = "strum-style-pop",
                 itemIds = listOf("th-strum-pop-ballad", "strum-style-pop", "strum-style-ballad"),
@@ -458,9 +563,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Điệu Quạt Countdown Tết Tây",
-                subtitle = "Quạt Pop G–D–Em–C sôi động đêm đếm ngược Năm Mới",
-                handTitle = "Vòng hợp âm Countdown G – D – Em – C",
+                title = localized("Điệu Quạt Countdown Tết Tây", "New Year countdown strum"),
+                subtitle = localized("Quạt Pop G–D–Em–C sôi động đêm đếm ngược Năm Mới", "A lively G–D–Em–C pop pattern"),
+                handTitle = localized("Vòng hợp âm Countdown G – D – Em – C", "Countdown chords · G–D–Em–C"),
                 chords = listOf("G", "D", "Em", "C"),
                 handLessonId = "strum-newyear-countdown",
                 itemIds = listOf("strum-newyear-countdown"),
@@ -468,9 +573,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Kẹp Capo & Quạt Nhạc Tết",
-                subtitle = "Nâng tông theo giọng hát & quạt hội xuân rộn ràng",
-                handTitle = "Kẹp Capo & vòng C – G – Am – F đón Xuân",
+                title = localized("Kẹp Capo & Quạt Nhạc Tết", "Capo and spring songs"),
+                subtitle = localized("Nâng tông theo giọng hát & quạt hội xuân rộn ràng", "Match the key to your voice"),
+                handTitle = localized("Kẹp Capo & vòng C – G – Am – F đón Xuân", "Capo shapes · C–G–Am–F"),
                 chords = listOf("C", "G", "Am", "F"),
                 handLessonId = "strum-tet-festival",
                 itemIds = listOf("th-capo-transpose", "strum-tet-festival"),
@@ -479,8 +584,8 @@ object CourseProgression {
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
                 title = "Slow Rock 6/8 & Valse 3/4",
-                subtitle = "Nhấn phách bass đầu ô nhịp 3/4 và 6/8",
-                handTitle = "Chuyển hợp âm C – Am – F – G",
+                subtitle = localized("Nhấn phách bass đầu ô nhịp 3/4 và 6/8", "Accent the bass in 3/4 and 6/8"),
+                handTitle = localized("Chuyển hợp âm C – Am – F – G", "Changes · C–Am–F–G"),
                 chords = listOf("C", "Am", "F", "G"),
                 handLessonId = "strum-style-valse",
                 itemIds = listOf("strum-style-slow-rock", "th-strum-valse-bolero", "strum-style-valse"),
@@ -488,9 +593,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Điệu Bolero Trữ Tình",
-                subtitle = "Bass dẫn kết hợp luyến xuống-lên đặc trưng",
-                handTitle = "Thế tay vòng Am – Dm – E7",
+                title = localized("Điệu Bolero Trữ Tình", "Bolero"),
+                subtitle = localized("Bass dẫn kết hợp luyến xuống-lên đặc trưng", "Lead with the bass, then brush down and up"),
+                handTitle = localized("Thế tay vòng Am – Dm – E7", "Am–Dm–E7 shapes"),
                 chords = listOf("Am", "Dm", "E7"),
                 handLessonId = "strum-style-bolero",
                 itemIds = listOf("strum-style-bolero"),
@@ -499,8 +604,8 @@ object CourseProgression {
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
                 title = "Reggae & Bossa Nova",
-                subtitle = "Quạt phách nghịch & móc dây p+ima",
-                handTitle = "Hợp âm ngắt tiếng Reggae & Bossa",
+                subtitle = localized("Quạt phách nghịch & móc dây p+ima", "Syncopation and p+ima picking"),
+                handTitle = localized("Hợp âm ngắt tiếng Reggae & Bossa", "Muted reggae and bossa chords"),
                 chords = listOf("Am", "Dm", "G", "C"),
                 handLessonId = "strum-style-reggae",
                 itemIds = listOf("th-strum-reggae-bossa", "strum-style-reggae", "strum-style-bossa-nova"),
@@ -509,8 +614,8 @@ object CourseProgression {
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
                 title = "Rumba & Flamenco Rasgueado",
-                subtitle = "Tiết tấu 16 Tây Ban Nha & bung ngón nhanh",
-                handTitle = "Vòng hợp âm Tây Ban Nha Am–G–F–E",
+                subtitle = localized("Tiết tấu 16 Tây Ban Nha & bung ngón nhanh", "Spanish sixteenths and quick finger rolls"),
+                handTitle = localized("Vòng hợp âm Tây Ban Nha Am–G–F–E", "Spanish chords · Am–G–F–E"),
                 chords = listOf("Am", "G", "F", "E"),
                 handLessonId = "strum-style-rumba",
                 itemIds = listOf("th-strum-latin-flamenco", "strum-style-rumba", "strum-style-flamenco"),
@@ -520,9 +625,9 @@ object CourseProgression {
         "fingerstyle" to listOf(
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Rải dây p–i–m–a căn bản",
-                subtitle = "Kỹ thuật móc dây tirando & ép dây apoyando",
-                handTitle = "Thế tay rải dây p–i–m–a",
+                title = localized("Rải dây p–i–m–a căn bản", "P–i–m–a basics"),
+                subtitle = localized("Kỹ thuật móc dây tirando & ép dây apoyando", "Free strokes and rest strokes"),
+                handTitle = localized("Thế tay rải dây p–i–m–a", "P–i–m–a finger placement"),
                 chords = listOf("Em", "C", "G"),
                 handLessonId = "fingerstyle-pima",
                 itemIds = listOf("th-pima", "fingerstyle-pima", "th-classical-stroke"),
@@ -531,8 +636,8 @@ object CourseProgression {
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
                 title = "Arpeggio C–Am–G–Em & Canon",
-                subtitle = "Chuyển hợp âm mượt trong tiếng đàn rải",
-                handTitle = "Đặt ngón rải C, Am, G, Em",
+                subtitle = localized("Chuyển hợp âm mượt trong tiếng đàn rải", "Smooth arpeggio changes"),
+                handTitle = localized("Đặt ngón rải C, Am, G, Em", "C, Am, G and Em fingerpicking"),
                 chords = listOf("C", "Am", "G", "Em"),
                 handLessonId = "fs-arpeggio-c-am-g-em",
                 itemIds = listOf("fs-arpeggio-c-am-g-em", "song-pachelbel-canon"),
@@ -540,9 +645,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Ngũ cung & Dân ca Quan họ",
-                subtitle = "Gảy mềm mại Bèo Dạt Mây Trôi & Cây Trúc Xinh",
-                handTitle = "Thế tay ngũ cung C–Am–F–G dân ca Việt",
+                title = localized("Ngũ cung & Dân ca Quan họ", "Pentatonic folk melodies"),
+                subtitle = localized("Gảy mềm mại Bèo Dạt Mây Trôi & Cây Trúc Xinh", "Play Bèo Dạt Mây Trôi and Cây Trúc Xinh softly"),
+                handTitle = localized("Thế tay ngũ cung C–Am–F–G dân ca Việt", "Vietnamese folk shapes · C–Am–F–G"),
                 chords = listOf("C", "Am", "F", "G"),
                 handLessonId = "song-beo-dat-may-troi",
                 itemIds = listOf("fs-vn-pentatonic", "song-beo-dat-may-troi", "song-cay-truc-xinh"),
@@ -550,9 +655,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Bass giai điệu & Travis Picking",
-                subtitle = "Ngón cái p giữ bass luân phiên đều đặn",
-                handTitle = "Hợp âm Travis Picking C & G",
+                title = localized("Bass giai điệu & Travis Picking", "Melody bass and Travis picking"),
+                subtitle = localized("Ngón cái p giữ bass luân phiên đều đặn", "Keep an alternating thumb bass"),
+                handTitle = localized("Hợp âm Travis Picking C & G", "C and G for Travis picking"),
                 chords = listOf("C", "G"),
                 handLessonId = "fs-travis-c-g",
                 itemIds = listOf("fingerstyle-bass-melody", "th-travis", "fs-travis-c-g"),
@@ -560,9 +665,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Folk & Ballad cổ điển",
+                title = localized("Folk & Ballad cổ điển", "Folk and classic ballads"),
                 subtitle = "House of the Rising Sun, Greensleeves & Scarborough Fair",
-                handTitle = "Thế tay rải Am–C–D–F",
+                handTitle = localized("Thế tay rải Am–C–D–F", "Am–C–D–F arpeggios"),
                 chords = listOf("Am", "C", "D", "F"),
                 handLessonId = "song-rising-sun",
                 itemIds = listOf("song-rising-sun", "song-greensleeves", "song-scarborough-fair"),
@@ -570,9 +675,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Bach & Beethoven kinh điển",
+                title = localized("Bach & Beethoven kinh điển", "Bach and Beethoven"),
                 subtitle = "Londonderry Air, Minuet in G & Für Elise",
-                handTitle = "Thế tay giai điệu cổ điển",
+                handTitle = localized("Thế tay giai điệu cổ điển", "Classical melody shapes"),
                 chords = listOf("Am", "G", "C", "E7"),
                 handLessonId = "song-fur-elise",
                 itemIds = listOf("song-londonderry-air", "song-minuet-in-g", "song-fur-elise"),
@@ -580,9 +685,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Tárrega & Romance Tây Ban Nha",
-                subtitle = "Lágrima, Adelita & khúc Romance bất hủ",
-                handTitle = "Thế tay Lágrima & Adelita",
+                title = localized("Tárrega & Romance Tây Ban Nha", "Tárrega and Spanish Romance"),
+                subtitle = localized("Lágrima, Adelita & khúc Romance bất hủ", "Lágrima, Adelita and Romance"),
+                handTitle = localized("Thế tay Lágrima & Adelita", "Lágrima and Adelita shapes"),
                 chords = listOf("G", "Em", "B7"),
                 handLessonId = "song-lagrima",
                 itemIds = listOf("song-lagrima", "song-adelita", "song-romance-intro"),
@@ -592,9 +697,9 @@ object CourseProgression {
         "reading" to listOf(
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Đọc Tab 6 dây Guitar",
-                subtitle = "Hiểu 6 dòng dây & vị trí phím trên cần đàn",
-                handTitle = "Đối chiếu Tab trên bàn tay 3D",
+                title = localized("Đọc Tab 6 dây Guitar", "Read six-string TAB"),
+                subtitle = localized("Hiểu 6 dòng dây & vị trí phím trên cần đàn", "Match the lines to strings and frets"),
+                handTitle = localized("Đối chiếu Tab trên bàn tay 3D", "Match TAB to the 3D hand"),
                 chords = emptyList(),
                 handLessonId = "fret-1234",
                 itemIds = listOf("th-tab", "q-tab-1"),
@@ -602,9 +707,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Trường độ & Đếm nhịp",
-                subtitle = "Nốt tròn, trắng, đen, đơn & giữ nhịp đều",
-                handTitle = "Giữ nhịp quạt 4 phách",
+                title = localized("Trường độ & Đếm nhịp", "Note duration and counting"),
+                subtitle = localized("Nốt tròn, trắng, đen, đơn & giữ nhịp đều", "Whole, half, quarter and eighth notes"),
+                handTitle = localized("Giữ nhịp quạt 4 phách", "Strum four steady beats"),
                 chords = listOf("Em", "Am"),
                 handLessonId = "strum-em-am-quarters",
                 itemIds = listOf("th-rhythm", "q-rhythm-1"),
@@ -612,9 +717,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Khuông nhạc & Khóa Sol",
-                subtitle = "Đọc nốt trên 5 dòng kẻ & chuyển sang Tab",
-                handTitle = "Vị trí nốt khuông nhạc phím 0–3",
+                title = localized("Khuông nhạc & Khóa Sol", "Staff and treble clef"),
+                subtitle = localized("Đọc nốt trên 5 dòng kẻ & chuyển sang Tab", "Read staff notes and find them on TAB"),
+                handTitle = localized("Vị trí nốt khuông nhạc phím 0–3", "Staff notes on frets 0–3"),
                 chords = emptyList(),
                 handLessonId = "notes-s1",
                 itemIds = listOf("th-staff", "q-staff-1", "q-staff-tab"),
@@ -622,9 +727,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Tổng hợp Đọc nhạc nâng cao",
-                subtitle = "Phối hợp Tab, cao độ, nhịp & hợp âm",
-                handTitle = "Ôn lại nốt & hợp âm tổng hợp",
+                title = localized("Tổng hợp Đọc nhạc nâng cao", "Advanced sight-reading"),
+                subtitle = localized("Phối hợp Tab, cao độ, nhịp & hợp âm", "Combine TAB, pitch, rhythm and chords"),
+                handTitle = localized("Ôn lại nốt & hợp âm tổng hợp", "Review notes and chords"),
                 chords = listOf("C", "G", "D", "Am"),
                 handLessonId = "song-ode-to-joy",
                 itemIds = listOf("q-final-mix"),
@@ -634,9 +739,9 @@ object CourseProgression {
         "songs" to listOf(
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Đêm Giao Thừa Tết Tây & Năm Mới",
-                subtitle = "Auld Lang Syne, Hành Khúc Năm Mới Radetzky & Pháo Hoa Giao Thừa",
-                handTitle = "Thế tay giai điệu Giao Thừa Tết Tây",
+                title = localized("Đêm Giao Thừa Tết Tây & Năm Mới", "New Year melodies"),
+                subtitle = localized("Auld Lang Syne, Hành Khúc Năm Mới Radetzky & Pháo Hoa Giao Thừa", "Auld Lang Syne, Radetzky March and New Year fireworks"),
+                handTitle = localized("Thế tay giai điệu Giao Thừa Tết Tây", "New Year melody positions"),
                 chords = listOf("C", "G", "D", "Am"),
                 handLessonId = "song-radetzky-new-year",
                 itemIds = listOf("song-auld-lang-syne", "song-radetzky-new-year", "song-handel-fireworks"),
@@ -644,9 +749,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Dân ca Quan họ & Bắc Bộ",
+                title = localized("Dân ca Quan họ & Bắc Bộ", "Folk songs from northern Vietnam"),
                 subtitle = "Bèo Dạt Mây Trôi, Trống Cơm & Cây Trúc Xinh",
-                handTitle = "Thế tay ngũ cung Dân ca Bắc Bộ",
+                handTitle = localized("Thế tay ngũ cung Dân ca Bắc Bộ", "Northern pentatonic patterns"),
                 chords = listOf("C", "Am", "Dm", "G"),
                 handLessonId = "song-beo-dat-may-troi",
                 itemIds = listOf("song-beo-dat-may-troi", "song-trong-com", "song-cay-truc-xinh"),
@@ -654,9 +759,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Dân ca Nam Bộ & Hội Xuân",
+                title = localized("Dân ca Nam Bộ & Hội Xuân", "Southern folk and spring festivals"),
                 subtitle = "Lý Cây Bông, Lý Ngựa Ô & Khúc Hội Xuân",
-                handTitle = "Thế tay rộn ràng Dân ca & Khúc Hội Xuân",
+                handTitle = localized("Thế tay rộn ràng Dân ca & Khúc Hội Xuân", "Festival folk fingerings"),
                 chords = listOf("C", "G", "Am", "F"),
                 handLessonId = "song-tet-hoi-xuan",
                 itemIds = listOf("song-ly-cay-bong", "song-ly-ngua-o", "song-tet-hoi-xuan"),
@@ -664,9 +769,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Giai điệu nhập môn",
+                title = localized("Giai điệu nhập môn", "First melodies"),
                 subtitle = "Ode to Joy, Twinkle & Jingle Bells",
-                handTitle = "Đặt tay giai điệu đơn giản phím 0–3",
+                handTitle = localized("Đặt tay giai điệu đơn giản phím 0–3", "Simple tunes on frets 0–3"),
                 chords = listOf("C", "G"),
                 handLessonId = "song-ode-to-joy",
                 itemIds = listOf("song-ode-to-joy", "song-twinkle", "song-jingle-bells"),
@@ -674,9 +779,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Ca khúc lễ hội & Vũ khúc Xuân",
+                title = localized("Ca khúc lễ hội & Vũ khúc Xuân", "Festive songs and spring dances"),
                 subtitle = "The First Noel, Happy Birthday & Valse Strauss",
-                handTitle = "Vị trí ngón tay thế bấm đầu & nhịp 3/4",
+                handTitle = localized("Vị trí ngón tay thế bấm đầu & nhịp 3/4", "First position and 3/4 time"),
                 chords = listOf("G", "C", "D"),
                 handLessonId = "song-first-noel",
                 itemIds = listOf("song-first-noel", "song-happy-birthday", "song-strauss-spring-waltz"),
@@ -684,9 +789,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ELEMENTARY,
-                title = "Ballad dịu êm & Thánh ca",
+                title = localized("Ballad dịu êm & Thánh ca", "Ballads and hymns"),
                 subtitle = "Brahms' Lullaby, Amazing Grace & Silent Night",
-                handTitle = "Đệm & rải hợp âm G – C – D – A7",
+                handTitle = localized("Đệm & rải hợp âm G – C – D – A7", "Strum and pick G, C, D and A7"),
                 chords = listOf("G", "C", "D", "A7"),
                 handLessonId = "song-amazing-grace",
                 itemIds = listOf("song-brahms-lullaby", "song-amazing-grace", "song-silent-night"),
@@ -694,7 +799,7 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Canon & Dân ca Folk Mỹ",
+                title = localized("Canon & Dân ca Folk Mỹ", "Canon and American folk"),
                 subtitle = "Canon in D & House of the Rising Sun",
                 handTitle = "Arpeggio Canon & Am–C–D–F",
                 chords = listOf("Am", "C", "D", "F"),
@@ -704,9 +809,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.INTERMEDIATE,
-                title = "Dân ca Anh & Ireland",
+                title = localized("Dân ca Anh & Ireland", "English and Irish folk"),
                 subtitle = "Greensleeves, Scarborough Fair & Londonderry Air",
-                handTitle = "Thế tay dân ca cổ điển",
+                handTitle = localized("Thế tay dân ca cổ điển", "Classic folk fingerings"),
                 chords = listOf("Am", "G", "C", "Em"),
                 handLessonId = "song-greensleeves",
                 itemIds = listOf("song-greensleeves", "song-scarborough-fair", "song-londonderry-air"),
@@ -714,9 +819,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Kiệt tác Vivaldi, Bach & Beethoven",
-                subtitle = "Mùa Xuân Vivaldi, Minuet in G & Für Elise",
-                handTitle = "Thế bấm Vivaldi, Minuet in G & Für Elise",
+                title = localized("Kiệt tác Vivaldi, Bach & Beethoven", "Vivaldi, Bach and Beethoven"),
+                subtitle = localized("Mùa Xuân Vivaldi, Minuet in G & Für Elise", "Spring, Minuet in G and Für Elise"),
+                handTitle = localized("Thế bấm Vivaldi, Minuet in G & Für Elise", "Classical fingerings for three pieces"),
                 chords = listOf("G", "D", "Am", "E7"),
                 handLessonId = "song-fur-elise",
                 itemIds = listOf("song-vivaldi-spring", "song-minuet-in-g", "song-fur-elise"),
@@ -724,9 +829,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Guitar cổ điển Tây Ban Nha",
+                title = localized("Guitar cổ điển Tây Ban Nha", "Spanish classical guitar"),
                 subtitle = "Lágrima, Adelita & Romance",
-                handTitle = "Thế tay cổ điển Tây Ban Nha",
+                handTitle = localized("Thế tay cổ điển Tây Ban Nha", "Spanish guitar fingerings"),
                 chords = listOf("Em", "B7", "G"),
                 handLessonId = "song-lagrima",
                 itemIds = listOf("song-lagrima", "song-adelita", "song-romance-intro"),
@@ -736,9 +841,9 @@ object CourseProgression {
         "lead-barre" to listOf(
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Chinh phục F chặn",
-                subtitle = "Vòng Pop F·chặn – C – Am – G chắc tiếng",
-                handTitle = "Đặt ngón chặn phím 1 với F·chặn",
+                title = localized("Chinh phục F chặn", "Master the F barre"),
+                subtitle = localized("Vòng Pop F·chặn – C – Am – G chắc tiếng", "Clean changes · F–C–Am–G"),
+                handTitle = localized("Đặt ngón chặn phím 1 với F·chặn", "Barre across fret one"),
                 chords = listOf("F·chặn", "C", "Am", "G"),
                 handLessonId = "barre-f-c-am-g",
                 itemIds = listOf("th-barre-power", "barre-f-c-am-g"),
@@ -746,9 +851,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Bm phím 2 & Hợp âm mở rộng",
-                subtitle = "Làm chủ Bm, F#m, B7 & Cadd9",
-                handTitle = "Thế bấm Bm, F#m, B7 & Cadd9",
+                title = localized("Bm phím 2 & Hợp âm mở rộng", "Bm and extended chords"),
+                subtitle = localized("Làm chủ Bm, F#m, B7 & Cadd9", "Master Bm, F#m, B7 and Cadd9"),
+                handTitle = localized("Thế bấm Bm, F#m, B7 & Cadd9", "Bm, F#m, B7 and Cadd9 shapes"),
                 chords = listOf("Bm", "F#m", "B7", "Cadd9"),
                 handLessonId = "barre-bm-g-d-a",
                 itemIds = listOf("barre-bm-g-d-a", "q-barre-lead"),
@@ -756,9 +861,9 @@ object CourseProgression {
             ),
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
-                title = "Âm giai C Trưởng & Am Pentatonic",
-                subtitle = "Di chuyển ngón linh hoạt ở hộp phím 5",
-                handTitle = "Đặt tay hộp phím 5 Am Pentatonic",
+                title = localized("Âm giai C Trưởng & Am Pentatonic", "C major and Am pentatonic"),
+                subtitle = localized("Di chuyển ngón linh hoạt ở hộp phím 5", "Move freely around fifth position"),
+                handTitle = localized("Đặt tay hộp phím 5 Am Pentatonic", "Am pentatonic in fifth position"),
                 chords = listOf("Am", "C"),
                 handLessonId = "scale-am-pentatonic",
                 itemIds = listOf("th-pentatonic-box", "scale-am-pentatonic", "scale-c-major-open"),
@@ -767,8 +872,8 @@ object CourseProgression {
             Blueprint(
                 tier = DifficultyTier.ADVANCED,
                 title = "Riff Blues & Solo Pentatonic",
-                subtitle = "Câu solo kết hợp nốt blue & bass A",
-                handTitle = "Thế tay Solo Blues phím 5–8",
+                subtitle = localized("Câu solo kết hợp nốt blue & bass A", "Blue notes over an A bass"),
+                handTitle = localized("Thế tay Solo Blues phím 5–8", "Blues solo on frets 5–8"),
                 chords = listOf("Am", "D", "E7"),
                 handLessonId = "lead-blues-riff",
                 itemIds = listOf("lead-blues-riff"),
@@ -915,7 +1020,7 @@ object CourseProgression {
         priorReview: List<String>,
         curriculum: Curriculum
     ): SubLesson {
-        val firstTitle = itemIds.firstOrNull()?.let { curriculum.item(it)?.title } ?: "Bài $index"
+        val firstTitle = itemIds.firstOrNull()?.let { curriculum.item(it)?.title } ?: localized("Bài $index", "Lesson $index")
         val uniqueChords = linkedSetOf<String>()
         for (id in itemIds) {
             val lesson = curriculum.lesson(id) ?: continue
@@ -925,7 +1030,7 @@ object CourseProgression {
         }
         val handLesson = itemIds.firstOrNull { curriculum.lesson(it) != null }
         val exercises = buildExercises(
-            handTitle = "Thế tay 3D: $firstTitle",
+            handTitle = localized("Thế tay 3D: $firstTitle", "3D fingering · $firstTitle"),
             chords = uniqueChords.take(4),
             handLessonId = handLesson,
             itemIds = itemIds,
@@ -940,7 +1045,7 @@ object CourseProgression {
             indexInUnit = index,
             tier = tier,
             title = firstTitle,
-            subtitle = "${exercises.size} bước học & ôn tập",
+            subtitle = localized("${exercises.size} bước học & ôn tập", "${exercises.size} practice and review steps"),
             coverSpec = coverSpec,
             primaryItemIds = itemIds,
             exercises = exercises

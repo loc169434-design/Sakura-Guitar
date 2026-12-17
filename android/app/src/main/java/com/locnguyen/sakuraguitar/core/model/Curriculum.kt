@@ -3,6 +3,7 @@ package com.locnguyen.sakuraguitar.core.model
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 data class Curriculum(
     val schemaVersion: Int,
@@ -13,7 +14,8 @@ data class Curriculum(
     val units: List<CourseUnit>,
     val stages: List<ProgramStage>,
     val placement: PlacementBank,
-    val invalidLessonIds: List<String> = emptyList()
+    val invalidLessonIds: List<String> = emptyList(),
+    val chordLabels: Map<String, String> = emptyMap()
 ) {
     private val chordByName: Map<String, ChordShape> by lazy { chords.associateBy { it.name } }
     private val lessonById: Map<String, GuitarLesson> by lazy { lessons.associateBy { it.id } }
@@ -22,6 +24,8 @@ data class Curriculum(
     private val unitById: Map<String, CourseUnit> by lazy { units.associateBy { it.id } }
 
     fun chord(name: String): ChordShape? = chordByName[name]
+
+    fun chordDisplayName(name: String): String = chordLabels[name] ?: name
 
     fun lesson(id: String): GuitarLesson? = lessonById[id]
 
@@ -40,17 +44,24 @@ data class Curriculum(
 
     companion object {
         const val ASSET_FILE_NAME = "guitar-curriculum.json"
+        private const val ENGLISH_ASSET_FILE_NAME = "guitar-curriculum-en.json"
 
         fun loadFromAssets(context: Context): Curriculum {
             val jsonText = context.assets.open(ASSET_FILE_NAME).bufferedReader(Charsets.UTF_8).use {
                 it.readText()
             }
-            return loadFromJson(jsonText)
+            val language = context.resources.configuration.locales[0]?.language ?: Locale.getDefault().language
+            val overlay = if (language == "vi") null else runCatching {
+                context.assets.open(ENGLISH_ASSET_FILE_NAME).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            }.getOrNull()
+            return loadFromJson(jsonText, overlay)
         }
 
-        fun loadFromJson(jsonText: String): Curriculum {
+        fun loadFromJson(jsonText: String, englishOverlay: String? = null): Curriculum {
             val root = JSONObject(jsonText)
+            val chordLabels = applyEnglishOverlay(root, englishOverlay)
             val schemaVersion = root.optInt("schemaVersion", 2)
+            require(schemaVersion in 1..3) { "Unsupported curriculum version $schemaVersion" }
 
             val chords = root.optJSONArray("chords").mapObjects { obj ->
                 val fretsArr = obj.getJSONArray("frets")
@@ -159,8 +170,58 @@ data class Curriculum(
                 units = units,
                 stages = stages,
                 placement = placement,
-                invalidLessonIds = invalidIds
+                invalidLessonIds = invalidIds,
+                chordLabels = chordLabels
             )
+        }
+
+        /** Apply display text only. IDs, chord symbols, musical events and grading data stay intact. */
+        private fun applyEnglishOverlay(root: JSONObject, json: String?): Map<String, String> {
+            val patch = json?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return emptyMap()
+            if (patch.optInt("schemaVersion") != 1 || patch.optString("locale") != "en") return emptyMap()
+            val sections = mapOf(
+                "lessons" to listOf("title", "detail", "coaching"),
+                "theory" to listOf("title"), "drills" to listOf("title"),
+                "units" to listOf("title"), "stages" to listOf("title")
+            )
+            for ((section, fields) in sections) {
+                val rows = root.optJSONArray(section) ?: continue
+                val translations = patch.optJSONObject(section) ?: continue
+                for (i in 0 until rows.length()) {
+                    val row = rows.optJSONObject(i) ?: continue
+                    val id = if (section == "stages") row.optInt("index").toString() else row.optString("id")
+                    val translated = translations.optJSONObject(id) ?: continue
+                    for (field in fields) {
+                        (translated.opt(field) as? String)?.takeIf { it.isNotEmpty() }?.let { row.put(field, it) }
+                    }
+                    if (section == "lessons") {
+                        val credit = row.optJSONObject("credit")
+                        val translatedCredit = translated.optJSONObject("credit")
+                        if (credit != null && translatedCredit != null) {
+                            for (field in listOf("title", "composer", "artist", "eraNote")) {
+                                val text = translatedCredit.opt(field) as? String
+                                if (credit.has(field) && !text.isNullOrEmpty()) credit.put(field, text)
+                            }
+                        }
+                    }
+                    if (section == "theory") {
+                        val slides = row.optJSONArray("slides")
+                        val captions = translated.optJSONArray("captions")
+                        if (slides != null && captions != null && slides.length() == captions.length()) {
+                            for (s in 0 until slides.length()) {
+                                val text = captions.opt(s) as? String
+                                if (!text.isNullOrEmpty()) slides.optJSONObject(s)?.put("caption", text)
+                            }
+                        }
+                    }
+                }
+            }
+            val names = root.optJSONArray("chords").mapObjects { it.getString("name") }.toSet()
+            val labels = patch.optJSONObject("chords") ?: return emptyMap()
+            return names.mapNotNull { name ->
+                val label = labels.optJSONObject(name)?.opt("displayName") as? String
+                label?.takeIf { it.isNotEmpty() }?.let { name to it }
+            }.toMap()
         }
 
         private fun parseLesson(obj: JSONObject): GuitarLesson {
@@ -170,7 +231,10 @@ data class Curriculum(
                         string = nObj.getInt("string"),
                         fret = nObj.getInt("fret"),
                         finger = nObj.optNullableInt("finger"),
-                        pluck = nObj.optNullableString("pluck")
+                        pluck = nObj.optNullableString("pluck"),
+                        technique = nObj.optNullableString("technique")?.let { value ->
+                            TabTechnique.fromWire(value) ?: error("Unknown TAB technique: $value")
+                        }
                     )
                 }
                 TabEvent(
@@ -210,7 +274,8 @@ data class Curriculum(
                 skills = obj.optJSONArray("skills")?.toStringList() ?: emptyList(),
                 stage = obj.optInt("stage", 1),
                 style = obj.optNullableString("style"),
-                credit = credit
+                credit = credit,
+                schemaVersion = obj.optInt("schemaVersion", 1)
             )
         }
 
