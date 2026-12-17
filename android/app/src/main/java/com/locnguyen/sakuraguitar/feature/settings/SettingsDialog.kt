@@ -3,6 +3,11 @@ package com.locnguyen.sakuraguitar.feature.settings
 import com.locnguyen.sakuraguitar.ui.localized
 import com.locnguyen.sakuraguitar.ui.SakuraIcon
 import com.locnguyen.sakuraguitar.ui.SakuraIconName
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.semantics.Role
+import com.locnguyen.sakuraguitar.ui.HighwayTheme
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -306,6 +311,37 @@ fun SettingsDialog(
                                                 labelFor = { it.shortTitle },
                                                 onSelect = onUiModeChange
                                             )
+                                        }
+                                    }
+
+                                    SettingSectionBox(title = localized("Nền đường đàn 3D", "3D fretboard background")) {
+                                        var theme by remember(context) { mutableStateOf(HighwayTheme.load(context)) }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            HighwayTheme.entries.forEach { option ->
+                                                val selected = option == theme
+                                                val shape = RoundedCornerShape(10.dp)
+                                                Column(
+                                                    modifier = Modifier.weight(1f).clip(shape)
+                                                        .selectable(selected, role = Role.RadioButton) {
+                                                            theme = option
+                                                            option.save(context)
+                                                        },
+                                                    horizontalAlignment = Alignment.CenterHorizontally
+                                                ) {
+                                                    Box(
+                                                        Modifier.fillMaxWidth().size(40.dp)
+                                                            .background(Brush.verticalGradient(option.sky), shape)
+                                                            .border(if (selected) 2.dp else 1.dp,
+                                                                if (selected) GuitarTheme.ink else GuitarTheme.border, shape),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        if (selected) SakuraIcon(name = SakuraIconName.Check,
+                                                            tint = option.ink, size = 18.dp)
+                                                    }
+                                                    Text(option.title, color = GuitarTheme.ink, fontSize = 12.sp,
+                                                        modifier = Modifier.padding(vertical = 4.dp))
+                                                }
+                                            }
                                         }
                                     }
 

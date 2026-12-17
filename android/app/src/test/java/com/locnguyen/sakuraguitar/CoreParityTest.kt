@@ -93,6 +93,27 @@ class CoreParityTest {
     }
 
     @Test
+    fun playAlong_everyLessonCountsEachPlayableEventOnce() {
+        for (lesson in curriculum.lessons) {
+            val track = PlayTrack(lesson)
+            val scorer = PlayAlongScorer(track)
+            val targets = lesson.events.count { event -> event.notes.any { !it.isMuted } }
+            scorer.advance(Double.MAX_VALUE)
+            assertEquals(lesson.title, targets, scorer.summary().miss)
+            scorer.reset()
+            for (note in track.notes) {
+                if (note.id in scorer.results) continue
+                val bins = note.chordId?.let { id ->
+                    List(12) { if (it in track.chords.getValue(id).pitchClasses) 1f else 0f }
+                }
+                val hit = scorer.input(scorer.songTimeForBeat(note.beat), note.midi, true, bins)
+                assertEquals("${lesson.title} at ${note.beat}", HitGrade.PERFECT, hit?.grade)
+            }
+            assertEquals(lesson.title, targets, scorer.summary().perfect)
+        }
+    }
+
+    @Test
     fun curriculum_loadFromSyncedJson_parsesSongsChordsUnitsAndPortraits() {
         assertEquals(2, curriculum.schemaVersion)
         assertTrue("Expected zero invalid lessons, got ${curriculum.invalidLessonIds}", curriculum.invalidLessonIds.isEmpty())

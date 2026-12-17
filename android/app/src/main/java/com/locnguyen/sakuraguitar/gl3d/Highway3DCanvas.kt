@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableDoubleStateOf
-import androidx.compose.runtime.mutableStateListOf
+import com.locnguyen.sakuraguitar.ui.HighwayTheme
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,7 +34,6 @@ import com.locnguyen.sakuraguitar.ui.GuitarTheme
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.ceil
-import kotlin.math.cos
 import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.max
@@ -46,8 +45,6 @@ private const val DEFAULT_HIT_X_FRACTION = 0.24f
 private const val DEFAULT_BOARD_TOP_FRACTION = 0.36f
 private const val DEFAULT_BOARD_BOTTOM_FRACTION = 0.83f
 private const val DEFAULT_FAR_SCALE = 0.84f
-private const val PARTICLE_LIFETIME_SEC = 0.60
-private const val JUDGEMENT_LIFETIME_SEC = 0.70
 private const val LANE_FLASH_DURATION_SEC = 0.28
 private const val STRING_VIBRATION_DURATION_SEC = 0.32
 private const val HIT_PULSE_DURATION_SEC = 0.18
@@ -334,21 +331,6 @@ private data class HitLineEndpoints(
     val bottom: Offset
 )
 
-private data class HighwayParticle(
-    val string: Int,
-    val velocityDpX: Float,
-    val velocityDpY: Float,
-    val color: Color,
-    val createdAtSec: Double
-)
-
-private data class HighwayJudgement(
-    val text: String,
-    val color: Color,
-    val string: Int,
-    val createdAtSec: Double
-)
-
 private class BoardSlab(
     val farLeft: Float,
     val farRight: Float,
@@ -372,10 +354,6 @@ private class HighwayTextPaints {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
         textAlign = Paint.Align.CENTER
     }
-    val judgementPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = Typeface.create("sans-serif", Typeface.BOLD)
-        textAlign = Paint.Align.CENTER
-    }
     val capoBadgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = Typeface.create("sans-serif", Typeface.BOLD)
         textAlign = Paint.Align.LEFT
@@ -393,7 +371,9 @@ fun Highway3DCanvas(
     problemFlashToken: Int = 0,
     modifier: Modifier = Modifier,
     isPaused: Boolean = false,
-    shouldShowMinimap: Boolean = true
+    shouldShowMinimap: Boolean = true,
+    theme: HighwayTheme = HighwayTheme.MEADOW,
+    barOffset: Int = 0
 ) {
     val groups = remember(track) { HighwayLayout.groups(track) }
     val groupBeats = remember(groups) { DoubleArray(groups.size) { groups[it].beat } }
@@ -410,8 +390,6 @@ fun Highway3DCanvas(
     var lastBeatMoveSec by remember { mutableDoubleStateOf(0.0) }
 
     val seenResults = remember(track) { HashMap<Int, HitGrade>() }
-    val particles = remember(track) { mutableStateListOf<HighwayParticle>() }
-    val judgements = remember(track) { mutableStateListOf<HighwayJudgement>() }
     val laneFlashes = remember(track) { mutableStateMapOf<Int, Double>() }
     val stringVibrations = remember(track) { mutableStateMapOf<Int, Double>() }
 
@@ -426,9 +404,7 @@ fun Highway3DCanvas(
                 nowSec = (nanos - baseNanos) * 1e-9
             }
             if (isPaused) {
-                val hasActiveEffects = particles.any { nowSec - it.createdAtSec < PARTICLE_LIFETIME_SEC } ||
-                    judgements.any { nowSec - it.createdAtSec < JUDGEMENT_LIFETIME_SEC } ||
-                    laneFlashes.values.any { nowSec - it < LANE_FLASH_DURATION_SEC } ||
+                val hasActiveEffects = laneFlashes.values.any { nowSec - it < LANE_FLASH_DURATION_SEC } ||
                     stringVibrations.values.any { nowSec - it < STRING_VIBRATION_DURATION_SEC }
                 if (!hasActiveEffects) {
                     break
@@ -451,78 +427,18 @@ fun Highway3DCanvas(
         }
     }
 
-    // Spawn hit sparkles, string standing-wave vibrations, miss flashes, and Vietnamese judgements
+    // Each plucked string contributes to a single short pulse along the hit line.
     LaunchedEffect(results, track) {
         if (results.isEmpty()) {
             seenResults.clear()
-            particles.clear()
-            judgements.clear()
             laneFlashes.clear()
             stringVibrations.clear()
-            return@LaunchedEffect
         }
-
-        val timestamp = nowSec
-        val newlyGraded = ArrayList<Pair<PlayNote, HitGrade>>()
-        for ((noteId, grade) in results) {
-            if (seenResults[noteId] != grade) {
-                seenResults[noteId] = grade
-                noteById[noteId]?.let { note -> newlyGraded.add(note to grade) }
-            }
-        }
-        if (newlyGraded.isEmpty()) return@LaunchedEffect
-
-        // Prune expired effects to keep lists compact
-        particles.removeAll { timestamp - it.createdAtSec >= PARTICLE_LIFETIME_SEC }
-        judgements.removeAll { timestamp - it.createdAtSec >= JUDGEMENT_LIFETIME_SEC }
-
-        val emittedChordJudgements = HashSet<Int>()
-        for ((idx, pair) in newlyGraded.withIndex()) {
-            val (note, grade) = pair
-            val str = note.string.coerceIn(1, 6)
-            when (grade) {
-                HitGrade.PERFECT, HitGrade.GOOD -> {
-                    stringVibrations[str] = timestamp
-                    val sparkleColor = if (grade == HitGrade.PERFECT) {
-                        GuitarTheme.starGold
-                    } else {
-                        GuitarTheme.primary
-                    }
-                    for (k in 0 until 4) {
-                        val angle = (-PI * 0.82 + (PI * 0.64) * ((k + (idx % 2) * 0.5) / 3.5))
-                        val speed = 68f + (k * 22f)
-                        particles.add(
-                            HighwayParticle(
-                                string = str,
-                                velocityDpX = (cos(angle) * speed).toFloat(),
-                                velocityDpY = (sin(angle) * speed - 42f).toFloat(),
-                                color = if (k % 2 == 0) sparkleColor else Color.White,
-                                createdAtSec = timestamp
-                            )
-                        )
-                    }
-                }
-                HitGrade.MISS -> {
-                    laneFlashes[str] = timestamp
-                }
-            }
-
-            val groupKey = note.chordId ?: (-10_000 - note.id)
-            if (emittedChordJudgements.add(groupKey)) {
-                val (label, pillTint) = when (grade) {
-                    HitGrade.PERFECT -> localized("Tuyệt!", "Perfect!") to GuitarTheme.mint
-                    HitGrade.GOOD -> localized("Tốt!", "Good!") to GuitarTheme.oceanBlue
-                    HitGrade.MISS -> localized("Trượt", "Miss") to GuitarTheme.coralRose
-                }
-                judgements.add(
-                    HighwayJudgement(
-                        text = label,
-                        color = pillTint,
-                        string = str,
-                        createdAtSec = timestamp
-                    )
-                )
-            }
+        for ((id, grade) in results) {
+            if (seenResults.put(id, grade) == grade) continue
+            val string = noteById[id]?.string ?: continue
+            if (grade == HitGrade.MISS) laneFlashes[string] = nowSec
+            else stringVibrations[string] = nowSec
         }
     }
 
@@ -557,11 +473,13 @@ fun Highway3DCanvas(
         )
         val visibleBeats = ((size.width - proj.hitX) / (proj.farScale * pxPerBeat)).toDouble() + 1.5
 
-        drawSunnyMeadowSky(proj = proj, nowSec = nowSec)
+        drawSky(proj, nowSec, theme)
         val slab = drawRosewoodFretboardSlab(proj = proj, combo = combo, nowSec = nowSec)
         drawBeatAndBarLines(
             proj = proj,
             beatsPerBar = track.beatsPerBar,
+            barOffset = barOffset,
+            labelColor = theme.ink,
             currentBeat = currentBeat,
             visibleBeats = visibleBeats,
             slab = slab,
@@ -614,20 +532,11 @@ fun Highway3DCanvas(
                 slab = slab
             )
         }
-        drawParticlesAndJudgements(
-            particles = particles,
-            judgements = judgements,
-            currentBeat = currentBeat,
-            nowSec = nowSec,
-            proj = proj,
-            slab = slab,
-            paints = textPaints
-        )
     }
 }
 
 // -----------------------------------------------------------------------------
-// Sky Band Layout (Top HUD Floor < Judgement Pill < "Ô nhịp N" < String-1 Caps)
+// Bar labels below the feedback row
 // -----------------------------------------------------------------------------
 
 private fun highestBlockTopY(proj: HighwayProjection, density: Float): Float {
@@ -765,14 +674,10 @@ private fun fitChordLabelTextSizePx(
 // Stage & Fretboard Rendering
 // -----------------------------------------------------------------------------
 
-private fun DrawScope.drawSunnyMeadowSky(proj: HighwayProjection, nowSec: Double) {
+private fun DrawScope.drawSky(proj: HighwayProjection, nowSec: Double, theme: HighwayTheme) {
     drawRect(
         brush = Brush.verticalGradient(
-            colors = listOf(
-                GuitarTheme.meadowTop,
-                GuitarTheme.meadowMid,
-                GuitarTheme.meadowBottom
-            ),
+            colors = theme.sky,
             startY = 0f,
             endY = size.height
         ),
@@ -786,7 +691,7 @@ private fun DrawScope.drawSunnyMeadowSky(proj: HighwayProjection, nowSec: Double
         brush = Brush.verticalGradient(
             colors = listOf(
                 Color.Transparent,
-                Color.White.copy(alpha = 0.28f),
+                Color.White.copy(alpha = if (theme == HighwayTheme.NIGHT) 0.08f else 0.28f),
                 Color.Transparent
             ),
             startY = horizonY - glowHalf,
@@ -923,6 +828,8 @@ private fun DrawScope.drawRosewoodFretboardSlab(
 }
 
 private fun DrawScope.drawBeatAndBarLines(
+    barOffset: Int,
+    labelColor: Color,
     proj: HighwayProjection,
     beatsPerBar: Double,
     currentBeat: Double,
@@ -937,7 +844,7 @@ private fun DrawScope.drawBeatAndBarLines(
     val labelCenterY = barLabelCenterY(proj, d)
 
     paints.barPaint.textSize = 11f * d
-    paints.barPaint.color = GuitarTheme.ink.copy(alpha = 0.72f).toArgb()
+    paints.barPaint.color = labelColor.toArgb()
     val barTextShift = (paints.barPaint.descent() + paints.barPaint.ascent()) * 0.5f
 
     for (beatIdx in firstBeat..lastBeat) {
@@ -973,7 +880,7 @@ private fun DrawScope.drawBeatAndBarLines(
         )
 
         if (isBar) {
-            val barNumber = beatIdx / bpb + 1
+            val barNumber = barOffset + beatIdx / bpb + 1
             drawContext.canvas.nativeCanvas.drawText(
                 localized("Ô nhịp $barNumber", "Bar $barNumber"),
                 xTop + 5f * d,
@@ -1259,8 +1166,8 @@ private fun DrawScope.drawHighwayBlocks(
         val fillColor: Color
         val alpha: Float
         when (grade) {
-            HitGrade.PERFECT, HitGrade.GOOD -> {
-                fillColor = GuitarTheme.mint
+            HitGrade.PERFECT, HitGrade.GOOD, HitGrade.NEAR_MISS -> {
+                fillColor = if (grade == HitGrade.NEAR_MISS) GuitarTheme.tangerine else GuitarTheme.mint
                 val past = max(0.0, currentBeat - group.beat).toFloat()
                 alpha = max(0.18f, 1.0f - past * 0.85f)
             }
@@ -1850,7 +1757,7 @@ private fun DrawScope.drawFutureArcsAndBouncingBall(
 }
 
 // -----------------------------------------------------------------------------
-// Bottom Minimap & Sky-Tier Particles / Judgements
+// Bottom minimap
 // -----------------------------------------------------------------------------
 
 private fun DrawScope.drawMinimap(
@@ -1900,6 +1807,7 @@ private fun DrawScope.drawMinimap(
         val grade = group.noteIds.firstOrNull()?.let { results[it] }
         val tickColor = when (grade) {
             HitGrade.PERFECT, HitGrade.GOOD -> GuitarTheme.mint
+            HitGrade.NEAR_MISS -> GuitarTheme.tangerine
             HitGrade.MISS -> Color.Gray.copy(alpha = 0.55f)
             null -> HIGHWAY_LANE_COLORS[group.colorIndex % HIGHWAY_LANE_COLORS.size]
         }
@@ -1918,97 +1826,4 @@ private fun DrawScope.drawMinimap(
         size = Size(6f * d, barH + 8f * d),
         cornerRadius = CornerRadius(3f * d, 3f * d)
     )
-}
-
-private fun DrawScope.drawParticlesAndJudgements(
-    particles: List<HighwayParticle>,
-    judgements: List<HighwayJudgement>,
-    currentBeat: Double,
-    nowSec: Double,
-    proj: HighwayProjection,
-    slab: BoardSlab,
-    paints: HighwayTextPaints
-) {
-    val d = density
-    val hitEndpoints = hitLineEndpoints(proj = proj, currentBeat = currentBeat, slab = slab)
-    val hitSpanY = max(1f, hitEndpoints.bottom.y - hitEndpoints.top.y)
-
-    for (p in particles) {
-        val dt = nowSec - p.createdAtSec
-        if (dt < 0.0 || dt >= PARTICLE_LIFETIME_SEC) continue
-        val progress = (dt / PARTICLE_LIFETIME_SEC).toFloat()
-        val stringY = proj.laneYForString(p.string)
-        val u = (stringY - hitEndpoints.top.y) / hitSpanY
-        val hitXAtString = hitEndpoints.top.x + (hitEndpoints.bottom.x - hitEndpoints.top.x) * u
-        val s = proj.scaleForString(p.string)
-        val lift = 10f * d * s
-        val dtF = dt.toFloat()
-        val px = hitXAtString + p.velocityDpX * d * dtF * s
-        val py = (stringY - lift) + p.velocityDpY * d * dtF * s + (120f * d * dtF * dtF)
-        val r = 4.5f * d * (1f - progress) * s
-        if (r > 0.2f) {
-            drawCircle(
-                color = p.color.copy(alpha = (1f - progress).coerceIn(0f, 1f)),
-                radius = r,
-                center = Offset(px, py)
-            )
-        }
-    }
-
-    // Render ONLY the latest active judgement pill in a dedicated sky band strictly
-    // between the top HUD floor and the "Ô nhịp N" bar label row — zero overlap with either!
-    val latestJudgement = judgements.lastOrNull {
-        val dt = nowSec - it.createdAtSec
-        dt >= 0.0 && dt < JUDGEMENT_LIFETIME_SEC
-    }
-    if (latestJudgement != null) {
-        val dt = nowSec - latestJudgement.createdAtSec
-        val fadeProgress = max(0.0, (dt - 0.30) / 0.40)
-        val alpha = (1.0 - fadeProgress * fadeProgress).toFloat().coerceIn(0f, 1f)
-
-        val isShortStage = size.height < 460f * d
-        val isMediumStage = size.height < 500f * d
-        val pillW = 82f * d
-        val pillH = (if (isShortStage) 24f else 26f) * d
-        val halfH = pillH * 0.5f
-        val hudFloorY = (if (isMediumStage) 52f else 80f) * d
-        val barLabelTopY = barLabelCenterY(proj, d) - 8f * d
-
-        val minCenterY = hudFloorY + halfH + 2f * d
-        val maxCenterY = max(minCenterY, barLabelTopY - halfH - 4f * d)
-        val startY = min(maxCenterY, barLabelTopY - halfH - (if (isMediumStage) 5f else 14f) * d)
-        val drift = (if (isMediumStage) 9f else 14f) * d
-        val y = max(minCenterY, startY - (dt.toFloat() / JUDGEMENT_LIFETIME_SEC.toFloat()) * drift)
-
-        val minPillX = 72f * d + pillW * 0.5f
-        val maxPillX = max(minPillX, size.width - 180f * d)
-        val x = (hitEndpoints.top.x + 20f * d).coerceIn(minPillX, maxPillX)
-
-        val pillTopLeft = Offset(x - pillW * 0.5f, y - halfH)
-        val pillCr = CornerRadius(halfH, halfH)
-
-        drawRoundRect(
-            color = Color.White.copy(alpha = (0.96f * alpha).coerceIn(0f, 1f)),
-            topLeft = pillTopLeft,
-            size = Size(pillW, pillH),
-            cornerRadius = pillCr
-        )
-        drawRoundRect(
-            color = latestJudgement.color.copy(alpha = (0.38f * alpha).coerceIn(0f, 1f)),
-            topLeft = pillTopLeft,
-            size = Size(pillW, pillH),
-            cornerRadius = pillCr,
-            style = Stroke(width = 1.5f * d)
-        )
-
-        paints.judgementPaint.textSize = 13.5f * d
-        paints.judgementPaint.color = latestJudgement.color.copy(alpha = alpha).toArgb()
-        val textShift = (paints.judgementPaint.descent() + paints.judgementPaint.ascent()) * 0.5f
-        drawContext.canvas.nativeCanvas.drawText(
-            latestJudgement.text,
-            x,
-            y - textShift,
-            paints.judgementPaint
-        )
-    }
 }

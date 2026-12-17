@@ -172,39 +172,40 @@ data class PlayTrack(
     }
 }
 
-enum class HitGrade {
-    PERFECT,
-    GOOD,
-    MISS
-}
-
 data class PlayAlongHitOutcome(
     val hitNoteIds: List<Int>,
     val grade: HitGrade
 )
 
-data class PlayAlongResult(
-    val perfect: Int,
-    val good: Int,
-    val miss: Int,
-    val total: Int,
-    val maxCombo: Int,
-    val accuracy: Double,
-    val stars: Int,
-    val meanOffsetMs: Double = 0.0,
-    val matchedStrumDirections: Int = 0,
-    val checkedStrumDirections: Int = 0
-)
-
 class PlayAlongScorer(
     val track: PlayTrack,
-    var speed: Double = 1.0,
-    var waitMode: Boolean = false,
-    var capoFret: Int = 0
+    speed: Double = 1.0,
+    waitMode: Boolean = false,
+    var capoFret: Int = 0,
+    private val barOffset: Int = 0
 ) {
+    private var segment = 0
+    fun breakTimingSequence() { segment++ }
+
+    var speed = speed
+        set(value) {
+            if (value != field) breakTimingSequence()
+            field = value
+        }
+    var waitMode = waitMode
+        set(value) {
+            if (value != field) breakTimingSequence()
+            field = value
+        }
+
+    private val midiById = track.notes.associate { it.id to it.midi }
     private val mutableResults = linkedMapOf<Int, HitGrade>()
+    private var snapshot: Map<Int, HitGrade>? = null
     val results: Map<Int, HitGrade>
-        get() = mutableResults.toMap()
+        get() = snapshot ?: mutableResults.toMap().also { snapshot = it }
+    private val strokes = mutableListOf<PlayStroke>()
+    val latestStroke get() = strokes.lastOrNull()
+    private var hasSyntheticInput = false
 
     var combo: Int = 0
         private set
@@ -223,8 +224,6 @@ class PlayAlongScorer(
 
     var lastStrumDirectionMatched: Boolean? = null
         private set
-
-    private val offsetSamplesMs = mutableListOf<Double>()
 
     fun songTimeForBeat(beat: Double): Double {
         return beat * 60.0 / (track.tempo.toDouble() * maxOf(0.25, speed))
@@ -248,31 +247,36 @@ class PlayAlongScorer(
     val isFinished: Boolean
         get() = track.notes.isNotEmpty() && mutableResults.size == track.notes.size
 
-    fun summary(): PlayAlongResult {
-        val perfect = mutableResults.values.count { it == HitGrade.PERFECT }
-        val good = mutableResults.values.count { it == HitGrade.GOOD }
-        val miss = mutableResults.values.count { it == HitGrade.MISS }
-        val total = maxOf(1, track.notes.size)
-        val accuracy = (perfect.toDouble() + 0.7 * good.toDouble()) / total.toDouble()
-        val stars = when {
-            accuracy >= 0.90 -> 3
-            accuracy >= 0.75 -> 2
-            accuracy >= 0.50 -> 1
-            else -> 0
+    fun summary(scored: Boolean = true): PlayAlongResult {
+        // Keep the existing lesson progression weights, including the former outer Good window.
+        val points = mutableResults.values.sumOf {
+            when (it) {
+                HitGrade.PERFECT -> 1.0
+                HitGrade.GOOD, HitGrade.NEAR_MISS -> 0.7
+                HitGrade.MISS -> 0.0
+            }
         }
-        val meanOffset = if (offsetSamplesMs.isEmpty()) 0.0 else offsetSamplesMs.average()
+        val eligible = scored && !hasSyntheticInput
+        // Misses can be confirmed after a faster subsequent hit.
+        val ordered = strokes.sortedBy { it.beat }
+        var streak = 0
+        val longest = ordered.maxOfOrNull {
+            streak = if (it.grade == HitGrade.MISS) 0 else streak + 1
+            streak
+        } ?: 0
         return PlayAlongResult(
-            perfect = perfect,
-            good = good,
-            miss = miss,
-            total = track.notes.size,
-            maxCombo = maxCombo,
-            accuracy = accuracy,
-            stars = stars,
-            meanOffsetMs = meanOffset,
-            matchedStrumDirections = matchedStrumDirections,
-            checkedStrumDirections = checkedStrumDirections
+            strokes = if (eligible) ordered else emptyList(),
+            maxCombo = longest,
+            accuracy = points / track.notes.size.coerceAtLeast(1),
+            noteCount = track.notes.size,
+            isScored = eligible && strokes.isNotEmpty()
         )
+    }
+
+    private fun record(note: PlayNote, grade: HitGrade, offsetMs: Double?, direction: Boolean?) {
+        snapshot = null
+        val bar = barOffset + (note.beat / track.beatsPerBar).toInt() + 1
+        strokes.add(PlayStroke(note.beat, bar, grade, offsetMs, direction, segment))
     }
 
     fun input(
@@ -303,56 +307,51 @@ class PlayAlongScorer(
         val visitedChords = hashSetOf<Int>()
         val shift = capoFret.coerceIn(0, 12)
 
+        var nearest: PlayNote? = null
+        var distance = Double.POSITIVE_INFINITY
         for (note in track.notes) {
             if (mutableResults.containsKey(note.id)) continue
-            val targetTime = songTimeForBeat(note.beat)
-            if (targetTime - 0.15 > time + 1e-9) break
-            if (time + 1e-9 < targetTime - 0.15 || time > targetTime + 0.25 + 1e-9) continue
-
-            val dt = abs(time - targetTime)
-            val offsetMs = (time - targetTime) * 1000.0
-            val grade = if (dt < 0.08) HitGrade.PERFECT else HitGrade.GOOD
-
-            val chordId = note.chordId
-            if (chordId != null) {
-                if (!visitedChords.add(chordId)) continue
-                val group = track.chords[chordId] ?: continue
-                val expectedPcs = Hand3DPoseEngine.transposedPitchClasses(group.pitchClasses, capoFret = shift)
-                if (!synthetic && !AttemptGate.hasChordEvidence(chroma, expectedPcs)) continue
-
-                val expectedStroke = group.stroke?.lowercase()
-                if (expectedStroke == "d" || expectedStroke == "u") {
-                    if (strumDirection != null && strumDirection != StrumDirection.UNKNOWN) {
-                        checkedStrumDirections += 1
-                        val dirOk = (expectedStroke == "d" && strumDirection == StrumDirection.DOWN) ||
-                            (expectedStroke == "u" && strumDirection == StrumDirection.UP)
-                        if (dirOk) matchedStrumDirections += 1
-                        lastStrumDirectionMatched = dirOk
-                    }
-                } else {
-                    lastStrumDirectionMatched = null
-                }
-
-                for (nid in group.noteIds) {
-                    mutableResults[nid] = grade
-                }
-                combo += 1
-                maxCombo = maxOf(maxCombo, combo)
-                lastTimingOffsetMs = offsetMs
-                offsetSamplesMs.add(offsetMs)
-                return PlayAlongHitOutcome(hitNoteIds = group.noteIds, grade = grade)
-            } else {
-                if (midi == null || midi != note.midi + shift) continue
-                lastStrumDirectionMatched = null
-                mutableResults[note.id] = grade
-                combo += 1
-                maxCombo = maxOf(maxCombo, combo)
-                lastTimingOffsetMs = offsetMs
-                offsetSamplesMs.add(offsetMs)
-                return PlayAlongHitOutcome(hitNoteIds = listOf(note.id), grade = grade)
-            }
+            val delta = time - songTimeForBeat(note.beat)
+            if (delta < -0.15 - 1e-9) break
+            if (delta > 0.25 + 1e-9 || abs(delta) >= distance - 1e-9) continue
+            if (waitMode && note.beat != nextPendingBeat) break
+            if (note.chordId != null) {
+                if (!visitedChords.add(note.chordId)) continue
+                val group = track.chords[note.chordId] ?: continue
+                val expected = Hand3DPoseEngine.transposedPitchClasses(group.pitchClasses, capoFret = shift)
+                if (!synthetic && expected.size == 1) {
+                    // Octaves collapse into one chroma bin. Require both a written pitch
+                    // and a dominant matching bin. This measures the attack, not each string.
+                    if (midi == null || group.noteIds.none { midiById[it] == midi - shift } ||
+                        chroma == null || chroma.size != 12 || chroma.any { !it.isFinite() || it < 0f } ||
+                        chroma[expected.single()] != chroma.maxOrNull() ||
+                        ChordRecognizer.score(chroma, expected) < 0.60f
+                    ) continue
+                } else if (!synthetic && !AttemptGate.hasChordEvidence(chroma, expected)) continue
+            } else if (midi != note.midi + shift) continue
+            distance = abs(delta)
+            nearest = note
         }
-        return null
+        val note = nearest ?: return null
+        val group = note.chordId?.let { track.chords[it] }
+        val expected = StrumDirection.fromStroke(group?.stroke)
+        lastStrumDirectionMatched = if (expected != null &&
+            strumDirection != null && strumDirection != StrumDirection.UNKNOWN
+        ) {
+            checkedStrumDirections++
+            if (expected == strumDirection) matchedStrumDirections++
+            expected == strumDirection
+        } else null
+        val offset = (time - songTimeForBeat(note.beat)) * 1000.0
+        val grade = HitGrade.matched(offset)
+        val ids = group?.noteIds ?: listOf(note.id)
+        ids.forEach { mutableResults[it] = grade }
+        combo++
+        maxCombo = maxOf(maxCombo, combo)
+        lastTimingOffsetMs = offset
+        if (synthetic) hasSyntheticInput = true
+        record(note, grade, offset.takeUnless { waitMode || synthetic }, lastStrumDirectionMatched)
+        return PlayAlongHitOutcome(ids, grade)
     }
 
     /** Demo events carry synthetic evidence and never use microphone state. */
@@ -374,11 +373,13 @@ class PlayAlongScorer(
         for (note in track.notes) {
             if (mutableResults.containsKey(note.id)) continue
             val targetTime = songTimeForBeat(note.beat)
-            if (targetTime + 0.25 < toTime) {
-                mutableResults[note.id] = HitGrade.MISS
+            if (targetTime + 0.25 + 1e-9 >= toTime) break
+            mutableResults[note.id] = HitGrade.MISS
+            if (note.chordId == null || track.chords[note.chordId]?.noteIds?.first() == note.id) {
+                record(note, HitGrade.MISS, null, null)
                 combo = 0
-                missed.add(note)
             }
+            missed.add(note)
         }
         return missed
     }
@@ -399,7 +400,8 @@ class PlayAlongScorer(
                 combo += 1
                 maxCombo = maxOf(maxCombo, combo)
                 lastTimingOffsetMs = 0.0
-                offsetSamplesMs.add(0.0)
+                hasSyntheticInput = true
+                record(note, HitGrade.PERFECT, null, null)
                 return PlayAlongHitOutcome(ids, HitGrade.PERFECT)
             }
         }
@@ -414,6 +416,9 @@ class PlayAlongScorer(
         matchedStrumDirections = 0
         checkedStrumDirections = 0
         lastStrumDirectionMatched = null
-        offsetSamplesMs.clear()
+        strokes.clear()
+        snapshot = null
+        hasSyntheticInput = false
+        segment = 0
     }
 }
