@@ -1,0 +1,30 @@
+script = {
+'vi': [
+(.95,'Bạn muốn chơi bản nhạc nào, trên cây đàn của mình?',.93),
+(6.35,'Mình lên dây đàn trước nhé.',.90),
+(9.05,'Màu xanh, là chuẩn rồi.',.96),
+(12.45,'Bạn chưa biết đặt tay ở đâu?',.93),
+(14.95,'Xoay một chút, là thấy rõ từng ngón.',.97),
+(18.40,'Bạn nghe thấy gì không?',.89),
+(20.75,'Bạn thử cong đầu ngón tay thêm một chút nhé.',.95),
+(24.38,'Giờ thì nghe này!',.89),
+(30.35,'Mình cứ tập chậm thôi.',.88),
+(32.25,'Đánh theo từng nốt sáng lên trên màn hình.',.96),
+(36.46,'Còn bây giờ, hãy chọn bài hát mà bạn yêu thích.',.94),
+(42.38,'Sakura Guitar.',.90),
+(44.65,'Tải miễn phí, và chơi thử ngay hôm nay.',.93)],
+'en':[
+(.85,'Which song made you want to pick up a guitar?',.935),
+(6.32,"First, let's tune up.",.94),
+(8.92,'Pluck a string, and watch the needle settle.',.965),
+(12.32,'Not sure where your fingers go?',.965),
+(15.05,'Turn the hand for a closer look.',.965),
+(18.35,'Hear that muted string?',.93),
+(20.8,'Try curling your ring finger, just a little.',.975),
+(24.30,'Now, listen.',.89),
+(30.4,'Take your time.',.90),
+(32.25,'Play each note as it lights up.',.94),
+(36.45,"Then pick a song you love, and make it yours.",.93),
+(42.35,'Sakura Guitar.',.885),
+(44.55,'Get it free on Google Play.',.93)]
+}

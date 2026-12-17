@@ -1,31 +1,51 @@
 1
-00:00:00,220 --> 00:00:03,320
-Sakura Guitar — tự học guitar trực quan từ con số 0 ngay trên điện thoại và tablet!
+00:00:00,950 --> 00:00:04,281
+Bạn muốn chơi bản nhạc nào, trên cây đàn của mình?
 
 2
-00:00:03,720 --> 00:00:08,670
-Lên dây chuẩn phòng thu cho cả đàn Acoustic và Classical — gảy nhẹ là bắt chuẩn tức thì.
+00:00:06,350 --> 00:00:08,179
+Mình lên dây đàn trước nhé.
 
 3
-00:00:09,250 --> 00:00:14,650
-Bàn tay 3D xoay 360 độ chỉ rõ từng đốt ngón, kèm nút đổi thế bấm dễ cho hợp âm chặn.
+00:00:09,050 --> 00:00:10,953
+Màu xanh, là chuẩn rồi.
 
 4
-00:00:15,250 --> 00:00:20,638
-Gia sư AI nghe trực tiếp qua micro, chỉ thẳng dây nào đang bị tịt hay rè phím để bạn sửa ngay.
+00:00:12,450 --> 00:00:14,279
+Bạn chưa biết đặt tay ở đâu?
 
 5
-00:00:21,250 --> 00:00:27,087
-Bắt nhịp cực cuốn cùng đường băng nốt 3D 60fps và bản TAB 6 dây chuẩn kỹ thuật Fingerstyle.
+00:00:14,950 --> 00:00:17,635
+Xoay một chút, là thấy rõ từng ngón.
 
 6
-00:00:27,720 --> 00:00:32,670
-Làm chủ tiết tấu quạt chả từ Ballad, Bolero đến Slow Surf cùng kẹp Capo dịch tông một chạm.
+00:00:18,400 --> 00:00:20,042
+Bạn nghe thấy gì không?
 
 7
-00:00:33,200 --> 00:00:37,250
-Lộ trình 90 ngày, 65 bài học, 32 bản nhạc chọn lọc và quét ảnh tạo TAB tự động.
+00:00:20,750 --> 00:00:23,435
+Bạn thử cong đầu ngón tay thêm một chút nhé.
 
 8
-00:00:37,700 --> 00:00:41,550
-Tải miễn phí Sakura Guitar trên Google Play và đánh vang bản nhạc đầu tiên ngay hôm nay!
+00:00:24,380 --> 00:00:25,760
+Giờ thì nghe này!
+
+9
+00:00:30,350 --> 00:00:31,968
+Mình cứ tập chậm thôi.
+
+10
+00:00:32,250 --> 00:00:34,774
+Đánh theo từng nốt sáng lên trên màn hình.
+
+11
+00:00:36,460 --> 00:00:39,614
+Còn bây giờ, hãy chọn bài hát mà bạn yêu thích.
+
+12
+00:00:42,380 --> 00:00:44,030
+Sakura Guitar.
+
+13
+00:00:44,650 --> 00:00:47,571
+Tải miễn phí, và chơi thử ngay hôm nay.
