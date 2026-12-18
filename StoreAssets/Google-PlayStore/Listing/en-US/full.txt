@@ -1,19 +1,21 @@
-Learn guitar by playing a real guitar. Sakura Guitar brings lessons, practice tools and clear visual guides together on your Android device.
+Learn guitar for beginners and advancing players on your real instrument. Sakura Guitar listens through your microphone, guides your fingers with an interactive 3D hand coach, and packs an accurate chromatic guitar tuner into one clean Android app.
 
-LEARN AND PLAY
-• Follow 65 guitar lessons across chords, rhythm, fingerstyle, TAB and music reading.
-• Explore 32 songs and practice guitar parts at your own pace.
-• Use 3D chord hand guides and chord reference photos to study finger placement.
-• Play along with TAB and get pitch and timing feedback from your instrument.
-• Practice chord changes, strumming, picking, scales and ear training.
+STEP-BY-STEP REAL GUITAR LESSONS
+• Follow 65 structured guitar lessons covering open strings, essential guitar chords, strumming patterns, music reading, and fingerstyle guitar techniques.
+• Rotate a 360° 3D chord hand model alongside real fretboard photos to inspect finger angles, anchor fingers, and easy chord voicings before tackling full barre chords.
+• Real-time microphone pitch and polyphonic chord feedback: pinpoint muted or buzzing strings instantly and review bar-by-bar timing smoothness after every run.
+• Guided 2-bar phrase practice & Wait Mode: the 3D note highway waits until you pluck the right string, with adjustable tempo and loop controls.
 
-TOOLS FOR DAILY PRACTICE
-• Tune all six strings with the built-in guitar tuner.
-• Import sheet music or TAB images and PDFs for on-device recognition and review.
-• Set a daily practice reminder stored on your device.
-• Adjust tuning, capo and reference pitch for your setup.
+32 SONGS, 6-STRING GUITAR TABS & TAB SCANNER
+• Play 32 graded songs and classical, folk, and acoustic studies at your own pace.
+• Switch seamlessly between the 60fps 3D Note Highway (Meadow, Cherry Blossom, and Midnight themes) and standard 6-string guitar TAB notation with Slide, Hammer-on, Pull-off, and percussion mute markers.
+• Import guitar TAB photos or PDF sheet music for on-device optical recognition so you can practice your own repertoire.
 
-OFFLINE PRACTICE
-Lessons, tuning, audio feedback and reminders run on your device. Internet access is needed for Google Play purchases and subscription management.
+ALL-IN-ONE DAILY PRACTICE STUDIO
+• Acoustic & Classical Guitar Tuner: visual luthier headstocks for steel-string acoustic and slotted-headstock nylon guitars, cent-level needle accuracy, custom A4 reference (435–445 Hz), and virtual Capo transpose.
+• Rhythm & Strumming Trainer: master downstrokes, upstrokes, palm mutes, arpeggios, Ballad, Waltz, Slow Surf, Rumba, and folk patterns with a built-in metronome.
+• 60-Second Chord Change Trainer, Ear Training intervals/chords, and Scale Jam backing tracks.
+• Customizable local daily practice reminders to build your playing streak.
 
-Sakura Guitar is designed for Acoustic and Classical guitar players, from first notes to more advanced playing. Optional Sakura Guitar Pro subscriptions unlock additional practice access.
+OFFLINE AUDIO ENGINE & AD-FREE FOCUS
+All lessons, guitar tuning, microphone DSP analysis, TAB scanning, and reminders run locally on your device with zero third-party ads and no audio uploaded to external servers. Practice free every day with auto-refilling Hearts, or unlock unlimited practice and TAB scans anytime with an optional Sakura Guitar Pro subscription via Google Play.

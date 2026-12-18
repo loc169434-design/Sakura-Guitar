@@ -10,7 +10,7 @@ cd "$REPO_ROOT"
 ANDROID_SDK="${ANDROID_HOME:-$HOME/Library/Android/sdk}"
 ADB="$ANDROID_SDK/platform-tools/adb"
 EMULATOR="$ANDROID_SDK/emulator/emulator"
-PKG="com.locnguyen.sakuraguitar"
+PKG="com.loctandev.sakuraguitar"
 ACT="$PKG/.MainActivity"
 APK="$REPO_ROOT/android/app/build/outputs/apk/debug/app-debug.apk"
 

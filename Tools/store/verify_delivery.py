@@ -43,10 +43,10 @@ with ZipFile(bundle) as package:
             text = package.read(f"Google-PlayStore/Listing/{lang}/{field}.txt").decode("utf8").strip()
             assert 0 < len(text) <= limit, f"{lang}/{field}.txt length {len(text)} > {limit}"
 
-        for form, total, expected_sz in [
-            ("phone", 8, (1080, 1920)),
-            ("tablet-7", 6, (1920, 1200)),
-            ("tablet-10", 6, (2560, 1600)),
+        for form, total, valid_sizes in [
+            ("phone", 8, {(1080, 1920), (1920, 1080)}),
+            ("tablet-7", 6, {(1920, 1200)}),
+            ("tablet-10", 6, {(2560, 1600)}),
         ]:
             shots = sorted(
                 p for p in names if p.startswith(f"Google-PlayStore/Screenshots/{lang}/{form}/") and p.endswith(".png")
@@ -55,7 +55,7 @@ with ZipFile(bundle) as package:
             assert len({package.read(p) for p in shots}) == total, f"Duplicate screenshot in {lang}/{form}"
             for path in shots:
                 with Image.open(BytesIO(package.read(path))) as im:
-                    assert im.mode == "RGB" and im.size == expected_sz, f"{path}: {im.mode} {im.size}"
+                    assert im.mode == "RGB" and im.size in valid_sizes, f"{path}: {im.mode} {im.size}"
                     assert 320 <= min(im.size) <= max(im.size) <= 3840 and max(im.size) <= 2 * min(im.size)
                     im.verify()
 

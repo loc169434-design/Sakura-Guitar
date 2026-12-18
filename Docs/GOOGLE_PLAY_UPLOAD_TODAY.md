@@ -13,7 +13,7 @@ Gói `Build/Sakura-Guitar-Google-Play-1.0-1.zip` gồm AAB đã ký, hai bộ li
 |---|---|
 | **AAB trên máy** | `Build/SakuraGuitar-Android-PlayStore.aab` · `1.0` (`versionCode 1`), đã ký và xác minh |
 | **APK trên máy** | `Build/SakuraGuitar-Android.apk` · `1.0` (`versionCode 1`), đã xác minh v2/v3 & căn chỉnh 16 KB |
-| **`applicationId`** | `com.locnguyen.sakuraguitar` |
+| **`applicationId`** | `com.loctandev.sakuraguitar` |
 | **Phiên bản trong `android/app/build.gradle.kts`** | `versionCode 1` / `versionName 1.0` |
 | **`minSdk` / `compileSdk` / `targetSdk`** | `26` / `36` / `36` |
 | **Thư viện thanh toán** | `com.android.billingclient:billing-ktx:8.0.0` |
@@ -103,7 +103,7 @@ Listing nêu 65 bài học guitar và 32 bài hát theo dữ liệu curriculum h
 |---|---|---|
 | **App icon** | `StoreAssets/Google-PlayStore/PlayStore-Icon-512x512.png` | `512 × 512` PNG |
 | **Feature graphic** | `StoreAssets/Google-PlayStore/PlayStore-FeatureGraphic-1024x500.png` | `1024 × 500` PNG |
-| **Điện thoại (`Phone`)** | `Screenshots/{vi,en-US}/phone/` | **8 ảnh** `1080 × 1920` mỗi ngôn ngữ |
+| **Điện thoại (`Phone`)** | `Screenshots/{vi,en-US}/phone/` | **8 ảnh** (`01..04` dọc `1080 × 1920` + `05..08` ngang `1920 × 1080`, mỗi ảnh đúng 1 màn hình) |
 | **Tablet 7 inch (`7-inch tablet`)** | `Screenshots/{vi,en-US}/tablet-7/` | **6 ảnh** `1920 × 1200` mỗi ngôn ngữ |
 | **Tablet 10 inch (`10-inch tablet`)** | `Screenshots/{vi,en-US}/tablet-10/` | **6 ảnh** `2560 × 1600` mỗi ngôn ngữ |
 | **Video quảng cáo có lồng tiếng** | `Video/Sakura-Guitar-{vi,en}.mp4` + `.srt` + `thumbnail-{vi,en}-1280x720.png` | **42 giây**, `1920 × 1080` @ **60 fps**, Stereo `48 kHz` |

@@ -1,19 +1,21 @@
-Học guitar bằng cây đàn thật. Sakura Guitar kết hợp bài học, công cụ luyện tập và hướng dẫn trực quan trên điện thoại Android.
+Tự học đàn guitar tại nhà trên chính cây đàn thật của bạn. Sakura Guitar lắng nghe tiếng đàn qua micro, hướng dẫn thế bấm hợp âm 3D trực quan và tích hợp máy chỉnh dây guitar chuẩn xác ngay trên điện thoại Android.
 
-HỌC VÀ CHƠI ĐÀN
-• Theo lộ trình 65 bài học về hợp âm, tiết tấu, fingerstyle, TAB và đọc nhạc.
-• Khám phá 32 bài hát và luyện từng phần theo tốc độ của bạn.
-• Xem hướng dẫn thế tay hợp âm 3D và ảnh thế bấm để học cách đặt ngón.
-• Chơi theo TAB và nhận phản hồi cao độ, nhịp từ cây đàn của bạn.
-• Luyện đổi hợp âm, quạt, rải, âm giai và nghe hợp âm.
+VÌ SAO NGƯỜI MỚI DỄ TẬP ĐƯỢC BÀI ĐẦU TIÊN?
+• Lộ trình học guitar bài bản 65 bài học: đi từ làm quen dây buông, hợp âm guitar cơ bản (Em, Am, C, G, D, Dm, E7, F...) đến tiết tấu đệm hát và kỹ thuật fingerstyle.
+• Mô phỏng bàn tay 3D xoay 360° kèm ảnh chụp tay thật: nhìn rõ góc đặt từng đốt ngón tay, có nút Thế bấm dễ và gợi ý ngón trụ giúp chuyển hợp âm mượt không đau tay.
+• AI nghe đàn trực tiếp qua micro trên máy: nhận diện cả 6 dây cùng lúc, chỉ rõ dây nào đang bị tịt hoặc rè phím và chấm điểm độ mượt theo từng ô nhịp.
+• Chế độ Chờ (Wait Mode) & Tập từng câu 2 ô nhịp: đường chạy nốt 3D tự chờ bạn bấm đúng nốt mới chạy tiếp, cho phép giảm tốc độ và lặp lại đoạn khó.
 
-CÔNG CỤ LUYỆN TẬP HẰNG NGÀY
-• Lên dây đủ 6 dây với tuner guitar tích hợp.
-• Nhập ảnh hoặc PDF bản nhạc, TAB để nhận dạng và xem lại ngay trên thiết bị.
-• Đặt giờ nhắc tập mỗi ngày. Lịch nhắc được lưu trên thiết bị.
-• Tùy chỉnh lên dây, capo và cao độ tham chiếu.
+THƯ VIỆN 32 BẢN NHẠC & ĐỌC TAB GUITAR 6 DÂY
+• Thực hành 32 bài hát và tiểu phẩm quen thuộc: dân ca Việt Nam (Bèo Dạt Mây Trôi, Trống Cơm), giai điệu cổ điển (Romance, Für Elise, Ode to Joy, Canon) và các bài luyện ngón độc tấu.
+• Chuyển đổi một chạm giữa Đường băng nốt 3D (3 giao diện Đồng cỏ, Hoa anh đào, Đêm xanh) và bản TAB guitar 6 dây đầy đủ ký hiệu kéo ngón Slide (/), Hammer-on (H), Pull-off (P) và chặt dây (X).
+• Quét ảnh và file PDF bản nhạc TAB ngay trên thiết bị để chuyển thành bài luyện tương tác trong thư viện cá nhân.
 
-LUYỆN TẬP NGOẠI TUYẾN
-Bài học, tuner, phản hồi âm thanh và nhắc tập chạy trên thiết bị. Cần có Internet để mua gói hoặc quản lý thuê bao qua Google Play.
+BỘ CÔNG CỤ LUYỆN ĐÀN GUITAR HẰNG NGÀY
+• Máy chỉnh dây đàn guitar (Guitar Tuner): giao diện đầu đàn gỗ trực quan riêng cho đàn Acoustic dây sắt và Classical dây nylon, đo chuẩn từng Cent, chỉnh A4 (435–445 Hz) và dịch tông Capo (0–7).
+• Luyện đệm hát & tiết tấu tay phải: rải âm, quạt chả Ballad, Waltz 3/4, Slow Surf 6/8, Bolero / Rumba, Fox, Disco kèm máy đếm nhịp Metronome.
+• Phòng tập phản xạ: thử thách đổi hợp âm 60 giây, luyện tai cảm âm (Ear Training) và luyện âm giai.
+• Lịch nhắc tập hằng ngày giúp duy trì chuỗi ngày luyện đàn đều đặn.
 
-Sakura Guitar dành cho người chơi Acoustic và Classical, từ những nốt đầu tiên đến các kỹ thuật nâng cao. Gói Sakura Guitar Pro là tùy chọn để mở thêm nội dung luyện tập.
+100% XỬ LÝ NGOẠI TUYẾN & KHÔNG QUẢNG CÁO
+Toàn bộ bài học, tuner chỉnh dây, phân tích âm thanh micro, quét TAB và lịch nhắc đều chạy trực tiếp trên thiết bị (offline), không thu hay gửi bản ghi âm lên máy chủ và không có quảng cáo làm gián đoạn lúc tập. Bạn có thể học miễn phí mỗi ngày với hệ thống Tim tự hồi, hoặc tùy chọn nâng cấp gói Sakura Guitar Pro qua Google Play để mở khóa lượt tập và quét TAB không giới hạn.

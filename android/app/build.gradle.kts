@@ -17,11 +17,11 @@ val releaseStorePath = localProps.getProperty("release.storeFile")
 val releaseStoreFile = releaseStorePath?.let { File(it) }?.takeIf { it.isFile }
 
 android {
-    namespace = "com.locnguyen.sakuraguitar"
+    namespace = "com.loctandev.sakuraguitar"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.locnguyen.sakuraguitar"
+        applicationId = "com.loctandev.sakuraguitar"
         minSdk = 26
         targetSdk = 36
         versionCode = 1
