@@ -11,7 +11,7 @@ from pathlib import Path
 from zipfile import ZipFile
 from PIL import Image
 
-bundle = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("Build/Sakura-Guitar-Google-Play-2.0.2-22.zip")
+bundle = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("Build/Sakura-Guitar-Google-Play-1.0-1.zip")
 with ZipFile(bundle) as package:
     assert not package.testzip()
     names = set(package.namelist())

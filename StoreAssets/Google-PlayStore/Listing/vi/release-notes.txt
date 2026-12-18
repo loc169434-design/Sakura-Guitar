@@ -1,2 +1,2 @@
-Phiên bản 2.0.2 (22)
-Bổ sung nhắc tập hằng ngày và cập nhật trải nghiệm học, luyện guitar.
+Phiên bản 1.0 (1)
+Ra mắt Sakura Guitar: 65 bài học guitar thực hành qua micro trên máy, thế tay 3D sinh trắc học, tuner đầu đàn Acoustic/Classical, chấm độ mượt theo ô nhịp, 3 màu đường đàn 3D và nhắc tập hằng ngày.

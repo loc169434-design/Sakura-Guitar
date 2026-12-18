@@ -46,7 +46,7 @@ All 19 bundled real guitarist chord reference photographs (`Sakura Guitar/Assets
   - `cadd9` (`Cadd9`): `File:DOadd9 accordo chitarra - Cadd9 guitar chord.JPG`
 
 
-## Original works added for 2.0.2
+## Original works added for 1.0
 
 The eight-bar studies “First Light” (Nắng sớm), “Quiet River” (Dòng sông êm) and “Evening Star” (Sao chiều) were composed for this project. See the note sequences in `Tools/curriculum/build_curriculum.py` and the title metadata in the two catalogs. Their credit uses `original` and does not refer to a public-domain source.
 

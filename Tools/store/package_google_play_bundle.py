@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Package Build/Sakura-Guitar-Google-Play-2.0.2-22.zip with SHA256SUMS.txt."""
+"""Package Build/Sakura-Guitar-Google-Play-1.0-1.zip with SHA256SUMS.txt."""
 from __future__ import annotations
 
 import hashlib
@@ -7,7 +7,7 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile
 
 REPO = Path(__file__).resolve().parents[2]
-OUT_ZIP = REPO / "Build" / "Sakura-Guitar-Google-Play-2.0.2-22.zip"
+OUT_ZIP = REPO / "Build" / "Sakura-Guitar-Google-Play-1.0-1.zip"
 
 
 def main():

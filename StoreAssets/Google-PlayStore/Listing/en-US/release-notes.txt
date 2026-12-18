@@ -1,2 +1,2 @@
-Version 2.0.2 (22)
-Added daily practice reminders and updated the guitar learning and practice experience.
+Version 1.0 (1)
+Initial release of Sakura Guitar: 65 hands-on lessons with on-device microphone feedback, 3D hand coaching, Acoustic & Classical headstock tuners, bar-by-bar smoothness reports, 3 highway themes, and daily practice reminders.

@@ -24,8 +24,8 @@ android {
         applicationId = "com.locnguyen.sakuraguitar"
         minSdk = 26
         targetSdk = 36
-        versionCode = 22
-        versionName = "2.0.2"
+        versionCode = 1
+        versionName = "1.0"
 
         vectorDrawables {
             useSupportLibrary = true

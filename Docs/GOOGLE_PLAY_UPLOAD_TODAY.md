@@ -1,4 +1,4 @@
-# Hướng Dẫn Tải `Sakura Guitar` Lên Google Play Console Hôm Nay (17/12/2026)
+# Hướng Dẫn Tải `Sakura Guitar` Lên Google Play Console Hôm Nay (18/12/2026)
 
 Tài liệu này tổng hợp đầy đủ từng bước cấu hình gói thuê bao **Google Play Billing v8**, nội dung cửa hàng song ngữ **Tiếng Việt (`vi`) + Tiếng Anh (`en-US`)** đúng chuẩn ký tự Google Play, câu trả lời biểu mẫu **An toàn dữ liệu (Data Safety) & Nội dung ứng dụng (App Content)**, và quy trình tải gói **`Build/SakuraGuitar-Android-PlayStore.aab`** lên Play Console.
 
@@ -6,15 +6,15 @@ Tài liệu này tổng hợp đầy đủ từng bước cấu hình gói thuê
 
 ## 1. Bản Android đã kiểm tra
 
-Gói `Build/Sakura-Guitar-Google-Play-2.0.2-22.zip` gồm AAB đã ký, hai bộ listing (`vi` + `en-US`), biểu tượng `512×512`, ảnh bìa `1024×500`, **40 ảnh chụp cửa hàng** (`8` Phone + `6` Tablet 7-inch + `6` Tablet 10-inch cho mỗi ngôn ngữ), **2 video quảng cáo 1080p60 Stereo có lồng tiếng** kèm phụ đề `.srt` + ảnh bìa YouTube `1280×720`, và dự thảo chính sách quyền riêng tư. Giải nén trước khi dùng. Play Console nhận tệp AAB bên trong. Đường dẫn dưới đây theo dự án, còn trong ZIP, AAB nằm ở thư mục gốc và tài sản nằm dưới `Google-PlayStore/`.
+Gói `Build/Sakura-Guitar-Google-Play-1.0-1.zip` gồm AAB đã ký, hai bộ listing (`vi` + `en-US`), biểu tượng `512×512`, ảnh bìa `1024×500`, **40 ảnh chụp cửa hàng** (`8` Phone + `6` Tablet 7-inch + `6` Tablet 10-inch cho mỗi ngôn ngữ), **2 video quảng cáo 1080p60 Stereo có lồng tiếng** kèm phụ đề `.srt` + ảnh bìa YouTube `1280×720`, và bản chính sách quyền riêng tư đã công khai. Giải nén trước khi dùng. Play Console nhận tệp AAB bên trong. Đường dẫn dưới đây theo dự án, còn trong ZIP, AAB nằm ở thư mục gốc và tài sản nằm dưới `Google-PlayStore/`.
 
 
 | Hạng mục | Giá trị hiện tại |
 |---|---|
-| **AAB trên máy** | `Build/SakuraGuitar-Android-PlayStore.aab` · đã ký và xác minh |
-| **APK trên máy** | `Build/SakuraGuitar-Android.apk` · 2.0.2 (22), đã xác minh v2/v3 |
+| **AAB trên máy** | `Build/SakuraGuitar-Android-PlayStore.aab` · `1.0` (`versionCode 1`), đã ký và xác minh |
+| **APK trên máy** | `Build/SakuraGuitar-Android.apk` · `1.0` (`versionCode 1`), đã xác minh v2/v3 & căn chỉnh 16 KB |
 | **`applicationId`** | `com.locnguyen.sakuraguitar` |
-| **Phiên bản trong `android/app/build.gradle.kts`** | `versionCode 22` / `versionName 2.0.2` |
+| **Phiên bản trong `android/app/build.gradle.kts`** | `versionCode 1` / `versionName 1.0` |
 | **`minSdk` / `compileSdk` / `targetSdk`** | `26` / `36` / `36` |
 | **Thư viện thanh toán** | `com.android.billingclient:billing-ktx:8.0.0` |
 | **Quyền trong mã nguồn** | `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS`, `com.android.vending.BILLING`, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` |
@@ -22,9 +22,9 @@ Gói `Build/Sakura-Guitar-Google-Play-2.0.2-22.zip` gồm AAB đã ký, hai bộ
 | **Micro** | `android.hardware.microphone` khai báo `required="false"`; micro được xin quyền khi dùng tính năng liên quan |
 | **Thông báo** | Android 13 trở lên cần runtime permission `POST_NOTIFICATIONS`; lịch nhắc được lưu cục bộ và khôi phục sau reboot / đổi múi giờ |
 
-**Dùng bản 22 cho Internal testing.** 27 kiểm thử Android đạt, lintVitalRelease đạt. Đã kiểm tra chữ ký APK và AAB, căn chỉnh APK 16 KB và cài đè từ bản 21 trên Pixel 10 mô phỏng. Việc cài qua Play và giao dịch thật vẫn cần kiểm tra qua Play Console.
+**Dùng bản `1.0` (`versionCode 1`) cho bản phát hành đầu tiên trên Internal testing.** Toàn bộ kiểm thử JUnit Android (gồm `PlayFeedbackTest` chấm nhịp 4 mức, Độ mượt & 3 màu đường đàn 3D) và `lintVitalRelease` đều đạt. Đã kiểm tra chữ ký APK v2/v3, `jarsigner` AAB và căn chỉnh trang APK `16 KB`. Việc cài qua Play và giao dịch thật vẫn cần kiểm tra qua Play Console.
 
-**Trước khi gửi duyệt**, cập nhật chính sách ở mục 5. Tài khoản Play phải có quyền phát hành và versionCode 22 phải chưa từng được sử dụng.
+**Chính sách quyền riêng tư đã được công khai trực tiếp** tại `https://loc169434-design.github.io/piano-for-free-privacy/` (mục 5). Tài khoản Play phải có quyền phát hành và `versionCode 1` dành cho lần tải lên đầu tiên của ứng dụng.
 
 ---
 
@@ -39,7 +39,7 @@ Gói `Build/Sakura-Guitar-Google-Play-2.0.2-22.zip` gồm AAB đã ký, hai bộ
    - **Free or paid**: `Free (Miễn phí)` *(có gói mua trong ứng dụng)*
 2. Vào **Test and release > Testing > Internal testing (Thử nghiệm nội bộ)** -> **Create new release**:
    - Mục **Play App Signing**: Chọn **Continue** để Google quản lý khóa phát hành (hoặc dùng khóa hiện tại nếu app đã tạo trước đó).
-   - Nếu Play Console đã nhận AAB có quyền Billing trước đây, bỏ qua bước mở khóa này. Nếu cần tải AAB đầu tiên, hãy dùng gói đã build từ cấu hình hiện tại và xác minh `versionCode 22` / `2.0.2`. Tệp APK/AAB cũ trên máy chưa được xác nhận cho bản 22.
+   - Tải tệp `Build/SakuraGuitar-Android-PlayStore.aab` (`versionCode 1` / `versionName 1.0`) lên để mở khóa mục tạo gói thuê bao.
    - Bấm **Save as draft (Lưu bản nháp)** nếu chỉ cần khởi tạo sản phẩm thuê bao.
 
 ---
@@ -121,7 +121,7 @@ Vào **Monitor and improve > Policy and programs > App content** và hoàn tất
 1. **Privacy policy (Chính sách quyền riêng tư)**:
    - Dán URL khớp với hằng số `BillingManager.PRIVACY_POLICY_URL` trong ứng dụng:
      `https://loc169434-design.github.io/piano-for-free-privacy/`
-   - **Chưa gửi duyệt.** Đã đọc URL ngày 17/12/2026. Trang công khai chỉ đề cập Sakura Piano. Đã chuẩn bị bản dự thảo dùng chung tại `StoreAssets/Privacy/index.html`, giữ nguyên phần Piano. Kiểm tra tên nhà phát triển, email và nội dung, sau đó công khai tại URL trên. Kiểm tra từ cửa sổ riêng tư trước khi gửi duyệt. Nếu chọn URL khác, cập nhật link trong hai ứng dụng và build lại.
+   - **Đã công khai ngày 18/12/2026 (`HTTP 200`)**: Trang công khai tại URL trên đã bao gồm đầy đủ chính sách song ngữ Việt + Anh của **Sakura Guitar** (`#guitar-vi`, `#guitar-en`) cùng với **Sakura Piano** (`#piano`), khớp với tệp `StoreAssets/Privacy/index.html`.
 
 2. **Data safety (An toàn dữ liệu)**:
    - Trả lời theo đúng AAB sẽ phát hành và mọi SDK được gộp vào đó. Mã ứng dụng lưu tiến độ và lịch nhắc trên thiết bị, xử lý tiếng đàn và ảnh/PDF cục bộ, không tích hợp tài khoản, quảng cáo hay Analytics. Google Play Billing xử lý mua thuê bao. Rà soát SDK/Play Console Data safety trước khi chọn câu trả lời, không dùng câu trả lời cũ như xác nhận cho bản mới.
@@ -144,8 +144,8 @@ Vào **Monitor and improve > Policy and programs > App content** và hoàn tất
 
 1. **License testing**: Thêm tài khoản thử nghiệm tại **Settings > License testing** trong Play Console.
 
-2. **Internal testing cho phiên bản 2.0.2 / versionCode 22**:
-   - Dùng `Build/SakuraGuitar-Android-PlayStore.aab` đã ký phiên bản 2.0.2 / 22. Không tải APK thay AAB.
+2. **Internal testing cho phiên bản 1.0 / versionCode 1**:
+   - Dùng `Build/SakuraGuitar-Android-PlayStore.aab` đã ký phiên bản `1.0` (`versionCode 1`). Không tải APK thay AAB.
    - Tải AAB mới lên **Testing > Internal testing** và dán ghi chú từ listing vi/release-notes.txt và en-US/release-notes.txt.
    - Phát hành cho nhóm kiểm thử và cài bằng link opt-in của Play.
 
